@@ -1,0 +1,60 @@
+/// Big-Endian + MSB0 Bit-Order SpaceWire / PowerPC DSP Interface
+/// Demonstrates independent endianness control:
+/// - Logical register endian = big, physical AXI/Direct bus endian = little -> automatic wire byte-lane swapping & WSTRB reversal!
+/// - MSB0 bit numbering (bit 0 = MSB, bit 31 = LSB) matching aerospace SpaceWire/MIL-STD ICDs!
+@regblock(
+    name        = "spacewire_dsp",
+    version     = "2.0.0",
+    addr_width  = 10,
+    data_width  = 32,
+    bus         = "direct, axi4_lite",
+    endian      = "big",
+    bus_endian  = "little",
+    bit_order   = "msb0",
+    bit_packing = "packed_views",
+    vendor      = "RTG4",
+    reset       = "sync_low",
+    auto_health = true
+)
+@uart_debug(
+    enable = true,
+    clk_hz = 40_000_000,
+    baud   = 115_200
+)
+block spacewire_dsp {
+    @lock(
+        name   = "LINK_LOCK",
+        offset = 0x000,
+        keys   = [0x5350_5752],
+        mode   = "sticky"
+    )
+
+    /// SpaceWire Link Control (MSB0: bit 0 is physical bit 31!)
+    @reg(offset = 0x004, hardening = "parity_odd", lock = "LINK_LOCK")
+    reg LINK_CTRL {
+        /// Link start (MSB0 bit 0 -> physical bit 31)
+        field LINK_START [0]    : rw = 0
+        /// Autostart enable (MSB0 bit 1 -> physical bit 30)
+        field AUTO_START [1]    : rw = 1
+        /// Link disable (MSB0 bit 2 -> physical bit 29)
+        field LINK_DIS   [2]    : rw = 0
+        /// TX clock divisor (MSB0 bits 8..15 -> physical bits 23..16)
+        field TX_DIV     [8:15] : rw = 0x0A
+        /// Packet sequence tag (MSB0 bits 16..31 -> physical bits 15..0)
+        field PKT_TAG    [16:31]: rw = 0x1234
+    }
+
+    /// Hsiao SECDED Protected SpaceWire Logical Routing Key
+    @reg(offset = 0x008, hardening = "secded", scrub = true)
+    reg ROUTE_KEY {
+        field KEY_WORD [0:31] : rw = 0xABCD_0102
+    }
+
+    /// Link Status Register
+    @reg(offset = 0x00C)
+    reg LINK_STATUS {
+        field STATE    [0:3]   : ro = 0, hw = w
+        field RX_ERR   [4]     : w1c = 0, hw = set
+        field TX_CRED  [24:31] : ro = 0, hw = w
+    }
+}

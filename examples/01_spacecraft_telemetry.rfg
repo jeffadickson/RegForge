@@ -1,0 +1,170 @@
+/// Spacecraft Telemetry, Flight Control & Radiation-Hardened Supervisor Block
+/// Showcases EVERY flagship RegForge capability:
+/// - Multi-step auto-relock & lock-until-reset registers
+/// - Triple Modular Redundancy (TMR) with auto-scrubbing
+/// - Hsiao (39,32) SECDED with periodic & immediate ECC scrubbing
+/// - Even parity protection + Shadowed dual-write protection
+/// - Atomic upper-half write-mask register (single-cycle bit set/clear without RMW!)
+/// - Multi-clock CDC (MCP handshake, Gray counter, Toggle pulse) across 3 clock domains
+/// - Configurable C++20 bit-packing (bitfields + Packed views)
+/// - Direct + AXI4-Lite + APB4 + Checked RFGP v1 Debug UART Bridge
+@regblock(
+    name         = "spacecraft_ctrl",
+    version      = "1.2.0",
+    addr_width   = 12,
+    data_width   = 32,
+    bus          = "direct, axi4_lite, apb4",
+    endian       = "little",
+    bus_endian   = "little",
+    bit_order    = "lsb0",
+    bit_packing  = "bitfields",
+    vendor       = "XILINX",
+    reset        = "async_low",
+    scrub_period = 16,
+    auto_health  = true
+)
+@uart_debug(
+    enable     = true,
+    clk_hz     = 50_000_000,
+    baud       = 115_200,
+    timeout_ms = 25
+)
+block spacecraft_ctrl {
+    const VERSION_MAJOR = 1
+    const VERSION_MINOR = 2
+
+    /// High-speed 100 MHz ADC sampling clock domain
+    @clock_domain(name = "adc_clk", reset = "adc_rst_n", freq_mhz = 100.0)
+    /// Independent 37.125 MHz RF transceiver clock domain
+    @clock_domain(name = "rf_clk",  reset = "rf_rst_n",  freq_mhz = 37.125)
+
+    /// Spacecraft flight operating modes
+    enum OpMode : u3 {
+        SAFE     = 0 /// Safe hold mode — actuators disabled
+        STANDBY  = 1 /// Telemetry & beacon active only
+        NOMINAL  = 2 /// Full closed-loop attitude control active
+        CALIB    = 3 /// Star-tracker and gyro calibration
+        TEST     = 4 /// Ground support loopback verification
+    }
+
+    /// Two-step unlock sequence register (automatically re-locks after each protected write!)
+    @lock(
+        name           = "FLIGHT_LOCK",
+        offset         = 0x000,
+        keys           = [0xCAFE_BABE, 0xA55A_1234],
+        mode           = "auto_relock_after_write",
+        timeout_cycles = 1024
+    )
+
+    /// Write-once lock-until-reset register (OpenTitan REGWEN pattern for boot calibration)
+    @lock(
+        name   = "BOOT_CFG_LOCK",
+        offset = 0x004,
+        mode   = "lock_until_reset"
+    )
+
+    /// Triple-Modular-Redundant (TMR) + Auto-Scrub + Lock-Protected Flight Control Register
+    @reg(offset = 0x010, hardening = "tmr", scrub = true, lock = "FLIGHT_LOCK")
+    reg FLIGHT_CTRL {
+        /// Master enable for attitude control loop
+        field ENABLE   [0]    : rw = 0
+        /// Operating mode selection
+        field MODE     [3:1]  : rw = OpMode::SAFE
+        /// Watchdog kick pulse (1-cycle self-clearing strobe)
+        field WDT_KICK [4]    : w1p = 0
+        /// Emergency safing latch (write-1-to-set)
+        field SAFE_REQ [5]    : w1s = 0
+        /// Thruster PWM duty limit
+        field PWM_LIM  [15:8] : rw = 0x80, units = "pct"
+    }
+
+    /// Hsiao (39,32) SECDED + Auto-Scrub Protected Navigation Proportional Gain
+    @reg(offset = 0x014, hardening = "secded", scrub = true, scrub_mode = "auto", lock = "FLIGHT_LOCK")
+    reg NAV_GAIN {
+        /// Q16.16 fixed-point proportional control gain
+        field KP [31:0] : rw = 0x0001_0000
+    }
+
+    /// Hsiao (39,32) SECDED + Periodic Background Scrubbing Attitude Quaternion Scalar
+    @reg(offset = 0x018, hardening = "secded", scrub_mode = "periodic", scrub_period = 8)
+    reg ATTITUDE_REF {
+        /// Reference attitude setpoint (Q1.30)
+        field Q0 [31:0] : rw = 0x4000_0000
+    }
+
+    /// Even-Parity Checked Sensor Configuration (locked until reset by BOOT_CFG_LOCK)
+    @reg(offset = 0x01C, hardening = "parity_even", lock = "BOOT_CFG_LOCK")
+    reg SENSOR_CFG {
+        /// ADC decimation divider
+        field SAMPLE_DIV [15:0]  : rw = 100
+        /// Enable digital anti-aliasing filter
+        field FILTER_EN  [16]    : rw = 1
+        /// Programmable gain amplifier setting
+        field GAIN_SEL   [19:17] : rw = 2
+    }
+
+    /// Shadowed Dual-Write Register (requires 2 identical consecutive writes to arm pyrotechnics)
+    @reg(offset = 0x020, hardening = "shadow")
+    reg PYRO_ARM {
+        /// Pyrotechnic arming signature code
+        field ARM_CODE [15:0] : rw = 0x0000
+        /// Master pyrotechnic arm enable
+        field ARM_EN   [16]   : rw = 0
+    }
+
+    /// Atomic Upper-Half Write-Mask Register: bits [31:16] are single-cycle bit write-enables for [15:0]
+    @reg(offset = 0x024, write_mask = "upper_half")
+    reg GPIO_ATOMIC {
+        /// Heater relay enables (single-write atomic set/clear without RMW!)
+        field HEATERS   [3:0]  : rw = 0x0
+        /// Power rail enables
+        field PWR_RAILS [7:4]  : rw = 0x3
+        /// Telemetry LED indicators
+        field LEDS      [11:8] : rw = 0x5
+    }
+
+    /// Cross-Clock-Domain (CDC) Control Register (bus_clk -> adc_clk via closed-loop MCP handshake)
+    @reg(offset = 0x030, domain = "adc_clk", cdc = "mcp_handshake", cdc_stages = 3)
+    reg ADC_CTRL {
+        /// Start ADC acquisition
+        field START    [0]    : rw = 0
+        /// Channel enable mask
+        field CH_MASK  [7:4]  : rw = 0xF
+        /// Log2 hardware oversampling count
+        field AVG_LOG2 [11:8] : rw = 2
+    }
+
+    /// Cross-Clock-Domain (CDC) Gray-Code Counter Readback (adc_clk -> bus_clk)
+    @reg(offset = 0x034, domain = "adc_clk", cdc = "gray", cdc_stages = 3)
+    reg ADC_SAMPLE_CNT {
+        /// Monotonic ADC sample counter synchronized via Gray code
+        field COUNT [15:0] : ro = 0, hw = w
+    }
+
+    /// Cross-Clock-Domain (CDC) Trigger Pulse (bus_clk -> rf_clk via closed-loop toggle pulse sync)
+    @reg(offset = 0x038, domain = "rf_clk", cdc = "toggle_pulse", cdc_stages = 2)
+    reg RF_TRIGGER {
+        /// Initiate RF burst transmission in rf_clk domain
+        field TX_START [0] : w1p = 0
+        /// Trigger RF synthesizer recalibration in rf_clk domain
+        field CAL_TRIG [1] : w1p = 0
+    }
+
+    /// Sticky Interrupt Status Register (HW sets, SW writes 1 to clear)
+    @reg(offset = 0x03C)
+    reg IRQ_STATUS {
+        field ADC_DONE   [0] : w1c = 0, hw = set
+        field RF_LOCKED  [1] : w1c = 0, hw = set
+        field WDT_EXPIRE [2] : w1c = 0, hw = set
+        field OVER_TEMP  [3] : w1c = 0, hw = set
+    }
+
+    /// Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C
+    @bank(name = "CH", count = 4, offset = 0x040, stride = 0x04)
+    reg THRESHOLD {
+        /// Low alarm threshold
+        field LOW_LIM  [15:0]  : rw = 0x0100, units = "mV"
+        /// High alarm threshold
+        field HIGH_LIM [31:16] : rw = 0xFE00, units = "mV"
+    }
+}

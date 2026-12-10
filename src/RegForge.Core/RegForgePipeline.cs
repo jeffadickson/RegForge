@@ -1,0 +1,160 @@
+using RegForge.Core.Generators.Docs;
+using RegForge.Core.Generators.Rtl;
+using RegForge.Core.Generators.Software;
+using RegForge.Core.Importers;
+using RegForge.Core.Model;
+using RegForge.Core.Validation;
+
+namespace RegForge.Core;
+
+[Flags]
+public enum EmitTargets
+{
+    None        = 0,
+    Verilog     = 1 << 0,
+    Axi4Lite    = 1 << 1,
+    Apb4        = 1 << 2,
+    Uart        = 1 << 3,
+    Constraints = 1 << 4,
+    Testbench   = 1 << 5,
+    Formal      = 1 << 6,
+    Cpp         = 1 << 7,
+    RegMapJson  = 1 << 8,
+    Html        = 1 << 9,
+    Markdown    = 1 << 10,
+    Svg         = 1 << 11,
+    All         = Verilog | Axi4Lite | Apb4 | Uart | Constraints | Testbench | Formal | Cpp | RegMapJson | Html | Markdown | Svg
+}
+
+public sealed record GeneratedFile(string RelativePath, string Content, string Category);
+
+public sealed record PipelineResult(
+    RegisterBlock Block,
+    List<Diagnostic> Diagnostics,
+    List<GeneratedFile> Files)
+{
+    public bool HasErrors => Diagnostics.Any(d => d.Severity == DiagnosticSeverity.Error);
+}
+
+public static class RegForgePipeline
+{
+    public static PipelineResult RunFromFile(string inputPath, EmitTargets targets = EmitTargets.All, BitPackingMode? bitPackingOverride = null)
+    {
+        var (block, diags) = SpecImporters.LoadAuto(inputPath);
+        if (bitPackingOverride is { } bp) block.BitPacking = bp;
+        return ElaborateAndGenerate(block, diags, targets);
+    }
+
+    public static PipelineResult RunFromSource(string cameoRegSource, string fileName = "<input>", EmitTargets targets = EmitTargets.All)
+    {
+        var (block, diags) = Dsl.CameoRegParser.Parse(cameoRegSource, fileName);
+        return ElaborateAndGenerate(block, diags, targets);
+    }
+
+    public static PipelineResult ElaborateAndGenerate(RegisterBlock block, List<Diagnostic> parseDiags, EmitTargets targets)
+    {
+        var allDiags = new List<Diagnostic>(parseDiags);
+        allDiags.AddRange(DesignRuleChecker.ElaborateAndValidate(block));
+
+        var files = new List<GeneratedFile>();
+        if (allDiags.Any(d => d.Severity == DiagnosticSeverity.Error))
+            return new PipelineResult(block, allDiags, files);
+
+        string pfx = block.Name;
+
+        if (targets.HasFlag(EmitTargets.Verilog))
+        {
+            if (block.HasAnyParity || block.HasAnySecded || block.HasAnyTmr || block.HasAnyShadow)
+                files.Add(new GeneratedFile($"rtl/{pfx}_hardening_prims.sv", HardeningPrimitives.Generate(block), "rtl"));
+            if (block.HasAnyCdc)
+                files.Add(new GeneratedFile($"rtl/{pfx}_cdc_prims.sv", CdcPrimitives.Generate(block), "rtl"));
+            files.Add(new GeneratedFile($"rtl/{pfx}_regblock.sv", VerilogGenerator.GenerateRegBlock(block), "rtl"));
+        }
+
+        if (targets.HasFlag(EmitTargets.Axi4Lite) && block.Buses.Contains(BusProtocol.Axi4Lite))
+            files.Add(new GeneratedFile($"rtl/{pfx}_axi4_lite.sv", VerilogGenerator.GenerateAxi4LiteWrapper(block), "rtl"));
+
+        if (targets.HasFlag(EmitTargets.Apb4) && block.Buses.Contains(BusProtocol.Apb4))
+            files.Add(new GeneratedFile($"rtl/{pfx}_apb4.sv", VerilogGenerator.GenerateApb4Wrapper(block), "rtl"));
+
+        if (targets.HasFlag(EmitTargets.Uart) && block.UartDebug.Enabled)
+        {
+            files.Add(new GeneratedFile($"rtl/{pfx}_uart_bridge.sv", UartDebugGenerator.GenerateUartBridge(block), "rtl"));
+            files.Add(new GeneratedFile($"rtl/{pfx}_top.sv", UartDebugGenerator.GenerateDualMasterTop(block), "rtl"));
+        }
+
+        if (targets.HasFlag(EmitTargets.Constraints))
+        {
+            files.Add(new GeneratedFile($"constraints/{pfx}_vivado.xdc", ConstraintsGenerator.GenerateXdc(block), "constraints"));
+            files.Add(new GeneratedFile($"constraints/{pfx}_portable.sdc", ConstraintsGenerator.GenerateSdc(block), "constraints"));
+        }
+
+        if (targets.HasFlag(EmitTargets.Testbench))
+            files.Add(new GeneratedFile($"tb/{pfx}_tb.sv", TestbenchGenerator.Generate(block), "testbench"));
+
+        if (targets.HasFlag(EmitTargets.Formal))
+            files.Add(new GeneratedFile($"formal/{pfx}.vfc", FormalContractGenerator.Generate(block), "formal"));
+
+        if (targets.HasFlag(EmitTargets.Cpp))
+            files.Add(new GeneratedFile($"sw/cpp/{pfx}_regs.hpp", CppHeaderGenerator.Generate(block), "cpp"));
+
+        if (targets.HasFlag(EmitTargets.RegMapJson))
+            files.Add(new GeneratedFile($"config/{pfx}.regmap.json", RegMapJsonGenerator.Generate(block), "config"));
+
+        if (targets.HasFlag(EmitTargets.Html))
+            files.Add(new GeneratedFile($"docs/{pfx}_datasheet.html", HtmlDocGenerator.Generate(block), "docs"));
+
+        if (targets.HasFlag(EmitTargets.Markdown))
+            files.Add(new GeneratedFile($"docs/{pfx}_datasheet.md", MarkdownDocGenerator.Generate(block, targets.HasFlag(EmitTargets.Svg)), "docs"));
+
+        if (targets.HasFlag(EmitTargets.Svg))
+        {
+            foreach (var reg in block.Registers)
+                files.Add(new GeneratedFile($"docs/svg/{reg.Name.ToLowerInvariant()}.svg", SvgBitfieldRenderer.RenderRegisterBitfield(block, reg), "svg"));
+            if (block.UartDebug.Enabled)
+                files.Add(new GeneratedFile($"docs/svg/{pfx}_rfgp_frame.svg", SvgBitfieldRenderer.RenderRfgpPacketSvg(), "svg"));
+        }
+
+        return new PipelineResult(block, allDiags, files);
+    }
+
+    public static void WriteFiles(string outputDir, IEnumerable<GeneratedFile> files)
+    {
+        foreach (var f in files)
+        {
+            string full = Path.Combine(outputDir, f.RelativePath);
+            Directory.CreateDirectory(Path.GetDirectoryName(full)!);
+            File.WriteAllText(full, f.Content);
+        }
+    }
+
+    public static EmitTargets ParseTargets(string spec)
+    {
+        if (string.IsNullOrWhiteSpace(spec) || spec.Equals("all", StringComparison.OrdinalIgnoreCase))
+            return EmitTargets.All;
+
+        var res = EmitTargets.None;
+        foreach (var part in spec.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            res |= part.ToLowerInvariant() switch
+            {
+                "all" => EmitTargets.All,
+                "rtl" or "verilog" or "sv" => EmitTargets.Verilog,
+                "axi" or "axi4_lite" or "axi4-lite" => EmitTargets.Axi4Lite,
+                "apb" or "apb4" => EmitTargets.Apb4,
+                "uart" or "debug_uart" => EmitTargets.Uart,
+                "constraints" or "xdc" or "sdc" => EmitTargets.Constraints,
+                "tb" or "testbench" => EmitTargets.Testbench,
+                "formal" or "vfc" => EmitTargets.Formal,
+                "cpp" or "c++" or "hpp" => EmitTargets.Cpp,
+                "json" or "config" or "regmap" => EmitTargets.RegMapJson,
+                "html" => EmitTargets.Html,
+                "md" or "markdown" => EmitTargets.Markdown,
+                "svg" => EmitTargets.Svg,
+                "docs" => EmitTargets.Html | EmitTargets.Markdown | EmitTargets.Svg,
+                _ => throw new ArgumentException($"Unknown emit target '{part}'. Valid: all, verilog, axi4_lite, apb4, uart, constraints, testbench, formal, cpp, json, html, markdown, svg, docs")
+            };
+        }
+        return res;
+    }
+}

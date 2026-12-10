@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "regforge-hse"
+version = "1.0.0"
+description = "Python Ground Support Equipment (HSE/GSE) runtime for RegForge .regmap.json manifests and RFGP v1 Debug UART protocol"
+readme = "README.md"
+requires-python = ">=3.10"
+license = {text = "MIT"}
+
+[project.optional-dependencies]
+serial = ["pyserial>=3.5"]
+
+[project.scripts]
+regforge-hse = "regforge_hse.cli:main"

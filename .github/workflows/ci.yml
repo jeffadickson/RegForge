@@ -1,0 +1,54 @@
+name: RegForge CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install HDL & C++ tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y iverilog verilator yosys g++ python3
+
+      - name: Setup .NET 11
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 11.0.x
+          dotnet-quality: preview
+
+      - name: Build & Test .NET Core / HSE / CLI
+        run: |
+          dotnet build src/RegForge.Cli/RegForge.Cli.csproj -c Release
+          dotnet test tests/RegForge.Tests/RegForge.Tests.csproj -c Release
+
+      - name: Simulate All 5 Generated RTL Examples (Icarus Verilog)
+        run: |
+          for ex in spacecraft_ctrl spacewire_dsp minimal_gpio sensor_hub uart_periph; do
+            echo "=== Simulating $ex ==="
+            iverilog -g2012 -Wall -o /tmp/${ex}.vvp examples/output/${ex}/rtl/*.sv examples/output/${ex}/tb/${ex}_tb.sv
+            vvp /tmp/${ex}.vvp
+          done
+
+      - name: Verilator Lint & Yosys Synthesis Check
+        run: |
+          rtl=examples/output/spacecraft_ctrl/rtl
+          verilator --lint-only --top-module spacecraft_ctrl_top $rtl/spacecraft_ctrl_hardening_prims.sv $rtl/spacecraft_ctrl_cdc_prims.sv $rtl/spacecraft_ctrl_regblock.sv $rtl/spacecraft_ctrl_uart_bridge.sv $rtl/spacecraft_ctrl_top.sv
+          verilator --lint-only --top-module spacecraft_ctrl_axi4_lite $rtl/spacecraft_ctrl_hardening_prims.sv $rtl/spacecraft_ctrl_cdc_prims.sv $rtl/spacecraft_ctrl_regblock.sv $rtl/spacecraft_ctrl_axi4_lite.sv
+          yosys -q -p "read_verilog -sv $rtl/spacecraft_ctrl_hardening_prims.sv $rtl/spacecraft_ctrl_cdc_prims.sv $rtl/spacecraft_ctrl_regblock.sv $rtl/spacecraft_ctrl_axi4_lite.sv; hierarchy -check -top spacecraft_ctrl_axi4_lite; proc; opt; check -assert"
+
+      - name: Test Freestanding C++20 Embedded HAL
+        run: |
+          g++ -std=c++20 -Wall -Wextra -Werror -pedantic -fno-exceptions -fno-rtti \
+            -Iexamples/output/spacecraft_ctrl/sw/cpp \
+            tests/cpp_verify/test_spacecraft_regs.cpp -o /tmp/test_spacecraft_regs
+          /tmp/test_spacecraft_regs
+
+      - name: Test Python HSE/GSE Runtime
+        run: python3 -m unittest discover -s runtime/python/tests -v

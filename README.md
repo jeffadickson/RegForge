@@ -1,0 +1,98 @@
+# RegForge — Flagship Aerospace-Grade Register Generator & HSE Toolchain
+
+**RegForge** is an open-source (MIT) register automation compiler, hardware safety suite, and Ground Support Equipment (HSE/GSE) toolchain engineered as a clean superset of PeakRDL, hdl-registers, Axion-HDL, OpenTitan `reggen`, RgGen, Corsair, Cheby, SpinalHDL RegIf, and commercial Agnisys IDesignSpec.
+
+From a single readable **Cameo-Reg (`.rfg`)**, **SystemRDL 2.0 (`.rdl`)**, **YAML**, or **JSON** specification, RegForge generates **bulletproof, simulated, linted, synthesis-checked Verilog/SystemVerilog**, **Doxygen-documented C++20 embedded headers**, **versioned `.regmap.json` manifests**, **Python & C# HSE/GSE libraries + sample C# GUI**, **a synthesizable Debug UART Verilog bridge (`RFGP v1`)**, **vendor timing constraints (XDC/SDC)**, **auto-generated self-checking testbenches**, **VeloFormal `.vfc` formal contracts**, and **interactive HTML5 + Markdown + vector SVG bitfield datasheets**.
+
+---
+
+## Feature Matrix vs. Existing Register Generators
+
+| Capability | PeakRDL | hdl-registers | Axion-HDL | OpenTitan `reggen` | Agnisys IDesignSpec ($$$$) | **RegForge (MIT)** |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Input Languages** | SystemRDL, IP-XACT | TOML/YAML/JSON | HDL comments, YAML/TOML/JSON/XML | Hjson | SystemRDL+UDPs, Word/Excel | **Cameo-Reg DSL (`.rfg`), SystemRDL 2.0, YAML, JSON** |
+| **Bus Protocols** | AXI4-Lite, APB, Avalon | AXI4-Lite | AXI4-Lite | TL-UL | AXI, APB, AHB, Wishbone | **Direct Native Bus, AXI4-Lite, APB4, Dual-Master Arbiter** |
+| **Parity Check (Even/Odd)** | Prop only | — | — | Integrity | ✓ | **✓ Continuous check + sticky flags + fault addr + IRQ** |
+| **Hsiao SECDED + Scrubbing** | — | — | — | External | ✓ | **✓ Mathematical Hsiao (n,k) + Auto & Periodic ECC Scrubbing + SBE/DBE** |
+| **Triple Modular Redundancy (TMR)** | — | — | — | — | ✓ | **✓ 3x `dont_touch`/`syn_preserve` FFs + Majority Voter + Mismatch + Auto-Scrub** |
+| **Lock Sequence Registers** | — | — | — | `REGWEN` only | ✓ | **✓ Multi-step Key Sequence, Auto-Relock, Timeout, Lock-Until-Reset** |
+| **Shadowed Dual-Write Regs** | — | — | — | ✓ | ✓ | **✓ 2-phase commit + continuous storage cross-check** |
+| **Atomic Write-Masks** | `wstrb` | `wstrb` | `wstrb` | `wstrb` | ✓ | **✓ Full `wstrb` + Single-Cycle Atomic Upper-Half Write-Mask + RFGP RMW** |
+| **Built-in Multi-Clock CDC** | — | — | 2–4 FF + XDC | Partial | ✓ | **✓ `sync_ff` (2–4s), `toggle_pulse`, `gray_sync`, `mcp_handshake` + XDC/SDC** |
+| **Endianness & Bit Order** | Partial | LE only | LE only | LE only | ✓ | **✓ Independent Logical/Bus Endian (auto byte-lane & WSTRB swap) + `LSB0`/`MSB0`** |
+| **Embedded C++20 HAL** | Plugin | ✓ | C only | C / Rust | ✓ | **✓ Freestanding Zero-Heap Doxygen C++20 + Configurable Bit-Packing + RAII Locks** |
+| **Python & C# HSE/GSE + GUI** | Py plugin | Py consts | — | — | — | **✓ Shared `.regmap.json` + Python `regforge_hse` + C# `RegForge.Hse` + C# WinForms GUI** |
+| **Debug UART Verilog Bridge** | — | — | — | — | — | **✓ Synthesizable UART RX/TX + CRC-16 Checked RFGP v1 Master + Bitstream Hash PING** |
+| **Bitfield SVG + Interactive Docs** | HTML | HTML/MD | HTML/MD | WaveDrom | HTML/PDF | **✓ Standalone SVGs + Single-File HTML5 w/ Live Bitfield Decoder + Markdown** |
+| **Auto-Verified RTL** | — | Sim pkg | GHDL | UVM | UVM | **✓ Auto Self-Checking TB (SEU fault inject + UART bit-bang) + Verilator + Yosys + VeloFormal** |
+
+---
+
+## Quick Start
+
+### 1. Build & Run .NET Tests (.NET 11 / C# 15)
+```powershell
+dotnet build RegForge.slnx -c Release
+dotnet test RegForge.slnx -c Release --no-build
+```
+
+### 2. Generate Multi-Output Artifacts from a Cameo-Reg, SystemRDL, YAML, or JSON Spec
+```powershell
+# Generate EVERYTHING (Verilog, AXI4-Lite, APB4, Debug UART, XDC/SDC, TB, VeloFormal, C++20, .regmap.json, HTML, Markdown, SVGs)
+dotnet run --project src/RegForge.Cli -c Release -- generate examples/01_spacecraft_telemetry.rfg -o out/spacecraft_ctrl --emit all
+
+# Selective multi-output emission & configurable C++ bit-packing
+dotnet run --project src/RegForge.Cli -c Release -- generate examples/02_big_endian_spacewire.rfg -o out/dsp --emit verilog,axi4_lite,cpp,json,docs --bit-packing bitfields
+
+# Validate & inspect register map + Hsiao SECDED parameters
+dotnet run --project src/RegForge.Cli -c Release -- inspect examples/01_spacecraft_telemetry.rfg
+```
+
+### 3. Launch the Sample C# HSE GUI Workbench
+```powershell
+dotnet run --project samples/RegForge.GuiDemo -c Release -- examples/output/spacecraft_ctrl/config/spacecraft_ctrl.regmap.json
+```
+
+### 4. Use the Python HSE/GSE Runtime
+```bash
+python -m unittest discover -s runtime/python/tests -v
+PYTHONPATH=runtime/python python -m regforge_hse.cli examples/output/spacecraft_ctrl/config/spacecraft_ctrl.regmap.json --ping --health --dump
+```
+
+### 5. Run Full-Stack Verification (C# + Icarus Verilog + Verilator + Yosys + G++20 + Python)
+```powershell
+.\scripts\verify_all.ps1
+```
+
+---
+
+## Repository Layout
+
+| Path | Description |
+| :--- | :--- |
+| `src/RegForge.Core/` | Cameo-Reg lexer/parser, SystemRDL 2.0 / YAML / JSON importers, DRC validator, mathematical Hsiao SECDED solver, RTL / CDC / UART / Constraints / Testbench / VeloFormal / C++20 / `.regmap.json` / SVG / HTML / Markdown generators |
+| `src/RegForge.Hse/` | C# Ground Support Equipment (HSE/GSE) runtime: `.regmap.json` loader, wire-exact RFGP v1 CRC-16 codec, TCP & In-Memory Hardware Simulator transports, high-level `RegForgeClient` |
+| `src/RegForge.Cli/` | `regforge` CLI (`generate`, `validate`, `inspect`, `hse`) |
+| `runtime/python/` | Python `regforge_hse` package (`RegMapManifest`, `RfgpProtocol`, Serial/TCP/Sim transports, Pythonic `dev.regs.REG.FIELD.write(...)` client & CLI) |
+| `samples/RegForge.GuiDemo/` | Buildable C# Windows Forms HSE Register Inspector & Bitfield Workbench (load `.regmap.json`, PING hash check, interactive bitfield & write-mask editor, auto-unlock, live health & SEU sim, RFGP packet monitor) |
+| `examples/` | 5 diverse input specifications (`01_spacecraft_telemetry.rfg`, `02_big_endian_spacewire.rfg`, `03_minimal_direct.rfg`, `04_sensor_hub.rdl`, `05_uart_peripheral.yaml`) |
+| `examples/output/` | Pre-generated, verified example outputs for all 5 examples (Verilog RTL, AXI4-Lite, APB4, UART Bridge, C++20 headers, `.regmap.json`, interactive HTML datasheets, Markdown + SVG bitfield diagrams, constraints, testbenches, `.vfc` contracts) |
+| `tests/` | xUnit tests (`RegForge.Tests`), freestanding C++20 test harness (`cpp_verify/`), and end-to-end verification scripts (`scripts/verify_all.ps1`) |
+| `docs/` | Research comparison, Cameo-Reg DSL specification, RFGP v1 UART packet protocol specification, and Safety/CDC architecture guide |
+
+---
+
+## Documentation Deep Dives
+
+- [`docs/RESEARCH_COMPARISON.md`](docs/RESEARCH_COMPARISON.md) — Survey of 10 register generators and RegForge superset rationale
+- [`docs/CAMEO_REG_SPEC.md`](docs/CAMEO_REG_SPEC.md) — Cameo-Reg DSL (`.rfg`) syntax & attribute reference
+- [`docs/PROTOCOL_RFGP.md`](docs/PROTOCOL_RFGP.md) — RFGP v1 Checked Debug UART Packet Protocol specification
+- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — Parity, Hsiao SECDED + Scrubbing, TMR, Lock Sequences, Shadowed Regs, Write-Masks, Endianness & CDC internals
+- [`examples/output/spacecraft_ctrl/docs/spacecraft_ctrl_datasheet.md`](examples/output/spacecraft_ctrl/docs/spacecraft_ctrl_datasheet.md) — Sample generated Markdown + SVG datasheet
+- [`examples/output/spacecraft_ctrl/sw/cpp/spacecraft_ctrl_regs.hpp`](examples/output/spacecraft_ctrl/sw/cpp/spacecraft_ctrl_regs.hpp) — Sample generated Doxygen C++20 embedded header
+
+---
+
+## License
+
+MIT License — see [`LICENSE`](LICENSE).

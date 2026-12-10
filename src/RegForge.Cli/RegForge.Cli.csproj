@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>RegForge.Cli</RootNamespace>
+    <AssemblyName>regforge</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\RegForge.Core\RegForge.Core.csproj" />
+    <ProjectReference Include="..\RegForge.Hse\RegForge.Hse.csproj" />
+  </ItemGroup>
+</Project>

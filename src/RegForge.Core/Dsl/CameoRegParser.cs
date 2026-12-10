@@ -1,0 +1,850 @@
+using RegForge.Core.Model;
+
+namespace RegForge.Core.Dsl;
+
+/// <summary>
+/// Parser for the Cameo-Reg DSL (.rfg / .cameo).
+/// Supports @regblock, @uart_debug, @clock_domain, @lock, @reg, @bank, enum, const,
+/// arithmetic expressions, enum default references (EnumName::Entry), and /// docstrings.
+/// </summary>
+public sealed class CameoRegParser
+{
+    private readonly List<Token> _tokens;
+    private readonly List<Diagnostic> _diagnostics;
+    private int _idx;
+
+    private CameoRegParser(List<Token> tokens, List<Diagnostic> diagnostics)
+    {
+        _tokens = tokens;
+        _diagnostics = diagnostics;
+    }
+
+    public static (RegisterBlock Block, List<Diagnostic> Diagnostics) Parse(string source, string file = "<input>")
+    {
+        var diagnostics = new List<Diagnostic>();
+        var lexer = new CameoRegLexer(source, file);
+        var tokens = lexer.Tokenize(diagnostics);
+        var parser = new CameoRegParser(tokens, diagnostics);
+        var block = parser.ParseDocument();
+        return (block, diagnostics);
+    }
+
+    private sealed record Attr(string Name, Dictionary<string, AttrVal> Args, SourceSpan Span);
+
+    private sealed record AttrVal(
+        string? StrVal = null,
+        ulong? IntVal = null,
+        double? FloatVal = null,
+        bool? BoolVal = null,
+        List<ulong>? IntList = null);
+
+    private Token Cur => _idx < _tokens.Count ? _tokens[_idx] : _tokens[^1];
+    private Token Next() => _idx < _tokens.Count ? _tokens[_idx++] : _tokens[^1];
+    private bool Check(TokenKind kind) => Cur.Kind == kind;
+    private bool CheckIdent(string text) => Cur.Kind == TokenKind.Ident && Cur.Text.Equals(text, StringComparison.OrdinalIgnoreCase);
+
+    private bool Match(TokenKind kind)
+    {
+        if (Cur.Kind == kind) { _idx++; return true; }
+        return false;
+    }
+
+    private Token Expect(TokenKind kind, string expectedDesc)
+    {
+        if (Cur.Kind == kind) return Next();
+        _diagnostics.Add(new Diagnostic(DiagnosticSeverity.Error, "RF100",
+            $"Expected {expectedDesc}, found '{Cur.Text}' ({Cur.Kind})", Cur.Span));
+        return Cur;
+    }
+
+    private string ConsumeDocComments()
+    {
+        var lines = new List<string>();
+        while (Check(TokenKind.DocComment))
+            lines.Add(Next().Text);
+        return string.Join(" ", lines).Trim();
+    }
+
+    private List<Attr> ParseAttributes(RegisterBlock block)
+    {
+        var list = new List<Attr>();
+        while (Check(TokenKind.At))
+        {
+            var span = Next().Span;
+            var nameTok = Expect(TokenKind.Ident, "attribute name");
+            var args = new Dictionary<string, AttrVal>(StringComparer.OrdinalIgnoreCase);
+            if (Match(TokenKind.LParen))
+            {
+                while (!Check(TokenKind.RParen) && !Check(TokenKind.Eof))
+                {
+                    var keyTok = Expect(TokenKind.Ident, "attribute argument name");
+                    Expect(TokenKind.Equals, "'='");
+                    args[keyTok.Text] = ParseAttrValue(block);
+                    if (!Match(TokenKind.Comma)) break;
+                }
+                Expect(TokenKind.RParen, "')'");
+            }
+            list.Add(new Attr(nameTok.Text, args, span));
+        }
+        return list;
+    }
+
+    private AttrVal ParseAttrValue(RegisterBlock block)
+    {
+        if (Check(TokenKind.String))
+            return new AttrVal(StrVal: Next().Text);
+
+        if (Check(TokenKind.Float))
+        {
+            var t = Next();
+            return new AttrVal(FloatVal: t.FloatValue, IntVal: t.IntValue);
+        }
+
+        if (CheckIdent("true")) { Next(); return new AttrVal(BoolVal: true, IntVal: 1); }
+        if (CheckIdent("false")) { Next(); return new AttrVal(BoolVal: false, IntVal: 0); }
+
+        if (Match(TokenKind.LBracket))
+        {
+            var items = new List<ulong>();
+            while (!Check(TokenKind.RBracket) && !Check(TokenKind.Eof))
+            {
+                items.Add(ParseExpr(block));
+                if (!Match(TokenKind.Comma)) break;
+            }
+            Expect(TokenKind.RBracket, "']'");
+            return new AttrVal(IntList: items);
+        }
+
+        if (Check(TokenKind.Number) || Check(TokenKind.LParen) || Check(TokenKind.Ident))
+        {
+            // Could be constant expression or bare identifier string
+            if (Check(TokenKind.Ident) && !block.Constants.ContainsKey(Cur.Text) && PeekKind(1) is TokenKind.Comma or TokenKind.RParen)
+            {
+                return new AttrVal(StrVal: Next().Text);
+            }
+            ulong v = ParseExpr(block);
+            return new AttrVal(IntVal: v, FloatVal: v);
+        }
+
+        _diagnostics.Add(new Diagnostic(DiagnosticSeverity.Error, "RF101",
+            $"Unexpected attribute value token '{Cur.Text}'", Cur.Span));
+        Next();
+        return new AttrVal();
+    }
+
+    private TokenKind PeekKind(int offset) =>
+        _idx + offset < _tokens.Count ? _tokens[_idx + offset].Kind : TokenKind.Eof;
+
+    private RegisterBlock ParseDocument()
+    {
+        var block = new RegisterBlock();
+        string doc = ConsumeDocComments();
+        var attrs = ParseAttributes(block);
+        if (string.IsNullOrEmpty(doc))
+            doc = ConsumeDocComments();
+
+        block.Description = doc;
+        ApplyBlockAttributes(block, attrs);
+
+        if (CheckIdent("block") || CheckIdent("regblock"))
+        {
+            Next();
+            var nameTok = Expect(TokenKind.Ident, "block name");
+            if (string.IsNullOrEmpty(block.Name) || block.Name == "regblock")
+                block.Name = nameTok.Text;
+            block.Span = nameTok.Span;
+            Expect(TokenKind.LBrace, "'{'");
+            ParseBlockBody(block);
+            Expect(TokenKind.RBrace, "'}'");
+        }
+        else
+        {
+            _diagnostics.Add(new Diagnostic(DiagnosticSeverity.Error, "RF102",
+                $"Expected 'block <name> {{ ... }}', found '{Cur.Text}'", Cur.Span));
+        }
+
+        return block;
+    }
+
+    private void ApplyBlockAttributes(RegisterBlock block, List<Attr> attrs)
+    {
+        foreach (var attr in attrs)
+        {
+            if (attr.Name.Equals("regblock", StringComparison.OrdinalIgnoreCase))
+            {
+                if (attr.Args.TryGetValue("name", out var n) && n.StrVal is not null) block.Name = n.StrVal;
+                if (attr.Args.TryGetValue("version", out var v) && v.StrVal is not null) block.Version = v.StrVal;
+                if (attr.Args.TryGetValue("desc", out var d) && d.StrVal is not null) block.Description = d.StrVal;
+                if (attr.Args.TryGetValue("addr_width", out var aw) && aw.IntVal is { } awv) block.AddrWidth = (int)awv;
+                if (attr.Args.TryGetValue("data_width", out var dw) && dw.IntVal is { } dwv) block.DataWidth = (int)dwv;
+                if (attr.Args.TryGetValue("auto_health", out var ah) && ah.BoolVal is { } ahv) block.AutoHealth = ahv;
+                if (attr.Args.TryGetValue("health_base", out var hb) && hb.IntVal is { } hbv) block.HealthBaseOffset = hbv;
+
+                if (attr.Args.TryGetValue("bus", out var bus) && bus.StrVal is not null)
+                {
+                    block.Buses.Clear();
+                    foreach (var part in bus.StrVal.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                    {
+                        block.Buses.Add(ParseBusProtocol(part, attr.Span));
+                    }
+                }
+
+                if (attr.Args.TryGetValue("endian", out var end) && end.StrVal is not null)
+                {
+                    block.Endian = ParseEndian(end.StrVal, attr.Span);
+                    block.BusEndian = block.Endian;
+                }
+                if (attr.Args.TryGetValue("bus_endian", out var bend) && bend.StrVal is not null)
+                    block.BusEndian = ParseEndian(bend.StrVal, attr.Span);
+                if (attr.Args.TryGetValue("bit_order", out var bo) && bo.StrVal is not null)
+                    block.BitOrder = ParseBitOrder(bo.StrVal, attr.Span);
+                if (attr.Args.TryGetValue("vendor", out var vend) && vend.StrVal is not null)
+                    block.Vendor = ParseVendor(vend.StrVal, attr.Span);
+                if (attr.Args.TryGetValue("reset", out var rst) && rst.StrVal is not null)
+                    block.Reset = ParseReset(rst.StrVal, attr.Span);
+                if (attr.Args.TryGetValue("bit_packing", out var bp) && bp.StrVal is not null)
+                    block.BitPacking = ParseBitPacking(bp.StrVal, attr.Span);
+                if (attr.Args.TryGetValue("scrub_period", out var sp) && sp.IntVal is { } spv)
+                    block.DefaultScrubPeriod = (int)spv;
+            }
+            else if (attr.Name.Equals("uart_debug", StringComparison.OrdinalIgnoreCase))
+            {
+                block.UartDebug.Enabled = true;
+                if (attr.Args.TryGetValue("enable", out var en) && en.BoolVal is { } env) block.UartDebug.Enabled = env;
+                if (attr.Args.TryGetValue("clk_hz", out var chz) && chz.IntVal is { } chzv) block.UartDebug.ClockHz = chzv;
+                if (attr.Args.TryGetValue("baud", out var bd) && bd.IntVal is { } bdv) block.UartDebug.BaudRate = (int)bdv;
+                if (attr.Args.TryGetValue("timeout_ms", out var tm) && tm.IntVal is { } tmv) block.UartDebug.TimeoutMs = (int)tmv;
+            }
+        }
+    }
+
+    private void ParseBlockBody(RegisterBlock block)
+    {
+        ulong autoOffset = 0;
+
+        while (!Check(TokenKind.RBrace) && !Check(TokenKind.Eof))
+        {
+            string doc = ConsumeDocComments();
+            var attrs = ParseAttributes(block);
+            if (string.IsNullOrEmpty(doc))
+                doc = ConsumeDocComments();
+
+            // Standalone @clock_domain(...) or @lock(...) attributes without body
+            bool consumedStandalone = false;
+            var remainingAttrs = new List<Attr>();
+            foreach (var attr in attrs)
+            {
+                if (attr.Name.Equals("clock_domain", StringComparison.OrdinalIgnoreCase))
+                {
+                    var dom = new ClockDomainDef
+                    {
+                        Name = attr.Args.TryGetValue("name", out var n) ? n.StrVal ?? "" : "",
+                        ResetName = attr.Args.TryGetValue("reset", out var r) ? r.StrVal ?? "" : "",
+                        FreqMhz = attr.Args.TryGetValue("freq_mhz", out var f) ? f.FloatVal ?? 100.0 : 100.0,
+                        Description = doc,
+                        Span = attr.Span
+                    };
+                    if (string.IsNullOrEmpty(dom.ResetName))
+                        dom.ResetName = dom.Name + "_rst_n";
+                    block.ClockDomains.Add(dom);
+                    consumedStandalone = true;
+                }
+                else if (attr.Name.Equals("lock", StringComparison.OrdinalIgnoreCase) && !CheckIdent("reg"))
+                {
+                    var lockDef = ParseLockAttr(attr, doc, autoOffset);
+                    block.Locks.Add(lockDef);
+                    autoOffset = Math.Max(autoOffset, lockDef.Offset + (ulong)block.ByteWidth);
+                    consumedStandalone = true;
+                }
+                else
+                {
+                    remainingAttrs.Add(attr);
+                }
+            }
+
+            if (consumedStandalone && remainingAttrs.Count == 0 && !CheckIdent("reg") && !CheckIdent("enum") && !CheckIdent("const"))
+                continue;
+
+            if (Check(TokenKind.RBrace) || Check(TokenKind.Eof))
+                break;
+
+            if (CheckIdent("const"))
+            {
+                Next();
+                var cname = Expect(TokenKind.Ident, "constant name");
+                Expect(TokenKind.Equals, "'='");
+                ulong val = ParseExpr(block);
+                Match(TokenKind.Semi);
+                block.Constants[cname.Text] = val;
+            }
+            else if (CheckIdent("enum"))
+            {
+                block.Enums.Add(ParseEnum(block, doc));
+            }
+            else if (CheckIdent("reg"))
+            {
+                var bankAttr = remainingAttrs.FirstOrDefault(a => a.Name.Equals("bank", StringComparison.OrdinalIgnoreCase));
+                var regAttr = remainingAttrs.FirstOrDefault(a => a.Name.Equals("reg", StringComparison.OrdinalIgnoreCase));
+                var regTemplate = ParseRegister(block, doc, regAttr, autoOffset);
+
+                if (bankAttr is not null)
+                {
+                    string bankName = bankAttr.Args.TryGetValue("name", out var bn) && bn.StrVal is not null
+                        ? bn.StrVal : regTemplate.Name;
+                    int count = bankAttr.Args.TryGetValue("count", out var bc) && bc.IntVal is { } bcv ? (int)bcv : 1;
+                    ulong baseOff = bankAttr.Args.TryGetValue("offset", out var bo) && bo.IntVal is { } bov ? bov : regTemplate.Offset;
+                    ulong stride = bankAttr.Args.TryGetValue("stride", out var bs) && bs.IntVal is { } bsv ? bsv : (ulong)block.ByteWidth;
+
+                    for (int i = 0; i < count; i++)
+                    {
+                        var clone = CloneRegister(regTemplate, $"{bankName}_{i}_{regTemplate.Name}", baseOff + (ulong)i * stride, bankName, i);
+                        block.Registers.Add(clone);
+                        autoOffset = Math.Max(autoOffset, clone.Offset + (ulong)block.ByteWidth);
+                    }
+                }
+                else
+                {
+                    block.Registers.Add(regTemplate);
+                    autoOffset = Math.Max(autoOffset, regTemplate.Offset + (ulong)block.ByteWidth);
+                }
+            }
+            else
+            {
+                _diagnostics.Add(new Diagnostic(DiagnosticSeverity.Error, "RF103",
+                    $"Unexpected token '{Cur.Text}' in block body", Cur.Span));
+                Next();
+            }
+        }
+    }
+
+    private LockDef ParseLockAttr(Attr attr, string doc, ulong defaultOffset)
+    {
+        var l = new LockDef
+        {
+            Name = attr.Args.TryGetValue("name", out var n) ? n.StrVal ?? "LOCK" : "LOCK",
+            Offset = attr.Args.TryGetValue("offset", out var o) && o.IntVal is { } ov ? ov : defaultOffset,
+            TimeoutCycles = attr.Args.TryGetValue("timeout_cycles", out var t) && t.IntVal is { } tv ? (int)tv : 0,
+            Description = string.IsNullOrEmpty(doc) ? $"Lock sequence controller for {n?.StrVal ?? "LOCK"}" : doc,
+            Span = attr.Span
+        };
+
+        if (attr.Args.TryGetValue("mode", out var m) && m.StrVal is not null)
+        {
+            l.Mode = m.StrVal.ToLowerInvariant() switch
+            {
+                "sticky" or "key_sequence" => LockMode.Sticky,
+                "auto_relock" or "auto_relock_after_write" or "oneshot" => LockMode.AutoRelockAfterWrite,
+                "lock_until_reset" or "regwen" or "write_once" => LockMode.LockUntilReset,
+                _ => throw new InvalidOperationException($"Unknown lock mode '{m.StrVal}'")
+            };
+        }
+
+        if (attr.Args.TryGetValue("keys", out var ks) && ks.IntList is not null)
+            l.Keys.AddRange(ks.IntList);
+        else if (attr.Args.TryGetValue("key", out var k) && k.IntVal is { } kv)
+            l.Keys.Add(kv);
+
+        return l;
+    }
+
+    private EnumDef ParseEnum(RegisterBlock block, string doc)
+    {
+        Next(); // 'enum'
+        var nameTok = Expect(TokenKind.Ident, "enum name");
+        int width = 32;
+        if (Match(TokenKind.Colon))
+        {
+            var typeTok = Expect(TokenKind.Ident, "enum bit type (e.g. u3)");
+            if (typeTok.Text.StartsWith('u') && int.TryParse(typeTok.Text[1..], out int w))
+                width = w;
+            else
+                _diagnostics.Add(new Diagnostic(DiagnosticSeverity.Error, "RF104",
+                    $"Invalid enum width type '{typeTok.Text}', expected e.g. u3", typeTok.Span));
+        }
+
+        var ed = new EnumDef { Name = nameTok.Text, Width = width, Description = doc, Span = nameTok.Span };
+        Expect(TokenKind.LBrace, "'{'");
+        while (!Check(TokenKind.RBrace) && !Check(TokenKind.Eof))
+        {
+            string entryDoc = ConsumeDocComments();
+            if (Check(TokenKind.RBrace)) break;
+            var eName = Expect(TokenKind.Ident, "enum member name");
+            Expect(TokenKind.Equals, "'='");
+            ulong val = ParseExpr(block);
+            Match(TokenKind.Comma);
+            string trailingDoc = ConsumeDocComments();
+            ed.Entries.Add(new EnumEntry
+            {
+                Name = eName.Text,
+                Value = val,
+                Description = !string.IsNullOrEmpty(trailingDoc) ? trailingDoc : entryDoc
+            });
+        }
+        Expect(TokenKind.RBrace, "'}'");
+        return ed;
+    }
+
+    private RegisterDef ParseRegister(RegisterBlock block, string doc, Attr? regAttr, ulong defaultOffset)
+    {
+        Next(); // 'reg'
+        var nameTok = Expect(TokenKind.Ident, "register name");
+        var reg = new RegisterDef
+        {
+            Name = nameTok.Text,
+            Offset = defaultOffset,
+            Width = block.DataWidth,
+            Description = doc,
+            Span = nameTok.Span
+        };
+
+        if (regAttr is not null)
+        {
+            if (regAttr.Args.TryGetValue("offset", out var off) && off.IntVal is { } offv) reg.Offset = offv;
+            if (regAttr.Args.TryGetValue("width", out var w) && w.IntVal is { } wv) reg.Width = (int)wv;
+            if (regAttr.Args.TryGetValue("desc", out var d) && d.StrVal is not null) reg.Description = d.StrVal;
+            if (regAttr.Args.TryGetValue("hardening", out var h) && h.StrVal is not null)
+                reg.Hardening = ParseHardening(h.StrVal, regAttr.Span);
+            if (regAttr.Args.TryGetValue("scrub", out var sc) && sc.BoolVal is { } scv)
+            {
+                reg.Scrub = scv;
+                if (scv && reg.ScrubMode == ScrubMode.None) reg.ScrubMode = ScrubMode.Auto;
+            }
+            if (regAttr.Args.TryGetValue("scrub_mode", out var scm) && scm.StrVal is not null)
+            {
+                reg.ScrubMode = ParseScrubMode(scm.StrVal, regAttr.Span);
+                reg.Scrub = reg.ScrubMode != ScrubMode.None;
+            }
+            if (regAttr.Args.TryGetValue("scrub_period", out var scp) && scp.IntVal is { } scpv)
+            {
+                reg.ScrubPeriod = (int)scpv;
+                if (reg.ScrubPeriod > 0) { reg.ScrubMode = ScrubMode.Periodic; reg.Scrub = true; }
+            }
+            if (regAttr.Args.TryGetValue("write_mask", out var wm))
+            {
+                if (wm.BoolVal is true) reg.WriteMask = WriteMaskMode.UpperHalf;
+                else if (wm.StrVal is not null) reg.WriteMask = ParseWriteMask(wm.StrVal, regAttr.Span);
+            }
+            if (regAttr.Args.TryGetValue("lock", out var lk) && lk.StrVal is not null) reg.LockName = lk.StrVal;
+            if (regAttr.Args.TryGetValue("protected_by", out var pb) && pb.StrVal is not null) reg.LockName = pb.StrVal;
+            if (regAttr.Args.TryGetValue("domain", out var dm) && dm.StrVal is not null) reg.ClockDomain = dm.StrVal;
+            if (regAttr.Args.TryGetValue("cdc", out var cdc) && cdc.StrVal is not null)
+                reg.CdcKind = ParseCdcKind(cdc.StrVal, regAttr.Span);
+            if (regAttr.Args.TryGetValue("cdc_stages", out var cs) && cs.IntVal is { } csv) reg.CdcStages = (int)csv;
+            if (regAttr.Args.TryGetValue("external", out var ext) && ext.BoolVal is { } extv) reg.IsExternal = extv;
+        }
+
+        // Default CDC kind if clock domain is specified
+        if (!string.IsNullOrEmpty(reg.ClockDomain) && reg.CdcKind == CdcKind.None)
+            reg.CdcKind = CdcKind.McpHandshake;
+
+        Expect(TokenKind.LBrace, "'{'");
+        while (!Check(TokenKind.RBrace) && !Check(TokenKind.Eof))
+        {
+            string fieldDoc = ConsumeDocComments();
+            var fieldAttrs = ParseAttributes(block);
+            if (string.IsNullOrEmpty(fieldDoc))
+                fieldDoc = ConsumeDocComments();
+            if (Check(TokenKind.RBrace)) break;
+
+            if (CheckIdent("field"))
+                reg.Fields.Add(ParseField(block, reg, fieldDoc, fieldAttrs));
+            else
+            {
+                _diagnostics.Add(new Diagnostic(DiagnosticSeverity.Error, "RF105",
+                    $"Expected 'field' inside register '{reg.Name}', found '{Cur.Text}'", Cur.Span));
+                Next();
+            }
+        }
+        Expect(TokenKind.RBrace, "'}'");
+        return reg;
+    }
+
+    private FieldDef ParseField(RegisterBlock block, RegisterDef reg, string doc, List<Attr> attrs)
+    {
+        Next(); // 'field'
+        var nameTok = Expect(TokenKind.Ident, "field name");
+        Expect(TokenKind.LBracket, "'['");
+        int bitA = (int)ParseExpr(block);
+        int bitB = bitA;
+        if (Match(TokenKind.Colon))
+            bitB = (int)ParseExpr(block);
+        Expect(TokenKind.RBracket, "']'");
+
+        int physMsb, physLsb, declHi, declLo;
+        if (block.BitOrder == BitOrder.Msb0)
+        {
+            // MSB0: bit 0 is physical MSB (Width-1), bit Width-1 is physical LSB (0)
+            int first = Math.Min(bitA, bitB);
+            int last = Math.Max(bitA, bitB);
+            declHi = first;
+            declLo = last;
+            physMsb = reg.Width - 1 - first;
+            physLsb = reg.Width - 1 - last;
+        }
+        else
+        {
+            physMsb = Math.Max(bitA, bitB);
+            physLsb = Math.Min(bitA, bitB);
+            declHi = physMsb;
+            declLo = physLsb;
+        }
+
+        var field = new FieldDef
+        {
+            Name = nameTok.Text,
+            Msb = physMsb,
+            Lsb = physLsb,
+            DeclaredHigh = declHi,
+            DeclaredLow = declLo,
+            Description = doc,
+            Span = nameTok.Span
+        };
+
+        Expect(TokenKind.Colon, "':'");
+        var accTok = Expect(TokenKind.Ident, "field access mode");
+        field.Access = ParseFieldAccess(accTok.Text, accTok.Span);
+
+        // Sensible default HW access based on SW access
+        field.HwAccess = field.Access switch
+        {
+            FieldAccess.Ro => HwAccess.Write,
+            FieldAccess.RoConst => HwAccess.None,
+            FieldAccess.W1c or FieldAccess.W0c => HwAccess.Set,
+            _ => HwAccess.Read
+        };
+
+        // Optional '= reset_value' or '= EnumName::Member'
+        if (Match(TokenKind.Equals))
+        {
+            if (Check(TokenKind.Ident) && PeekKind(1) == TokenKind.DoubleColon)
+            {
+                string enumName = Next().Text;
+                Next(); // ::
+                string memberName = Expect(TokenKind.Ident, "enum entry name").Text;
+                field.EnumType = enumName;
+                var ed = block.FindEnum(enumName);
+                var entry = ed?.Entries.FirstOrDefault(e => e.Name.Equals(memberName, StringComparison.OrdinalIgnoreCase));
+                if (ed is null || entry is null)
+                    _diagnostics.Add(new Diagnostic(DiagnosticSeverity.Error, "RF106",
+                        $"Unknown enum constant '{enumName}::{memberName}'", nameTok.Span));
+                else
+                    field.ResetValue = entry.Value;
+            }
+            else
+            {
+                field.ResetValue = ParseExpr(block);
+            }
+        }
+
+        // Optional trailing key=value modifiers: , hw = w, enum = Foo, strobe = true, units = "mV", scale = 0.1
+        while (Match(TokenKind.Comma))
+        {
+            var keyTok = Expect(TokenKind.Ident, "field modifier key");
+            Expect(TokenKind.Equals, "'='");
+            string key = keyTok.Text.ToLowerInvariant();
+            switch (key)
+            {
+                case "hw":
+                    var hwTok = Expect(TokenKind.Ident, "hw access (r, w, rw, set, clear, none)");
+                    field.HwAccess = ParseHwAccess(hwTok.Text, hwTok.Span);
+                    break;
+                case "enum":
+                    field.EnumType = Expect(TokenKind.Ident, "enum name").Text;
+                    break;
+                case "strobe":
+                case "sw_strobe":
+                    field.SwStrobe = ParseBool();
+                    break;
+                case "precedence":
+                    var pTok = Expect(TokenKind.Ident, "precedence (sw | hw)");
+                    field.SwPrecedence = !pTok.Text.Equals("hw", StringComparison.OrdinalIgnoreCase);
+                    break;
+                case "units":
+                    field.Units = Expect(TokenKind.String, "units string").Text;
+                    break;
+                case "scale":
+                    field.Scale = Check(TokenKind.Float) ? Next().FloatValue : ParseExpr(block);
+                    break;
+                case "desc":
+                    field.Description = Expect(TokenKind.String, "description string").Text;
+                    break;
+                default:
+                    _diagnostics.Add(new Diagnostic(DiagnosticSeverity.Warning, "RF107",
+                        $"Unknown field modifier '{keyTok.Text}'", keyTok.Span));
+                    Next();
+                    break;
+            }
+        }
+
+        foreach (var a in attrs)
+        {
+            if (a.Name.Equals("field", StringComparison.OrdinalIgnoreCase))
+            {
+                if (a.Args.TryGetValue("units", out var u) && u.StrVal is not null) field.Units = u.StrVal;
+                if (a.Args.TryGetValue("enum", out var en) && en.StrVal is not null) field.EnumType = en.StrVal;
+                if (a.Args.TryGetValue("strobe", out var st) && st.BoolVal is { } stv) field.SwStrobe = stv;
+            }
+        }
+
+        Match(TokenKind.Semi);
+        return field;
+    }
+
+    private bool ParseBool()
+    {
+        if (CheckIdent("true")) { Next(); return true; }
+        if (CheckIdent("false")) { Next(); return false; }
+        var t = Expect(TokenKind.Ident, "'true' or 'false'");
+        return t.Text.Equals("true", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private ulong ParseExpr(RegisterBlock block) => ParseBitOr(block);
+
+    private ulong ParseBitOr(RegisterBlock block)
+    {
+        ulong left = ParseBitAnd(block);
+        while (Match(TokenKind.Pipe)) left |= ParseBitAnd(block);
+        return left;
+    }
+
+    private ulong ParseBitAnd(RegisterBlock block)
+    {
+        ulong left = ParseShift(block);
+        while (Match(TokenKind.Amp)) left &= ParseShift(block);
+        return left;
+    }
+
+    private ulong ParseShift(RegisterBlock block)
+    {
+        ulong left = ParseAddSub(block);
+        while (true)
+        {
+            if (Match(TokenKind.ShiftLeft)) left <<= (int)ParseAddSub(block);
+            else if (Match(TokenKind.ShiftRight)) left >>= (int)ParseAddSub(block);
+            else break;
+        }
+        return left;
+    }
+
+    private ulong ParseAddSub(RegisterBlock block)
+    {
+        ulong left = ParseMulDiv(block);
+        while (true)
+        {
+            if (Match(TokenKind.Plus)) left += ParseMulDiv(block);
+            else if (Match(TokenKind.Minus)) left -= ParseMulDiv(block);
+            else break;
+        }
+        return left;
+    }
+
+    private ulong ParseMulDiv(RegisterBlock block)
+    {
+        ulong left = ParsePrimary(block);
+        while (true)
+        {
+            if (Match(TokenKind.Star)) left *= ParsePrimary(block);
+            else if (Match(TokenKind.Slash))
+            {
+                ulong r = ParsePrimary(block);
+                left = r == 0 ? 0 : left / r;
+            }
+            else break;
+        }
+        return left;
+    }
+
+    private ulong ParsePrimary(RegisterBlock block)
+    {
+        if (Check(TokenKind.Number)) return Next().IntValue;
+        if (Match(TokenKind.LParen))
+        {
+            ulong inner = ParseExpr(block);
+            Expect(TokenKind.RParen, "')'");
+            return inner;
+        }
+        if (Check(TokenKind.Ident))
+        {
+            var t = Next();
+            if (block.Constants.TryGetValue(t.Text, out ulong val)) return val;
+            _diagnostics.Add(new Diagnostic(DiagnosticSeverity.Error, "RF108",
+                $"Undefined constant '{t.Text}'", t.Span));
+            return 0;
+        }
+        _diagnostics.Add(new Diagnostic(DiagnosticSeverity.Error, "RF109",
+            $"Expected numeric expression, found '{Cur.Text}'", Cur.Span));
+        Next();
+        return 0;
+    }
+
+    private static RegisterDef CloneRegister(RegisterDef src, string newName, ulong newOffset, string bankName, int bankIdx)
+    {
+        var r = new RegisterDef
+        {
+            Name = newName,
+            Offset = newOffset,
+            Width = src.Width,
+            Description = $"{src.Description} (Bank {bankName}[{bankIdx}])".Trim(),
+            Hardening = src.Hardening,
+            Scrub = src.Scrub,
+            ScrubMode = src.ScrubMode,
+            ScrubPeriod = src.ScrubPeriod,
+            WriteMask = src.WriteMask,
+            LockName = src.LockName,
+            ClockDomain = src.ClockDomain,
+            CdcKind = src.CdcKind,
+            CdcStages = src.CdcStages,
+            IsExternal = src.IsExternal,
+            BankName = bankName,
+            BankIndex = bankIdx,
+            Span = src.Span
+        };
+        foreach (var f in src.Fields)
+        {
+            r.Fields.Add(new FieldDef
+            {
+                Name = f.Name,
+                Lsb = f.Lsb,
+                Msb = f.Msb,
+                DeclaredHigh = f.DeclaredHigh,
+                DeclaredLow = f.DeclaredLow,
+                Access = f.Access,
+                HwAccess = f.HwAccess,
+                ResetValue = f.ResetValue,
+                EnumType = f.EnumType,
+                Description = f.Description,
+                Units = f.Units,
+                Scale = f.Scale,
+                SwStrobe = f.SwStrobe,
+                SwPrecedence = f.SwPrecedence,
+                Span = f.Span
+            });
+        }
+        return r;
+    }
+
+    private BusProtocol ParseBusProtocol(string s, SourceSpan span) => s.ToLowerInvariant() switch
+    {
+        "direct" or "native" or "simple" => BusProtocol.Direct,
+        "axi" or "axil" or "axi4_lite" or "axi4-lite" or "axi_lite" => BusProtocol.Axi4Lite,
+        "apb" or "apb3" or "apb4" => BusProtocol.Apb4,
+        _ => ReportDefault(BusProtocol.Direct, $"Unknown bus protocol '{s}'", span)
+    };
+
+    private Endianness ParseEndian(string s, SourceSpan span) => s.ToLowerInvariant() switch
+    {
+        "little" or "le" or "little_endian" => Endianness.Little,
+        "big" or "be" or "big_endian" => Endianness.Big,
+        _ => ReportDefault(Endianness.Little, $"Unknown endianness '{s}'", span)
+    };
+
+    private BitOrder ParseBitOrder(string s, SourceSpan span) => s.ToLowerInvariant() switch
+    {
+        "lsb0" or "lsb" => BitOrder.Lsb0,
+        "msb0" or "msb" => BitOrder.Msb0,
+        _ => ReportDefault(BitOrder.Lsb0, $"Unknown bit_order '{s}'", span)
+    };
+
+    private VendorTarget ParseVendor(string s, SourceSpan span) => s.ToLowerInvariant() switch
+    {
+        "generic" or "asic" => VendorTarget.Generic,
+        "xilinx" or "amd" or "vivado" => VendorTarget.Xilinx,
+        "actel" or "microchip" or "polarfire" or "libero" => VendorTarget.Actel,
+        "rtg4" => VendorTarget.Rtg4,
+        "rtax" => VendorTarget.Rtax,
+        "lattice" or "radiant" => VendorTarget.Lattice,
+        "gowin" => VendorTarget.Gowin,
+        _ => ReportDefault(VendorTarget.Generic, $"Unknown vendor '{s}'", span)
+    };
+
+    private ResetStyle ParseReset(string s, SourceSpan span) => s.ToLowerInvariant() switch
+    {
+        "async_low" or "async_neg" => ResetStyle.AsyncLow,
+        "sync_low" or "sync_neg" => ResetStyle.SyncLow,
+        "async_high" or "async_pos" => ResetStyle.AsyncHigh,
+        "sync_high" or "sync_pos" => ResetStyle.SyncHigh,
+        _ => ReportDefault(ResetStyle.AsyncLow, $"Unknown reset style '{s}'", span)
+    };
+
+    private BitPackingMode ParseBitPacking(string s, SourceSpan span) => s.ToLowerInvariant() switch
+    {
+        "none" or "off" => BitPackingMode.None,
+        "packed" or "packed_views" or "packed_structs" => BitPackingMode.PackedViews,
+        "bitfields" or "c_bitfields" => BitPackingMode.Bitfields,
+        _ => ReportDefault(BitPackingMode.PackedViews, $"Unknown bit_packing '{s}'", span)
+    };
+
+    private ScrubMode ParseScrubMode(string s, SourceSpan span) => s.ToLowerInvariant() switch
+    {
+        "none" or "off" => ScrubMode.None,
+        "auto" or "immediate" => ScrubMode.Auto,
+        "periodic" or "timer" => ScrubMode.Periodic,
+        _ => ReportDefault(ScrubMode.Auto, $"Unknown scrub_mode '{s}'", span)
+    };
+
+    private WriteMaskMode ParseWriteMask(string s, SourceSpan span) => s.ToLowerInvariant() switch
+    {
+        "byte_strobe" or "wstrb" or "none" => WriteMaskMode.ByteStrobe,
+        "upper_half" or "hi16" or "half_word" => WriteMaskMode.UpperHalf,
+        _ => ReportDefault(WriteMaskMode.ByteStrobe, $"Unknown write_mask '{s}'", span)
+    };
+
+    private HardeningKind ParseHardening(string s, SourceSpan span) => s.ToLowerInvariant() switch
+    {
+        "none" => HardeningKind.None,
+        "parity" or "parity_even" or "even_parity" => HardeningKind.ParityEven,
+        "parity_odd" or "odd_parity" => HardeningKind.ParityOdd,
+        "secded" or "secded_hsiao" or "hsiao" or "ecc" => HardeningKind.SecdedHsiao,
+        "secded_hamming" or "hamming" => HardeningKind.SecdedHamming,
+        "tmr" or "triple" => HardeningKind.Tmr,
+        "shadow" or "shadowed" => HardeningKind.Shadow,
+        _ => ReportDefault(HardeningKind.None, $"Unknown hardening mode '{s}'", span)
+    };
+
+    private CdcKind ParseCdcKind(string s, SourceSpan span) => s.ToLowerInvariant() switch
+    {
+        "none" => CdcKind.None,
+        "sync_ff" or "2ff" or "ff" => CdcKind.SyncFf,
+        "toggle" or "toggle_pulse" or "pulse" => CdcKind.TogglePulse,
+        "gray" or "gray_sync" => CdcKind.Gray,
+        "mcp" or "mcp_handshake" or "handshake" => CdcKind.McpHandshake,
+        _ => ReportDefault(CdcKind.McpHandshake, $"Unknown CDC mode '{s}'", span)
+    };
+
+    private FieldAccess ParseFieldAccess(string s, SourceSpan span) => s.ToLowerInvariant() switch
+    {
+        "rw" => FieldAccess.Rw,
+        "ro" or "r" => FieldAccess.Ro,
+        "wo" or "w" => FieldAccess.Wo,
+        "w1c" or "rw1c" => FieldAccess.W1c,
+        "w1s" or "rw1s" => FieldAccess.W1s,
+        "w0c" or "rw0c" => FieldAccess.W0c,
+        "w0s" or "rw0s" => FieldAccess.W0s,
+        "w1t" or "rw1t" => FieldAccess.W1t,
+        "rc" or "rclr" => FieldAccess.Rc,
+        "rs" or "rset" => FieldAccess.Rs,
+        "wrc" => FieldAccess.Wrc,
+        "wrs" => FieldAccess.Wrs,
+        "w1p" or "pulse" => FieldAccess.W1p,
+        "wo1" or "w1" => FieldAccess.Wo1,
+        "ro_const" or "const" or "rov" => FieldAccess.RoConst,
+        _ => ReportDefault(FieldAccess.Rw, $"Unknown field access '{s}'", span)
+    };
+
+    private HwAccess ParseHwAccess(string s, SourceSpan span) => s.ToLowerInvariant() switch
+    {
+        "r" or "ro" or "read" => HwAccess.Read,
+        "w" or "wo" or "write" => HwAccess.Write,
+        "rw" or "readwrite" => HwAccess.ReadWrite,
+        "set" or "hwset" => HwAccess.Set,
+        "clear" or "clr" or "hwclr" => HwAccess.Clear,
+        "none" or "na" => HwAccess.None,
+        _ => ReportDefault(HwAccess.Read, $"Unknown hw access '{s}'", span)
+    };
+
+    private T ReportDefault<T>(T fallback, string msg, SourceSpan span)
+    {
+        _diagnostics.Add(new Diagnostic(DiagnosticSeverity.Error, "RF110", msg, span));
+        return fallback;
+    }
+}

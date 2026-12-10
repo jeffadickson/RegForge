@@ -1,0 +1,38 @@
+/// Minimal Direct-Bus GPIO & PWM Peripheral with Atomic Write-Mask
+@regblock(
+    name        = "minimal_gpio",
+    version     = "1.0.0",
+    addr_width  = 8,
+    data_width  = 32,
+    bus         = "direct",
+    endian      = "little",
+    bit_packing = "packed_views",
+    auto_health = false
+)
+block minimal_gpio {
+    /// Atomic GPIO Output Register (upper 16 bits = write enable mask for lower 16 bits)
+    @reg(offset = 0x00, write_mask = "upper_half")
+    reg GPIO_OUT {
+        field PINS [15:0] : rw = 0x0000
+    }
+
+    /// GPIO Direction Control (1 = output, 0 = input)
+    @reg(offset = 0x04, write_mask = "upper_half")
+    reg GPIO_DIR {
+        field DIR [15:0] : rw = 0x00FF
+    }
+
+    /// Live GPIO Input Pin State
+    @reg(offset = 0x08)
+    reg GPIO_IN {
+        field PINS [15:0] : ro = 0, hw = w
+    }
+
+    /// PWM Period & Duty Cycle
+    @reg(offset = 0x0C)
+    reg PWM_CFG {
+        field ENABLE [0]     : rw = 0
+        field DUTY   [15:8]  : rw = 0x80
+        field PERIOD [31:16] : rw = 0x03FF
+    }
+}

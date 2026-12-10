@@ -1,0 +1,214 @@
+namespace RegForge.Hse;
+
+public sealed record PingResult(
+    byte ProtoVersion,
+    byte DataBytes,
+    byte Flags,
+    uint SchemaHash,
+    bool SchemaMatchesManifest);
+
+public sealed record HealthTelemetry(
+    byte Flags,
+    byte ParityErrors,
+    byte SecdedSbe,
+    byte SecdedDbe,
+    byte TmrMismatches,
+    byte LockErrors,
+    byte ShadowErrors,
+    byte BusErrors)
+{
+    public bool IsHealthy => (Flags & 0x7F) == 0;
+}
+
+/// <summary>
+/// High-level C# Ground Support Equipment (HSE/GSE) client that dynamically loads a RegForge .regmap.json
+/// and communicates with FPGA hardware (or InMemorySimTransport) over the checked RFGP v1 packet protocol.
+/// </summary>
+public sealed class RegForgeClient : IDisposable
+{
+    private readonly IRfgpTransport _transport;
+    private byte _seq;
+
+    public RegMapManifest Manifest { get; }
+    public event Action<string, byte[], byte[]>? OnPacketExchange;
+
+    public RegForgeClient(RegMapManifest manifest, IRfgpTransport transport)
+    {
+        Manifest = manifest;
+        _transport = transport;
+    }
+
+    public static RegForgeClient FromManifestFile(string regmapJsonPath, IRfgpTransport transport) =>
+        new(RegMapManifest.LoadFromFile(regmapJsonPath), transport);
+
+    public PingResult Ping()
+    {
+        var resp = SendCommand(RfgpCommand.Ping, ReadOnlySpan<byte>.Empty);
+        EnsureOk(resp, "PING");
+        if (resp.Payload.Length < 8)
+            throw new InvalidDataException("Short PING response.");
+        uint hash = BitConverter.ToUInt32(resp.Payload, 4);
+        return new PingResult(resp.Payload[1], resp.Payload[2], resp.Payload[3], hash, hash == Manifest.SchemaHash);
+    }
+
+    public HealthTelemetry ReadHealth()
+    {
+        var resp = SendCommand(RfgpCommand.Health, ReadOnlySpan<byte>.Empty);
+        EnsureOk(resp, "HEALTH");
+        return new HealthTelemetry(
+            resp.Payload[1], resp.Payload[2], resp.Payload[3], resp.Payload[4],
+            resp.Payload[5], resp.Payload[6], resp.Payload[7], resp.Payload[8]);
+    }
+
+    public ulong ReadRaw(ulong offset)
+    {
+        var payload = BitConverter.GetBytes((uint)offset);
+        var resp = SendCommand(RfgpCommand.ReadReg, payload);
+        EnsureOk(resp, $"READ 0x{offset:X}");
+        return RfgpProtocol.UnpackWord(resp.Payload.AsSpan(1, Manifest.ByteWidth), Manifest.ByteWidth, Manifest.IsBigEndian);
+    }
+
+    public void WriteRaw(ulong offset, ulong value, byte wstrb = 0xFF)
+    {
+        var payload = new byte[5 + Manifest.ByteWidth];
+        BitConverter.GetBytes((uint)offset).CopyTo(payload, 0);
+        payload[4] = wstrb;
+        RfgpProtocol.PackWord(value, payload.AsSpan(5, Manifest.ByteWidth), Manifest.ByteWidth, Manifest.IsBigEndian);
+        var resp = SendCommand(RfgpCommand.WriteReg, payload);
+        EnsureOk(resp, $"WRITE 0x{offset:X}");
+    }
+
+    public ulong RmwRaw(ulong offset, ulong mask, ulong value)
+    {
+        int bw = Manifest.ByteWidth;
+        var payload = new byte[4 + 2 * bw];
+        BitConverter.GetBytes((uint)offset).CopyTo(payload, 0);
+        RfgpProtocol.PackWord(mask, payload.AsSpan(4, bw), bw, Manifest.IsBigEndian);
+        RfgpProtocol.PackWord(value, payload.AsSpan(4 + bw, bw), bw, Manifest.IsBigEndian);
+        var resp = SendCommand(RfgpCommand.RmwReg, payload);
+        EnsureOk(resp, $"RMW 0x{offset:X}");
+        return RfgpProtocol.UnpackWord(resp.Payload.AsSpan(1, bw), bw, Manifest.IsBigEndian);
+    }
+
+    public ulong[] BurstRead(ulong offset, byte count, bool increment = true)
+    {
+        var payload = new byte[6];
+        BitConverter.GetBytes((uint)offset).CopyTo(payload, 0);
+        payload[4] = count;
+        payload[5] = (byte)(increment ? 1 : 0);
+        var resp = SendCommand(RfgpCommand.BurstRead, payload);
+        EnsureOk(resp, $"BURST_READ 0x{offset:X} x{count}");
+        var result = new ulong[count];
+        for (int i = 0; i < count; i++)
+            result[i] = RfgpProtocol.UnpackWord(resp.Payload.AsSpan(1 + i * Manifest.ByteWidth, Manifest.ByteWidth), Manifest.ByteWidth, Manifest.IsBigEndian);
+        return result;
+    }
+
+    public ulong ReadRegister(string regName) => ReadRaw(Manifest.GetRegister(regName).Offset);
+
+    public void WriteRegister(string regName, ulong value, bool autoUnlock = false)
+    {
+        var reg = Manifest.GetRegister(regName);
+        if (autoUnlock && !string.IsNullOrEmpty(reg.Lock))
+            Unlock(reg.Lock);
+
+        if (reg.Hardening.Equals("shadow", StringComparison.OrdinalIgnoreCase))
+        {
+            WriteRaw(reg.Offset, value);
+            WriteRaw(reg.Offset, value);
+        }
+        else
+        {
+            WriteRaw(reg.Offset, value);
+        }
+    }
+
+    /// <summary>
+    /// Masked bit-level register update: uses single-write atomic upper-half write mask when supported by hardware,
+    /// otherwise uses hardware-atomic RFGP CMD_RMW (or shadowed dual-write).
+    /// </summary>
+    public void WriteRegisterMasked(string regName, ulong mask, ulong value, bool autoUnlock = false)
+    {
+        var reg = Manifest.GetRegister(regName);
+        if (autoUnlock && !string.IsNullOrEmpty(reg.Lock))
+            Unlock(reg.Lock);
+
+        if (reg.UsesUpperHalfWriteMask)
+        {
+            int half = reg.Width / 2;
+            ulong loMask = (1UL << half) - 1UL;
+            ulong m = mask & loMask;
+            WriteRaw(reg.Offset, (m << half) | (value & m));
+        }
+        else if (reg.Hardening.Equals("shadow", StringComparison.OrdinalIgnoreCase))
+        {
+            ulong cur = ReadRaw(reg.Offset);
+            ulong next = (cur & ~mask) | (value & mask);
+            WriteRaw(reg.Offset, next);
+            WriteRaw(reg.Offset, next);
+        }
+        else
+        {
+            RmwRaw(reg.Offset, mask, value);
+        }
+    }
+
+    public ulong ReadField(string regName, string fieldName)
+    {
+        var reg = Manifest.GetRegister(regName);
+        var field = reg.GetField(fieldName);
+        return field.Extract(ReadRaw(reg.Offset));
+    }
+
+    public void WriteField(string regName, string fieldName, ulong fieldValue, bool autoUnlock = false)
+    {
+        var reg = Manifest.GetRegister(regName);
+        var field = reg.GetField(fieldName);
+        WriteRegisterMasked(regName, field.Mask, (fieldValue & field.RawMask) << field.Lsb, autoUnlock);
+    }
+
+    public void Unlock(string lockName)
+    {
+        var lk = Manifest.GetLock(lockName);
+        if (lk.Mode.Equals("lockuntilreset", StringComparison.OrdinalIgnoreCase)) return;
+        foreach (ulong key in lk.Keys)
+            WriteRaw(lk.Offset, key);
+    }
+
+    public void LockUntilReset(string lockName)
+    {
+        var lk = Manifest.GetLock(lockName);
+        WriteRaw(lk.Offset, 0);
+    }
+
+    public Dictionary<string, ulong> DumpAll()
+    {
+        var map = new Dictionary<string, ulong>(StringComparer.OrdinalIgnoreCase);
+        foreach (var r in Manifest.Registers)
+            map[r.Name] = ReadRaw(r.Offset);
+        return map;
+    }
+
+    private RfgpFrame SendCommand(RfgpCommand cmd, ReadOnlySpan<byte> payload)
+    {
+        byte seq = ++_seq;
+        byte[] tx = RfgpProtocol.EncodeFrame(seq, cmd, payload, isResponse: false);
+        byte[] rx = _transport.ExchangeFrame(tx);
+        OnPacketExchange?.Invoke(cmd.ToString(), tx, rx);
+        var frame = RfgpProtocol.DecodeFrame(rx);
+        if (frame.Seq != seq)
+            throw new InvalidDataException($"RFGP sequence mismatch: sent {seq}, got {frame.Seq}.");
+        return frame;
+    }
+
+    private static void EnsureOk(RfgpFrame resp, string op)
+    {
+        if (resp.Payload.Length == 0)
+            throw new InvalidDataException($"Empty RFGP response payload for {op}.");
+        var st = (RfgpStatus)resp.Payload[0];
+        if (st != RfgpStatus.Ok)
+            throw new InvalidOperationException($"RFGP {op} failed with status {st} (0x{resp.Payload[0]:X2}).");
+    }
+
+    public void Dispose() => _transport.Dispose();
+}

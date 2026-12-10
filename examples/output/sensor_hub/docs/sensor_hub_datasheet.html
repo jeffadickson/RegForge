@@ -1,0 +1,664 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>sensor_hub — RegForge Hardware Register Datasheet</title>
+  <style>
+    :root { --bg: #0b1120; --panel: #111827; --card: #0f172a; --border: #1f2937; --text: #e2e8f0; --muted: #94a3b8; --accent: #38bdf8; --ok: #34d399; --warn: #fbbf24; --danger: #fb7185; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: 'Segoe UI', Inter, system-ui, sans-serif; background: var(--bg); color: var(--text); display: flex; min-height: 100vh; }
+    aside { width: 290px; background: var(--panel); border-right: 1px solid var(--border); padding: 18px; position: sticky; top: 0; height: 100vh; overflow-y: auto; flex-shrink: 0; }
+    main { flex: 1; padding: 28px 36px; max-width: 1200px; }
+    h1, h2, h3 { color: #f8fafc; margin-top: 0; }
+    .brand { font-size: 11px; text-transform: uppercase; letter-spacing: 0.14em; color: var(--accent); font-weight: 700; }
+    .search { width: 100%; padding: 8px 10px; border-radius: 6px; border: 1px solid #334155; background: #0f172a; color: #f8fafc; margin: 12px 0; font-size: 13px; }
+    .nav-item { display: flex; justify-content: space-between; padding: 6px 8px; border-radius: 5px; color: var(--text); text-decoration: none; font-size: 12.5px; margin-bottom: 2px; }
+    .nav-item:hover { background: #1e293b; }
+    .nav-off { font-family: monospace; color: var(--accent); font-size: 11.5px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 12px; margin: 16px 0 24px; }
+    .kpi { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; }
+    .kpi-lbl { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+    .kpi-val { font-size: 16px; font-weight: 700; color: #f8fafc; margin-top: 4px; font-family: monospace; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 18px 20px; margin-bottom: 22px; }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; margin-right: 6px; background: #1e293b; color: #cbd5e1; border: 1px solid #334155; }
+    .badge.sec { background: #4c0519; color: #fda4af; border-color: #be123c; }
+    .badge.ecc { background: #064e3b; color: #6ee7b7; border-color: #059669; }
+    .badge.cdc { background: #172554; color: #93c5fd; border-color: #2563eb; }
+    .badge.wm  { background: #312e81; color: #c7d2fe; border-color: #4f46e5; }
+    table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 13px; }
+    th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #1e293b; vertical-align: top; }
+    th { color: var(--muted); font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.05em; background: #0b1222; }
+    code { font-family: 'Cascadia Code', Consolas, monospace; font-size: 12.5px; color: #7dd3fc; }
+    .svg-wrap { overflow-x: auto; margin: 12px 0; }
+    .calc { background: #0b1222; border: 1px solid #1e293b; border-radius: 8px; padding: 12px 14px; margin-top: 14px; }
+    .calc-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 8px; }
+    .calc input { background: #0f172a; border: 1px solid #334155; color: #38bdf8; font-family: monospace; padding: 5px 9px; border-radius: 5px; font-size: 13px; width: 170px; }
+    .calc-out { font-family: monospace; font-size: 12px; color: #cbd5e1; white-space: pre-wrap; }
+    .enum-pill { display: inline-block; background: #1e293b; padding: 1px 6px; border-radius: 4px; margin: 2px 4px 2px 0; font-size: 11.5px; font-family: monospace; }
+  </style>
+</head>
+<body>
+  <aside>
+    <div class="brand">RegForge Datasheet</div>
+    <h2 style="margin:6px 0 4px;font-size:18px;">sensor_hub</h2>
+    <div style="font-size:12px;color:#94a3b8;">v1.0.0 &bull; Hash <code>0x3943EEB6</code></div>
+    <input id="regSearch" class="search" type="text" placeholder="Filter registers / fields..." oninput="filterRegs()">
+    <div style="font-size:11px;color:#64748b;text-transform:uppercase;margin:8px 0 4px;">Overview</div>
+    <a class="nav-item" href="#summary"><span>Architecture Summary</span></a>
+    <a class="nav-item" href="#memmap"><span>Memory Map</span></a>
+    <div style="font-size:11px;color:#64748b;text-transform:uppercase;margin:12px 0 4px;">Registers</div>
+    <div id="navList">
+      <a class="nav-item" data-name="ctrl" href="#reg-CTRL"><span>CTRL</span><span class="nav-off">0x0</span></a>
+      <a class="nav-item" data-name="cal_coeff" href="#reg-CAL_COEFF"><span>CAL_COEFF</span><span class="nav-off">0x4</span></a>
+      <a class="nav-item" data-name="irq_stat" href="#reg-IRQ_STAT"><span>IRQ_STAT</span><span class="nav-off">0x8</span></a>
+    </div>
+  </aside>
+  <main>
+    <section id="summary">
+      <h1>sensor_hub Register Reference Manual</h1>
+      <div class="grid">
+        <div class="kpi"><div class="kpi-lbl">Bus Interfaces</div><div class="kpi-val">Direct, Axi4Lite</div></div>
+        <div class="kpi"><div class="kpi-lbl">Width (Addr / Data)</div><div class="kpi-val">12-bit / 32-bit</div></div>
+        <div class="kpi"><div class="kpi-lbl">Endian / Bit Order</div><div class="kpi-val">Little / Lsb0</div></div>
+        <div class="kpi"><div class="kpi-lbl">Schema Hash (CRC32)</div><div class="kpi-val">0x3943EEB6</div></div>
+        <div class="kpi"><div class="kpi-lbl">Registers / Locks / CDC</div><div class="kpi-val">3 / 0 / 0</div></div>
+        <div class="kpi"><div class="kpi-lbl">Bit Packing / Vendor</div><div class="kpi-val">PackedViews / Generic</div></div>
+      </div>
+      <div class="card">
+        <h3>Hsiao (39, 32) SECDED Protection &amp; Scrubbing</h3>
+        <p style="color:#cbd5e1;font-size:13px;">Protected registers store <code>32</code> data bits + <code>7</code> minimum odd-weight-column check bits (Hamming distance &ge; 4). Single-bit upsets are corrected combinationally on read/output and healed in storage via auto/periodic scrubbing; all double-bit upsets assert <code>SECDED_DBE</code> and bus <code>SLVERR</code>.</p>
+      </div>
+    </section>
+    <section id="memmap" class="card">
+      <h2>Memory Map Overview</h2>
+      <table><thead><tr><th>Offset</th><th>Register</th><th>Reset</th><th>Hardening</th><th>Write Mask</th><th>Lock</th><th>Clock Domain / CDC</th><th>Description</th></tr></thead><tbody>
+        <tr><td><code>0x0</code></td><td><a style="color:#38bdf8;text-decoration:none;font-weight:600;" href="#reg-CTRL">CTRL</a></td><td><code>0x4</code></td><td>ParityEven</td><td>ByteStrobe</td><td>—</td><td>bus_clk</td><td style="color:#94a3b8;">Main sensor hub control with parity check enabled</td></tr>
+        <tr><td><code>0x4</code></td><td><a style="color:#38bdf8;text-decoration:none;font-weight:600;" href="#reg-CAL_COEFF">CAL_COEFF</a></td><td><code>0x10000</code></td><td>SecdedHsiao</td><td>ByteStrobe</td><td>—</td><td>bus_clk</td><td style="color:#94a3b8;">SECDED protected calibration factor</td></tr>
+        <tr><td><code>0x8</code></td><td><a style="color:#38bdf8;text-decoration:none;font-weight:600;" href="#reg-IRQ_STAT">IRQ_STAT</a></td><td><code>0x0</code></td><td>—</td><td>ByteStrobe</td><td>—</td><td>bus_clk</td><td style="color:#94a3b8;">Write-1-to-clear interrupt flags</td></tr>
+      </tbody></table>
+    </section>
+    <section id="reg-CTRL" class="card reg-card" data-search="ctrl main sensor hub control with parity check enabled enable osr trig">
+      <h2 style="margin-bottom:6px;">CTRL <span style="font-size:14px;color:#38bdf8;font-family:monospace;">@ 0x0</span></h2>
+      <div style="margin-bottom:8px;">
+        <span class="badge">Reset: 0x4</span>
+        <span class="badge ecc">ParityEven</span>
+      </div>
+      <p style="color:#cbd5e1;font-size:13.5px;">Main sensor hub control with parity check enabled</p>
+      <div class="svg-wrap">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 908 198" width="908" height="198" font-family="'Segoe UI', Inter, system-ui, sans-serif">
+  <defs>
+    <pattern id="rsvdHatch" width="6" height="6" patternTransform="rotate(45 0 0)" patternUnits="userSpaceOnUse">
+      <rect width="6" height="6" fill="#1e293b"/>
+      <line x1="0" y1="0" x2="0" y2="6" stroke="#334155" stroke-width="2"/>
+    </pattern>
+    <pattern id="wmaskHatch" width="6" height="6" patternTransform="rotate(-45 0 0)" patternUnits="userSpaceOnUse">
+      <rect width="6" height="6" fill="#312e81"/>
+      <line x1="0" y1="0" x2="0" y2="6" stroke="#4f46e5" stroke-width="1.5"/>
+    </pattern>
+  </defs>
+  <rect x="0" y="0" width="908" height="198" rx="8" fill="#0f172a" stroke="#334155" stroke-width="1"/>
+  <text x="14" y="22" fill="#f8fafc" font-size="13" font-weight="700">CTRL @ 0x0 (32-bit, Reset 0x4)</text>
+  <text x="894" y="22" fill="#94a3b8" font-size="11" text-anchor="end">LSB0 | LITTLE | PARITYEVEN</text>
+  <text x="48" y="85" fill="#64748b" font-size="10" text-anchor="end" font-family="monospace">[31:0]</text>
+  <text x="69" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">31</text>
+  <text x="69" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="95" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">30</text>
+  <text x="95" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="121" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">29</text>
+  <text x="121" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="147" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">28</text>
+  <text x="147" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="173" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">27</text>
+  <text x="173" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="199" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">26</text>
+  <text x="199" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="225" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">25</text>
+  <text x="225" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="251" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">24</text>
+  <text x="251" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <line x1="264" y1="40" x2="264" y2="126" stroke="#475569" stroke-width="1" stroke-dasharray="3,2"/>
+  <text x="277" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">23</text>
+  <text x="277" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="303" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">22</text>
+  <text x="303" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="329" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">21</text>
+  <text x="329" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="355" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">20</text>
+  <text x="355" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="381" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">19</text>
+  <text x="381" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="407" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">18</text>
+  <text x="407" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="433" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">17</text>
+  <text x="433" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="459" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">16</text>
+  <text x="459" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <line x1="472" y1="40" x2="472" y2="126" stroke="#475569" stroke-width="1" stroke-dasharray="3,2"/>
+  <text x="485" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">15</text>
+  <text x="485" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="511" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">14</text>
+  <text x="511" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="537" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">13</text>
+  <text x="537" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="563" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">12</text>
+  <text x="563" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="589" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">11</text>
+  <text x="589" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="615" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">10</text>
+  <text x="615" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="641" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">9</text>
+  <text x="641" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="667" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">8</text>
+  <text x="667" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <line x1="680" y1="40" x2="680" y2="126" stroke="#475569" stroke-width="1" stroke-dasharray="3,2"/>
+  <text x="693" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">7</text>
+  <text x="693" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="719" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">6</text>
+  <text x="719" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="745" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">5</text>
+  <text x="745" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="771" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">4</text>
+  <text x="771" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="797" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">3</text>
+  <text x="797" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="823" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">2</text>
+  <text x="823" y="121" fill="#38bdf8" font-size="9.5" text-anchor="middle" font-family="monospace">1</text>
+  <text x="849" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">1</text>
+  <text x="849" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="875" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="875" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="48" y="121" fill="#64748b" font-size="9" text-anchor="end">RST:</text>
+  <rect x="56.5" y="54" width="701.0" height="54" rx="3" fill="url(#rsvdHatch)" stroke="#334155" stroke-width="1.2"/>
+  <line x1="82" y1="54" x2="82" y2="60" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="82" y1="102" x2="82" y2="108" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="108" y1="54" x2="108" y2="60" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="108" y1="102" x2="108" y2="108" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="134" y1="54" x2="134" y2="60" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="134" y1="102" x2="134" y2="108" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="160" y1="54" x2="160" y2="60" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="160" y1="102" x2="160" y2="108" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="186" y1="54" x2="186" y2="60" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="186" y1="102" x2="186" y2="108" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="212" y1="54" x2="212" y2="60" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="212" y1="102" x2="212" y2="108" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="238" y1="54" x2="238" y2="60" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="238" y1="102" x2="238" y2="108" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="264" y1="54" x2="264" y2="60" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="264" y1="102" x2="264" y2="108" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="290" y1="54" x2="290" y2="60" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="290" y1="102" x2="290" y2="108" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="316" y1="54" x2="316" y2="60" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="316" y1="102" x2="316" y2="108" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="342" y1="54" x2="342" y2="60" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="342" y1="102" x2="342" y2="108" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="368" y1="54" x2="368" y2="60" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="368" y1="102" x2="368" y2="108" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="394" y1="54" x2="394" y2="60" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="394" y1="102" x2="394" y2="108" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="420" y1="54" x2="420" y2="60" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="420" y1="102" x2="420" y2="108" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="446" y1="54" x2="446" y2="60" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="446" y1="102" x2="446" y2="108" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="472" y1="54" x2="472" y2="60" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="472" y1="102" x2="472" y2="108" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="498" y1="54" x2="498" y2="60" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="498" y1="102" x2="498" y2="108" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="524" y1="54" x2="524" y2="60" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="524" y1="102" x2="524" y2="108" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="550" y1="54" x2="550" y2="60" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="550" y1="102" x2="550" y2="108" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="576" y1="54" x2="576" y2="60" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="576" y1="102" x2="576" y2="108" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="602" y1="54" x2="602" y2="60" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="602" y1="102" x2="602" y2="108" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="628" y1="54" x2="628" y2="60" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="628" y1="102" x2="628" y2="108" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="654" y1="54" x2="654" y2="60" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="654" y1="102" x2="654" y2="108" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="680" y1="54" x2="680" y2="60" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="680" y1="102" x2="680" y2="108" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="706" y1="54" x2="706" y2="60" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="706" y1="102" x2="706" y2="108" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="732" y1="54" x2="732" y2="60" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="732" y1="102" x2="732" y2="108" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <text x="407" y="79" fill="#64748b" font-size="11" font-weight="600" text-anchor="middle">RSVD</text>
+  <text x="407" y="94" fill="#cbd5e1" font-size="9" text-anchor="middle" opacity="0.85">—</text>
+  <rect x="758.5" y="54" width="25.0" height="54" rx="3" fill="#581c87" stroke="#c084fc" stroke-width="1.2"/>
+  <text x="771" y="83" fill="#f8fafc" font-size="9.5" font-weight="600" text-anchor="middle" transform="rotate(-65 771 81)">TRIG</text>
+  <rect x="784.5" y="54" width="77.0" height="54" rx="3" fill="#1e3a8a" stroke="#60a5fa" stroke-width="1.2"/>
+  <line x1="810" y1="54" x2="810" y2="60" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="810" y1="102" x2="810" y2="108" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="836" y1="54" x2="836" y2="60" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="836" y1="102" x2="836" y2="108" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+  <text x="823" y="79" fill="#f8fafc" font-size="11" font-weight="600" text-anchor="middle">OSR</text>
+  <text x="823" y="94" fill="#cbd5e1" font-size="9" text-anchor="middle" opacity="0.85">RW</text>
+  <rect x="862.5" y="54" width="25.0" height="54" rx="3" fill="#1e3a8a" stroke="#60a5fa" stroke-width="1.2"/>
+  <text x="875" y="83" fill="#f8fafc" font-size="9.5" font-weight="600" text-anchor="middle" transform="rotate(-65 875 81)">ENABLE</text>
+  <rect x="14" y="177" width="10" height="10" rx="2" fill="#1d4ed8" stroke="#60a5fa" stroke-width="1"/>
+  <text x="28" y="186" fill="#94a3b8" font-size="9.5">RW</text>
+  <rect x="52" y="177" width="10" height="10" rx="2" fill="#047857" stroke="#34d399" stroke-width="1"/>
+  <text x="66" y="186" fill="#94a3b8" font-size="9.5">RO / CONST</text>
+  <rect x="138" y="177" width="10" height="10" rx="2" fill="#b45309" stroke="#fbbf24" stroke-width="1"/>
+  <text x="152" y="186" fill="#94a3b8" font-size="9.5">W1C / W1S / RC</text>
+  <rect x="248" y="177" width="10" height="10" rx="2" fill="#7e22ce" stroke="#c084fc" stroke-width="1"/>
+  <text x="262" y="186" fill="#94a3b8" font-size="9.5">WO / W1P</text>
+  <rect x="322" y="177" width="10" height="10" rx="2" fill="#be123c" stroke="#fb7185" stroke-width="1"/>
+  <text x="336" y="186" fill="#94a3b8" font-size="9.5">LOCK</text>
+  <rect x="372" y="177" width="10" height="10" rx="2" fill="#1e293b" stroke="#475569" stroke-width="1"/>
+  <text x="386" y="186" fill="#94a3b8" font-size="9.5">RESERVED</text>
+</svg>
+
+      </div>
+      <div class="calc" data-reg="CTRL" data-fields='[{&quot;name&quot;:&quot;ENABLE&quot;,&quot;lsb&quot;:0,&quot;msb&quot;:0,&quot;width&quot;:1,&quot;access&quot;:&quot;RW&quot;,&quot;enums&quot;:null},{&quot;name&quot;:&quot;OSR&quot;,&quot;lsb&quot;:1,&quot;msb&quot;:3,&quot;width&quot;:3,&quot;access&quot;:&quot;RW&quot;,&quot;enums&quot;:null},{&quot;name&quot;:&quot;TRIG&quot;,&quot;lsb&quot;:4,&quot;msb&quot;:4,&quot;width&quot;:1,&quot;access&quot;:&quot;W1P&quot;,&quot;enums&quot;:null}]'>
+        <div class="calc-row">
+          <strong style="font-size:12px;color:#94a3b8;">Live Bitfield Decoder:</strong>
+          <input type="text" value="0x4" oninput="decodeReg(this)" aria-label="Hex register value">
+        </div>
+        <div class="calc-out"></div>
+      </div>
+      <table><thead><tr><th>Bits</th><th>Field</th><th>SW Access</th><th>HW Access</th><th>Reset</th><th>Description &amp; Enumerations</th></tr></thead><tbody>
+        <tr><td><code>[4]</code></td><td><strong>TRIG</strong></td><td><code>W1P</code></td><td><code>READ</code></td><td><code>0x0</code></td><td>Trigger single conversion</td></tr>
+        <tr><td><code>[3:1]</code></td><td><strong>OSR</strong></td><td><code>RW</code></td><td><code>READ</code></td><td><code>0x2</code></td><td>Oversampling ratio</td></tr>
+        <tr><td><code>[0]</code></td><td><strong>ENABLE</strong></td><td><code>RW</code></td><td><code>READ</code></td><td><code>0x0</code></td><td>Enable sensor acquisition engine</td></tr>
+      </tbody></table>
+    </section>
+    <section id="reg-CAL_COEFF" class="card reg-card" data-search="cal_coeff secded protected calibration factor gain">
+      <h2 style="margin-bottom:6px;">CAL_COEFF <span style="font-size:14px;color:#38bdf8;font-family:monospace;">@ 0x4</span></h2>
+      <div style="margin-bottom:8px;">
+        <span class="badge">Reset: 0x10000</span>
+        <span class="badge ecc">SecdedHsiao</span>
+      </div>
+      <p style="color:#cbd5e1;font-size:13.5px;">SECDED protected calibration factor</p>
+      <div class="svg-wrap">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 908 198" width="908" height="198" font-family="'Segoe UI', Inter, system-ui, sans-serif">
+  <defs>
+    <pattern id="rsvdHatch" width="6" height="6" patternTransform="rotate(45 0 0)" patternUnits="userSpaceOnUse">
+      <rect width="6" height="6" fill="#1e293b"/>
+      <line x1="0" y1="0" x2="0" y2="6" stroke="#334155" stroke-width="2"/>
+    </pattern>
+    <pattern id="wmaskHatch" width="6" height="6" patternTransform="rotate(-45 0 0)" patternUnits="userSpaceOnUse">
+      <rect width="6" height="6" fill="#312e81"/>
+      <line x1="0" y1="0" x2="0" y2="6" stroke="#4f46e5" stroke-width="1.5"/>
+    </pattern>
+  </defs>
+  <rect x="0" y="0" width="908" height="198" rx="8" fill="#0f172a" stroke="#334155" stroke-width="1"/>
+  <text x="14" y="22" fill="#f8fafc" font-size="13" font-weight="700">CAL_COEFF @ 0x4 (32-bit, Reset 0x10000)</text>
+  <text x="894" y="22" fill="#94a3b8" font-size="11" text-anchor="end">LSB0 | LITTLE | SECDEDHSIAO</text>
+  <text x="48" y="85" fill="#64748b" font-size="10" text-anchor="end" font-family="monospace">[31:0]</text>
+  <text x="69" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">31</text>
+  <text x="69" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="95" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">30</text>
+  <text x="95" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="121" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">29</text>
+  <text x="121" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="147" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">28</text>
+  <text x="147" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="173" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">27</text>
+  <text x="173" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="199" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">26</text>
+  <text x="199" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="225" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">25</text>
+  <text x="225" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="251" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">24</text>
+  <text x="251" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <line x1="264" y1="40" x2="264" y2="126" stroke="#475569" stroke-width="1" stroke-dasharray="3,2"/>
+  <text x="277" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">23</text>
+  <text x="277" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="303" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">22</text>
+  <text x="303" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="329" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">21</text>
+  <text x="329" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="355" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">20</text>
+  <text x="355" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="381" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">19</text>
+  <text x="381" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="407" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">18</text>
+  <text x="407" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="433" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">17</text>
+  <text x="433" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="459" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">16</text>
+  <text x="459" y="121" fill="#38bdf8" font-size="9.5" text-anchor="middle" font-family="monospace">1</text>
+  <line x1="472" y1="40" x2="472" y2="126" stroke="#475569" stroke-width="1" stroke-dasharray="3,2"/>
+  <text x="485" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">15</text>
+  <text x="485" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="511" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">14</text>
+  <text x="511" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="537" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">13</text>
+  <text x="537" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="563" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">12</text>
+  <text x="563" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="589" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">11</text>
+  <text x="589" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="615" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">10</text>
+  <text x="615" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="641" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">9</text>
+  <text x="641" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="667" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">8</text>
+  <text x="667" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <line x1="680" y1="40" x2="680" y2="126" stroke="#475569" stroke-width="1" stroke-dasharray="3,2"/>
+  <text x="693" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">7</text>
+  <text x="693" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="719" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">6</text>
+  <text x="719" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="745" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">5</text>
+  <text x="745" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="771" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">4</text>
+  <text x="771" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="797" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">3</text>
+  <text x="797" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="823" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">2</text>
+  <text x="823" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="849" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">1</text>
+  <text x="849" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="875" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="875" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="48" y="121" fill="#64748b" font-size="9" text-anchor="end">RST:</text>
+  <rect x="56.5" y="54" width="831.0" height="54" rx="3" fill="#1e3a8a" stroke="#60a5fa" stroke-width="1.2"/>
+  <line x1="82" y1="54" x2="82" y2="60" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="82" y1="102" x2="82" y2="108" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="108" y1="54" x2="108" y2="60" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="108" y1="102" x2="108" y2="108" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="134" y1="54" x2="134" y2="60" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="134" y1="102" x2="134" y2="108" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="160" y1="54" x2="160" y2="60" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="160" y1="102" x2="160" y2="108" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="186" y1="54" x2="186" y2="60" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="186" y1="102" x2="186" y2="108" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="212" y1="54" x2="212" y2="60" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="212" y1="102" x2="212" y2="108" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="238" y1="54" x2="238" y2="60" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="238" y1="102" x2="238" y2="108" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="264" y1="54" x2="264" y2="60" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="264" y1="102" x2="264" y2="108" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="290" y1="54" x2="290" y2="60" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="290" y1="102" x2="290" y2="108" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="316" y1="54" x2="316" y2="60" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="316" y1="102" x2="316" y2="108" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="342" y1="54" x2="342" y2="60" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="342" y1="102" x2="342" y2="108" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="368" y1="54" x2="368" y2="60" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="368" y1="102" x2="368" y2="108" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="394" y1="54" x2="394" y2="60" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="394" y1="102" x2="394" y2="108" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="420" y1="54" x2="420" y2="60" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="420" y1="102" x2="420" y2="108" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="446" y1="54" x2="446" y2="60" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="446" y1="102" x2="446" y2="108" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="472" y1="54" x2="472" y2="60" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="472" y1="102" x2="472" y2="108" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="498" y1="54" x2="498" y2="60" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="498" y1="102" x2="498" y2="108" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="524" y1="54" x2="524" y2="60" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="524" y1="102" x2="524" y2="108" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="550" y1="54" x2="550" y2="60" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="550" y1="102" x2="550" y2="108" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="576" y1="54" x2="576" y2="60" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="576" y1="102" x2="576" y2="108" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="602" y1="54" x2="602" y2="60" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="602" y1="102" x2="602" y2="108" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="628" y1="54" x2="628" y2="60" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="628" y1="102" x2="628" y2="108" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="654" y1="54" x2="654" y2="60" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="654" y1="102" x2="654" y2="108" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="680" y1="54" x2="680" y2="60" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="680" y1="102" x2="680" y2="108" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="706" y1="54" x2="706" y2="60" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="706" y1="102" x2="706" y2="108" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="732" y1="54" x2="732" y2="60" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="732" y1="102" x2="732" y2="108" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="758" y1="54" x2="758" y2="60" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="758" y1="102" x2="758" y2="108" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="784" y1="54" x2="784" y2="60" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="784" y1="102" x2="784" y2="108" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="810" y1="54" x2="810" y2="60" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="810" y1="102" x2="810" y2="108" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="836" y1="54" x2="836" y2="60" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="836" y1="102" x2="836" y2="108" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="862" y1="54" x2="862" y2="60" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="862" y1="102" x2="862" y2="108" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+  <text x="472" y="79" fill="#f8fafc" font-size="11" font-weight="600" text-anchor="middle">GAIN</text>
+  <text x="472" y="94" fill="#cbd5e1" font-size="9" text-anchor="middle" opacity="0.85">RW</text>
+  <rect x="14" y="177" width="10" height="10" rx="2" fill="#1d4ed8" stroke="#60a5fa" stroke-width="1"/>
+  <text x="28" y="186" fill="#94a3b8" font-size="9.5">RW</text>
+  <rect x="52" y="177" width="10" height="10" rx="2" fill="#047857" stroke="#34d399" stroke-width="1"/>
+  <text x="66" y="186" fill="#94a3b8" font-size="9.5">RO / CONST</text>
+  <rect x="138" y="177" width="10" height="10" rx="2" fill="#b45309" stroke="#fbbf24" stroke-width="1"/>
+  <text x="152" y="186" fill="#94a3b8" font-size="9.5">W1C / W1S / RC</text>
+  <rect x="248" y="177" width="10" height="10" rx="2" fill="#7e22ce" stroke="#c084fc" stroke-width="1"/>
+  <text x="262" y="186" fill="#94a3b8" font-size="9.5">WO / W1P</text>
+  <rect x="322" y="177" width="10" height="10" rx="2" fill="#be123c" stroke="#fb7185" stroke-width="1"/>
+  <text x="336" y="186" fill="#94a3b8" font-size="9.5">LOCK</text>
+  <rect x="372" y="177" width="10" height="10" rx="2" fill="#1e293b" stroke="#475569" stroke-width="1"/>
+  <text x="386" y="186" fill="#94a3b8" font-size="9.5">RESERVED</text>
+</svg>
+
+      </div>
+      <div class="calc" data-reg="CAL_COEFF" data-fields='[{&quot;name&quot;:&quot;GAIN&quot;,&quot;lsb&quot;:0,&quot;msb&quot;:31,&quot;width&quot;:32,&quot;access&quot;:&quot;RW&quot;,&quot;enums&quot;:null}]'>
+        <div class="calc-row">
+          <strong style="font-size:12px;color:#94a3b8;">Live Bitfield Decoder:</strong>
+          <input type="text" value="0x10000" oninput="decodeReg(this)" aria-label="Hex register value">
+        </div>
+        <div class="calc-out"></div>
+      </div>
+      <table><thead><tr><th>Bits</th><th>Field</th><th>SW Access</th><th>HW Access</th><th>Reset</th><th>Description &amp; Enumerations</th></tr></thead><tbody>
+        <tr><td><code>[31:0]</code></td><td><strong>GAIN</strong></td><td><code>RW</code></td><td><code>READ</code></td><td><code>0x10000</code></td><td>Calibration gain</td></tr>
+      </tbody></table>
+    </section>
+    <section id="reg-IRQ_STAT" class="card reg-card" data-search="irq_stat write-1-to-clear interrupt flags data_rdy overflow">
+      <h2 style="margin-bottom:6px;">IRQ_STAT <span style="font-size:14px;color:#38bdf8;font-family:monospace;">@ 0x8</span></h2>
+      <div style="margin-bottom:8px;">
+        <span class="badge">Reset: 0x0</span>
+      </div>
+      <p style="color:#cbd5e1;font-size:13.5px;">Write-1-to-clear interrupt flags</p>
+      <div class="svg-wrap">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 908 198" width="908" height="198" font-family="'Segoe UI', Inter, system-ui, sans-serif">
+  <defs>
+    <pattern id="rsvdHatch" width="6" height="6" patternTransform="rotate(45 0 0)" patternUnits="userSpaceOnUse">
+      <rect width="6" height="6" fill="#1e293b"/>
+      <line x1="0" y1="0" x2="0" y2="6" stroke="#334155" stroke-width="2"/>
+    </pattern>
+    <pattern id="wmaskHatch" width="6" height="6" patternTransform="rotate(-45 0 0)" patternUnits="userSpaceOnUse">
+      <rect width="6" height="6" fill="#312e81"/>
+      <line x1="0" y1="0" x2="0" y2="6" stroke="#4f46e5" stroke-width="1.5"/>
+    </pattern>
+  </defs>
+  <rect x="0" y="0" width="908" height="198" rx="8" fill="#0f172a" stroke="#334155" stroke-width="1"/>
+  <text x="14" y="22" fill="#f8fafc" font-size="13" font-weight="700">IRQ_STAT @ 0x8 (32-bit, Reset 0x0)</text>
+  <text x="894" y="22" fill="#94a3b8" font-size="11" text-anchor="end">LSB0 | LITTLE</text>
+  <text x="48" y="85" fill="#64748b" font-size="10" text-anchor="end" font-family="monospace">[31:0]</text>
+  <text x="69" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">31</text>
+  <text x="69" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="95" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">30</text>
+  <text x="95" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="121" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">29</text>
+  <text x="121" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="147" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">28</text>
+  <text x="147" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="173" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">27</text>
+  <text x="173" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="199" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">26</text>
+  <text x="199" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="225" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">25</text>
+  <text x="225" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="251" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">24</text>
+  <text x="251" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <line x1="264" y1="40" x2="264" y2="126" stroke="#475569" stroke-width="1" stroke-dasharray="3,2"/>
+  <text x="277" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">23</text>
+  <text x="277" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="303" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">22</text>
+  <text x="303" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="329" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">21</text>
+  <text x="329" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="355" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">20</text>
+  <text x="355" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="381" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">19</text>
+  <text x="381" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="407" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">18</text>
+  <text x="407" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="433" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">17</text>
+  <text x="433" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="459" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">16</text>
+  <text x="459" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <line x1="472" y1="40" x2="472" y2="126" stroke="#475569" stroke-width="1" stroke-dasharray="3,2"/>
+  <text x="485" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">15</text>
+  <text x="485" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="511" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">14</text>
+  <text x="511" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="537" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">13</text>
+  <text x="537" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="563" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">12</text>
+  <text x="563" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="589" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">11</text>
+  <text x="589" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="615" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">10</text>
+  <text x="615" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="641" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">9</text>
+  <text x="641" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="667" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">8</text>
+  <text x="667" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <line x1="680" y1="40" x2="680" y2="126" stroke="#475569" stroke-width="1" stroke-dasharray="3,2"/>
+  <text x="693" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">7</text>
+  <text x="693" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="719" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">6</text>
+  <text x="719" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="745" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">5</text>
+  <text x="745" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="771" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">4</text>
+  <text x="771" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="797" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">3</text>
+  <text x="797" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="823" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">2</text>
+  <text x="823" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="849" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">1</text>
+  <text x="849" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="875" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="875" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="48" y="121" fill="#64748b" font-size="9" text-anchor="end">RST:</text>
+  <rect x="56.5" y="54" width="779.0" height="54" rx="3" fill="url(#rsvdHatch)" stroke="#334155" stroke-width="1.2"/>
+  <line x1="82" y1="54" x2="82" y2="60" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="82" y1="102" x2="82" y2="108" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="108" y1="54" x2="108" y2="60" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="108" y1="102" x2="108" y2="108" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="134" y1="54" x2="134" y2="60" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="134" y1="102" x2="134" y2="108" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="160" y1="54" x2="160" y2="60" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="160" y1="102" x2="160" y2="108" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="186" y1="54" x2="186" y2="60" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="186" y1="102" x2="186" y2="108" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="212" y1="54" x2="212" y2="60" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="212" y1="102" x2="212" y2="108" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="238" y1="54" x2="238" y2="60" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="238" y1="102" x2="238" y2="108" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="264" y1="54" x2="264" y2="60" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="264" y1="102" x2="264" y2="108" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="290" y1="54" x2="290" y2="60" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="290" y1="102" x2="290" y2="108" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="316" y1="54" x2="316" y2="60" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="316" y1="102" x2="316" y2="108" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="342" y1="54" x2="342" y2="60" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="342" y1="102" x2="342" y2="108" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="368" y1="54" x2="368" y2="60" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="368" y1="102" x2="368" y2="108" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="394" y1="54" x2="394" y2="60" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="394" y1="102" x2="394" y2="108" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="420" y1="54" x2="420" y2="60" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="420" y1="102" x2="420" y2="108" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="446" y1="54" x2="446" y2="60" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="446" y1="102" x2="446" y2="108" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="472" y1="54" x2="472" y2="60" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="472" y1="102" x2="472" y2="108" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="498" y1="54" x2="498" y2="60" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="498" y1="102" x2="498" y2="108" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="524" y1="54" x2="524" y2="60" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="524" y1="102" x2="524" y2="108" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="550" y1="54" x2="550" y2="60" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="550" y1="102" x2="550" y2="108" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="576" y1="54" x2="576" y2="60" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="576" y1="102" x2="576" y2="108" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="602" y1="54" x2="602" y2="60" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="602" y1="102" x2="602" y2="108" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="628" y1="54" x2="628" y2="60" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="628" y1="102" x2="628" y2="108" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="654" y1="54" x2="654" y2="60" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="654" y1="102" x2="654" y2="108" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="680" y1="54" x2="680" y2="60" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="680" y1="102" x2="680" y2="108" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="706" y1="54" x2="706" y2="60" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="706" y1="102" x2="706" y2="108" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="732" y1="54" x2="732" y2="60" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="732" y1="102" x2="732" y2="108" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="758" y1="54" x2="758" y2="60" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="758" y1="102" x2="758" y2="108" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="784" y1="54" x2="784" y2="60" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="784" y1="102" x2="784" y2="108" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="810" y1="54" x2="810" y2="60" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="810" y1="102" x2="810" y2="108" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <text x="446" y="79" fill="#64748b" font-size="11" font-weight="600" text-anchor="middle">RSVD</text>
+  <text x="446" y="94" fill="#cbd5e1" font-size="9" text-anchor="middle" opacity="0.85">—</text>
+  <rect x="836.5" y="54" width="25.0" height="54" rx="3" fill="#92400e" stroke="#fbbf24" stroke-width="1.2"/>
+  <text x="849" y="83" fill="#f8fafc" font-size="9.5" font-weight="600" text-anchor="middle" transform="rotate(-65 849 81)">OVERFLOW</text>
+  <rect x="862.5" y="54" width="25.0" height="54" rx="3" fill="#92400e" stroke="#fbbf24" stroke-width="1.2"/>
+  <text x="875" y="83" fill="#f8fafc" font-size="9.5" font-weight="600" text-anchor="middle" transform="rotate(-65 875 81)">DATA_RDY</text>
+  <rect x="14" y="177" width="10" height="10" rx="2" fill="#1d4ed8" stroke="#60a5fa" stroke-width="1"/>
+  <text x="28" y="186" fill="#94a3b8" font-size="9.5">RW</text>
+  <rect x="52" y="177" width="10" height="10" rx="2" fill="#047857" stroke="#34d399" stroke-width="1"/>
+  <text x="66" y="186" fill="#94a3b8" font-size="9.5">RO / CONST</text>
+  <rect x="138" y="177" width="10" height="10" rx="2" fill="#b45309" stroke="#fbbf24" stroke-width="1"/>
+  <text x="152" y="186" fill="#94a3b8" font-size="9.5">W1C / W1S / RC</text>
+  <rect x="248" y="177" width="10" height="10" rx="2" fill="#7e22ce" stroke="#c084fc" stroke-width="1"/>
+  <text x="262" y="186" fill="#94a3b8" font-size="9.5">WO / W1P</text>
+  <rect x="322" y="177" width="10" height="10" rx="2" fill="#be123c" stroke="#fb7185" stroke-width="1"/>
+  <text x="336" y="186" fill="#94a3b8" font-size="9.5">LOCK</text>
+  <rect x="372" y="177" width="10" height="10" rx="2" fill="#1e293b" stroke="#475569" stroke-width="1"/>
+  <text x="386" y="186" fill="#94a3b8" font-size="9.5">RESERVED</text>
+</svg>
+
+      </div>
+      <div class="calc" data-reg="IRQ_STAT" data-fields='[{&quot;name&quot;:&quot;DATA_RDY&quot;,&quot;lsb&quot;:0,&quot;msb&quot;:0,&quot;width&quot;:1,&quot;access&quot;:&quot;W1C&quot;,&quot;enums&quot;:null},{&quot;name&quot;:&quot;OVERFLOW&quot;,&quot;lsb&quot;:1,&quot;msb&quot;:1,&quot;width&quot;:1,&quot;access&quot;:&quot;W1C&quot;,&quot;enums&quot;:null}]'>
+        <div class="calc-row">
+          <strong style="font-size:12px;color:#94a3b8;">Live Bitfield Decoder:</strong>
+          <input type="text" value="0x0" oninput="decodeReg(this)" aria-label="Hex register value">
+        </div>
+        <div class="calc-out"></div>
+      </div>
+      <table><thead><tr><th>Bits</th><th>Field</th><th>SW Access</th><th>HW Access</th><th>Reset</th><th>Description &amp; Enumerations</th></tr></thead><tbody>
+        <tr><td><code>[1]</code></td><td><strong>OVERFLOW</strong></td><td><code>W1C</code></td><td><code>READ</code></td><td><code>0x0</code></td><td>FIFO overflow interrupt</td></tr>
+        <tr><td><code>[0]</code></td><td><strong>DATA_RDY</strong></td><td><code>W1C</code></td><td><code>READ</code></td><td><code>0x0</code></td><td>Data ready interrupt</td></tr>
+      </tbody></table>
+    </section>
+  </main>
+  <script>
+    function decodeReg(input) {
+      const box = input.closest('.calc');
+      const out = box.querySelector('.calc-out');
+      const fields = JSON.parse(box.dataset.fields);
+      let raw = 0n;
+      try {
+        const txt = input.value.trim();
+        raw = txt.startsWith('0x') || txt.startsWith('0X') ? BigInt(txt) : BigInt(txt || '0');
+      } catch {
+        out.textContent = 'Invalid numeric value (use 0x... or decimal)';
+        return;
+      }
+      const lines = fields.map(f => {
+        const mask = (1n << BigInt(f.width)) - 1n;
+        const v = (raw >> BigInt(f.lsb)) & mask;
+        const enumName = f.enums && f.enums[v.toString()] ? ' (' + f.enums[v.toString()] + ')' : '';
+        return `  ${f.name.padEnd(18)} [${String(f.msb).padStart(2)}:${String(f.lsb).padStart(2)}] = 0x${v.toString(16).toUpperCase()} (${v.toString()})${enumName}`;
+      });
+      out.textContent = lines.join('\n');
+    }
+    function filterRegs() {
+      const q = document.getElementById('regSearch').value.trim().toLowerCase();
+      document.querySelectorAll('.reg-card').forEach(el => {
+        el.style.display = (!q || el.dataset.search.includes(q)) ? '' : 'none';
+      });
+      document.querySelectorAll('#navList .nav-item').forEach(el => {
+        el.style.display = (!q || el.dataset.name.includes(q)) ? '' : 'none';
+      });
+    }
+    document.querySelectorAll('.calc input').forEach(decodeReg);
+  </script>
+</body>
+</html>

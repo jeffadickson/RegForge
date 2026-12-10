@@ -1,0 +1,62 @@
+# RegForge YAML Register Map Example (Corsair / Axion-HDL compatible style)
+name: uart_periph
+version: "1.0.0"
+description: "Simple UART controller register map defined in YAML"
+addr_width: 8
+data_width: 32
+endian: little
+auto_health: true
+
+registers:
+  - name: CTRL
+    offset: 0x00
+    hardening: tmr
+    scrub: true
+    description: "UART control register (TMR hardened)"
+    fields:
+      - name: TX_EN
+        bits: "0"
+        access: rw
+        reset: 1
+        description: "Enable UART transmitter"
+      - name: RX_EN
+        bits: "1"
+        access: rw
+        reset: 1
+        description: "Enable UART receiver"
+      - name: PARITY_MODE
+        bits: "3:2"
+        access: rw
+        reset: 0
+        description: "0=none, 1=even, 2=odd"
+
+  - name: BAUD_DIV
+    offset: 0x04
+    hardening: parity_even
+    description: "Baud rate clock divisor"
+    fields:
+      - name: DIV
+        bits: "15:0"
+        access: rw
+        reset: 434
+        description: "Clock divider (50 MHz / 115200)"
+
+  - name: STATUS
+    offset: 0x08
+    description: "Live UART status flags"
+    fields:
+      - name: TX_FULL
+        bits: "0"
+        access: ro
+        hw: w
+        description: "TX FIFO full"
+      - name: RX_VALID
+        bits: "1"
+        access: ro
+        hw: w
+        description: "RX byte available"
+      - name: FRAME_ERR
+        bits: "2"
+        access: w1c
+        hw: set
+        description: "Framing error sticky flag"

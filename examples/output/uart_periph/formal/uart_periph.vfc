@@ -1,0 +1,41 @@
+// RegForge Auto-Generated VeloFormal Contract (.vfc v1.0) for uart_periph_regblock
+// Run: veloformal contract uart_periph_regblock.sv --top uart_periph_regblock --spec uart_periph.vfc --vacuity
+contract RegForgeSafety for uart_periph_regblock {
+    clock posedge clk;
+    reset when !rst_n;
+
+    // Direct register bus is always ready (single-cycle non-blocking acceptance)
+    invariant direct_always_ready: req_ready == 1'b1;
+
+    // Every accepted bus transaction returns resp_valid on the very next cycle
+    operation bus_request when req_valid {
+        ensure responds_next_cycle after 1 cycles:
+            resp_valid == 1'b1;
+    }
+
+    // No spurious responses when bus is idle
+    operation bus_idle when !req_valid {
+        ensure no_spurious_resp after 1 cycles:
+            resp_valid == 1'b0;
+    }
+
+    // Magic ID and Schema Hash are immutable read-only constants
+    operation read_magic when (req_valid && !req_write && req_addr == 8'h20) {
+        ensure magic_ok after 1 cycles:
+            resp_valid && !resp_err;
+    }
+
+    operation write_magic_rejected when (req_valid && req_write && req_addr == 8'h20) {
+        ensure magic_ro_err after 1 cycles:
+            resp_valid && resp_err;
+    }
+
+    operation read_schema_hash when (req_valid && !req_write && req_addr == 8'h24) {
+        ensure schema_hash_ok after 1 cycles:
+            resp_valid && !resp_err;
+    }
+
+    // Reachability covers (non-vacuity witness)
+    cover can_read:  req_valid && !req_write;
+    cover can_write: req_valid && req_write;
+}

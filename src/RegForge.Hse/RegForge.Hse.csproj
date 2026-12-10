@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>RegForge.Hse</RootNamespace>
+    <AssemblyName>RegForge.Hse</AssemblyName>
+  </PropertyGroup>
+</Project>
