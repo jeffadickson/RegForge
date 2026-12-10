@@ -90,6 +90,7 @@ public sealed class RegForgeTests
         Assert.Contains("rtl/spacecraft_ctrl_top.sv", relPaths);
         Assert.Contains("tb/spacecraft_ctrl_tb.sv", relPaths);
         Assert.Contains("tb/test_spacecraft_ctrl_cocotb.py", relPaths);
+        Assert.Contains("tb/spacecraft_ctrl_SharpTestBench.cs", relPaths);
         Assert.Contains("formal/spacecraft_ctrl_regblock.vfc", relPaths);
         Assert.Contains("formal/spacecraft_ctrl_axi4_lite.vfc", relPaths);
         Assert.Contains("formal/spacecraft_ctrl_hardening.vfc", relPaths);

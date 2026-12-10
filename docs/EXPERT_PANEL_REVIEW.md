@@ -43,7 +43,7 @@ RegForge underwent **five structured design-and-verification iterations** critiq
 
 **Implemented & Verified (`TestbenchGenerator.cs`):**
 - Upgraded `{name}_tb.sv` to test all of the above with zero `iverilog -g2012 -Wall` warnings across all 5 examples.
-- Added auto-generated **Cocotb async Python testbench** (`tb/test_{name}_cocotb.py`).
+- Added auto-generated **Cocotb async Python testbench** (`tb/test_{name}_cocotb.py`) AND **SharpTestBench v0.8 C# HDL testbench** (`tb/{name}_SharpTestBench.cs`, compile-verified against `SharpTestBench` with `TreatWarningsAsErrors=true`).
 
 ---
 

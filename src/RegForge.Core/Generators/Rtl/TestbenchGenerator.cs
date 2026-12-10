@@ -681,6 +681,283 @@ public static class TestbenchGenerator
         return sb.ToString();
     }
 
+    /// <summary>
+    /// Generates an authentic SharpTestBench v0.8 C# HDL verification testbench ({name}_SharpTestBench.cs)
+    /// using strongly-typed Signal&lt;W&gt;, UInt&lt;W&gt;, SimClock, Triggers, [SimTest], and Regression.Initialize!
+    /// </summary>
+    public static string GenerateSharpTestBench(RegisterBlock block)
+    {
+        var sb = new StringBuilder();
+        string pfx = block.Name;
+        int aw = block.AddrWidth;
+        int dw = block.DataWidth;
+        int bw = block.ByteWidth;
+        ulong dataMask = dw >= 64 ? ulong.MaxValue : (1UL << dw) - 1UL;
+        ulong allStrb = (1UL << bw) - 1UL;
+        string rstPort = HardeningPrimitives.ResetPortName(block.Reset);
+        bool activeHigh = block.Reset is ResetStyle.AsyncHigh or ResetStyle.SyncHigh;
+        string cls = ToPascal(pfx) + "SharpTestBench";
+
+        sb.AppendLine("// =============================================================================");
+        sb.AppendLine($"// RegForge Auto-Generated SharpTestBench v0.8 C# RTL Testbench for `{pfx}_regblock`");
+        sb.AppendLine($"// Schema Hash: 0x{block.SchemaHash:X8} | Addr: {aw}-bit | Data: {dw}-bit | Endian: {block.Endian} (Bus: {block.BusEndian})");
+        sb.AppendLine("// Run with SharpTestBench (Icarus or Verilator native VPI backend)");
+        sb.AppendLine("// =============================================================================");
+        sb.AppendLine("using System;");
+        sb.AppendLine("using System.Runtime.InteropServices;");
+        sb.AppendLine("using System.Threading.Tasks;");
+        sb.AppendLine("using SharpTestBench;");
+        sb.AppendLine("using static SharpTestBench.Triggers;");
+        sb.AppendLine();
+        sb.AppendLine($"namespace RegForge.Generated.{ToPascal(pfx)};");
+        sb.AppendLine();
+        sb.AppendLine("public readonly struct W1    : IWidth { public static int Bits => 1; }");
+        sb.AppendLine($"public readonly struct WAddr : IWidth {{ public static int Bits => {aw}; }}");
+        sb.AppendLine($"public readonly struct WData : IWidth {{ public static int Bits => {dw}; }}");
+        sb.AppendLine($"public readonly struct WStrb : IWidth {{ public static int Bits => {bw}; }}");
+        sb.AppendLine();
+        sb.AppendLine($"public static class {cls}");
+        sb.AppendLine("{");
+        sb.AppendLine("    [UnmanagedCallersOnly]");
+        sb.AppendLine($"    public static int Initialize(nint p, int n) => Regression.Initialize(typeof({cls}).Assembly);");
+        sb.AppendLine();
+        sb.AppendLine("    private static void AssertEq(string label, ulong got, ulong exp)");
+        sb.AppendLine("    {");
+        sb.AppendLine("        if (got != exp)");
+        sb.AppendLine("            throw new Exception($\"SharpTestBench FAIL [{label}]: got=0x{got:X} exp=0x{exp:X}\");");
+        sb.AppendLine("    }");
+        sb.AppendLine();
+
+        // Endian byte-swap helper matching RTL bus_endian != endian
+        sb.AppendLine("    private static ulong MaybeByteSwap(ulong v)");
+        sb.AppendLine("    {");
+        if (block.NeedsByteSwap)
+        {
+            sb.AppendLine($"        ulong r = 0;");
+            sb.AppendLine($"        for (int i = 0; i < {bw}; i++)");
+            sb.AppendLine($"            r |= ((v >> (i * 8)) & 0xFFUL) << (({bw - 1} - i) * 8);");
+            sb.AppendLine("        return r;");
+        }
+        else
+        {
+            sb.AppendLine("        return v;");
+        }
+        sb.AppendLine("    }");
+        sb.AppendLine();
+
+        // Reusable Direct-Bus Driver Wrapper
+        sb.AppendLine("    private sealed class RegBusHarness");
+        sb.AppendLine("    {");
+        sb.AppendLine("        public readonly Signal<W1> Clk;");
+        sb.AppendLine("        public readonly Signal<W1> Rst;");
+        sb.AppendLine("        public readonly Signal<W1> ReqValid;");
+        sb.AppendLine("        public readonly Signal<W1> ReqReady;");
+        sb.AppendLine("        public readonly Signal<W1> ReqWrite;");
+        sb.AppendLine("        public readonly Signal<WAddr> ReqAddr;");
+        sb.AppendLine("        public readonly Signal<WData> ReqWdata;");
+        sb.AppendLine("        public readonly Signal<WStrb> ReqWstrb;");
+        sb.AppendLine("        public readonly Signal<W1> RespValid;");
+        sb.AppendLine("        public readonly Signal<WData> RespRdata;");
+        sb.AppendLine("        public readonly Signal<W1> RespErr;");
+        sb.AppendLine("        public readonly Signal<W1> IrqFault;");
+        sb.AppendLine("        public readonly Signal<W1> IrqOut;");
+        foreach (var cd in block.ClockDomains)
+        {
+            sb.AppendLine($"        public readonly Signal<W1> Clk_{ToPascal(cd.Name)};");
+            sb.AppendLine($"        public readonly Signal<W1> Rst_{ToPascal(cd.Name)};");
+        }
+        sb.AppendLine();
+        sb.AppendLine("        public RegBusHarness(TestContext ctx)");
+        sb.AppendLine("        {");
+        sb.AppendLine("            Clk       = ctx.Dut.Child(\"clk\").Signal<W1>();");
+        sb.AppendLine($"            Rst       = ctx.Dut.Child(\"{rstPort}\").Signal<W1>();");
+        sb.AppendLine("            ReqValid  = ctx.Dut.Child(\"req_valid\").Signal<W1>();");
+        sb.AppendLine("            ReqReady  = ctx.Dut.Child(\"req_ready\").Signal<W1>();");
+        sb.AppendLine("            ReqWrite  = ctx.Dut.Child(\"req_write\").Signal<W1>();");
+        sb.AppendLine("            ReqAddr   = ctx.Dut.Child(\"req_addr\").Signal<WAddr>();");
+        sb.AppendLine("            ReqWdata  = ctx.Dut.Child(\"req_wdata\").Signal<WData>();");
+        sb.AppendLine("            ReqWstrb  = ctx.Dut.Child(\"req_wstrb\").Signal<WStrb>();");
+        sb.AppendLine("            RespValid = ctx.Dut.Child(\"resp_valid\").Signal<W1>();");
+        sb.AppendLine("            RespRdata = ctx.Dut.Child(\"resp_rdata\").Signal<WData>();");
+        sb.AppendLine("            RespErr   = ctx.Dut.Child(\"resp_err\").Signal<W1>();");
+        sb.AppendLine("            IrqFault  = ctx.Dut.Child(\"irq_fault_o\").Signal<W1>();");
+        sb.AppendLine("            IrqOut    = ctx.Dut.Child(\"irq_o\").Signal<W1>();");
+        foreach (var cd in block.ClockDomains)
+        {
+            sb.AppendLine($"            Clk_{ToPascal(cd.Name)} = ctx.Dut.Child(\"{cd.Name}\").Signal<W1>();");
+            sb.AppendLine($"            Rst_{ToPascal(cd.Name)} = ctx.Dut.Child(\"{cd.ResetName}\").Signal<W1>();");
+        }
+        sb.AppendLine("        }");
+        sb.AppendLine();
+        sb.AppendLine("        public async Task ResetAsync()");
+        sb.AppendLine("        {");
+        sb.AppendLine($"            Rst.WriteBit({(activeHigh ? "true" : "false")});");
+        foreach (var cd in block.ClockDomains)
+            sb.AppendLine($"            Rst_{ToPascal(cd.Name)}.WriteBit({(activeHigh ? "true" : "false")});");
+        sb.AppendLine("            ReqValid.WriteBit(false);");
+        sb.AppendLine("            ReqWrite.WriteBit(false);");
+        sb.AppendLine("            ReqAddr.Write(new UInt<WAddr>(0));");
+        sb.AppendLine("            ReqWdata.Write(new UInt<WData>(0));");
+        sb.AppendLine($"            ReqWstrb.Write(new UInt<WStrb>({allStrb}UL));");
+        sb.AppendLine("            await ClockCycles(Clk, 5);");
+        sb.AppendLine($"            Rst.WriteBit({(activeHigh ? "false" : "true")});");
+        foreach (var cd in block.ClockDomains)
+            sb.AppendLine($"            Rst_{ToPascal(cd.Name)}.WriteBit({(activeHigh ? "false" : "true")});");
+        sb.AppendLine("            await ClockCycles(Clk, 4);");
+        sb.AppendLine("        }");
+        sb.AppendLine();
+        sb.AppendLine($"        public async Task<bool> WriteAsync(ulong addr, ulong data, ulong strb = {allStrb}UL)");
+        sb.AppendLine("        {");
+        sb.AppendLine("            await FallingEdge(Clk);");
+        sb.AppendLine("            ReqValid.WriteBit(true);");
+        sb.AppendLine("            ReqWrite.WriteBit(true);");
+        sb.AppendLine("            ReqAddr.Write(new UInt<WAddr>(addr));");
+        sb.AppendLine("            ReqWdata.Write(new UInt<WData>(MaybeByteSwap(data)));");
+        sb.AppendLine("            ReqWstrb.Write(new UInt<WStrb>(strb));");
+        sb.AppendLine("            await RisingEdge(Clk);");
+        sb.AppendLine("            while (!ReqReady.ReadBit()) await RisingEdge(Clk);");
+        sb.AppendLine("            await FallingEdge(Clk);");
+        sb.AppendLine("            ReqValid.WriteBit(false);");
+        sb.AppendLine("            await RisingEdge(Clk);");
+        sb.AppendLine("            await ReadOnly();");
+        sb.AppendLine("            while (!RespValid.ReadBit()) { await RisingEdge(Clk); await ReadOnly(); }");
+        sb.AppendLine("            return RespErr.ReadBit();");
+        sb.AppendLine("        }");
+        sb.AppendLine();
+        sb.AppendLine("        public async Task<(ulong Data, bool Err)> ReadAsync(ulong addr)");
+        sb.AppendLine("        {");
+        sb.AppendLine("            await FallingEdge(Clk);");
+        sb.AppendLine("            ReqValid.WriteBit(true);");
+        sb.AppendLine("            ReqWrite.WriteBit(false);");
+        sb.AppendLine("            ReqAddr.Write(new UInt<WAddr>(addr));");
+        sb.AppendLine($"            ReqWstrb.Write(new UInt<WStrb>({allStrb}UL));");
+        sb.AppendLine("            await RisingEdge(Clk);");
+        sb.AppendLine("            while (!ReqReady.ReadBit()) await RisingEdge(Clk);");
+        sb.AppendLine("            await FallingEdge(Clk);");
+        sb.AppendLine("            ReqValid.WriteBit(false);");
+        sb.AppendLine("            await RisingEdge(Clk);");
+        sb.AppendLine("            await ReadOnly();");
+        sb.AppendLine("            while (!RespValid.ReadBit()) { await RisingEdge(Clk); await ReadOnly(); }");
+        sb.AppendLine("            return (MaybeByteSwap((ulong)RespRdata.ReadUInt().Value), RespErr.ReadBit());");
+        sb.AppendLine("        }");
+        sb.AppendLine("    }");
+        sb.AppendLine();
+
+        // Test 1: Reset, Fingerprint & Unmapped Decode
+        sb.AppendLine("    [SimTest(TimeoutSteps = 200_000)]");
+        sb.AppendLine("    public static async Task ResetFingerprintAndDecode(TestContext ctx)");
+        sb.AppendLine("    {");
+        sb.AppendLine("        var bus = new RegBusHarness(ctx);");
+        sb.AppendLine("        var clkJob = ctx.StartSoon(new SimClock(bus.Clk, period: 10).Run);");
+        int[] simPeriods = [7, 13, 19, 23];
+        for (int i = 0; i < block.ClockDomains.Count; i++)
+            sb.AppendLine($"        var cdcJob{i} = ctx.StartSoon(new SimClock(bus.Clk_{ToPascal(block.ClockDomains[i].Name)}, period: {simPeriods[i % simPeriods.Length]}).Run);");
+        sb.AppendLine("        await bus.ResetAsync();");
+        if (block.AutoHealth)
+        {
+            var magic = block.Registers.First(r => r.Name == "RF_MAGIC_ID");
+            var hash = block.Registers.First(r => r.Name == "RF_SCHEMA_HASH");
+            sb.AppendLine($"        var (magic, mErr) = await bus.ReadAsync(0x{magic.Offset:X}UL);");
+            sb.AppendLine($"        AssertEq(\"RF_MAGIC_ID\", magic, 0x{magic.ResetValue:X}UL);");
+            sb.AppendLine("        AssertEq(\"RF_MAGIC_OK\", mErr ? 1UL : 0UL, 0UL);");
+            sb.AppendLine($"        var (hash, hErr) = await bus.ReadAsync(0x{hash.Offset:X}UL);");
+            sb.AppendLine($"        AssertEq(\"RF_SCHEMA_HASH\", hash, 0x{hash.ResetValue:X}UL);");
+            sb.AppendLine("        AssertEq(\"RF_HASH_OK\", hErr ? 1UL : 0UL, 0UL);");
+        }
+        ulong unmapped = (1UL << aw) - (ulong)bw;
+        if (!block.Registers.Any(r => r.Offset == unmapped))
+        {
+            sb.AppendLine($"        var (_, uErr) = await bus.ReadAsync(0x{unmapped:X}UL);");
+            sb.AppendLine("        AssertEq(\"UNMAPPED_ERR\", uErr ? 1UL : 0UL, 1UL);");
+        }
+        sb.AppendLine("        clkJob.Cancel();");
+        for (int i = 0; i < block.ClockDomains.Count; i++)
+            sb.AppendLine($"        cdcJob{i}.Cancel();");
+        sb.AppendLine("    }");
+        sb.AppendLine();
+
+        // Test 2: Locks, Upper-Half Write-Masks, Shadowed Dual-Write & ECC Scrubbing
+        sb.AppendLine("    [SimTest(TimeoutSteps = 300_000)]");
+        sb.AppendLine("    public static async Task LocksWriteMasksShadowAndHardening(TestContext ctx)");
+        sb.AppendLine("    {");
+        sb.AppendLine("        var bus = new RegBusHarness(ctx);");
+        sb.AppendLine("        var clkJob = ctx.StartSoon(new SimClock(bus.Clk, period: 10).Run);");
+        for (int i = 0; i < block.ClockDomains.Count; i++)
+            sb.AppendLine($"        var cdcJob{i} = ctx.StartSoon(new SimClock(bus.Clk_{ToPascal(block.ClockDomains[i].Name)}, period: {simPeriods[i % simPeriods.Length]}).Run);");
+        sb.AppendLine("        await bus.ResetAsync();");
+
+        foreach (var lk in block.Locks.Where(l => l.Mode != LockMode.LockUntilReset))
+        {
+            var prot = block.Registers.FirstOrDefault(r => string.Equals(r.LockName, lk.Name, StringComparison.OrdinalIgnoreCase) && r.HasSwWritableFields);
+            if (prot is not null)
+            {
+                ulong pat = BuildSafeWritablePattern(prot, 0x1234_5605UL) & dataMask;
+                sb.AppendLine($"        // Verify {prot.Name} blocks writes while {lk.Name} is locked");
+                sb.AppendLine($"        bool blocked = await bus.WriteAsync(0x{prot.Offset:X}UL, 0x{pat:X}UL);");
+                sb.AppendLine($"        AssertEq(\"LOCKED_{prot.Name}\", blocked ? 1UL : 0UL, 1UL);");
+                foreach (var key in lk.Keys)
+                    sb.AppendLine($"        await bus.WriteAsync(0x{lk.Offset:X}UL, 0x{key & dataMask:X}UL);");
+                sb.AppendLine($"        bool unlockedWrErr = await bus.WriteAsync(0x{prot.Offset:X}UL, 0x{pat:X}UL);");
+                sb.AppendLine($"        AssertEq(\"UNLOCKED_{prot.Name}\", unlockedWrErr ? 1UL : 0UL, 0UL);");
+                sb.AppendLine($"        var (rdBack, _) = await bus.ReadAsync(0x{prot.Offset:X}UL);");
+                sb.AppendLine($"        AssertEq(\"READBACK_{prot.Name}\", rdBack, 0x{pat:X}UL);");
+            }
+        }
+
+        var wmaskReg = block.Registers.FirstOrDefault(r => r.WriteMask == WriteMaskMode.UpperHalf && r.Fields.Count > 0);
+        if (wmaskReg is not null)
+        {
+            int half = dw / 2;
+            ulong bit = 1UL << wmaskReg.Fields[0].Lsb;
+            sb.AppendLine($"        // Verify atomic upper-half write-mask on {wmaskReg.Name}");
+            sb.AppendLine($"        await bus.WriteAsync(0x{wmaskReg.Offset:X}UL, 0x{(bit << half) | bit:X}UL);");
+            sb.AppendLine($"        var (wmSet, _) = await bus.ReadAsync(0x{wmaskReg.Offset:X}UL);");
+            sb.AppendLine($"        AssertEq(\"WMASK_SET\", wmSet & 0x{bit:X}UL, 0x{bit:X}UL);");
+            sb.AppendLine($"        await bus.WriteAsync(0x{wmaskReg.Offset:X}UL, 0x{bit << half:X}UL);");
+            sb.AppendLine($"        var (wmClr, _) = await bus.ReadAsync(0x{wmaskReg.Offset:X}UL);");
+            sb.AppendLine($"        AssertEq(\"WMASK_CLR\", wmClr & 0x{bit:X}UL, 0UL);");
+        }
+
+        var shadowReg = block.Registers.FirstOrDefault(r => r.Hardening == HardeningKind.Shadow);
+        if (shadowReg is not null)
+        {
+            ulong shVal = BuildSafeWritablePattern(shadowReg, 0x0001_A55AUL) & dataMask;
+            sb.AppendLine($"        // Verify shadowed dual-write commit on {shadowReg.Name}");
+            sb.AppendLine($"        await bus.WriteAsync(0x{shadowReg.Offset:X}UL, 0x{shVal:X}UL);");
+            sb.AppendLine($"        await bus.WriteAsync(0x{shadowReg.Offset:X}UL, 0x{shVal:X}UL);");
+            sb.AppendLine($"        var (shRd, _) = await bus.ReadAsync(0x{shadowReg.Offset:X}UL);");
+            sb.AppendLine($"        AssertEq(\"SHADOW_COMMIT\", shRd, 0x{shVal:X}UL);");
+        }
+
+        var scrubReg = block.Registers.FirstOrDefault(r => r.Name == "RF_SCRUB_CTRL");
+        if (scrubReg is not null)
+        {
+            sb.AppendLine("        // Trigger on-demand hardware ECC/TMR scrub via RF_SCRUB_CTRL.SCRUB_FORCE");
+            sb.AppendLine($"        bool scErr = await bus.WriteAsync(0x{scrubReg.Offset:X}UL, 0x3UL);");
+            sb.AppendLine("        AssertEq(\"SCRUB_CTRL_OK\", scErr ? 1UL : 0UL, 0UL);");
+        }
+
+        sb.AppendLine("        clkJob.Cancel();");
+        for (int i = 0; i < block.ClockDomains.Count; i++)
+            sb.AppendLine($"        cdcJob{i}.Cancel();");
+        sb.AppendLine("    }");
+        sb.AppendLine("}");
+        return sb.ToString();
+    }
+
+    private static string ToPascal(string raw)
+    {
+        var sb = new StringBuilder();
+        bool cap = true;
+        foreach (char c in raw)
+        {
+            if (c == '_' || c == '-') { cap = true; continue; }
+            sb.Append(cap ? char.ToUpperInvariant(c) : c);
+            cap = false;
+        }
+        return sb.Length == 0 ? "Block" : sb.ToString();
+    }
+
     private static void EmitZeroTiedInputs(StringBuilder sb, RegisterBlock block)
     {
         foreach (var reg in block.Registers)

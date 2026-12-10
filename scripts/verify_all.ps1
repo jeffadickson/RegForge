@@ -85,4 +85,31 @@ if (Get-Command wsl -ErrorAction SilentlyContinue) {
     if ($LASTEXITCODE -ne 0) { throw "C99 header test failed" }
 }
 
+$stbProj = "J:\dev\SharpTestBench\src\SharpTestBench\SharpTestBench.csproj"
+if (Test-Path $stbProj) {
+    Write-Host "=== [BONUS] Compile-Verify All 5 Generated SharpTestBench v0.8 C# Testbenches ===" -ForegroundColor Cyan
+    $stbTmp = Join-Path $env:TEMP "regforge_stb_verify"
+    if (Test-Path $stbTmp) { Remove-Item -Recurse -Force $stbTmp }
+    New-Item -ItemType Directory -Force -Path $stbTmp | Out-Null
+    foreach ($e in $examples) {
+        $n = $e[1]
+        Copy-Item "$RepoRoot\examples\output\$n\tb\${n}_SharpTestBench.cs" "$stbTmp\${n}_SharpTestBench.cs"
+    }
+    @"
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <LangVersion>15</LangVersion>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="$stbProj" />
+  </ItemGroup>
+</Project>
+"@ | Set-Content "$stbTmp\StbVerify.csproj"
+    dotnet build "$stbTmp\StbVerify.csproj" -c Release -v quiet
+    if ($LASTEXITCODE -ne 0) { throw "SharpTestBench compile check failed" }
+}
+
 Write-Host "=== ALL 8 REGFORGE FLAGSHIP VERIFICATION GATES PASSED ===" -ForegroundColor Green

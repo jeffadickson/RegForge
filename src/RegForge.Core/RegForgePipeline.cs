@@ -16,23 +16,24 @@ public enum EmitTargets
     Apb4        = 1 << 2,
     Uart        = 1 << 3,
     Constraints = 1 << 4,
-    Testbench   = 1 << 5,
-    Cocotb      = 1 << 6,
-    Formal      = 1 << 7,
-    Cpp         = 1 << 8,
-    CHeader     = 1 << 9,
-    RegMapJson  = 1 << 10,
-    Html        = 1 << 11,
-    Markdown    = 1 << 12,
-    AsciiDoc    = 1 << 13,
-    Rst         = 1 << 14,
-    Latex       = 1 << 15,
-    Csv         = 1 << 16,
-    WaveDrom    = 1 << 17,
-    IpXact      = 1 << 18,
-    Svg         = 1 << 19,
-    AllDocs     = Html | Markdown | AsciiDoc | Rst | Latex | Csv | WaveDrom | IpXact | Svg,
-    All         = Verilog | Axi4Lite | Apb4 | Uart | Constraints | Testbench | Cocotb | Formal | Cpp | CHeader | RegMapJson | AllDocs
+    Testbench      = 1 << 5,
+    Cocotb         = 1 << 6,
+    SharpTestBench = 1 << 20,
+    Formal         = 1 << 7,
+    Cpp            = 1 << 8,
+    CHeader        = 1 << 9,
+    RegMapJson     = 1 << 10,
+    Html           = 1 << 11,
+    Markdown       = 1 << 12,
+    AsciiDoc       = 1 << 13,
+    Rst            = 1 << 14,
+    Latex          = 1 << 15,
+    Csv            = 1 << 16,
+    WaveDrom       = 1 << 17,
+    IpXact         = 1 << 18,
+    Svg            = 1 << 19,
+    AllDocs        = Html | Markdown | AsciiDoc | Rst | Latex | Csv | WaveDrom | IpXact | Svg,
+    All            = Verilog | Axi4Lite | Apb4 | Uart | Constraints | Testbench | Cocotb | SharpTestBench | Formal | Cpp | CHeader | RegMapJson | AllDocs
 }
 
 public sealed record GeneratedFile(string RelativePath, string Content, string Category);
@@ -103,6 +104,9 @@ public static class RegForgePipeline
 
         if (targets.HasFlag(EmitTargets.Cocotb))
             files.Add(new GeneratedFile($"tb/test_{pfx}_cocotb.py", TestbenchGenerator.GenerateCocotbTest(block), "testbench"));
+
+        if (targets.HasFlag(EmitTargets.SharpTestBench))
+            files.Add(new GeneratedFile($"tb/{pfx}_SharpTestBench.cs", TestbenchGenerator.GenerateSharpTestBench(block), "testbench"));
 
         if (targets.HasFlag(EmitTargets.Formal))
         {
@@ -189,6 +193,7 @@ public static class RegForgePipeline
                 "constraints" or "xdc" or "sdc" => EmitTargets.Constraints,
                 "tb" or "testbench" => EmitTargets.Testbench,
                 "cocotb" => EmitTargets.Cocotb,
+                "stb" or "sharptestbench" => EmitTargets.SharpTestBench,
                 "formal" or "vfc" or "sva" => EmitTargets.Formal,
                 "cpp" or "c++" or "hpp" => EmitTargets.Cpp,
                 "c" or "c99" or "h" => EmitTargets.CHeader,

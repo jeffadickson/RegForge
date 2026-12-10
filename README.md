@@ -91,7 +91,7 @@ PYTHONPATH=runtime/python python -m regforge_hse.cli examples/output/spacecraft_
 - [`docs/PROTOCOL_RFGP.md`](docs/PROTOCOL_RFGP.md) — RFGP v1 Checked Debug UART Packet Protocol specification
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — Parity, Hsiao SECDED + Auto/Periodic/On-Demand Scrubbing, TMR, Lock Sequences, Shadowed Regs, Write-Masks, Endianness & CDC internals
 - [`schemas/regmap.v1.schema.json`](schemas/regmap.v1.schema.json) — JSON Schema Draft 2020-12 for `.regmap.json` manifests
-- Multi-format generated example outputs (`examples/output/spacecraft_ctrl/`): HTML5 (`_datasheet.html`), Markdown (`_datasheet.md`), AsciiDoc (`_datasheet.adoc`), reStructuredText (`_datasheet.rst`), LaTeX (`_datasheet.tex`), CSV (`_registers.csv`), WaveDrom (`_wavedrom.json`), IEEE 1685 IP-XACT XML (`_ipxact.xml`), SVGs (`docs/svg/*.svg`), C++20 (`_regs.hpp`), C99 (`_regs.h`), SV & Cocotb TBs, and 6-file Formal Suite (`.vfc`, `.cameo`, `_sva_bind.sv`, `.sby`)!
+- Multi-format generated example outputs (`examples/output/spacecraft_ctrl/`): HTML5 (`_datasheet.html`), Markdown (`_datasheet.md`), AsciiDoc (`_datasheet.adoc`), reStructuredText (`_datasheet.rst`), LaTeX (`_datasheet.tex`), CSV (`_registers.csv`), WaveDrom (`_wavedrom.json`), IEEE 1685 IP-XACT XML (`_ipxact.xml`), SVGs (`docs/svg/*.svg`), C++20 (`_regs.hpp`), C99 (`_regs.h`), **SystemVerilog + Cocotb + SharpTestBench v0.8 C# TBs**, and 6-file Formal Suite (`.vfc`, `.cameo`, `_sva_bind.sv`, `.sby`)!
 
 ---
 

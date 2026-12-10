@@ -269,8 +269,8 @@ Usage:
   regforge llm-guide
 
 Emit targets (comma-separated, default: all):
-  all, verilog, axi4_lite, apb4, uart, constraints, testbench, cocotb, formal,
-  cpp, c, json, html, markdown, asciidoc, rst, latex, csv, wavedrom, ipxact, svg, docs
+  all, verilog, axi4_lite, apb4, uart, constraints, testbench, cocotb, sharptestbench,
+  formal, cpp, c, json, html, markdown, asciidoc, rst, latex, csv, wavedrom, ipxact, svg, docs
 
 Bit packing modes:
   none | packed_views | bitfields
