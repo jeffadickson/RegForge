@@ -57,6 +57,14 @@ public static class HtmlDocGenerator
     .calc input { background: #0f172a; border: 1px solid #334155; color: #38bdf8; font-family: monospace; padding: 5px 9px; border-radius: 5px; font-size: 13px; width: 170px; }
     .calc-out { font-family: monospace; font-size: 12px; color: #cbd5e1; white-space: pre-wrap; }
     .enum-pill { display: inline-block; background: #1e293b; padding: 1px 6px; border-radius: 4px; margin: 2px 4px 2px 0; font-size: 11.5px; font-family: monospace; }
+    .theme-btn { background: #1e293b; color: #e2e8f0; border: 1px solid #334155; border-radius: 5px; padding: 4px 10px; font-size: 11.5px; cursor: pointer; margin-top: 8px; }
+    body.light { --bg: #f8fafc; --panel: #f1f5f9; --card: #ffffff; --border: #cbd5e1; --text: #0f172a; --muted: #475569; --accent: #0284c7; }
+    body.light h1, body.light h2, body.light h3, body.light .kpi-val { color: #0f172a; }
+    body.light th { background: #e2e8f0; color: #334155; }
+    body.light code { color: #0369a1; }
+    body.light .calc { background: #f1f5f9; }
+    body.light .calc-out { color: #0f172a; }
+    @media print { aside, .theme-btn, .calc { display: none !important; } body { background: #fff; color: #000; } .card { break-inside: avoid; border-color: #999; } }
   </style>
 """);
         sb.AppendLine("</head>");
@@ -67,6 +75,7 @@ public static class HtmlDocGenerator
         sb.AppendLine("    <div class=\"brand\">RegForge Datasheet</div>");
         sb.AppendLine($"    <h2 style=\"margin:6px 0 4px;font-size:18px;\">{H(block.Name)}</h2>");
         sb.AppendLine($"    <div style=\"font-size:12px;color:#94a3b8;\">v{H(block.Version)} &bull; Hash <code>0x{block.SchemaHash:X8}</code></div>");
+        sb.AppendLine("    <button class=\"theme-btn\" onclick=\"document.body.classList.toggle('light')\">Toggle Light / Dark</button>");
         sb.AppendLine("    <input id=\"regSearch\" class=\"search\" type=\"text\" placeholder=\"Filter registers / fields...\" oninput=\"filterRegs()\">");
         sb.AppendLine("    <div style=\"font-size:11px;color:#64748b;text-transform:uppercase;margin:8px 0 4px;\">Overview</div>");
         sb.AppendLine("    <a class=\"nav-item\" href=\"#summary\"><span>Architecture Summary</span></a>");
@@ -96,6 +105,13 @@ public static class HtmlDocGenerator
         sb.AppendLine($"        <div class=\"kpi\"><div class=\"kpi-lbl\">Schema Hash (CRC32)</div><div class=\"kpi-val\">0x{block.SchemaHash:X8}</div></div>");
         sb.AppendLine($"        <div class=\"kpi\"><div class=\"kpi-lbl\">Registers / Locks / CDC</div><div class=\"kpi-val\">{block.Registers.Count} / {block.Locks.Count} / {block.ClockDomains.Count}</div></div>");
         sb.AppendLine($"        <div class=\"kpi\"><div class=\"kpi-lbl\">Bit Packing / Vendor</div><div class=\"kpi-val\">{block.BitPacking} / {block.Vendor}</div></div>");
+        sb.AppendLine("      </div>");
+
+        sb.AppendLine("      <div class=\"card\">");
+        sb.AppendLine("        <h3>Architecture, Hardening &amp; CDC Topology</h3>");
+        sb.AppendLine("        <div class=\"svg-wrap\">");
+        sb.AppendLine(SvgBitfieldRenderer.RenderArchitectureSvg(block));
+        sb.AppendLine("        </div>");
         sb.AppendLine("      </div>");
 
         if (block.HasAnySecded)

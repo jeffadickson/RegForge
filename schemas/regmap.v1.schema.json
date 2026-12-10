@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/jeffadickson/RegForge/schemas/regmap.v1.schema.json",
+  "title": "RegForge HSE/GSE Register Map Manifest (v1)",
+  "type": "object",
+  "required": ["schema", "name", "version", "schema_hash_u32", "addr_width", "data_width", "byte_width", "endian", "registers"],
+  "properties": {
+    "schema": { "const": "regforge.regmap.v1" },
+    "name": { "type": "string", "minLength": 1 },
+    "version": { "type": "string" },
+    "description": { "type": "string" },
+    "magic_id": { "type": "string", "pattern": "^0x[0-9A-Fa-f]+$" },
+    "schema_hash": { "type": "string", "pattern": "^0x[0-9A-Fa-f]{8}$" },
+    "schema_hash_u32": { "type": "integer", "minimum": 0, "maximum": 4294967295 },
+    "addr_width": { "type": "integer", "minimum": 4, "maximum": 32 },
+    "data_width": { "enum": [8, 16, 32, 64] },
+    "byte_width": { "enum": [1, 2, 4, 8] },
+    "endian": { "enum": ["little", "big"] },
+    "bus_endian": { "enum": ["little", "big"] },
+    "bit_order": { "enum": ["lsb0", "msb0"] },
+    "bit_packing": { "enum": ["none", "packedviews", "bitfields"] },
+    "locks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "offset", "mode", "keys"],
+        "properties": {
+          "name": { "type": "string" },
+          "offset": { "type": "integer", "minimum": 0 },
+          "mode": { "type": "string" },
+          "keys": { "type": "array", "items": { "type": "integer", "minimum": 0 } }
+        }
+      }
+    },
+    "registers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "offset", "width", "reset_value", "fields"],
+        "properties": {
+          "name": { "type": "string" },
+          "offset": { "type": "integer", "minimum": 0 },
+          "width": { "enum": [8, 16, 32, 64] },
+          "reset_value": { "type": "integer", "minimum": 0 },
+          "hardening": { "type": "string" },
+          "scrub": { "type": "boolean" },
+          "write_mask": { "type": "string" },
+          "lock": { "type": ["string", "null"] },
+          "clock_domain": { "type": "string" },
+          "cdc": { "type": "string" },
+          "fields": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["name", "lsb", "msb", "width", "mask", "access"],
+              "properties": {
+                "name": { "type": "string" },
+                "lsb": { "type": "integer", "minimum": 0 },
+                "msb": { "type": "integer", "minimum": 0 },
+                "width": { "type": "integer", "minimum": 1 },
+                "mask": { "type": "integer", "minimum": 0 },
+                "access": { "type": "string" }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

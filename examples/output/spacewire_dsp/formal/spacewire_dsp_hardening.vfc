@@ -1,0 +1,32 @@
+// RegForge Auto-Generated Hardening Primitive Formal Contracts (spacewire_dsp)
+
+contract ParityIntegrity for spacewire_dsp_parity_reg {
+    clock posedge clk;
+    reset when !rst_n;
+
+    // Normal operation (without SEU fault injection) NEVER raises parity_err
+    invariant clean_parity_no_seu: parity_err == 1'b0;
+
+    operation write_stores_data when we {
+        ensure stored after 1 cycles:
+            (q == at_trigger(d)) && !parity_err;
+    }
+
+    cover can_write: we;
+}
+
+contract SecdedIntegrity for spacewire_dsp_secded_reg {
+    clock posedge clk;
+    reset when !rst_n;
+
+    // Without external SEU injection, Hsiao encoder/decoder maintains zero SBE/DBE
+    invariant clean_secded_no_seu: !sbe_err && !dbe_err;
+
+    operation write_encodes_clean when we {
+        ensure encoded_clean after 1 cycles:
+            (q == at_trigger(d)) && !sbe_err && !dbe_err;
+    }
+
+    cover can_write: we;
+}
+

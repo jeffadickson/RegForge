@@ -7,7 +7,7 @@ Big-Endian + MSB0 Bit-Order SpaceWire / PowerPC DSP Interface Demonstrates indep
 | Property | Value |
 | :--- | :--- |
 | Version | `2.0.0` |
-| Schema Hash (CRC-32) | `0xFA86AB0C` |
+| Schema Hash (CRC-32) | `0x3FD47C99` |
 | Address / Data Width | `10`-bit / `32`-bit |
 | Bus Interfaces | `Direct, Axi4Lite` |
 | Endianness / Bit Order | Logical `Big`, Bus `Little`, BitOrder `Msb0` |
@@ -23,11 +23,12 @@ Big-Endian + MSB0 Bit-Order SpaceWire / PowerPC DSP Interface Demonstrates indep
 | `0x8` | [`ROUTE_KEY`](#route_key) | `0xABCD0102` | SecdedHsiao+Scrub | `ByteStrobe` | — | `bus_clk` | Hsiao SECDED Protected SpaceWire Logical Routing Key |
 | `0xC` | [`LINK_STATUS`](#link_status) | `0x0` | — | `ByteStrobe` | — | `bus_clk` | Link Status Register |
 | `0x100` | [`RF_MAGIC_ID`](#rf_magic_id) | `0x52464731` | — | `ByteStrobe` | — | `bus_clk` | RegForge constant identification word ('RFG1' = 0x52464731). |
-| `0x104` | [`RF_SCHEMA_HASH`](#rf_schema_hash) | `0xFA86AB0C` | — | `ByteStrobe` | — | `bus_clk` | Deterministic CRC-32 schema hash matching .regmap.json and UART RFGP PING. |
+| `0x104` | [`RF_SCHEMA_HASH`](#rf_schema_hash) | `0x3FD47C99` | — | `ByteStrobe` | — | `bus_clk` | Deterministic CRC-32 schema hash matching .regmap.json and UART RFGP PING. |
 | `0x108` | [`RF_HEALTH_FLAGS`](#rf_health_flags) | `0x0` | — | `ByteStrobe` | — | `bus_clk` | Sticky hardware safety & security fault flags (write 1 to clear). |
 | `0x10C` | [`RF_FAULT_ADDR`](#rf_fault_addr) | `0x0` | — | `ByteStrobe` | — | `bus_clk` | Address offset of the most recent detected hardening, lock, or decode fault. |
 | `0x110` | [`RF_ERR_COUNTERS`](#rf_err_counters) | `0x0` | — | `ByteStrobe` | — | `bus_clk` | Saturating 8-bit SEU & hardening event counters (write any value to clear). |
 | `0x114` | [`RF_SEC_COUNTERS`](#rf_sec_counters) | `0x0` | — | `ByteStrobe` | — | `bus_clk` | Saturating 8-bit security & bus integrity counters. |
+| `0x118` | [`RF_SCRUB_CTRL`](#rf_scrub_ctrl) | `0x1` | — | `ByteStrobe` | — | `bus_clk` | ECC (SECDED) & TMR hardware scrubber control and healed-upset counter. |
 
 ## Lock Sequence Controllers
 
@@ -104,7 +105,7 @@ RegForge constant identification word ('RFG1' = 0x52464731).
 
 ### `RF_SCHEMA_HASH`
 
-- **Offset:** `0x104` | **Reset:** `0xFA86AB0C` | **Hardening:** `None` | **Write Mask:** `ByteStrobe`
+- **Offset:** `0x104` | **Reset:** `0x3FD47C99` | **Hardening:** `None` | **Write Mask:** `ByteStrobe`
 
 Deterministic CRC-32 schema hash matching .regmap.json and UART RFGP PING.
 
@@ -112,7 +113,7 @@ Deterministic CRC-32 schema hash matching .regmap.json and UART RFGP PING.
 
 | Bits | Field | SW | HW | Reset | Description |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `[31:0]` | `HASH` | `ROCONST` | `NONE` | `0xFA86AB0C` | Compile-time register map fingerprint. |
+| `[31:0]` | `HASH` | `ROCONST` | `NONE` | `0x3FD47C99` | Compile-time register map fingerprint. |
 
 ### `RF_HEALTH_FLAGS`
 
@@ -173,4 +174,19 @@ Saturating 8-bit security & bus integrity counters.
 | `[23:16]` | `BUS_ERR_CNT` | `RO` | `WRITE` | `0x0` | Unmapped bus address error count. |
 | `[15:8]` | `SHADOW_ERR_CNT` | `RO` | `WRITE` | `0x0` | Shadow register update/storage error count. |
 | `[7:0]` | `LOCK_ERR_CNT` | `RO` | `WRITE` | `0x0` | Lock sequence & write-while-locked violation count. |
+
+### `RF_SCRUB_CTRL`
+
+- **Offset:** `0x118` | **Reset:** `0x1` | **Hardening:** `None` | **Write Mask:** `ByteStrobe`
+
+ECC (SECDED) & TMR hardware scrubber control and healed-upset counter.
+
+![RF_SCRUB_CTRL Bitfield](svg/rf_scrub_ctrl.svg)
+
+| Bits | Field | SW | HW | Reset | Description |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `[15:8]` | `SCRUB_CNT` | `RO` | `WRITE` | `0x0` | Saturating count of SEU upsets healed by hardware ECC/TMR scrubbing. |
+| `[2]` | `SCRUB_CNT_CLR` | `W1P` | `NONE` | `0x0` | Write 1 to clear SCRUB_CNT. |
+| `[1]` | `SCRUB_FORCE` | `W1P` | `NONE` | `0x0` | Write 1 to trigger an immediate 1-cycle scrub sweep across all SECDED & TMR registers. |
+| `[0]` | `SCRUB_EN` | `RW` | `NONE` | `0x1` | Master enable for automatic/periodic ECC & TMR scrubbing. |
 

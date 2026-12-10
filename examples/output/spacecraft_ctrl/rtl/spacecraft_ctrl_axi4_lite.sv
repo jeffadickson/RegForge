@@ -31,6 +31,7 @@ module spacecraft_ctrl_axi4_lite (
     input  wire                  rf_clk,
     input  wire                  rf_rst_n,
     output wire                  irq_fault_o,
+    output wire                  irq_o,
     output wire                  ecc_scrub_pulse_o,
     output wire [63:0]           health_summary_o,
     output wire               flight_ctrl_enable_o,
@@ -66,7 +67,13 @@ module spacecraft_ctrl_axi4_lite (
     output wire [15:0]        ch_2_threshold_low_lim_o,
     output wire [15:0]        ch_2_threshold_high_lim_o,
     output wire [15:0]        ch_3_threshold_low_lim_o,
-    output wire [15:0]        ch_3_threshold_high_lim_o
+    output wire [15:0]        ch_3_threshold_high_lim_o,
+    output wire                  ext_telem_fifo_wr_o,
+    output wire                  ext_telem_fifo_rd_o,
+    output wire [31:0]           ext_telem_fifo_wdata_o,
+    output wire [3:0]           ext_telem_fifo_wstrb_o,
+    input  wire [31:0]           ext_telem_fifo_rdata_i,
+    input  wire                  ext_telem_fifo_err_i
 );
     // Unused protection bits acknowledged cleanly for lint
     wire _unused_prot = &{1'b0, s_axi_awprot, s_axi_arprot};
@@ -138,11 +145,11 @@ module spacecraft_ctrl_axi4_lite (
                 rd_inflight <= 1'b1;
 
             if (resp_valid) begin
-                if (wr_inflight) begin
+                if (wr_inflight && !s_axi_bvalid) begin
                     wr_inflight  <= 1'b0;
                     s_axi_bvalid <= 1'b1;
                     s_axi_bresp  <= resp_err ? 2'b10 : 2'b00;
-                end else if (rd_inflight) begin
+                end else if (rd_inflight && !s_axi_rvalid) begin
                     rd_inflight  <= 1'b0;
                     s_axi_rvalid <= 1'b1;
                     s_axi_rdata  <= resp_rdata;
@@ -169,6 +176,7 @@ module spacecraft_ctrl_axi4_lite (
         .rf_clk(rf_clk),
         .rf_rst_n(rf_rst_n),
         .irq_fault_o(irq_fault_o),
+        .irq_o(irq_o),
         .ecc_scrub_pulse_o(ecc_scrub_pulse_o),
         .health_summary_o(health_summary_o),
         .flight_ctrl_enable_o(flight_ctrl_enable_o),
@@ -204,6 +212,12 @@ module spacecraft_ctrl_axi4_lite (
         .ch_2_threshold_low_lim_o(ch_2_threshold_low_lim_o),
         .ch_2_threshold_high_lim_o(ch_2_threshold_high_lim_o),
         .ch_3_threshold_low_lim_o(ch_3_threshold_low_lim_o),
-        .ch_3_threshold_high_lim_o(ch_3_threshold_high_lim_o)
+        .ch_3_threshold_high_lim_o(ch_3_threshold_high_lim_o),
+        .ext_telem_fifo_wr_o(ext_telem_fifo_wr_o),
+        .ext_telem_fifo_rd_o(ext_telem_fifo_rd_o),
+        .ext_telem_fifo_wdata_o(ext_telem_fifo_wdata_o),
+        .ext_telem_fifo_wstrb_o(ext_telem_fifo_wstrb_o),
+        .ext_telem_fifo_rdata_i(ext_telem_fifo_rdata_i),
+        .ext_telem_fifo_err_i(ext_telem_fifo_err_i)
     );
 endmodule

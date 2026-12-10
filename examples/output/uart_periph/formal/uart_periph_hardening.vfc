@@ -1,0 +1,30 @@
+// RegForge Auto-Generated Hardening Primitive Formal Contracts (uart_periph)
+
+contract TmrMajoritySafety for uart_periph_tmr_reg {
+    clock posedge clk;
+    reset when !rst_n;
+
+    // After any write, all 3 replicas agree and q equals written data
+    operation write_coherent when we {
+        ensure coherent_next_cycle after 1 cycles:
+            (q == at_trigger(d)) && !tmr_err;
+    }
+
+    cover can_write: we;
+}
+
+contract ParityIntegrity for uart_periph_parity_reg {
+    clock posedge clk;
+    reset when !rst_n;
+
+    // Normal operation (without SEU fault injection) NEVER raises parity_err
+    invariant clean_parity_no_seu: parity_err == 1'b0;
+
+    operation write_stores_data when we {
+        ensure stored after 1 cycles:
+            (q == at_trigger(d)) && !parity_err;
+    }
+
+    cover can_write: we;
+}
+

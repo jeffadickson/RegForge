@@ -1,5 +1,5 @@
 // RegForge Auto-Generated VeloFormal Contract (.vfc v1.0) for sensor_hub_regblock
-// Run: veloformal contract sensor_hub_regblock.sv --top sensor_hub_regblock --spec sensor_hub.vfc --vacuity
+// Run: veloformal contract sensor_hub_regblock.sv --top sensor_hub_regblock --spec sensor_hub_regblock.vfc --vacuity
 contract RegForgeSafety for sensor_hub_regblock {
     clock posedge clk;
     reset when !rst_n;
@@ -17,6 +17,12 @@ contract RegForgeSafety for sensor_hub_regblock {
     operation bus_idle when !req_valid {
         ensure no_spurious_resp after 1 cycles:
             resp_valid == 1'b0;
+    }
+
+    // Unmapped address MUST raise resp_err on the next cycle
+    operation unmapped_access when (req_valid && req_addr == 12'hFFC) {
+        ensure unmapped_err after 1 cycles:
+            resp_valid && resp_err;
     }
 
     // Reachability covers (non-vacuity witness)

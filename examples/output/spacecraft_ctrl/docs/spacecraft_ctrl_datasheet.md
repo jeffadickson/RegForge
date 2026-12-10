@@ -7,7 +7,7 @@ Spacecraft Telemetry, Flight Control & Radiation-Hardened Supervisor Block Showc
 | Property | Value |
 | :--- | :--- |
 | Version | `1.2.0` |
-| Schema Hash (CRC-32) | `0xFB3548AF` |
+| Schema Hash (CRC-32) | `0x3A5F661A` |
 | Address / Data Width | `12`-bit / `32`-bit |
 | Bus Interfaces | `Direct, Axi4Lite, Apb4` |
 | Endianness / Bit Order | Logical `Little`, Bus `Little`, BitOrder `Lsb0` |
@@ -29,17 +29,19 @@ Spacecraft Telemetry, Flight Control & Radiation-Hardened Supervisor Block Showc
 | `0x30` | [`ADC_CTRL`](#adc_ctrl) | `0x2F0` | — | `ByteStrobe` | — | `adc_clk` (McpHandshake) | Cross-Clock-Domain (CDC) Control Register (bus_clk -> adc_clk via closed-loop MCP handshake) |
 | `0x34` | [`ADC_SAMPLE_CNT`](#adc_sample_cnt) | `0x0` | — | `ByteStrobe` | — | `adc_clk` (Gray) | Cross-Clock-Domain (CDC) Gray-Code Counter Readback (adc_clk -> bus_clk) |
 | `0x38` | [`RF_TRIGGER`](#rf_trigger) | `0x0` | — | `ByteStrobe` | — | `rf_clk` (TogglePulse) | Cross-Clock-Domain (CDC) Trigger Pulse (bus_clk -> rf_clk via closed-loop toggle pulse sync) |
-| `0x3C` | [`IRQ_STATUS`](#irq_status) | `0x0` | — | `ByteStrobe` | — | `bus_clk` | Sticky Interrupt Status Register (HW sets, SW writes 1 to clear) |
+| `0x3C` | [`IRQ_STATUS`](#irq_status) | `0x0` | — | `ByteStrobe` | — | `bus_clk` | Sticky Interrupt Status Register (HW sets, SW writes 1 to clear; aggregates into irq_o) |
 | `0x40` | [`CH_0_THRESHOLD`](#ch_0_threshold) | `0xFE000100` | — | `ByteStrobe` | — | `bus_clk` | Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (Bank CH[0]) |
 | `0x44` | [`CH_1_THRESHOLD`](#ch_1_threshold) | `0xFE000100` | — | `ByteStrobe` | — | `bus_clk` | Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (Bank CH[1]) |
 | `0x48` | [`CH_2_THRESHOLD`](#ch_2_threshold) | `0xFE000100` | — | `ByteStrobe` | — | `bus_clk` | Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (Bank CH[2]) |
 | `0x4C` | [`CH_3_THRESHOLD`](#ch_3_threshold) | `0xFE000100` | — | `ByteStrobe` | — | `bus_clk` | Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (Bank CH[3]) |
+| `0x50` | [`TELEM_FIFO`](#telem_fifo) | `0x0` | — | `ByteStrobe` | — | `bus_clk` | External Hardware FIFO Window (direct bus pass-through to downstream telemetry FIFO) |
 | `0x100` | [`RF_MAGIC_ID`](#rf_magic_id) | `0x52464731` | — | `ByteStrobe` | — | `bus_clk` | RegForge constant identification word ('RFG1' = 0x52464731). |
-| `0x104` | [`RF_SCHEMA_HASH`](#rf_schema_hash) | `0xFB3548AF` | — | `ByteStrobe` | — | `bus_clk` | Deterministic CRC-32 schema hash matching .regmap.json and UART RFGP PING. |
+| `0x104` | [`RF_SCHEMA_HASH`](#rf_schema_hash) | `0x3A5F661A` | — | `ByteStrobe` | — | `bus_clk` | Deterministic CRC-32 schema hash matching .regmap.json and UART RFGP PING. |
 | `0x108` | [`RF_HEALTH_FLAGS`](#rf_health_flags) | `0x0` | — | `ByteStrobe` | — | `bus_clk` | Sticky hardware safety & security fault flags (write 1 to clear). |
 | `0x10C` | [`RF_FAULT_ADDR`](#rf_fault_addr) | `0x0` | — | `ByteStrobe` | — | `bus_clk` | Address offset of the most recent detected hardening, lock, or decode fault. |
 | `0x110` | [`RF_ERR_COUNTERS`](#rf_err_counters) | `0x0` | — | `ByteStrobe` | — | `bus_clk` | Saturating 8-bit SEU & hardening event counters (write any value to clear). |
 | `0x114` | [`RF_SEC_COUNTERS`](#rf_sec_counters) | `0x0` | — | `ByteStrobe` | — | `bus_clk` | Saturating 8-bit security & bus integrity counters. |
+| `0x118` | [`RF_SCRUB_CTRL`](#rf_scrub_ctrl) | `0x1` | — | `ByteStrobe` | — | `bus_clk` | ECC (SECDED) & TMR hardware scrubber control and healed-upset counter. |
 
 ## Lock Sequence Controllers
 
@@ -204,7 +206,7 @@ Cross-Clock-Domain (CDC) Trigger Pulse (bus_clk -> rf_clk via closed-loop toggle
 
 - **Offset:** `0x3C` | **Reset:** `0x0` | **Hardening:** `None` | **Write Mask:** `ByteStrobe`
 
-Sticky Interrupt Status Register (HW sets, SW writes 1 to clear)
+Sticky Interrupt Status Register (HW sets, SW writes 1 to clear; aggregates into irq_o)
 
 ![IRQ_STATUS Bitfield](svg/irq_status.svg)
 
@@ -267,6 +269,18 @@ Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (Bank CH[
 | `[31:16]` | `HIGH_LIM` | `RW` | `READ` | `0xFE00` | High alarm threshold |
 | `[15:0]` | `LOW_LIM` | `RW` | `READ` | `0x100` | Low alarm threshold |
 
+### `TELEM_FIFO`
+
+- **Offset:** `0x50` | **Reset:** `0x0` | **Hardening:** `None` | **Write Mask:** `ByteStrobe`
+
+External Hardware FIFO Window (direct bus pass-through to downstream telemetry FIFO)
+
+![TELEM_FIFO Bitfield](svg/telem_fifo.svg)
+
+| Bits | Field | SW | HW | Reset | Description |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `[31:0]` | `DATA` | `RW` | `READ` | `0x0` | 32-bit telemetry packet FIFO word |
+
 ### `RF_MAGIC_ID`
 
 - **Offset:** `0x100` | **Reset:** `0x52464731` | **Hardening:** `None` | **Write Mask:** `ByteStrobe`
@@ -281,7 +295,7 @@ RegForge constant identification word ('RFG1' = 0x52464731).
 
 ### `RF_SCHEMA_HASH`
 
-- **Offset:** `0x104` | **Reset:** `0xFB3548AF` | **Hardening:** `None` | **Write Mask:** `ByteStrobe`
+- **Offset:** `0x104` | **Reset:** `0x3A5F661A` | **Hardening:** `None` | **Write Mask:** `ByteStrobe`
 
 Deterministic CRC-32 schema hash matching .regmap.json and UART RFGP PING.
 
@@ -289,7 +303,7 @@ Deterministic CRC-32 schema hash matching .regmap.json and UART RFGP PING.
 
 | Bits | Field | SW | HW | Reset | Description |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `[31:0]` | `HASH` | `ROCONST` | `NONE` | `0xFB3548AF` | Compile-time register map fingerprint. |
+| `[31:0]` | `HASH` | `ROCONST` | `NONE` | `0x3A5F661A` | Compile-time register map fingerprint. |
 
 ### `RF_HEALTH_FLAGS`
 
@@ -350,4 +364,19 @@ Saturating 8-bit security & bus integrity counters.
 | `[23:16]` | `BUS_ERR_CNT` | `RO` | `WRITE` | `0x0` | Unmapped bus address error count. |
 | `[15:8]` | `SHADOW_ERR_CNT` | `RO` | `WRITE` | `0x0` | Shadow register update/storage error count. |
 | `[7:0]` | `LOCK_ERR_CNT` | `RO` | `WRITE` | `0x0` | Lock sequence & write-while-locked violation count. |
+
+### `RF_SCRUB_CTRL`
+
+- **Offset:** `0x118` | **Reset:** `0x1` | **Hardening:** `None` | **Write Mask:** `ByteStrobe`
+
+ECC (SECDED) & TMR hardware scrubber control and healed-upset counter.
+
+![RF_SCRUB_CTRL Bitfield](svg/rf_scrub_ctrl.svg)
+
+| Bits | Field | SW | HW | Reset | Description |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `[15:8]` | `SCRUB_CNT` | `RO` | `WRITE` | `0x0` | Saturating count of SEU upsets healed by hardware ECC/TMR scrubbing. |
+| `[2]` | `SCRUB_CNT_CLR` | `W1P` | `NONE` | `0x0` | Write 1 to clear SCRUB_CNT. |
+| `[1]` | `SCRUB_FORCE` | `W1P` | `NONE` | `0x0` | Write 1 to trigger an immediate 1-cycle scrub sweep across all SECDED & TMR registers. |
+| `[0]` | `SCRUB_EN` | `RW` | `NONE` | `0x1` | Master enable for automatic/periodic ECC & TMR scrubbing. |
 

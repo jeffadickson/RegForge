@@ -150,8 +150,8 @@ block spacecraft_ctrl {
         field CAL_TRIG [1] : w1p = 0
     }
 
-    /// Sticky Interrupt Status Register (HW sets, SW writes 1 to clear)
-    @reg(offset = 0x03C)
+    /// Sticky Interrupt Status Register (HW sets, SW writes 1 to clear; aggregates into irq_o)
+    @reg(offset = 0x03C, irq = true)
     reg IRQ_STATUS {
         field ADC_DONE   [0] : w1c = 0, hw = set
         field RF_LOCKED  [1] : w1c = 0, hw = set
@@ -166,5 +166,12 @@ block spacecraft_ctrl {
         field LOW_LIM  [15:0]  : rw = 0x0100, units = "mV"
         /// High alarm threshold
         field HIGH_LIM [31:16] : rw = 0xFE00, units = "mV"
+    }
+
+    /// External Hardware FIFO Window (direct bus pass-through to downstream telemetry FIFO)
+    @reg(offset = 0x050, external = true)
+    reg TELEM_FIFO {
+        /// 32-bit telemetry packet FIFO word
+        field DATA [31:0] : rw = 0
     }
 }

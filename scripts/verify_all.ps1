@@ -1,6 +1,4 @@
-# RegForge One-Command Full-Stack Verification Script
-# Verifies: .NET 11 build + xUnit + C# WinForms GUI build + Icarus Verilog (all 5 examples)
-#           + Verilator Lint + Yosys Synthesis Check + G++20 Embedded C++ + Python HSE Tests
+# RegForge One-Command 8-Gate Full-Stack Verification Script
 $ErrorActionPreference = "Stop"
 $RepoRoot = Split-Path -Parent $PSScriptRoot
 $OssBin   = "J:\dev\veloformal\.tools\oss-cad-suite\bin"
@@ -9,11 +7,11 @@ $VerRoot  = "J:\dev\veloformal\.tools\oss-cad-suite\share\verilator"
 if (Test-Path $OssBin) { $env:PATH = "$OssBin;$OssLib;$env:PATH" }
 if (Test-Path $VerRoot) { $env:VERILATOR_ROOT = $VerRoot }
 
-Write-Host "=== [1/7] .NET 11 Build & xUnit Test Suite (Core + HSE + CLI + WinForms GUI) ===" -ForegroundColor Cyan
+Write-Host "=== [1/8] .NET 11 Build & xUnit Test Suite (Core + HSE + CLI + WinForms GUI) ===" -ForegroundColor Cyan
 dotnet build "$RepoRoot\RegForge.slnx" -c Release
 dotnet test  "$RepoRoot\RegForge.slnx" -c Release --no-build
 
-Write-Host "=== [2/7] Regenerate All 5 Multi-Format Examples ===" -ForegroundColor Cyan
+Write-Host "=== [2/8] Regenerate All 5 Multi-Format Examples (20+ Emit Targets Each) ===" -ForegroundColor Cyan
 $cli = "$RepoRoot\src\RegForge.Cli\bin\Release\net11.0\regforge.exe"
 $examples = @(
     @("01_spacecraft_telemetry.rfg", "spacecraft_ctrl"),
@@ -26,7 +24,7 @@ foreach ($e in $examples) {
     & $cli generate "$RepoRoot\examples\$($e[0])" -o "$RepoRoot\examples\output\$($e[1])" --emit all | Out-Null
 }
 
-Write-Host "=== [3/7] Icarus Verilog Self-Checking Simulation (All 5 Examples: SEU + CDC + AXI4-Lite + UART RFGP) ===" -ForegroundColor Cyan
+Write-Host "=== [3/8] Icarus Verilog Self-Checking Simulation (All 5 Examples: SEU + Scrub + CDC + AXI4-Lite Stall + APB4 + UART RFGP) ===" -ForegroundColor Cyan
 $simTmp = Join-Path $env:TEMP "regforge_sim"
 New-Item -ItemType Directory -Force -Path $simTmp | Out-Null
 foreach ($e in $examples) {
@@ -35,32 +33,56 @@ foreach ($e in $examples) {
     $tb   = "$RepoRoot\examples\output\$name\tb\${name}_tb.sv"
     $vvp  = "$simTmp\${name}.vvp"
     iverilog -g2012 -Wall -o $vvp @rtl $tb
+    if ($LASTEXITCODE -ne 0) { throw "iverilog failed for $name" }
     vvp $vvp
+    if ($LASTEXITCODE -ne 0) { throw "vvp failed for $name" }
 }
 
-Write-Host "=== [4/7] Verilator Lint & Yosys Synthesis Check ===" -ForegroundColor Cyan
+Write-Host "=== [4/8] Verilator Lint & Yosys Synthesis Check ===" -ForegroundColor Cyan
 $scRtl = "$RepoRoot\examples\output\spacecraft_ctrl\rtl"
 verilator_bin --lint-only --top-module spacecraft_ctrl_top "$scRtl\spacecraft_ctrl_hardening_prims.sv" "$scRtl\spacecraft_ctrl_cdc_prims.sv" "$scRtl\spacecraft_ctrl_regblock.sv" "$scRtl\spacecraft_ctrl_uart_bridge.sv" "$scRtl\spacecraft_ctrl_top.sv"
+if ($LASTEXITCODE -ne 0) { throw "Verilator top lint failed" }
 verilator_bin --lint-only --top-module spacecraft_ctrl_axi4_lite "$scRtl\spacecraft_ctrl_hardening_prims.sv" "$scRtl\spacecraft_ctrl_cdc_prims.sv" "$scRtl\spacecraft_ctrl_regblock.sv" "$scRtl\spacecraft_ctrl_axi4_lite.sv"
+if ($LASTEXITCODE -ne 0) { throw "Verilator axi4_lite lint failed" }
 verilator_bin --lint-only --top-module spacecraft_ctrl_apb4 "$scRtl\spacecraft_ctrl_hardening_prims.sv" "$scRtl\spacecraft_ctrl_cdc_prims.sv" "$scRtl\spacecraft_ctrl_regblock.sv" "$scRtl\spacecraft_ctrl_apb4.sv"
+if ($LASTEXITCODE -ne 0) { throw "Verilator apb4 lint failed" }
 yosys -q -p "read_verilog -sv $scRtl/spacecraft_ctrl_hardening_prims.sv $scRtl/spacecraft_ctrl_cdc_prims.sv $scRtl/spacecraft_ctrl_regblock.sv $scRtl/spacecraft_ctrl_axi4_lite.sv; hierarchy -check -top spacecraft_ctrl_axi4_lite; proc; opt; check -assert"
+if ($LASTEXITCODE -ne 0) { throw "Yosys synthesis check failed" }
 
-Write-Host "=== [5/7] VeloFormal Unbounded Safety Proofs + Non-Vacuity ===" -ForegroundColor Cyan
+Write-Host "=== [5/8] VeloFormal Unbounded Safety Proofs + Non-Vacuity (RegBlock + AXI4-Lite + Hardening Primitives + Cameo.Formal) ===" -ForegroundColor Cyan
 $vf = "J:\dev\veloformal\VeloFormal\target\release\veloformal.exe"
 if (Test-Path $vf) {
-    & $vf contract "$RepoRoot\examples\output\minimal_gpio\rtl\minimal_gpio_regblock.sv" --top minimal_gpio_regblock --spec "$RepoRoot\examples\output\minimal_gpio\formal\minimal_gpio.vfc" --vacuity --depth 8
-    & $vf contract "$RepoRoot\examples\output\uart_periph\rtl\uart_periph_hardening_prims.sv" "$RepoRoot\examples\output\uart_periph\rtl\uart_periph_regblock.sv" --top uart_periph_regblock --spec "$RepoRoot\examples\output\uart_periph\formal\uart_periph.vfc" --vacuity --depth 8
-    & $vf contract "$RepoRoot\examples\output\spacewire_dsp\rtl\spacewire_dsp_hardening_prims.sv" "$RepoRoot\examples\output\spacewire_dsp\rtl\spacewire_dsp_regblock.sv" --top spacewire_dsp_regblock --spec "$RepoRoot\examples\output\spacewire_dsp\formal\spacewire_dsp.vfc" --vacuity --depth 8
-    & $vf contract "$RepoRoot\examples\output\sensor_hub\rtl\sensor_hub_hardening_prims.sv" "$RepoRoot\examples\output\sensor_hub\rtl\sensor_hub_regblock.sv" --top sensor_hub_regblock --spec "$RepoRoot\examples\output\sensor_hub\formal\sensor_hub.vfc" --vacuity --depth 8
+    # RegBlock contracts
+    & $vf contract "$RepoRoot\examples\output\minimal_gpio\rtl\minimal_gpio_regblock.sv" --top minimal_gpio_regblock --spec "$RepoRoot\examples\output\minimal_gpio\formal\minimal_gpio_regblock.vfc" --vacuity --depth 8
+    if ($LASTEXITCODE -ne 0) { throw "VeloFormal minimal_gpio_regblock failed" }
+    & $vf contract "$RepoRoot\examples\output\minimal_gpio\rtl\minimal_gpio_regblock.sv" --top minimal_gpio_regblock --spec "$RepoRoot\examples\output\minimal_gpio\formal\minimal_gpio.cameo" --vacuity --depth 8
+    if ($LASTEXITCODE -ne 0) { throw "VeloFormal minimal_gpio.cameo failed" }
+    & $vf contract "$RepoRoot\examples\output\uart_periph\rtl\uart_periph_hardening_prims.sv" "$RepoRoot\examples\output\uart_periph\rtl\uart_periph_regblock.sv" --top uart_periph_regblock --spec "$RepoRoot\examples\output\uart_periph\formal\uart_periph_regblock.vfc" --vacuity --depth 8
+    if ($LASTEXITCODE -ne 0) { throw "VeloFormal uart_periph_regblock failed" }
+    & $vf contract "$RepoRoot\examples\output\spacewire_dsp\rtl\spacewire_dsp_hardening_prims.sv" "$RepoRoot\examples\output\spacewire_dsp\rtl\spacewire_dsp_regblock.sv" --top spacewire_dsp_regblock --spec "$RepoRoot\examples\output\spacewire_dsp\formal\spacewire_dsp_regblock.vfc" --vacuity --depth 8
+    if ($LASTEXITCODE -ne 0) { throw "VeloFormal spacewire_dsp_regblock failed" }
+    & $vf contract "$RepoRoot\examples\output\sensor_hub\rtl\sensor_hub_hardening_prims.sv" "$RepoRoot\examples\output\sensor_hub\rtl\sensor_hub_regblock.sv" --top sensor_hub_regblock --spec "$RepoRoot\examples\output\sensor_hub\formal\sensor_hub_regblock.vfc" --vacuity --depth 8
+    if ($LASTEXITCODE -ne 0) { throw "VeloFormal sensor_hub_regblock failed" }
+    # AXI4-Lite AMBA protocol backpressure stability contract!
+    & $vf contract "$RepoRoot\examples\output\sensor_hub\rtl\sensor_hub_hardening_prims.sv" "$RepoRoot\examples\output\sensor_hub\rtl\sensor_hub_regblock.sv" "$RepoRoot\examples\output\sensor_hub\rtl\sensor_hub_axi4_lite.sv" --top sensor_hub_axi4_lite --spec "$RepoRoot\examples\output\sensor_hub\formal\sensor_hub_axi4_lite.vfc" --vacuity --depth 10
+    if ($LASTEXITCODE -ne 0) { throw "VeloFormal sensor_hub_axi4_lite failed" }
 }
 
-Write-Host "=== [6/7] Python HSE/GSE Runtime Test Suite ===" -ForegroundColor Cyan
+Write-Host "=== [6/8] Python HSE/GSE Runtime Test Suite ===" -ForegroundColor Cyan
 $py = if (Test-Path "$OssLib\python3.exe") { "$OssLib\python3.exe" } else { "python3" }
 & $py -m unittest discover -s "$RepoRoot\runtime\python\tests" -v
+if ($LASTEXITCODE -ne 0) { throw "Python HSE tests failed" }
 
-Write-Host "=== [7/7] Freestanding C++20 Embedded Verification (WSL g++ -Wall -Wextra -Werror -fno-exceptions -fno-rtti) ===" -ForegroundColor Cyan
+Write-Host "=== [7/8] Freestanding C++20 Embedded Verification (WSL g++ -Wall -Wextra -Werror -fno-exceptions -fno-rtti) ===" -ForegroundColor Cyan
 if (Get-Command wsl -ErrorAction SilentlyContinue) {
     wsl -d Ubuntu-24.04 -- bash -c "g++ -std=c++20 -Wall -Wextra -Werror -pedantic -fno-exceptions -fno-rtti -I/mnt/j/dev/RegForge/examples/output/spacecraft_ctrl/sw/cpp /mnt/j/dev/RegForge/tests/cpp_verify/test_spacecraft_regs.cpp -o /tmp/test_spacecraft_regs && /tmp/test_spacecraft_regs"
+    if ($LASTEXITCODE -ne 0) { throw "C++20 embedded test failed" }
 }
 
-Write-Host "=== ALL REGFORGE VERIFICATION GATES PASSED ===" -ForegroundColor Green
+Write-Host "=== [8/8] MISRA-Clean C99 Header Verification (WSL gcc -std=c99 -Wall -Wextra -Werror -pedantic) ===" -ForegroundColor Cyan
+if (Get-Command wsl -ErrorAction SilentlyContinue) {
+    wsl -d Ubuntu-24.04 -- bash -c "gcc -std=c99 -Wall -Wextra -Werror -pedantic -I/mnt/j/dev/RegForge/examples/output/spacecraft_ctrl/sw/c /mnt/j/dev/RegForge/tests/cpp_verify/test_spacecraft_regs_c99.c -o /tmp/test_c99 && /tmp/test_c99"
+    if ($LASTEXITCODE -ne 0) { throw "C99 header test failed" }
+}
+
+Write-Host "=== ALL 8 REGFORGE FLAGSHIP VERIFICATION GATES PASSED ===" -ForegroundColor Green

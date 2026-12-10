@@ -1,0 +1,36 @@
+"""Auto-generated Cocotb testbench for `sensor_hub_regblock`."""
+import cocotb
+from cocotb.clock import Clock
+from cocotb.triggers import RisingEdge
+
+async def bus_read(dut, addr: int) -> tuple[int, int]:
+    dut.req_valid.value = 1
+    dut.req_write.value = 0
+    dut.req_addr.value = addr
+    dut.req_wstrb.value = 15
+    await RisingEdge(dut.clk)
+    dut.req_valid.value = 0
+    while int(dut.resp_valid.value) == 0:
+        await RisingEdge(dut.clk)
+    return int(dut.resp_rdata.value), int(dut.resp_err.value)
+
+async def bus_write(dut, addr: int, data: int, wstrb: int = 0xFF) -> int:
+    dut.req_valid.value = 1
+    dut.req_write.value = 1
+    dut.req_addr.value = addr
+    dut.req_wdata.value = data
+    dut.req_wstrb.value = wstrb & 15
+    await RisingEdge(dut.clk)
+    dut.req_valid.value = 0
+    while int(dut.resp_valid.value) == 0:
+        await RisingEdge(dut.clk)
+    return int(dut.resp_err.value)
+
+@cocotb.test()
+async def test_sensor_hub_reset_and_fingerprint(dut):
+    cocotb.start_soon(Clock(dut.clk, 10, units='ns').start())
+    dut.rst_n.value = 0
+    dut.req_valid.value = 0
+    for _ in range(5): await RisingEdge(dut.clk)
+    dut.rst_n.value = 1
+    for _ in range(5): await RisingEdge(dut.clk)

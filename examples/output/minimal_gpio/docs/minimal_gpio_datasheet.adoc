@@ -1,0 +1,85 @@
+= minimal_gpio — Hardware Register Datasheet
+:toc: left
+:icons: font
+:source-highlighter: highlightjs
+
+Minimal Direct-Bus GPIO & PWM Peripheral with Atomic Write-Mask
+
+== Block Configuration
+[cols="1,3", options="header"]
+|===
+| Property | Value
+| Version | `1.0.0`
+| Schema Hash (CRC-32) | `0xC2D95A5F`
+| Address / Data Width | `8`-bit / `32`-bit
+| Bus Interfaces | `Direct`
+| Endianness / Bit Order | `Little` (Bus `Little`), `Lsb0`
+| Bit Packing / Vendor | `PackedViews` / `Generic`
+| Debug UART (RFGP v1) | Disabled
+|===
+
+== Memory Map
+[cols="1,2,1,2,1,1,3", options="header"]
+|===
+| Offset | Register | Reset | Hardening | WriteMask | Lock | Description
+| `0x0` | <<reg-gpio_out,GPIO_OUT>> | `0x0` | — | `UpperHalf` | — | Atomic GPIO Output Register (upper 16 bits = write enable mask for lower 16 bits)
+| `0x4` | <<reg-gpio_dir,GPIO_DIR>> | `0xFF` | — | `UpperHalf` | — | GPIO Direction Control (1 = output, 0 = input)
+| `0x8` | <<reg-gpio_in,GPIO_IN>> | `0x0` | — | `ByteStrobe` | — | Live GPIO Input Pin State
+| `0xC` | <<reg-pwm_cfg,PWM_CFG>> | `0x3FF8000` | — | `ByteStrobe` | — | PWM Period & Duty Cycle
+|===
+
+== Register Reference
+[[reg-gpio_out]]
+=== GPIO_OUT (`0x0`)
+
+Atomic GPIO Output Register (upper 16 bits = write enable mask for lower 16 bits)
+
+image::svg/gpio_out.svg[GPIO_OUT Bitfield Diagram]
+
+[cols="1,2,1,1,1,4", options="header"]
+|===
+| Bits | Field | SW | HW | Reset | Description
+| `[15:0]` | `PINS` | `RW` | `READ` | `0x0` | 
+|===
+
+[[reg-gpio_dir]]
+=== GPIO_DIR (`0x4`)
+
+GPIO Direction Control (1 = output, 0 = input)
+
+image::svg/gpio_dir.svg[GPIO_DIR Bitfield Diagram]
+
+[cols="1,2,1,1,1,4", options="header"]
+|===
+| Bits | Field | SW | HW | Reset | Description
+| `[15:0]` | `DIR` | `RW` | `READ` | `0xFF` | 
+|===
+
+[[reg-gpio_in]]
+=== GPIO_IN (`0x8`)
+
+Live GPIO Input Pin State
+
+image::svg/gpio_in.svg[GPIO_IN Bitfield Diagram]
+
+[cols="1,2,1,1,1,4", options="header"]
+|===
+| Bits | Field | SW | HW | Reset | Description
+| `[15:0]` | `PINS` | `RO` | `WRITE` | `0x0` | 
+|===
+
+[[reg-pwm_cfg]]
+=== PWM_CFG (`0xC`)
+
+PWM Period & Duty Cycle
+
+image::svg/pwm_cfg.svg[PWM_CFG Bitfield Diagram]
+
+[cols="1,2,1,1,1,4", options="header"]
+|===
+| Bits | Field | SW | HW | Reset | Description
+| `[31:16]` | `PERIOD` | `RW` | `READ` | `0x3FF` | 
+| `[15:8]` | `DUTY` | `RW` | `READ` | `0x80` | 
+| `[0]` | `ENABLE` | `RW` | `READ` | `0x0` | 
+|===
+

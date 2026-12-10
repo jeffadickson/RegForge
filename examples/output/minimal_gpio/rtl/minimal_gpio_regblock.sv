@@ -20,6 +20,7 @@ module minimal_gpio_regblock (
     output reg  [31:0]           resp_rdata,
     output reg                   resp_err,
     output wire                  irq_fault_o,
+    output wire                  irq_o,
     output wire                  ecc_scrub_pulse_o,
     output wire [63:0]           health_summary_o,
     output wire [15:0]        gpio_out_pins_o,
@@ -60,6 +61,9 @@ module minimal_gpio_regblock (
     reg  [7:0] cnt_lock_r;
     reg  [7:0] cnt_shadow_r;
     reg  [7:0] cnt_bus_r;
+    reg        scrub_en_r;
+    reg  [7:0] cnt_scrub_r;
+    wire       scrub_force_w = 1'b0;
 
     // -------------------------------------------------------------------------
     // Register: GPIO_OUT @ 0x0 (hardening=None, cdc=None)
@@ -247,6 +251,8 @@ module minimal_gpio_regblock (
             cnt_lock_r       <= 8'd0;
             cnt_shadow_r     <= 8'd0;
             cnt_bus_r        <= 8'd0;
+            scrub_en_r       <= 1'b1;
+            cnt_scrub_r      <= 8'd0;
             prev_parity_err  <= 1'b0;
             prev_sbe_err     <= 1'b0;
             prev_dbe_err     <= 1'b0;
@@ -270,11 +276,14 @@ module minimal_gpio_regblock (
                 if (any_lock_err && cnt_lock_r != 8'hFF) cnt_lock_r <= cnt_lock_r + 8'd1;
                 if ((any_shd_upd_err || shd_stg_evt) && cnt_shadow_r != 8'hFF) cnt_shadow_r <= cnt_shadow_r + 8'd1;
                 if (decode_err && cnt_bus_r != 8'hFF) cnt_bus_r <= cnt_bus_r + 8'd1;
+            if (ecc_scrub_pulse_o && cnt_scrub_r != 8'hFF)
+                cnt_scrub_r <= cnt_scrub_r + 8'd1;
             if (decode_err) fault_addr_r <= req_addr;
         end
     end
 
     assign irq_fault_o       = |health_flags_r[6:0];
+    assign irq_o             = 1'b0;
     assign ecc_scrub_pulse_o = 1'b0;
     assign health_summary_o  = {cnt_bus_r, cnt_shadow_r, cnt_lock_r, cnt_tmr_r, cnt_dbe_r, cnt_sbe_r, cnt_parity_r, health_flags_r};
 endmodule

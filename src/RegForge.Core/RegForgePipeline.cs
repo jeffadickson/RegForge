@@ -17,13 +17,22 @@ public enum EmitTargets
     Uart        = 1 << 3,
     Constraints = 1 << 4,
     Testbench   = 1 << 5,
-    Formal      = 1 << 6,
-    Cpp         = 1 << 7,
-    RegMapJson  = 1 << 8,
-    Html        = 1 << 9,
-    Markdown    = 1 << 10,
-    Svg         = 1 << 11,
-    All         = Verilog | Axi4Lite | Apb4 | Uart | Constraints | Testbench | Formal | Cpp | RegMapJson | Html | Markdown | Svg
+    Cocotb      = 1 << 6,
+    Formal      = 1 << 7,
+    Cpp         = 1 << 8,
+    CHeader     = 1 << 9,
+    RegMapJson  = 1 << 10,
+    Html        = 1 << 11,
+    Markdown    = 1 << 12,
+    AsciiDoc    = 1 << 13,
+    Rst         = 1 << 14,
+    Latex       = 1 << 15,
+    Csv         = 1 << 16,
+    WaveDrom    = 1 << 17,
+    IpXact      = 1 << 18,
+    Svg         = 1 << 19,
+    AllDocs     = Html | Markdown | AsciiDoc | Rst | Latex | Csv | WaveDrom | IpXact | Svg,
+    All         = Verilog | Axi4Lite | Apb4 | Uart | Constraints | Testbench | Cocotb | Formal | Cpp | CHeader | RegMapJson | AllDocs
 }
 
 public sealed record GeneratedFile(string RelativePath, string Content, string Category);
@@ -92,11 +101,26 @@ public static class RegForgePipeline
         if (targets.HasFlag(EmitTargets.Testbench))
             files.Add(new GeneratedFile($"tb/{pfx}_tb.sv", TestbenchGenerator.Generate(block), "testbench"));
 
+        if (targets.HasFlag(EmitTargets.Cocotb))
+            files.Add(new GeneratedFile($"tb/test_{pfx}_cocotb.py", TestbenchGenerator.GenerateCocotbTest(block), "testbench"));
+
         if (targets.HasFlag(EmitTargets.Formal))
-            files.Add(new GeneratedFile($"formal/{pfx}.vfc", FormalContractGenerator.Generate(block), "formal"));
+        {
+            files.Add(new GeneratedFile($"formal/{pfx}_regblock.vfc", FormalContractGenerator.GenerateRegBlockVfc(block), "formal"));
+            if (block.Buses.Contains(BusProtocol.Axi4Lite))
+                files.Add(new GeneratedFile($"formal/{pfx}_axi4_lite.vfc", FormalContractGenerator.GenerateAxi4LiteVfc(block), "formal"));
+            if (block.HasAnyParity || block.HasAnySecded || block.HasAnyTmr || block.HasAnyShadow)
+                files.Add(new GeneratedFile($"formal/{pfx}_hardening.vfc", FormalContractGenerator.GenerateHardeningVfc(block), "formal"));
+            files.Add(new GeneratedFile($"formal/{pfx}.cameo", FormalContractGenerator.GenerateCameoFormal(block), "formal"));
+            files.Add(new GeneratedFile($"formal/{pfx}_sva_bind.sv", FormalContractGenerator.GenerateSvaBind(block), "formal"));
+            files.Add(new GeneratedFile($"formal/{pfx}.sby", FormalContractGenerator.GenerateSymbiYosys(block), "formal"));
+        }
 
         if (targets.HasFlag(EmitTargets.Cpp))
             files.Add(new GeneratedFile($"sw/cpp/{pfx}_regs.hpp", CppHeaderGenerator.Generate(block), "cpp"));
+
+        if (targets.HasFlag(EmitTargets.CHeader))
+            files.Add(new GeneratedFile($"sw/c/{pfx}_regs.h", CHeaderGenerator.Generate(block), "c"));
 
         if (targets.HasFlag(EmitTargets.RegMapJson))
             files.Add(new GeneratedFile($"config/{pfx}.regmap.json", RegMapJsonGenerator.Generate(block), "config"));
@@ -107,8 +131,27 @@ public static class RegForgePipeline
         if (targets.HasFlag(EmitTargets.Markdown))
             files.Add(new GeneratedFile($"docs/{pfx}_datasheet.md", MarkdownDocGenerator.Generate(block, targets.HasFlag(EmitTargets.Svg)), "docs"));
 
+        if (targets.HasFlag(EmitTargets.AsciiDoc))
+            files.Add(new GeneratedFile($"docs/{pfx}_datasheet.adoc", MultiFormatDocGenerators.GenerateAsciiDoc(block), "docs"));
+
+        if (targets.HasFlag(EmitTargets.Rst))
+            files.Add(new GeneratedFile($"docs/{pfx}_datasheet.rst", MultiFormatDocGenerators.GenerateRst(block), "docs"));
+
+        if (targets.HasFlag(EmitTargets.Latex))
+            files.Add(new GeneratedFile($"docs/{pfx}_datasheet.tex", MultiFormatDocGenerators.GenerateLatex(block), "docs"));
+
+        if (targets.HasFlag(EmitTargets.Csv))
+            files.Add(new GeneratedFile($"docs/{pfx}_registers.csv", MultiFormatDocGenerators.GenerateCsv(block), "docs"));
+
+        if (targets.HasFlag(EmitTargets.WaveDrom))
+            files.Add(new GeneratedFile($"docs/{pfx}_wavedrom.json", MultiFormatDocGenerators.GenerateWaveDromJson(block), "docs"));
+
+        if (targets.HasFlag(EmitTargets.IpXact))
+            files.Add(new GeneratedFile($"docs/{pfx}_ipxact.xml", MultiFormatDocGenerators.GenerateIpXactXml(block), "docs"));
+
         if (targets.HasFlag(EmitTargets.Svg))
         {
+            files.Add(new GeneratedFile($"docs/svg/{pfx}_architecture.svg", SvgBitfieldRenderer.RenderArchitectureSvg(block), "svg"));
             foreach (var reg in block.Registers)
                 files.Add(new GeneratedFile($"docs/svg/{reg.Name.ToLowerInvariant()}.svg", SvgBitfieldRenderer.RenderRegisterBitfield(block, reg), "svg"));
             if (block.UartDebug.Enabled)
@@ -145,14 +188,22 @@ public static class RegForgePipeline
                 "uart" or "debug_uart" => EmitTargets.Uart,
                 "constraints" or "xdc" or "sdc" => EmitTargets.Constraints,
                 "tb" or "testbench" => EmitTargets.Testbench,
-                "formal" or "vfc" => EmitTargets.Formal,
+                "cocotb" => EmitTargets.Cocotb,
+                "formal" or "vfc" or "sva" => EmitTargets.Formal,
                 "cpp" or "c++" or "hpp" => EmitTargets.Cpp,
+                "c" or "c99" or "h" => EmitTargets.CHeader,
                 "json" or "config" or "regmap" => EmitTargets.RegMapJson,
                 "html" => EmitTargets.Html,
                 "md" or "markdown" => EmitTargets.Markdown,
+                "adoc" or "asciidoc" => EmitTargets.AsciiDoc,
+                "rst" or "sphinx" => EmitTargets.Rst,
+                "tex" or "latex" => EmitTargets.Latex,
+                "csv" => EmitTargets.Csv,
+                "wavedrom" => EmitTargets.WaveDrom,
+                "ipxact" or "ip-xact" or "xml" => EmitTargets.IpXact,
                 "svg" => EmitTargets.Svg,
-                "docs" => EmitTargets.Html | EmitTargets.Markdown | EmitTargets.Svg,
-                _ => throw new ArgumentException($"Unknown emit target '{part}'. Valid: all, verilog, axi4_lite, apb4, uart, constraints, testbench, formal, cpp, json, html, markdown, svg, docs")
+                "docs" => EmitTargets.AllDocs,
+                _ => throw new ArgumentException($"Unknown emit target '{part}'.")
             };
         }
         return res;

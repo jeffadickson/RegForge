@@ -171,3 +171,17 @@ class RegForgeDevice:
 
     def dump_all(self) -> Dict[str, int]:
         return {r.name: self.read_raw(r.offset) for r in self.manifest.registers}
+
+    def trigger_ecc_scrub(self, keep_auto_scrub: bool = True) -> None:
+        """Trigger an immediate on-demand hardware ECC/TMR scrub sweep via RF_SCRUB_CTRL."""
+        r = self.manifest.get_register("RF_SCRUB_CTRL")
+        self.write_raw(r.offset, (1 if keep_auto_scrub else 0) | 2)
+
+    def diff_snapshot(self, baseline: Dict[str, int]) -> Dict[str, tuple[int, int]]:
+        """Compare live register values against a saved baseline dict."""
+        diffs: Dict[str, tuple[int, int]] = {}
+        for name, expected in baseline.items():
+            live = self.read_raw(self.manifest.get_register(name).offset)
+            if live != expected:
+                diffs[name] = (expected, live)
+        return diffs

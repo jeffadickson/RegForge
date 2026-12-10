@@ -1,0 +1,341 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ipxact:component xmlns:ipxact="http://www.accellera.org/XMLSchema/IPXACT/1685-2014">
+  <ipxact:vendor>RegForge</ipxact:vendor>
+  <ipxact:library>generated</ipxact:library>
+  <ipxact:name>spacewire_dsp</ipxact:name>
+  <ipxact:version>2.0.0</ipxact:version>
+  <ipxact:memoryMaps>
+    <ipxact:memoryMap>
+      <ipxact:name>spacewire_dsp_map</ipxact:name>
+      <ipxact:addressBlock>
+        <ipxact:name>spacewire_dsp_regs</ipxact:name>
+        <ipxact:baseAddress>0x0</ipxact:baseAddress>
+        <ipxact:range>1024</ipxact:range>
+        <ipxact:width>32</ipxact:width>
+        <ipxact:register>
+          <ipxact:name>LINK_LOCK</ipxact:name>
+          <ipxact:description>SpaceWire Link Control (MSB0: bit 0 is physical bit 31!)</ipxact:description>
+          <ipxact:addressOffset>0x0</ipxact:addressOffset>
+          <ipxact:size>32</ipxact:size>
+          <ipxact:reset>
+            <ipxact:value>0x0</ipxact:value>
+          </ipxact:reset>
+          <ipxact:field>
+            <ipxact:name>KEY_OR_STATUS</ipxact:name>
+            <ipxact:description>Write unlock key sequence (1 step(s)). Reads return {step[7:1], unlocked[0]} (keys are never readable).</ipxact:description>
+            <ipxact:bitOffset>0</ipxact:bitOffset>
+            <ipxact:bitWidth>32</ipxact:bitWidth>
+            <ipxact:access>read-write</ipxact:access>
+          </ipxact:field>
+        </ipxact:register>
+        <ipxact:register>
+          <ipxact:name>LINK_CTRL</ipxact:name>
+          <ipxact:description></ipxact:description>
+          <ipxact:addressOffset>0x4</ipxact:addressOffset>
+          <ipxact:size>32</ipxact:size>
+          <ipxact:reset>
+            <ipxact:value>0x400A1234</ipxact:value>
+          </ipxact:reset>
+          <ipxact:field>
+            <ipxact:name>PKT_TAG</ipxact:name>
+            <ipxact:description>Packet sequence tag (MSB0 bits 16..31 -&gt; physical bits 15..0)</ipxact:description>
+            <ipxact:bitOffset>0</ipxact:bitOffset>
+            <ipxact:bitWidth>16</ipxact:bitWidth>
+            <ipxact:access>read-write</ipxact:access>
+          </ipxact:field>
+          <ipxact:field>
+            <ipxact:name>TX_DIV</ipxact:name>
+            <ipxact:description>TX clock divisor (MSB0 bits 8..15 -&gt; physical bits 23..16)</ipxact:description>
+            <ipxact:bitOffset>16</ipxact:bitOffset>
+            <ipxact:bitWidth>8</ipxact:bitWidth>
+            <ipxact:access>read-write</ipxact:access>
+          </ipxact:field>
+          <ipxact:field>
+            <ipxact:name>LINK_DIS</ipxact:name>
+            <ipxact:description>Link disable (MSB0 bit 2 -&gt; physical bit 29)</ipxact:description>
+            <ipxact:bitOffset>29</ipxact:bitOffset>
+            <ipxact:bitWidth>1</ipxact:bitWidth>
+            <ipxact:access>read-write</ipxact:access>
+          </ipxact:field>
+          <ipxact:field>
+            <ipxact:name>AUTO_START</ipxact:name>
+            <ipxact:description>Autostart enable (MSB0 bit 1 -&gt; physical bit 30)</ipxact:description>
+            <ipxact:bitOffset>30</ipxact:bitOffset>
+            <ipxact:bitWidth>1</ipxact:bitWidth>
+            <ipxact:access>read-write</ipxact:access>
+          </ipxact:field>
+          <ipxact:field>
+            <ipxact:name>LINK_START</ipxact:name>
+            <ipxact:description>Link start (MSB0 bit 0 -&gt; physical bit 31)</ipxact:description>
+            <ipxact:bitOffset>31</ipxact:bitOffset>
+            <ipxact:bitWidth>1</ipxact:bitWidth>
+            <ipxact:access>read-write</ipxact:access>
+          </ipxact:field>
+        </ipxact:register>
+        <ipxact:register>
+          <ipxact:name>ROUTE_KEY</ipxact:name>
+          <ipxact:description>Hsiao SECDED Protected SpaceWire Logical Routing Key</ipxact:description>
+          <ipxact:addressOffset>0x8</ipxact:addressOffset>
+          <ipxact:size>32</ipxact:size>
+          <ipxact:reset>
+            <ipxact:value>0xABCD0102</ipxact:value>
+          </ipxact:reset>
+          <ipxact:field>
+            <ipxact:name>KEY_WORD</ipxact:name>
+            <ipxact:description></ipxact:description>
+            <ipxact:bitOffset>0</ipxact:bitOffset>
+            <ipxact:bitWidth>32</ipxact:bitWidth>
+            <ipxact:access>read-write</ipxact:access>
+          </ipxact:field>
+        </ipxact:register>
+        <ipxact:register>
+          <ipxact:name>LINK_STATUS</ipxact:name>
+          <ipxact:description>Link Status Register</ipxact:description>
+          <ipxact:addressOffset>0xC</ipxact:addressOffset>
+          <ipxact:size>32</ipxact:size>
+          <ipxact:reset>
+            <ipxact:value>0x0</ipxact:value>
+          </ipxact:reset>
+          <ipxact:field>
+            <ipxact:name>TX_CRED</ipxact:name>
+            <ipxact:description></ipxact:description>
+            <ipxact:bitOffset>0</ipxact:bitOffset>
+            <ipxact:bitWidth>8</ipxact:bitWidth>
+            <ipxact:access>read-only</ipxact:access>
+          </ipxact:field>
+          <ipxact:field>
+            <ipxact:name>RX_ERR</ipxact:name>
+            <ipxact:description></ipxact:description>
+            <ipxact:bitOffset>27</ipxact:bitOffset>
+            <ipxact:bitWidth>1</ipxact:bitWidth>
+            <ipxact:access>read-write</ipxact:access>
+          </ipxact:field>
+          <ipxact:field>
+            <ipxact:name>STATE</ipxact:name>
+            <ipxact:description></ipxact:description>
+            <ipxact:bitOffset>28</ipxact:bitOffset>
+            <ipxact:bitWidth>4</ipxact:bitWidth>
+            <ipxact:access>read-only</ipxact:access>
+          </ipxact:field>
+        </ipxact:register>
+        <ipxact:register>
+          <ipxact:name>RF_MAGIC_ID</ipxact:name>
+          <ipxact:description>RegForge constant identification word (&apos;RFG1&apos; = 0x52464731).</ipxact:description>
+          <ipxact:addressOffset>0x100</ipxact:addressOffset>
+          <ipxact:size>32</ipxact:size>
+          <ipxact:reset>
+            <ipxact:value>0x52464731</ipxact:value>
+          </ipxact:reset>
+          <ipxact:field>
+            <ipxact:name>MAGIC</ipxact:name>
+            <ipxact:description>ASCII &apos;RFG1&apos; magic identifier.</ipxact:description>
+            <ipxact:bitOffset>0</ipxact:bitOffset>
+            <ipxact:bitWidth>32</ipxact:bitWidth>
+            <ipxact:access>read-only</ipxact:access>
+          </ipxact:field>
+        </ipxact:register>
+        <ipxact:register>
+          <ipxact:name>RF_SCHEMA_HASH</ipxact:name>
+          <ipxact:description>Deterministic CRC-32 schema hash matching .regmap.json and UART RFGP PING.</ipxact:description>
+          <ipxact:addressOffset>0x104</ipxact:addressOffset>
+          <ipxact:size>32</ipxact:size>
+          <ipxact:reset>
+            <ipxact:value>0x3FD47C99</ipxact:value>
+          </ipxact:reset>
+          <ipxact:field>
+            <ipxact:name>HASH</ipxact:name>
+            <ipxact:description>Compile-time register map fingerprint.</ipxact:description>
+            <ipxact:bitOffset>0</ipxact:bitOffset>
+            <ipxact:bitWidth>32</ipxact:bitWidth>
+            <ipxact:access>read-only</ipxact:access>
+          </ipxact:field>
+        </ipxact:register>
+        <ipxact:register>
+          <ipxact:name>RF_HEALTH_FLAGS</ipxact:name>
+          <ipxact:description>Sticky hardware safety &amp; security fault flags (write 1 to clear).</ipxact:description>
+          <ipxact:addressOffset>0x108</ipxact:addressOffset>
+          <ipxact:size>32</ipxact:size>
+          <ipxact:reset>
+            <ipxact:value>0x0</ipxact:value>
+          </ipxact:reset>
+          <ipxact:field>
+            <ipxact:name>PARITY_ERR</ipxact:name>
+            <ipxact:description>Sticky parity check mismatch detected on a protected register.</ipxact:description>
+            <ipxact:bitOffset>0</ipxact:bitOffset>
+            <ipxact:bitWidth>1</ipxact:bitWidth>
+            <ipxact:access>read-write</ipxact:access>
+          </ipxact:field>
+          <ipxact:field>
+            <ipxact:name>SECDED_SBE</ipxact:name>
+            <ipxact:description>Sticky SECDED single-bit error corrected (and scrubbed if enabled).</ipxact:description>
+            <ipxact:bitOffset>1</ipxact:bitOffset>
+            <ipxact:bitWidth>1</ipxact:bitWidth>
+            <ipxact:access>read-write</ipxact:access>
+          </ipxact:field>
+          <ipxact:field>
+            <ipxact:name>SECDED_DBE</ipxact:name>
+            <ipxact:description>Sticky SECDED uncorrectable double-bit error detected.</ipxact:description>
+            <ipxact:bitOffset>2</ipxact:bitOffset>
+            <ipxact:bitWidth>1</ipxact:bitWidth>
+            <ipxact:access>read-write</ipxact:access>
+          </ipxact:field>
+          <ipxact:field>
+            <ipxact:name>TMR_MISMATCH</ipxact:name>
+            <ipxact:description>Sticky TMR replica voter disagreement detected.</ipxact:description>
+            <ipxact:bitOffset>3</ipxact:bitOffset>
+            <ipxact:bitWidth>1</ipxact:bitWidth>
+            <ipxact:access>read-write</ipxact:access>
+          </ipxact:field>
+          <ipxact:field>
+            <ipxact:name>LOCK_VIOLATION</ipxact:name>
+            <ipxact:description>Sticky lock sequence wrong-key or write-while-locked violation.</ipxact:description>
+            <ipxact:bitOffset>4</ipxact:bitOffset>
+            <ipxact:bitWidth>1</ipxact:bitWidth>
+            <ipxact:access>read-write</ipxact:access>
+          </ipxact:field>
+          <ipxact:field>
+            <ipxact:name>SHADOW_UPD_ERR</ipxact:name>
+            <ipxact:description>Sticky shadowed register dual-write mismatch error.</ipxact:description>
+            <ipxact:bitOffset>5</ipxact:bitOffset>
+            <ipxact:bitWidth>1</ipxact:bitWidth>
+            <ipxact:access>read-write</ipxact:access>
+          </ipxact:field>
+          <ipxact:field>
+            <ipxact:name>SHADOW_STG_ERR</ipxact:name>
+            <ipxact:description>Sticky shadowed register storage replica mismatch error.</ipxact:description>
+            <ipxact:bitOffset>6</ipxact:bitOffset>
+            <ipxact:bitWidth>1</ipxact:bitWidth>
+            <ipxact:access>read-write</ipxact:access>
+          </ipxact:field>
+          <ipxact:field>
+            <ipxact:name>BUS_DECODE_ERR</ipxact:name>
+            <ipxact:description>Sticky bus unmapped-address decode error.</ipxact:description>
+            <ipxact:bitOffset>7</ipxact:bitOffset>
+            <ipxact:bitWidth>1</ipxact:bitWidth>
+            <ipxact:access>read-write</ipxact:access>
+          </ipxact:field>
+        </ipxact:register>
+        <ipxact:register>
+          <ipxact:name>RF_FAULT_ADDR</ipxact:name>
+          <ipxact:description>Address offset of the most recent detected hardening, lock, or decode fault.</ipxact:description>
+          <ipxact:addressOffset>0x10C</ipxact:addressOffset>
+          <ipxact:size>32</ipxact:size>
+          <ipxact:reset>
+            <ipxact:value>0x0</ipxact:value>
+          </ipxact:reset>
+          <ipxact:field>
+            <ipxact:name>ADDR</ipxact:name>
+            <ipxact:description>Latched fault register byte offset.</ipxact:description>
+            <ipxact:bitOffset>0</ipxact:bitOffset>
+            <ipxact:bitWidth>10</ipxact:bitWidth>
+            <ipxact:access>read-only</ipxact:access>
+          </ipxact:field>
+        </ipxact:register>
+        <ipxact:register>
+          <ipxact:name>RF_ERR_COUNTERS</ipxact:name>
+          <ipxact:description>Saturating 8-bit SEU &amp; hardening event counters (write any value to clear).</ipxact:description>
+          <ipxact:addressOffset>0x110</ipxact:addressOffset>
+          <ipxact:size>32</ipxact:size>
+          <ipxact:reset>
+            <ipxact:value>0x0</ipxact:value>
+          </ipxact:reset>
+          <ipxact:field>
+            <ipxact:name>PARITY_CNT</ipxact:name>
+            <ipxact:description>Parity error count (saturates at 255).</ipxact:description>
+            <ipxact:bitOffset>0</ipxact:bitOffset>
+            <ipxact:bitWidth>8</ipxact:bitWidth>
+            <ipxact:access>read-only</ipxact:access>
+          </ipxact:field>
+          <ipxact:field>
+            <ipxact:name>SECDED_SBE_CNT</ipxact:name>
+            <ipxact:description>SECDED single-bit error correction count.</ipxact:description>
+            <ipxact:bitOffset>8</ipxact:bitOffset>
+            <ipxact:bitWidth>8</ipxact:bitWidth>
+            <ipxact:access>read-only</ipxact:access>
+          </ipxact:field>
+          <ipxact:field>
+            <ipxact:name>SECDED_DBE_CNT</ipxact:name>
+            <ipxact:description>SECDED double-bit error detection count.</ipxact:description>
+            <ipxact:bitOffset>16</ipxact:bitOffset>
+            <ipxact:bitWidth>8</ipxact:bitWidth>
+            <ipxact:access>read-only</ipxact:access>
+          </ipxact:field>
+          <ipxact:field>
+            <ipxact:name>TMR_CNT</ipxact:name>
+            <ipxact:description>TMR voter disagreement count.</ipxact:description>
+            <ipxact:bitOffset>24</ipxact:bitOffset>
+            <ipxact:bitWidth>8</ipxact:bitWidth>
+            <ipxact:access>read-only</ipxact:access>
+          </ipxact:field>
+        </ipxact:register>
+        <ipxact:register>
+          <ipxact:name>RF_SEC_COUNTERS</ipxact:name>
+          <ipxact:description>Saturating 8-bit security &amp; bus integrity counters.</ipxact:description>
+          <ipxact:addressOffset>0x114</ipxact:addressOffset>
+          <ipxact:size>32</ipxact:size>
+          <ipxact:reset>
+            <ipxact:value>0x0</ipxact:value>
+          </ipxact:reset>
+          <ipxact:field>
+            <ipxact:name>LOCK_ERR_CNT</ipxact:name>
+            <ipxact:description>Lock sequence &amp; write-while-locked violation count.</ipxact:description>
+            <ipxact:bitOffset>0</ipxact:bitOffset>
+            <ipxact:bitWidth>8</ipxact:bitWidth>
+            <ipxact:access>read-only</ipxact:access>
+          </ipxact:field>
+          <ipxact:field>
+            <ipxact:name>SHADOW_ERR_CNT</ipxact:name>
+            <ipxact:description>Shadow register update/storage error count.</ipxact:description>
+            <ipxact:bitOffset>8</ipxact:bitOffset>
+            <ipxact:bitWidth>8</ipxact:bitWidth>
+            <ipxact:access>read-only</ipxact:access>
+          </ipxact:field>
+          <ipxact:field>
+            <ipxact:name>BUS_ERR_CNT</ipxact:name>
+            <ipxact:description>Unmapped bus address error count.</ipxact:description>
+            <ipxact:bitOffset>16</ipxact:bitOffset>
+            <ipxact:bitWidth>8</ipxact:bitWidth>
+            <ipxact:access>read-only</ipxact:access>
+          </ipxact:field>
+        </ipxact:register>
+        <ipxact:register>
+          <ipxact:name>RF_SCRUB_CTRL</ipxact:name>
+          <ipxact:description>ECC (SECDED) &amp; TMR hardware scrubber control and healed-upset counter.</ipxact:description>
+          <ipxact:addressOffset>0x118</ipxact:addressOffset>
+          <ipxact:size>32</ipxact:size>
+          <ipxact:reset>
+            <ipxact:value>0x1</ipxact:value>
+          </ipxact:reset>
+          <ipxact:field>
+            <ipxact:name>SCRUB_EN</ipxact:name>
+            <ipxact:description>Master enable for automatic/periodic ECC &amp; TMR scrubbing.</ipxact:description>
+            <ipxact:bitOffset>0</ipxact:bitOffset>
+            <ipxact:bitWidth>1</ipxact:bitWidth>
+            <ipxact:access>read-write</ipxact:access>
+          </ipxact:field>
+          <ipxact:field>
+            <ipxact:name>SCRUB_FORCE</ipxact:name>
+            <ipxact:description>Write 1 to trigger an immediate 1-cycle scrub sweep across all SECDED &amp; TMR registers.</ipxact:description>
+            <ipxact:bitOffset>1</ipxact:bitOffset>
+            <ipxact:bitWidth>1</ipxact:bitWidth>
+            <ipxact:access>write-only</ipxact:access>
+          </ipxact:field>
+          <ipxact:field>
+            <ipxact:name>SCRUB_CNT_CLR</ipxact:name>
+            <ipxact:description>Write 1 to clear SCRUB_CNT.</ipxact:description>
+            <ipxact:bitOffset>2</ipxact:bitOffset>
+            <ipxact:bitWidth>1</ipxact:bitWidth>
+            <ipxact:access>write-only</ipxact:access>
+          </ipxact:field>
+          <ipxact:field>
+            <ipxact:name>SCRUB_CNT</ipxact:name>
+            <ipxact:description>Saturating count of SEU upsets healed by hardware ECC/TMR scrubbing.</ipxact:description>
+            <ipxact:bitOffset>8</ipxact:bitOffset>
+            <ipxact:bitWidth>8</ipxact:bitWidth>
+            <ipxact:access>read-only</ipxact:access>
+          </ipxact:field>
+        </ipxact:register>
+      </ipxact:addressBlock>
+    </ipxact:memoryMap>
+  </ipxact:memoryMaps>
+</ipxact:component>

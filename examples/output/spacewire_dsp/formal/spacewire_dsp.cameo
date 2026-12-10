@@ -1,0 +1,12 @@
+// Cameo.Formal specification for `spacewire_dsp_regblock`
+@contract(module = "spacewire_dsp_regblock", clock = "posedge clk", reset = "!rst_n")
+fn SpacewireDspRegBlockContract() {
+    @invariant
+    let direct_always_ready = req_ready == 1'b1
+
+    @cover
+    let can_read = req_valid && !req_write
+
+    @cover
+    let can_write = req_valid && req_write
+}

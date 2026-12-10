@@ -431,6 +431,7 @@ public sealed class CameoRegParser
                 reg.CdcKind = ParseCdcKind(cdc.StrVal, regAttr.Span);
             if (regAttr.Args.TryGetValue("cdc_stages", out var cs) && cs.IntVal is { } csv) reg.CdcStages = (int)csv;
             if (regAttr.Args.TryGetValue("external", out var ext) && ext.BoolVal is { } extv) reg.IsExternal = extv;
+            if (regAttr.Args.TryGetValue("irq", out var irq) && irq.BoolVal is { } irqv) reg.IsIrqRegister = irqv;
         }
 
         // Default CDC kind if clock domain is specified

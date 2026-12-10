@@ -97,11 +97,17 @@ public sealed class HseInspectorForm : Form
         var injectTmrBtn = new Button { Text = "Sim SEU (TMR)", AutoSize = true };
         injectTmrBtn.Click += (_, _) => SimulateSeu("tmr");
 
+        var scrubBtn = new Button { Text = "Scrub ECC", AutoSize = true };
+        scrubBtn.Click += (_, _) => TriggerScrub();
+
+        var snapBtn = new Button { Text = "Export Snapshot", AutoSize = true };
+        snapBtn.Click += (_, _) => ExportSnapshot();
+
         topPanel.Controls.AddRange(
         [
             new Label { Text = "Manifest:", AutoSize = true, Padding = new Padding(0, 6, 0, 0) },
             _manifestPathBox, loadBtn, _simRadio, _tcpRadio, _tcpEndpointBox,
-            connectBtn, refreshBtn, injectSeuBtn, injectTmrBtn,
+            connectBtn, refreshBtn, injectSeuBtn, injectTmrBtn, scrubBtn, snapBtn,
             _pingStatusLbl, _healthStatusLbl
         ]);
 
@@ -325,6 +331,24 @@ public sealed class HseInspectorForm : Form
         if (_simTransport is null || _selectedReg is null) return;
         _simTransport.InjectSimulatedSeu(_selectedReg.Name, kind);
         RefreshAllRegisters();
+    }
+
+    private void TriggerScrub()
+    {
+        if (_client is null) return;
+        try { _client.TriggerEccScrub(); RefreshAllRegisters(); }
+        catch (Exception ex) { MessageBox.Show(this, ex.Message, "ECC Scrub"); }
+    }
+
+    private void ExportSnapshot()
+    {
+        if (_client is null) return;
+        using var sfd = new SaveFileDialog { Filter = "JSON Snapshot (*.json)|*.json", FileName = $"{_client.Manifest.Name}_snapshot.json" };
+        if (sfd.ShowDialog(this) == DialogResult.OK)
+        {
+            var dump = _client.DumpAll().ToDictionary(k => k.Key, v => $"0x{v.Value:X8}");
+            File.WriteAllText(sfd.FileName, System.Text.Json.JsonSerializer.Serialize(dump, new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
+        }
     }
 
     private void LogPacket(string cmd, byte[] tx, byte[] rx)

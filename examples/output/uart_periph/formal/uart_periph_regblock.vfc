@@ -1,6 +1,6 @@
-// RegForge Auto-Generated VeloFormal Contract (.vfc v1.0) for spacecraft_ctrl_regblock
-// Run: veloformal contract spacecraft_ctrl_regblock.sv --top spacecraft_ctrl_regblock --spec spacecraft_ctrl.vfc --vacuity
-contract RegForgeSafety for spacecraft_ctrl_regblock {
+// RegForge Auto-Generated VeloFormal Contract (.vfc v1.0) for uart_periph_regblock
+// Run: veloformal contract uart_periph_regblock.sv --top uart_periph_regblock --spec uart_periph_regblock.vfc --vacuity
+contract RegForgeSafety for uart_periph_regblock {
     clock posedge clk;
     reset when !rst_n;
 
@@ -19,18 +19,24 @@ contract RegForgeSafety for spacecraft_ctrl_regblock {
             resp_valid == 1'b0;
     }
 
+    // Unmapped address MUST raise resp_err on the next cycle
+    operation unmapped_access when (req_valid && req_addr == 8'hFC) {
+        ensure unmapped_err after 1 cycles:
+            resp_valid && resp_err;
+    }
+
     // Magic ID and Schema Hash are immutable read-only constants
-    operation read_magic when (req_valid && !req_write && req_addr == 12'h100) {
+    operation read_magic when (req_valid && !req_write && req_addr == 8'h20) {
         ensure magic_ok after 1 cycles:
             resp_valid && !resp_err;
     }
 
-    operation write_magic_rejected when (req_valid && req_write && req_addr == 12'h100) {
+    operation write_magic_rejected when (req_valid && req_write && req_addr == 8'h20) {
         ensure magic_ro_err after 1 cycles:
             resp_valid && resp_err;
     }
 
-    operation read_schema_hash when (req_valid && !req_write && req_addr == 12'h104) {
+    operation read_schema_hash when (req_valid && !req_write && req_addr == 8'h24) {
         ensure schema_hash_ok after 1 cycles:
             resp_valid && !resp_err;
     }

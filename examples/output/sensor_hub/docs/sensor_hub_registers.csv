@@ -1,0 +1,7 @@
+RegOffset,Register,RegReset,Hardening,Scrub,WriteMask,Lock,ClockDomain,CDC,Field,MSB,LSB,Width,SWAccess,HWAccess,FieldReset,EnumType,Units,Description
+0x0,"CTRL",0x4,ParityEven,False,ByteStrobe,"","bus_clk",None,"TRIG",4,4,1,W1P,READ,0x0,"","","Trigger single conversion"
+0x0,"CTRL",0x4,ParityEven,False,ByteStrobe,"","bus_clk",None,"OSR",3,1,3,RW,READ,0x2,"","","Oversampling ratio"
+0x0,"CTRL",0x4,ParityEven,False,ByteStrobe,"","bus_clk",None,"ENABLE",0,0,1,RW,READ,0x0,"","","Enable sensor acquisition engine"
+0x4,"CAL_COEFF",0x10000,SecdedHsiao,False,ByteStrobe,"","bus_clk",None,"GAIN",31,0,32,RW,READ,0x10000,"","","Calibration gain"
+0x8,"IRQ_STAT",0x0,None,False,ByteStrobe,"","bus_clk",None,"OVERFLOW",1,1,1,W1C,READ,0x0,"","","FIFO overflow interrupt"
+0x8,"IRQ_STAT",0x0,None,False,ByteStrobe,"","bus_clk",None,"DATA_RDY",0,0,1,W1C,READ,0x0,"","","Data ready interrupt"

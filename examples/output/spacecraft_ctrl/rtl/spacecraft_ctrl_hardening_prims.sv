@@ -49,6 +49,7 @@ module spacecraft_ctrl_secded_reg #(
     input  wire            clk,
     input  wire            rst_n,
     input  wire            we,
+    input  wire            scrub_en,
     input  wire            scrub_req,
     input  wire [31:0] d,
     output wire [31:0] q,
@@ -135,7 +136,7 @@ module spacecraft_ctrl_secded_reg #(
 
     reg [31:0] scrub_cnt;
     wire       scrub_due = (SCRUB_PERIOD > 0) ? (scrub_cnt >= (SCRUB_PERIOD - 1)) : 1'b1;
-    wire       do_scrub  = ((SCRUB != 0) && scrub_due && sbe_err) || (scrub_req && sbe_err);
+    wire       do_scrub  = ((SCRUB != 0) && scrub_en && scrub_due && sbe_err) || (scrub_req && sbe_err);
 
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
@@ -169,9 +170,12 @@ module spacecraft_ctrl_tmr_reg #(
     input  wire             clk,
     input  wire             rst_n,
     input  wire             we,
+    input  wire             scrub_en,
+    input  wire             scrub_req,
     input  wire [WIDTH-1:0] d,
     output wire [WIDTH-1:0] q,
-    output wire             tmr_err
+    output wire             tmr_err,
+    output reg              scrub_pulse
 );
     (* dont_touch = "true", keep = "true" *) reg [WIDTH-1:0] q_a;
     (* dont_touch = "true", keep = "true" *) reg [WIDTH-1:0] q_b;
@@ -179,20 +183,26 @@ module spacecraft_ctrl_tmr_reg #(
 
     wire [WIDTH-1:0] voted = (q_a & q_b) | (q_b & q_c) | (q_a & q_c);
     wire             disagree = (|(q_a ^ q_b)) | (|(q_b ^ q_c));
+    wire             do_scrub = ((SCRUB != 0) && scrub_en && disagree) || (scrub_req && disagree);
 
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
-            q_a <= RESET_VAL;
-            q_b <= RESET_VAL;
-            q_c <= RESET_VAL;
-        end else if (we) begin
-            q_a <= d;
-            q_b <= d;
-            q_c <= d;
-        end else if ((SCRUB != 0) && disagree) begin
-            q_a <= voted;
-            q_b <= voted;
-            q_c <= voted;
+            q_a         <= RESET_VAL;
+            q_b         <= RESET_VAL;
+            q_c         <= RESET_VAL;
+            scrub_pulse <= 1'b0;
+        end else begin
+            scrub_pulse <= 1'b0;
+            if (we) begin
+                q_a <= d;
+                q_b <= d;
+                q_c <= d;
+            end else if (do_scrub) begin
+                q_a         <= voted;
+                q_b         <= voted;
+                q_c         <= voted;
+                scrub_pulse <= 1'b1;
+            end
         end
     end
 

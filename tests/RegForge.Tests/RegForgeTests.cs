@@ -89,13 +89,30 @@ public sealed class RegForgeTests
         Assert.Contains("rtl/spacecraft_ctrl_uart_bridge.sv", relPaths);
         Assert.Contains("rtl/spacecraft_ctrl_top.sv", relPaths);
         Assert.Contains("tb/spacecraft_ctrl_tb.sv", relPaths);
-        Assert.Contains("formal/spacecraft_ctrl.vfc", relPaths);
+        Assert.Contains("tb/test_spacecraft_ctrl_cocotb.py", relPaths);
+        Assert.Contains("formal/spacecraft_ctrl_regblock.vfc", relPaths);
+        Assert.Contains("formal/spacecraft_ctrl_axi4_lite.vfc", relPaths);
+        Assert.Contains("formal/spacecraft_ctrl_hardening.vfc", relPaths);
+        Assert.Contains("formal/spacecraft_ctrl.cameo", relPaths);
+        Assert.Contains("formal/spacecraft_ctrl_sva_bind.sv", relPaths);
+        Assert.Contains("formal/spacecraft_ctrl.sby", relPaths);
         Assert.Contains("sw/cpp/spacecraft_ctrl_regs.hpp", relPaths);
+        Assert.Contains("sw/c/spacecraft_ctrl_regs.h", relPaths);
         Assert.Contains("config/spacecraft_ctrl.regmap.json", relPaths);
         Assert.Contains("docs/spacecraft_ctrl_datasheet.html", relPaths);
         Assert.Contains("docs/spacecraft_ctrl_datasheet.md", relPaths);
+        Assert.Contains("docs/spacecraft_ctrl_datasheet.adoc", relPaths);
+        Assert.Contains("docs/spacecraft_ctrl_datasheet.rst", relPaths);
+        Assert.Contains("docs/spacecraft_ctrl_datasheet.tex", relPaths);
+        Assert.Contains("docs/spacecraft_ctrl_registers.csv", relPaths);
+        Assert.Contains("docs/spacecraft_ctrl_wavedrom.json", relPaths);
+        Assert.Contains("docs/spacecraft_ctrl_ipxact.xml", relPaths);
+        Assert.Contains("docs/svg/spacecraft_ctrl_architecture.svg", relPaths);
         Assert.Contains("constraints/spacecraft_ctrl_vivado.xdc", relPaths);
         Assert.Contains("constraints/spacecraft_ctrl_portable.sdc", relPaths);
+        Assert.Contains(res.Block.Registers, r => r.Name == "RF_SCRUB_CTRL");
+        Assert.True(res.Block.HasAnyExternal);
+        Assert.True(res.Block.HasAnyIrq);
     }
 
     [Fact]
@@ -210,11 +227,15 @@ block bad_blk {
         var errResp = RfgpProtocol.DecodeFrame(sim.ExchangeFrame(badFrame));
         Assert.Equal((byte)RfgpStatus.ErrCrc, errResp.Payload[0]);
 
-        // 8. Simulated SEU telemetry reported in HEALTH
+        // 8. Simulated SEU telemetry reported in HEALTH + ECC scrub trigger + snapshot diff
+        var baseline = client.DumpAll();
         sim.InjectSimulatedSeu("NAV_GAIN", "sbe");
         var health = client.ReadHealth();
         Assert.False(health.IsHealthy);
         Assert.Equal(1, health.SecdedSbe);
+        client.TriggerEccScrub();
+        var diffs = client.DiffAgainstSnapshot(baseline);
+        Assert.True(diffs.ContainsKey("RF_HEALTH_FLAGS"));
     }
 
     [Fact]

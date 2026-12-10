@@ -1,0 +1,20 @@
+[tasks]
+prove
+cover
+
+[options]
+prove: mode prove
+prove: depth 12
+cover: mode cover
+cover: depth 12
+
+[engines]
+smtbmc z3
+
+[script]
+read -formal minimal_gpio_regblock.sv minimal_gpio_sva_bind.sv
+prep -top minimal_gpio_regblock
+
+[files]
+../rtl/minimal_gpio_regblock.sv
+minimal_gpio_sva_bind.sv

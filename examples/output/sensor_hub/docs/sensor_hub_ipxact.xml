@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ipxact:component xmlns:ipxact="http://www.accellera.org/XMLSchema/IPXACT/1685-2014">
+  <ipxact:vendor>RegForge</ipxact:vendor>
+  <ipxact:library>generated</ipxact:library>
+  <ipxact:name>sensor_hub</ipxact:name>
+  <ipxact:version>1.0.0</ipxact:version>
+  <ipxact:memoryMaps>
+    <ipxact:memoryMap>
+      <ipxact:name>sensor_hub_map</ipxact:name>
+      <ipxact:addressBlock>
+        <ipxact:name>sensor_hub_regs</ipxact:name>
+        <ipxact:baseAddress>0x0</ipxact:baseAddress>
+        <ipxact:range>4096</ipxact:range>
+        <ipxact:width>32</ipxact:width>
+        <ipxact:register>
+          <ipxact:name>CTRL</ipxact:name>
+          <ipxact:description>Main sensor hub control with parity check enabled</ipxact:description>
+          <ipxact:addressOffset>0x0</ipxact:addressOffset>
+          <ipxact:size>32</ipxact:size>
+          <ipxact:reset>
+            <ipxact:value>0x4</ipxact:value>
+          </ipxact:reset>
+          <ipxact:field>
+            <ipxact:name>ENABLE</ipxact:name>
+            <ipxact:description>Enable sensor acquisition engine</ipxact:description>
+            <ipxact:bitOffset>0</ipxact:bitOffset>
+            <ipxact:bitWidth>1</ipxact:bitWidth>
+            <ipxact:access>read-write</ipxact:access>
+          </ipxact:field>
+          <ipxact:field>
+            <ipxact:name>OSR</ipxact:name>
+            <ipxact:description>Oversampling ratio</ipxact:description>
+            <ipxact:bitOffset>1</ipxact:bitOffset>
+            <ipxact:bitWidth>3</ipxact:bitWidth>
+            <ipxact:access>read-write</ipxact:access>
+          </ipxact:field>
+          <ipxact:field>
+            <ipxact:name>TRIG</ipxact:name>
+            <ipxact:description>Trigger single conversion</ipxact:description>
+            <ipxact:bitOffset>4</ipxact:bitOffset>
+            <ipxact:bitWidth>1</ipxact:bitWidth>
+            <ipxact:access>write-only</ipxact:access>
+          </ipxact:field>
+        </ipxact:register>
+        <ipxact:register>
+          <ipxact:name>CAL_COEFF</ipxact:name>
+          <ipxact:description>SECDED protected calibration factor</ipxact:description>
+          <ipxact:addressOffset>0x4</ipxact:addressOffset>
+          <ipxact:size>32</ipxact:size>
+          <ipxact:reset>
+            <ipxact:value>0x10000</ipxact:value>
+          </ipxact:reset>
+          <ipxact:field>
+            <ipxact:name>GAIN</ipxact:name>
+            <ipxact:description>Calibration gain</ipxact:description>
+            <ipxact:bitOffset>0</ipxact:bitOffset>
+            <ipxact:bitWidth>32</ipxact:bitWidth>
+            <ipxact:access>read-write</ipxact:access>
+          </ipxact:field>
+        </ipxact:register>
+        <ipxact:register>
+          <ipxact:name>IRQ_STAT</ipxact:name>
+          <ipxact:description>Write-1-to-clear interrupt flags</ipxact:description>
+          <ipxact:addressOffset>0x8</ipxact:addressOffset>
+          <ipxact:size>32</ipxact:size>
+          <ipxact:reset>
+            <ipxact:value>0x0</ipxact:value>
+          </ipxact:reset>
+          <ipxact:field>
+            <ipxact:name>DATA_RDY</ipxact:name>
+            <ipxact:description>Data ready interrupt</ipxact:description>
+            <ipxact:bitOffset>0</ipxact:bitOffset>
+            <ipxact:bitWidth>1</ipxact:bitWidth>
+            <ipxact:access>read-write</ipxact:access>
+          </ipxact:field>
+          <ipxact:field>
+            <ipxact:name>OVERFLOW</ipxact:name>
+            <ipxact:description>FIFO overflow interrupt</ipxact:description>
+            <ipxact:bitOffset>1</ipxact:bitOffset>
+            <ipxact:bitWidth>1</ipxact:bitWidth>
+            <ipxact:access>read-write</ipxact:access>
+          </ipxact:field>
+        </ipxact:register>
+      </ipxact:addressBlock>
+    </ipxact:memoryMap>
+  </ipxact:memoryMaps>
+</ipxact:component>

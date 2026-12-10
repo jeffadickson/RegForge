@@ -84,12 +84,14 @@ PYTHONPATH=runtime/python python -m regforge_hse.cli examples/output/spacecraft_
 
 ## Documentation Deep Dives
 
+- [`AGENTS.md`](AGENTS.md) & [`docs/LLM_AUTHORING_GUIDE.md`](docs/LLM_AUTHORING_GUIDE.md) — Authoritative instructions, DRC rules, and templates for LLMs & coding agents
+- [`docs/EXPERT_PANEL_REVIEW.md`](docs/EXPERT_PANEL_REVIEW.md) — 5-Iteration Expert FPGA Architect Review & Flagship Hardening Record
 - [`docs/RESEARCH_COMPARISON.md`](docs/RESEARCH_COMPARISON.md) — Survey of 10 register generators and RegForge superset rationale
 - [`docs/CAMEO_REG_SPEC.md`](docs/CAMEO_REG_SPEC.md) — Cameo-Reg DSL (`.rfg`) syntax & attribute reference
 - [`docs/PROTOCOL_RFGP.md`](docs/PROTOCOL_RFGP.md) — RFGP v1 Checked Debug UART Packet Protocol specification
-- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — Parity, Hsiao SECDED + Scrubbing, TMR, Lock Sequences, Shadowed Regs, Write-Masks, Endianness & CDC internals
-- [`examples/output/spacecraft_ctrl/docs/spacecraft_ctrl_datasheet.md`](examples/output/spacecraft_ctrl/docs/spacecraft_ctrl_datasheet.md) — Sample generated Markdown + SVG datasheet
-- [`examples/output/spacecraft_ctrl/sw/cpp/spacecraft_ctrl_regs.hpp`](examples/output/spacecraft_ctrl/sw/cpp/spacecraft_ctrl_regs.hpp) — Sample generated Doxygen C++20 embedded header
+- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — Parity, Hsiao SECDED + Auto/Periodic/On-Demand Scrubbing, TMR, Lock Sequences, Shadowed Regs, Write-Masks, Endianness & CDC internals
+- [`schemas/regmap.v1.schema.json`](schemas/regmap.v1.schema.json) — JSON Schema Draft 2020-12 for `.regmap.json` manifests
+- Multi-format generated example outputs (`examples/output/spacecraft_ctrl/`): HTML5 (`_datasheet.html`), Markdown (`_datasheet.md`), AsciiDoc (`_datasheet.adoc`), reStructuredText (`_datasheet.rst`), LaTeX (`_datasheet.tex`), CSV (`_registers.csv`), WaveDrom (`_wavedrom.json`), IEEE 1685 IP-XACT XML (`_ipxact.xml`), SVGs (`docs/svg/*.svg`), C++20 (`_regs.hpp`), C99 (`_regs.h`), SV & Cocotb TBs, and 6-file Formal Suite (`.vfc`, `.cameo`, `_sva_bind.sv`, `.sby`)!
 
 ---
 

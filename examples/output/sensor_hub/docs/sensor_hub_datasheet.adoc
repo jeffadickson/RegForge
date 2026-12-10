@@ -1,0 +1,70 @@
+= sensor_hub — Hardware Register Datasheet
+:toc: left
+:icons: font
+:source-highlighter: highlightjs
+
+== Block Configuration
+[cols="1,3", options="header"]
+|===
+| Property | Value
+| Version | `1.0.0`
+| Schema Hash (CRC-32) | `0x3943EEB6`
+| Address / Data Width | `12`-bit / `32`-bit
+| Bus Interfaces | `Direct, Axi4Lite`
+| Endianness / Bit Order | `Little` (Bus `Little`), `Lsb0`
+| Bit Packing / Vendor | `PackedViews` / `Generic`
+| Debug UART (RFGP v1) | Disabled
+|===
+
+== Memory Map
+[cols="1,2,1,2,1,1,3", options="header"]
+|===
+| Offset | Register | Reset | Hardening | WriteMask | Lock | Description
+| `0x0` | <<reg-ctrl,CTRL>> | `0x4` | ParityEven | `ByteStrobe` | — | Main sensor hub control with parity check enabled
+| `0x4` | <<reg-cal_coeff,CAL_COEFF>> | `0x10000` | SecdedHsiao | `ByteStrobe` | — | SECDED protected calibration factor
+| `0x8` | <<reg-irq_stat,IRQ_STAT>> | `0x0` | — | `ByteStrobe` | — | Write-1-to-clear interrupt flags
+|===
+
+== Register Reference
+[[reg-ctrl]]
+=== CTRL (`0x0`)
+
+Main sensor hub control with parity check enabled
+
+image::svg/ctrl.svg[CTRL Bitfield Diagram]
+
+[cols="1,2,1,1,1,4", options="header"]
+|===
+| Bits | Field | SW | HW | Reset | Description
+| `[4]` | `TRIG` | `W1P` | `READ` | `0x0` | Trigger single conversion
+| `[3:1]` | `OSR` | `RW` | `READ` | `0x2` | Oversampling ratio
+| `[0]` | `ENABLE` | `RW` | `READ` | `0x0` | Enable sensor acquisition engine
+|===
+
+[[reg-cal_coeff]]
+=== CAL_COEFF (`0x4`)
+
+SECDED protected calibration factor
+
+image::svg/cal_coeff.svg[CAL_COEFF Bitfield Diagram]
+
+[cols="1,2,1,1,1,4", options="header"]
+|===
+| Bits | Field | SW | HW | Reset | Description
+| `[31:0]` | `GAIN` | `RW` | `READ` | `0x10000` | Calibration gain
+|===
+
+[[reg-irq_stat]]
+=== IRQ_STAT (`0x8`)
+
+Write-1-to-clear interrupt flags
+
+image::svg/irq_stat.svg[IRQ_STAT Bitfield Diagram]
+
+[cols="1,2,1,1,1,4", options="header"]
+|===
+| Bits | Field | SW | HW | Reset | Description
+| `[1]` | `OVERFLOW` | `W1C` | `READ` | `0x0` | FIFO overflow interrupt
+| `[0]` | `DATA_RDY` | `W1C` | `READ` | `0x0` | Data ready interrupt
+|===
+

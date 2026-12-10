@@ -189,6 +189,27 @@ public sealed class RegForgeClient : IDisposable
         return map;
     }
 
+    /// <summary>Trigger an immediate on-demand hardware ECC/TMR scrub sweep via RF_SCRUB_CTRL.SCRUB_FORCE.</summary>
+    public void TriggerEccScrub(bool keepAutoScrubEnabled = true)
+    {
+        var scrubReg = Manifest.GetRegister("RF_SCRUB_CTRL");
+        ulong cmd = (keepAutoScrubEnabled ? 1UL : 0UL) | 2UL; // bit0=SCRUB_EN, bit1=SCRUB_FORCE
+        WriteRaw(scrubReg.Offset, cmd);
+    }
+
+    /// <summary>Compare a live register dump against a baseline snapshot and return changed registers.</summary>
+    public Dictionary<string, (ulong Expected, ulong Actual)> DiffAgainstSnapshot(IReadOnlyDictionary<string, ulong> baseline)
+    {
+        var diffs = new Dictionary<string, (ulong Expected, ulong Actual)>(StringComparer.OrdinalIgnoreCase);
+        foreach (var kv in baseline)
+        {
+            ulong live = ReadRegister(kv.Key);
+            if (live != kv.Value)
+                diffs[kv.Key] = (kv.Value, live);
+        }
+        return diffs;
+    }
+
     private RfgpFrame SendCommand(RfgpCommand cmd, ReadOnlySpan<byte> payload)
     {
         byte seq = ++_seq;

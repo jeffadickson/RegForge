@@ -1,0 +1,397 @@
+= spacecraft_ctrl — Hardware Register Datasheet
+:toc: left
+:icons: font
+:source-highlighter: highlightjs
+
+Spacecraft Telemetry, Flight Control & Radiation-Hardened Supervisor Block Showcases EVERY flagship RegForge capability: - Multi-step auto-relock & lock-until-reset registers - Triple Modular Redundancy (TMR) with auto-scrubbing - Hsiao (39,32) SECDED with periodic & immediate ECC scrubbing - Even parity protection + Shadowed dual-write protection - Atomic upper-half write-mask register (single-cycle bit set/clear without RMW!) - Multi-clock CDC (MCP handshake, Gray counter, Toggle pulse) across 3 clock domains - Configurable C++20 bit-packing (bitfields + Packed views) - Direct + AXI4-Lite + APB4 + Checked RFGP v1 Debug UART Bridge
+
+== Block Configuration
+[cols="1,3", options="header"]
+|===
+| Property | Value
+| Version | `1.2.0`
+| Schema Hash (CRC-32) | `0x3A5F661A`
+| Address / Data Width | `12`-bit / `32`-bit
+| Bus Interfaces | `Direct, Axi4Lite, Apb4`
+| Endianness / Bit Order | `Little` (Bus `Little`), `Lsb0`
+| Bit Packing / Vendor | `Bitfields` / `Xilinx`
+| Debug UART (RFGP v1) | Enabled (`115200` baud)
+|===
+
+== Memory Map
+[cols="1,2,1,2,1,1,3", options="header"]
+|===
+| Offset | Register | Reset | Hardening | WriteMask | Lock | Description
+| `0x0` | <<reg-flight_lock,FLIGHT_LOCK>> | `0x0` | — | `ByteStrobe` | — | Two-step unlock sequence register (automatically re-locks after each protected write!)
+| `0x4` | <<reg-boot_cfg_lock,BOOT_CFG_LOCK>> | `0x1` | — | `ByteStrobe` | — | Write-once lock-until-reset register (OpenTitan REGWEN pattern for boot calibration)
+| `0x10` | <<reg-flight_ctrl,FLIGHT_CTRL>> | `0x8000` | Tmr+Scrub | `ByteStrobe` | FLIGHT_LOCK | Triple-Modular-Redundant (TMR) + Auto-Scrub + Lock-Protected Flight Control Register
+| `0x14` | <<reg-nav_gain,NAV_GAIN>> | `0x10000` | SecdedHsiao+Scrub | `ByteStrobe` | FLIGHT_LOCK | Hsiao (39,32) SECDED + Auto-Scrub Protected Navigation Proportional Gain
+| `0x18` | <<reg-attitude_ref,ATTITUDE_REF>> | `0x40000000` | SecdedHsiao+Scrub | `ByteStrobe` | — | Hsiao (39,32) SECDED + Periodic Background Scrubbing Attitude Quaternion Scalar
+| `0x1C` | <<reg-sensor_cfg,SENSOR_CFG>> | `0x50064` | ParityEven | `ByteStrobe` | BOOT_CFG_LOCK | Even-Parity Checked Sensor Configuration (locked until reset by BOOT_CFG_LOCK)
+| `0x20` | <<reg-pyro_arm,PYRO_ARM>> | `0x0` | Shadow | `ByteStrobe` | — | Shadowed Dual-Write Register (requires 2 identical consecutive writes to arm pyrotechnics)
+| `0x24` | <<reg-gpio_atomic,GPIO_ATOMIC>> | `0x530` | — | `UpperHalf` | — | Atomic Upper-Half Write-Mask Register: bits [31:16] are single-cycle bit write-enables for [15:0]
+| `0x30` | <<reg-adc_ctrl,ADC_CTRL>> | `0x2F0` | — | `ByteStrobe` | — | Cross-Clock-Domain (CDC) Control Register (bus_clk -> adc_clk via closed-loop MCP handshake)
+| `0x34` | <<reg-adc_sample_cnt,ADC_SAMPLE_CNT>> | `0x0` | — | `ByteStrobe` | — | Cross-Clock-Domain (CDC) Gray-Code Counter Readback (adc_clk -> bus_clk)
+| `0x38` | <<reg-rf_trigger,RF_TRIGGER>> | `0x0` | — | `ByteStrobe` | — | Cross-Clock-Domain (CDC) Trigger Pulse (bus_clk -> rf_clk via closed-loop toggle pulse sync)
+| `0x3C` | <<reg-irq_status,IRQ_STATUS>> | `0x0` | — | `ByteStrobe` | — | Sticky Interrupt Status Register (HW sets, SW writes 1 to clear; aggregates into irq_o)
+| `0x40` | <<reg-ch_0_threshold,CH_0_THRESHOLD>> | `0xFE000100` | — | `ByteStrobe` | — | Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (Bank CH[0])
+| `0x44` | <<reg-ch_1_threshold,CH_1_THRESHOLD>> | `0xFE000100` | — | `ByteStrobe` | — | Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (Bank CH[1])
+| `0x48` | <<reg-ch_2_threshold,CH_2_THRESHOLD>> | `0xFE000100` | — | `ByteStrobe` | — | Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (Bank CH[2])
+| `0x4C` | <<reg-ch_3_threshold,CH_3_THRESHOLD>> | `0xFE000100` | — | `ByteStrobe` | — | Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (Bank CH[3])
+| `0x50` | <<reg-telem_fifo,TELEM_FIFO>> | `0x0` | — | `ByteStrobe` | — | External Hardware FIFO Window (direct bus pass-through to downstream telemetry FIFO)
+| `0x100` | <<reg-rf_magic_id,RF_MAGIC_ID>> | `0x52464731` | — | `ByteStrobe` | — | RegForge constant identification word ('RFG1' = 0x52464731).
+| `0x104` | <<reg-rf_schema_hash,RF_SCHEMA_HASH>> | `0x3A5F661A` | — | `ByteStrobe` | — | Deterministic CRC-32 schema hash matching .regmap.json and UART RFGP PING.
+| `0x108` | <<reg-rf_health_flags,RF_HEALTH_FLAGS>> | `0x0` | — | `ByteStrobe` | — | Sticky hardware safety & security fault flags (write 1 to clear).
+| `0x10C` | <<reg-rf_fault_addr,RF_FAULT_ADDR>> | `0x0` | — | `ByteStrobe` | — | Address offset of the most recent detected hardening, lock, or decode fault.
+| `0x110` | <<reg-rf_err_counters,RF_ERR_COUNTERS>> | `0x0` | — | `ByteStrobe` | — | Saturating 8-bit SEU & hardening event counters (write any value to clear).
+| `0x114` | <<reg-rf_sec_counters,RF_SEC_COUNTERS>> | `0x0` | — | `ByteStrobe` | — | Saturating 8-bit security & bus integrity counters.
+| `0x118` | <<reg-rf_scrub_ctrl,RF_SCRUB_CTRL>> | `0x1` | — | `ByteStrobe` | — | ECC (SECDED) & TMR hardware scrubber control and healed-upset counter.
+|===
+
+== Register Reference
+[[reg-flight_lock]]
+=== FLIGHT_LOCK (`0x0`)
+
+Two-step unlock sequence register (automatically re-locks after each protected write!)
+
+image::svg/flight_lock.svg[FLIGHT_LOCK Bitfield Diagram]
+
+[cols="1,2,1,1,1,4", options="header"]
+|===
+| Bits | Field | SW | HW | Reset | Description
+| `[31:0]` | `KEY_OR_STATUS` | `RW` | `NONE` | `0x0` | Write unlock key sequence (2 step(s)). Reads return {step[7:1], unlocked[0]} (keys are never readable).
+|===
+
+[[reg-boot_cfg_lock]]
+=== BOOT_CFG_LOCK (`0x4`)
+
+Write-once lock-until-reset register (OpenTitan REGWEN pattern for boot calibration)
+
+image::svg/boot_cfg_lock.svg[BOOT_CFG_LOCK Bitfield Diagram]
+
+[cols="1,2,1,1,1,4", options="header"]
+|===
+| Bits | Field | SW | HW | Reset | Description
+| `[0]` | `UNLOCKED` | `RW` | `NONE` | `0x1` | Write 0 to lock protected registers permanently until hardware reset.
+|===
+
+[[reg-flight_ctrl]]
+=== FLIGHT_CTRL (`0x10`)
+
+Triple-Modular-Redundant (TMR) + Auto-Scrub + Lock-Protected Flight Control Register
+
+image::svg/flight_ctrl.svg[FLIGHT_CTRL Bitfield Diagram]
+
+[cols="1,2,1,1,1,4", options="header"]
+|===
+| Bits | Field | SW | HW | Reset | Description
+| `[15:8]` | `PWM_LIM` | `RW` | `READ` | `0x80` | Thruster PWM duty limit
+| `[5]` | `SAFE_REQ` | `W1S` | `READ` | `0x0` | Emergency safing latch (write-1-to-set)
+| `[4]` | `WDT_KICK` | `W1P` | `READ` | `0x0` | Watchdog kick pulse (1-cycle self-clearing strobe)
+| `[3:1]` | `MODE` | `RW` | `READ` | `0x0` | Operating mode selection
+| `[0]` | `ENABLE` | `RW` | `READ` | `0x0` | Master enable for attitude control loop
+|===
+
+[[reg-nav_gain]]
+=== NAV_GAIN (`0x14`)
+
+Hsiao (39,32) SECDED + Auto-Scrub Protected Navigation Proportional Gain
+
+image::svg/nav_gain.svg[NAV_GAIN Bitfield Diagram]
+
+[cols="1,2,1,1,1,4", options="header"]
+|===
+| Bits | Field | SW | HW | Reset | Description
+| `[31:0]` | `KP` | `RW` | `READ` | `0x10000` | Q16.16 fixed-point proportional control gain
+|===
+
+[[reg-attitude_ref]]
+=== ATTITUDE_REF (`0x18`)
+
+Hsiao (39,32) SECDED + Periodic Background Scrubbing Attitude Quaternion Scalar
+
+image::svg/attitude_ref.svg[ATTITUDE_REF Bitfield Diagram]
+
+[cols="1,2,1,1,1,4", options="header"]
+|===
+| Bits | Field | SW | HW | Reset | Description
+| `[31:0]` | `Q0` | `RW` | `READ` | `0x40000000` | Reference attitude setpoint (Q1.30)
+|===
+
+[[reg-sensor_cfg]]
+=== SENSOR_CFG (`0x1C`)
+
+Even-Parity Checked Sensor Configuration (locked until reset by BOOT_CFG_LOCK)
+
+image::svg/sensor_cfg.svg[SENSOR_CFG Bitfield Diagram]
+
+[cols="1,2,1,1,1,4", options="header"]
+|===
+| Bits | Field | SW | HW | Reset | Description
+| `[19:17]` | `GAIN_SEL` | `RW` | `READ` | `0x2` | Programmable gain amplifier setting
+| `[16]` | `FILTER_EN` | `RW` | `READ` | `0x1` | Enable digital anti-aliasing filter
+| `[15:0]` | `SAMPLE_DIV` | `RW` | `READ` | `0x64` | ADC decimation divider
+|===
+
+[[reg-pyro_arm]]
+=== PYRO_ARM (`0x20`)
+
+Shadowed Dual-Write Register (requires 2 identical consecutive writes to arm pyrotechnics)
+
+image::svg/pyro_arm.svg[PYRO_ARM Bitfield Diagram]
+
+[cols="1,2,1,1,1,4", options="header"]
+|===
+| Bits | Field | SW | HW | Reset | Description
+| `[16]` | `ARM_EN` | `RW` | `READ` | `0x0` | Master pyrotechnic arm enable
+| `[15:0]` | `ARM_CODE` | `RW` | `READ` | `0x0` | Pyrotechnic arming signature code
+|===
+
+[[reg-gpio_atomic]]
+=== GPIO_ATOMIC (`0x24`)
+
+Atomic Upper-Half Write-Mask Register: bits [31:16] are single-cycle bit write-enables for [15:0]
+
+image::svg/gpio_atomic.svg[GPIO_ATOMIC Bitfield Diagram]
+
+[cols="1,2,1,1,1,4", options="header"]
+|===
+| Bits | Field | SW | HW | Reset | Description
+| `[11:8]` | `LEDS` | `RW` | `READ` | `0x5` | Telemetry LED indicators
+| `[7:4]` | `PWR_RAILS` | `RW` | `READ` | `0x3` | Power rail enables
+| `[3:0]` | `HEATERS` | `RW` | `READ` | `0x0` | Heater relay enables (single-write atomic set/clear without RMW!)
+|===
+
+[[reg-adc_ctrl]]
+=== ADC_CTRL (`0x30`)
+
+Cross-Clock-Domain (CDC) Control Register (bus_clk -> adc_clk via closed-loop MCP handshake)
+
+image::svg/adc_ctrl.svg[ADC_CTRL Bitfield Diagram]
+
+[cols="1,2,1,1,1,4", options="header"]
+|===
+| Bits | Field | SW | HW | Reset | Description
+| `[11:8]` | `AVG_LOG2` | `RW` | `READ` | `0x2` | Log2 hardware oversampling count
+| `[7:4]` | `CH_MASK` | `RW` | `READ` | `0xF` | Channel enable mask
+| `[0]` | `START` | `RW` | `READ` | `0x0` | Start ADC acquisition
+|===
+
+[[reg-adc_sample_cnt]]
+=== ADC_SAMPLE_CNT (`0x34`)
+
+Cross-Clock-Domain (CDC) Gray-Code Counter Readback (adc_clk -> bus_clk)
+
+image::svg/adc_sample_cnt.svg[ADC_SAMPLE_CNT Bitfield Diagram]
+
+[cols="1,2,1,1,1,4", options="header"]
+|===
+| Bits | Field | SW | HW | Reset | Description
+| `[15:0]` | `COUNT` | `RO` | `WRITE` | `0x0` | Monotonic ADC sample counter synchronized via Gray code
+|===
+
+[[reg-rf_trigger]]
+=== RF_TRIGGER (`0x38`)
+
+Cross-Clock-Domain (CDC) Trigger Pulse (bus_clk -> rf_clk via closed-loop toggle pulse sync)
+
+image::svg/rf_trigger.svg[RF_TRIGGER Bitfield Diagram]
+
+[cols="1,2,1,1,1,4", options="header"]
+|===
+| Bits | Field | SW | HW | Reset | Description
+| `[1]` | `CAL_TRIG` | `W1P` | `READ` | `0x0` | Trigger RF synthesizer recalibration in rf_clk domain
+| `[0]` | `TX_START` | `W1P` | `READ` | `0x0` | Initiate RF burst transmission in rf_clk domain
+|===
+
+[[reg-irq_status]]
+=== IRQ_STATUS (`0x3C`)
+
+Sticky Interrupt Status Register (HW sets, SW writes 1 to clear; aggregates into irq_o)
+
+image::svg/irq_status.svg[IRQ_STATUS Bitfield Diagram]
+
+[cols="1,2,1,1,1,4", options="header"]
+|===
+| Bits | Field | SW | HW | Reset | Description
+| `[3]` | `OVER_TEMP` | `W1C` | `SET` | `0x0` | 
+| `[2]` | `WDT_EXPIRE` | `W1C` | `SET` | `0x0` | 
+| `[1]` | `RF_LOCKED` | `W1C` | `SET` | `0x0` | 
+| `[0]` | `ADC_DONE` | `W1C` | `SET` | `0x0` | 
+|===
+
+[[reg-ch_0_threshold]]
+=== CH_0_THRESHOLD (`0x40`)
+
+Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (Bank CH[0])
+
+image::svg/ch_0_threshold.svg[CH_0_THRESHOLD Bitfield Diagram]
+
+[cols="1,2,1,1,1,4", options="header"]
+|===
+| Bits | Field | SW | HW | Reset | Description
+| `[31:16]` | `HIGH_LIM` | `RW` | `READ` | `0xFE00` | High alarm threshold
+| `[15:0]` | `LOW_LIM` | `RW` | `READ` | `0x100` | Low alarm threshold
+|===
+
+[[reg-ch_1_threshold]]
+=== CH_1_THRESHOLD (`0x44`)
+
+Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (Bank CH[1])
+
+image::svg/ch_1_threshold.svg[CH_1_THRESHOLD Bitfield Diagram]
+
+[cols="1,2,1,1,1,4", options="header"]
+|===
+| Bits | Field | SW | HW | Reset | Description
+| `[31:16]` | `HIGH_LIM` | `RW` | `READ` | `0xFE00` | High alarm threshold
+| `[15:0]` | `LOW_LIM` | `RW` | `READ` | `0x100` | Low alarm threshold
+|===
+
+[[reg-ch_2_threshold]]
+=== CH_2_THRESHOLD (`0x48`)
+
+Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (Bank CH[2])
+
+image::svg/ch_2_threshold.svg[CH_2_THRESHOLD Bitfield Diagram]
+
+[cols="1,2,1,1,1,4", options="header"]
+|===
+| Bits | Field | SW | HW | Reset | Description
+| `[31:16]` | `HIGH_LIM` | `RW` | `READ` | `0xFE00` | High alarm threshold
+| `[15:0]` | `LOW_LIM` | `RW` | `READ` | `0x100` | Low alarm threshold
+|===
+
+[[reg-ch_3_threshold]]
+=== CH_3_THRESHOLD (`0x4C`)
+
+Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (Bank CH[3])
+
+image::svg/ch_3_threshold.svg[CH_3_THRESHOLD Bitfield Diagram]
+
+[cols="1,2,1,1,1,4", options="header"]
+|===
+| Bits | Field | SW | HW | Reset | Description
+| `[31:16]` | `HIGH_LIM` | `RW` | `READ` | `0xFE00` | High alarm threshold
+| `[15:0]` | `LOW_LIM` | `RW` | `READ` | `0x100` | Low alarm threshold
+|===
+
+[[reg-telem_fifo]]
+=== TELEM_FIFO (`0x50`)
+
+External Hardware FIFO Window (direct bus pass-through to downstream telemetry FIFO)
+
+image::svg/telem_fifo.svg[TELEM_FIFO Bitfield Diagram]
+
+[cols="1,2,1,1,1,4", options="header"]
+|===
+| Bits | Field | SW | HW | Reset | Description
+| `[31:0]` | `DATA` | `RW` | `READ` | `0x0` | 32-bit telemetry packet FIFO word
+|===
+
+[[reg-rf_magic_id]]
+=== RF_MAGIC_ID (`0x100`)
+
+RegForge constant identification word ('RFG1' = 0x52464731).
+
+image::svg/rf_magic_id.svg[RF_MAGIC_ID Bitfield Diagram]
+
+[cols="1,2,1,1,1,4", options="header"]
+|===
+| Bits | Field | SW | HW | Reset | Description
+| `[31:0]` | `MAGIC` | `ROCONST` | `NONE` | `0x52464731` | ASCII 'RFG1' magic identifier.
+|===
+
+[[reg-rf_schema_hash]]
+=== RF_SCHEMA_HASH (`0x104`)
+
+Deterministic CRC-32 schema hash matching .regmap.json and UART RFGP PING.
+
+image::svg/rf_schema_hash.svg[RF_SCHEMA_HASH Bitfield Diagram]
+
+[cols="1,2,1,1,1,4", options="header"]
+|===
+| Bits | Field | SW | HW | Reset | Description
+| `[31:0]` | `HASH` | `ROCONST` | `NONE` | `0x3A5F661A` | Compile-time register map fingerprint.
+|===
+
+[[reg-rf_health_flags]]
+=== RF_HEALTH_FLAGS (`0x108`)
+
+Sticky hardware safety & security fault flags (write 1 to clear).
+
+image::svg/rf_health_flags.svg[RF_HEALTH_FLAGS Bitfield Diagram]
+
+[cols="1,2,1,1,1,4", options="header"]
+|===
+| Bits | Field | SW | HW | Reset | Description
+| `[7]` | `BUS_DECODE_ERR` | `W1C` | `SET` | `0x0` | Sticky bus unmapped-address decode error.
+| `[6]` | `SHADOW_STG_ERR` | `W1C` | `SET` | `0x0` | Sticky shadowed register storage replica mismatch error.
+| `[5]` | `SHADOW_UPD_ERR` | `W1C` | `SET` | `0x0` | Sticky shadowed register dual-write mismatch error.
+| `[4]` | `LOCK_VIOLATION` | `W1C` | `SET` | `0x0` | Sticky lock sequence wrong-key or write-while-locked violation.
+| `[3]` | `TMR_MISMATCH` | `W1C` | `SET` | `0x0` | Sticky TMR replica voter disagreement detected.
+| `[2]` | `SECDED_DBE` | `W1C` | `SET` | `0x0` | Sticky SECDED uncorrectable double-bit error detected.
+| `[1]` | `SECDED_SBE` | `W1C` | `SET` | `0x0` | Sticky SECDED single-bit error corrected (and scrubbed if enabled).
+| `[0]` | `PARITY_ERR` | `W1C` | `SET` | `0x0` | Sticky parity check mismatch detected on a protected register.
+|===
+
+[[reg-rf_fault_addr]]
+=== RF_FAULT_ADDR (`0x10C`)
+
+Address offset of the most recent detected hardening, lock, or decode fault.
+
+image::svg/rf_fault_addr.svg[RF_FAULT_ADDR Bitfield Diagram]
+
+[cols="1,2,1,1,1,4", options="header"]
+|===
+| Bits | Field | SW | HW | Reset | Description
+| `[11:0]` | `ADDR` | `RO` | `WRITE` | `0x0` | Latched fault register byte offset.
+|===
+
+[[reg-rf_err_counters]]
+=== RF_ERR_COUNTERS (`0x110`)
+
+Saturating 8-bit SEU & hardening event counters (write any value to clear).
+
+image::svg/rf_err_counters.svg[RF_ERR_COUNTERS Bitfield Diagram]
+
+[cols="1,2,1,1,1,4", options="header"]
+|===
+| Bits | Field | SW | HW | Reset | Description
+| `[31:24]` | `TMR_CNT` | `RO` | `WRITE` | `0x0` | TMR voter disagreement count.
+| `[23:16]` | `SECDED_DBE_CNT` | `RO` | `WRITE` | `0x0` | SECDED double-bit error detection count.
+| `[15:8]` | `SECDED_SBE_CNT` | `RO` | `WRITE` | `0x0` | SECDED single-bit error correction count.
+| `[7:0]` | `PARITY_CNT` | `RO` | `WRITE` | `0x0` | Parity error count (saturates at 255).
+|===
+
+[[reg-rf_sec_counters]]
+=== RF_SEC_COUNTERS (`0x114`)
+
+Saturating 8-bit security & bus integrity counters.
+
+image::svg/rf_sec_counters.svg[RF_SEC_COUNTERS Bitfield Diagram]
+
+[cols="1,2,1,1,1,4", options="header"]
+|===
+| Bits | Field | SW | HW | Reset | Description
+| `[23:16]` | `BUS_ERR_CNT` | `RO` | `WRITE` | `0x0` | Unmapped bus address error count.
+| `[15:8]` | `SHADOW_ERR_CNT` | `RO` | `WRITE` | `0x0` | Shadow register update/storage error count.
+| `[7:0]` | `LOCK_ERR_CNT` | `RO` | `WRITE` | `0x0` | Lock sequence & write-while-locked violation count.
+|===
+
+[[reg-rf_scrub_ctrl]]
+=== RF_SCRUB_CTRL (`0x118`)
+
+ECC (SECDED) & TMR hardware scrubber control and healed-upset counter.
+
+image::svg/rf_scrub_ctrl.svg[RF_SCRUB_CTRL Bitfield Diagram]
+
+[cols="1,2,1,1,1,4", options="header"]
+|===
+| Bits | Field | SW | HW | Reset | Description
+| `[15:8]` | `SCRUB_CNT` | `RO` | `WRITE` | `0x0` | Saturating count of SEU upsets healed by hardware ECC/TMR scrubbing.
+| `[2]` | `SCRUB_CNT_CLR` | `W1P` | `NONE` | `0x0` | Write 1 to clear SCRUB_CNT.
+| `[1]` | `SCRUB_FORCE` | `W1P` | `NONE` | `0x0` | Write 1 to trigger an immediate 1-cycle scrub sweep across all SECDED & TMR registers.
+| `[0]` | `SCRUB_EN` | `RW` | `NONE` | `0x1` | Master enable for automatic/periodic ECC & TMR scrubbing.
+|===
+

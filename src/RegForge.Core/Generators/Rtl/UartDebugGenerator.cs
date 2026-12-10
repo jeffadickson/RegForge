@@ -681,9 +681,11 @@ public static class UartDebugGenerator
             conns.Add($".{cd.ResetName}({cd.ResetName})");
         }
         ports.Add("output wire                  irq_fault_o");
+        ports.Add("output wire                  irq_o");
         ports.Add("output wire                  ecc_scrub_pulse_o");
         ports.Add("output wire [63:0]           health_summary_o");
         conns.Add(".irq_fault_o(irq_fault_o)");
+        conns.Add(".irq_o(irq_o)");
         conns.Add(".ecc_scrub_pulse_o(ecc_scrub_pulse_o)");
         conns.Add(".health_summary_o(health_summary_o)");
         VerilogGenerator.AddHwPassthroughPorts(block, ports, conns);

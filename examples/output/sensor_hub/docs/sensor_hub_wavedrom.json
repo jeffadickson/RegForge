@@ -1,0 +1,92 @@
+{
+  "CTRL": {
+    "reg": [
+      {
+        "name": "ENABLE",
+        "bits": 1,
+        "attr": [
+          "RW",
+          "0x0"
+        ],
+        "type": 7
+      },
+      {
+        "name": "OSR",
+        "bits": 3,
+        "attr": [
+          "RW",
+          "0x2"
+        ],
+        "type": 7
+      },
+      {
+        "name": "TRIG",
+        "bits": 1,
+        "attr": [
+          "W1P",
+          "0x0"
+        ],
+        "type": 4
+      },
+      {
+        "bits": 27
+      }
+    ],
+    "config": {
+      "bits": 32,
+      "lanes": 1,
+      "hspace": 900,
+      "vflip": false
+    }
+  },
+  "CAL_COEFF": {
+    "reg": [
+      {
+        "name": "GAIN",
+        "bits": 32,
+        "attr": [
+          "RW",
+          "0x10000"
+        ],
+        "type": 7
+      }
+    ],
+    "config": {
+      "bits": 32,
+      "lanes": 1,
+      "hspace": 900,
+      "vflip": false
+    }
+  },
+  "IRQ_STAT": {
+    "reg": [
+      {
+        "name": "DATA_RDY",
+        "bits": 1,
+        "attr": [
+          "W1C",
+          "0x0"
+        ],
+        "type": 5
+      },
+      {
+        "name": "OVERFLOW",
+        "bits": 1,
+        "attr": [
+          "W1C",
+          "0x0"
+        ],
+        "type": 5
+      },
+      {
+        "bits": 30
+      }
+    ],
+    "config": {
+      "bits": 32,
+      "lanes": 1,
+      "hspace": 900,
+      "vflip": false
+    }
+  }
+}

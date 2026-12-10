@@ -1,0 +1,7 @@
+RegOffset,Register,RegReset,Hardening,Scrub,WriteMask,Lock,ClockDomain,CDC,Field,MSB,LSB,Width,SWAccess,HWAccess,FieldReset,EnumType,Units,Description
+0x0,"GPIO_OUT",0x0,None,False,UpperHalf,"","bus_clk",None,"PINS",15,0,16,RW,READ,0x0,"","",""
+0x4,"GPIO_DIR",0xFF,None,False,UpperHalf,"","bus_clk",None,"DIR",15,0,16,RW,READ,0xFF,"","",""
+0x8,"GPIO_IN",0x0,None,False,ByteStrobe,"","bus_clk",None,"PINS",15,0,16,RO,WRITE,0x0,"","",""
+0xC,"PWM_CFG",0x3FF8000,None,False,ByteStrobe,"","bus_clk",None,"PERIOD",31,16,16,RW,READ,0x3FF,"","",""
+0xC,"PWM_CFG",0x3FF8000,None,False,ByteStrobe,"","bus_clk",None,"DUTY",15,8,8,RW,READ,0x80,"","",""
+0xC,"PWM_CFG",0x3FF8000,None,False,ByteStrobe,"","bus_clk",None,"ENABLE",0,0,1,RW,READ,0x0,"","",""

@@ -1,0 +1,21 @@
+[tasks]
+prove
+cover
+
+[options]
+prove: mode prove
+prove: depth 12
+cover: mode cover
+cover: depth 12
+
+[engines]
+smtbmc z3
+
+[script]
+read -formal uart_periph_hardening_prims.sv uart_periph_regblock.sv uart_periph_sva_bind.sv
+prep -top uart_periph_regblock
+
+[files]
+../rtl/uart_periph_hardening_prims.sv
+../rtl/uart_periph_regblock.sv
+uart_periph_sva_bind.sv

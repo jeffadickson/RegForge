@@ -7,7 +7,7 @@ Simple UART controller register map defined in YAML
 | Property | Value |
 | :--- | :--- |
 | Version | `1.0.0` |
-| Schema Hash (CRC-32) | `0x4BE63813` |
+| Schema Hash (CRC-32) | `0xA45B368B` |
 | Address / Data Width | `8`-bit / `32`-bit |
 | Bus Interfaces | `Direct, Axi4Lite` |
 | Endianness / Bit Order | Logical `Little`, Bus `Little`, BitOrder `Lsb0` |
@@ -22,11 +22,12 @@ Simple UART controller register map defined in YAML
 | `0x4` | [`BAUD_DIV`](#baud_div) | `0x1B2` | ParityEven | `ByteStrobe` | — | `bus_clk` | Baud rate clock divisor |
 | `0x8` | [`STATUS`](#status) | `0x0` | — | `ByteStrobe` | — | `bus_clk` | Live UART status flags |
 | `0x20` | [`RF_MAGIC_ID`](#rf_magic_id) | `0x52464731` | — | `ByteStrobe` | — | `bus_clk` | RegForge constant identification word ('RFG1' = 0x52464731). |
-| `0x24` | [`RF_SCHEMA_HASH`](#rf_schema_hash) | `0x4BE63813` | — | `ByteStrobe` | — | `bus_clk` | Deterministic CRC-32 schema hash matching .regmap.json and UART RFGP PING. |
+| `0x24` | [`RF_SCHEMA_HASH`](#rf_schema_hash) | `0xA45B368B` | — | `ByteStrobe` | — | `bus_clk` | Deterministic CRC-32 schema hash matching .regmap.json and UART RFGP PING. |
 | `0x28` | [`RF_HEALTH_FLAGS`](#rf_health_flags) | `0x0` | — | `ByteStrobe` | — | `bus_clk` | Sticky hardware safety & security fault flags (write 1 to clear). |
 | `0x2C` | [`RF_FAULT_ADDR`](#rf_fault_addr) | `0x0` | — | `ByteStrobe` | — | `bus_clk` | Address offset of the most recent detected hardening, lock, or decode fault. |
 | `0x30` | [`RF_ERR_COUNTERS`](#rf_err_counters) | `0x0` | — | `ByteStrobe` | — | `bus_clk` | Saturating 8-bit SEU & hardening event counters (write any value to clear). |
 | `0x34` | [`RF_SEC_COUNTERS`](#rf_sec_counters) | `0x0` | — | `ByteStrobe` | — | `bus_clk` | Saturating 8-bit security & bus integrity counters. |
+| `0x38` | [`RF_SCRUB_CTRL`](#rf_scrub_ctrl) | `0x1` | — | `ByteStrobe` | — | `bus_clk` | ECC (SECDED) & TMR hardware scrubber control and healed-upset counter. |
 
 ## Register Definitions
 
@@ -84,7 +85,7 @@ RegForge constant identification word ('RFG1' = 0x52464731).
 
 ### `RF_SCHEMA_HASH`
 
-- **Offset:** `0x24` | **Reset:** `0x4BE63813` | **Hardening:** `None` | **Write Mask:** `ByteStrobe`
+- **Offset:** `0x24` | **Reset:** `0xA45B368B` | **Hardening:** `None` | **Write Mask:** `ByteStrobe`
 
 Deterministic CRC-32 schema hash matching .regmap.json and UART RFGP PING.
 
@@ -92,7 +93,7 @@ Deterministic CRC-32 schema hash matching .regmap.json and UART RFGP PING.
 
 | Bits | Field | SW | HW | Reset | Description |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `[31:0]` | `HASH` | `ROCONST` | `NONE` | `0x4BE63813` | Compile-time register map fingerprint. |
+| `[31:0]` | `HASH` | `ROCONST` | `NONE` | `0xA45B368B` | Compile-time register map fingerprint. |
 
 ### `RF_HEALTH_FLAGS`
 
@@ -153,4 +154,19 @@ Saturating 8-bit security & bus integrity counters.
 | `[23:16]` | `BUS_ERR_CNT` | `RO` | `WRITE` | `0x0` | Unmapped bus address error count. |
 | `[15:8]` | `SHADOW_ERR_CNT` | `RO` | `WRITE` | `0x0` | Shadow register update/storage error count. |
 | `[7:0]` | `LOCK_ERR_CNT` | `RO` | `WRITE` | `0x0` | Lock sequence & write-while-locked violation count. |
+
+### `RF_SCRUB_CTRL`
+
+- **Offset:** `0x38` | **Reset:** `0x1` | **Hardening:** `None` | **Write Mask:** `ByteStrobe`
+
+ECC (SECDED) & TMR hardware scrubber control and healed-upset counter.
+
+![RF_SCRUB_CTRL Bitfield](svg/rf_scrub_ctrl.svg)
+
+| Bits | Field | SW | HW | Reset | Description |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `[15:8]` | `SCRUB_CNT` | `RO` | `WRITE` | `0x0` | Saturating count of SEU upsets healed by hardware ECC/TMR scrubbing. |
+| `[2]` | `SCRUB_CNT_CLR` | `W1P` | `NONE` | `0x0` | Write 1 to clear SCRUB_CNT. |
+| `[1]` | `SCRUB_FORCE` | `W1P` | `NONE` | `0x0` | Write 1 to trigger an immediate 1-cycle scrub sweep across all SECDED & TMR registers. |
+| `[0]` | `SCRUB_EN` | `RW` | `NONE` | `0x1` | Master enable for automatic/periodic ECC & TMR scrubbing. |
 

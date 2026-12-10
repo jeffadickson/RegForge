@@ -43,12 +43,16 @@ jobs:
           verilator --lint-only --top-module spacecraft_ctrl_axi4_lite $rtl/spacecraft_ctrl_hardening_prims.sv $rtl/spacecraft_ctrl_cdc_prims.sv $rtl/spacecraft_ctrl_regblock.sv $rtl/spacecraft_ctrl_axi4_lite.sv
           yosys -q -p "read_verilog -sv $rtl/spacecraft_ctrl_hardening_prims.sv $rtl/spacecraft_ctrl_cdc_prims.sv $rtl/spacecraft_ctrl_regblock.sv $rtl/spacecraft_ctrl_axi4_lite.sv; hierarchy -check -top spacecraft_ctrl_axi4_lite; proc; opt; check -assert"
 
-      - name: Test Freestanding C++20 Embedded HAL
+      - name: Test Freestanding C++20 & C99 Embedded HALs
         run: |
           g++ -std=c++20 -Wall -Wextra -Werror -pedantic -fno-exceptions -fno-rtti \
             -Iexamples/output/spacecraft_ctrl/sw/cpp \
             tests/cpp_verify/test_spacecraft_regs.cpp -o /tmp/test_spacecraft_regs
           /tmp/test_spacecraft_regs
+          gcc -std=c99 -Wall -Wextra -Werror -pedantic \
+            -Iexamples/output/spacecraft_ctrl/sw/c \
+            tests/cpp_verify/test_spacecraft_regs_c99.c -o /tmp/test_c99
+          /tmp/test_c99
 
       - name: Test Python HSE/GSE Runtime
         run: python3 -m unittest discover -s runtime/python/tests -v

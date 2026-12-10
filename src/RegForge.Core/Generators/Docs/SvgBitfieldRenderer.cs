@@ -203,6 +203,80 @@ public static class SvgBitfieldRenderer
         return sb.ToString();
     }
 
+    /// <summary>Renders an architectural block diagram SVG showing Host Buses, Debug UART Arbiter, Hardening Engines, and CDC Clock Domains.</summary>
+    public static string RenderArchitectureSvg(RegisterBlock block)
+    {
+        var sb = new StringBuilder();
+        const int svgW = 860, svgH = 260;
+        sb.AppendLine($"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {svgW} {svgH}" width="{svgW}" height="{svgH}" font-family="'Segoe UI', Inter, system-ui, sans-serif">""");
+        sb.AppendLine($"""  <rect x="0" y="0" width="{svgW}" height="{svgH}" rx="8" fill="#0f172a" stroke="#334155"/>""");
+        sb.AppendLine($"""  <text x="16" y="24" fill="#f8fafc" font-size="13.5" font-weight="700">{Esc(block.Name)} — Hardware Architecture, Hardening &amp; CDC Topology</text>""");
+
+        // Left: Host Bus & Debug UART
+        sb.AppendLine("""  <rect x="18" y="46" width="165" height="68" rx="6" fill="#1e3a8a" stroke="#60a5fa" stroke-width="1.3"/>""");
+        sb.AppendLine("""  <text x="100" y="72" fill="#f8fafc" font-size="11.5" font-weight="700" text-anchor="middle">Primary Host Bus</text>""");
+        sb.AppendLine($"""  <text x="100" y="92" fill="#bfdbfe" font-size="10" text-anchor="middle">{Esc(string.Join(" / ", block.Buses))}</text>""");
+
+        if (block.UartDebug.Enabled)
+        {
+            sb.AppendLine("""  <rect x="18" y="136" width="165" height="68" rx="6" fill="#4c1d95" stroke="#a78bfa" stroke-width="1.3"/>""");
+            sb.AppendLine("""  <text x="100" y="162" fill="#f8fafc" font-size="11.5" font-weight="700" text-anchor="middle">Debug UART Bridge</text>""");
+            sb.AppendLine($"""  <text x="100" y="182" fill="#ddd6fe" font-size="10" text-anchor="middle">RFGP v1 ({block.UartDebug.BaudRate} 8N1)</text>""");
+            sb.AppendLine("""  <rect x="210" y="88" width="76" height="72" rx="6" fill="#334155" stroke="#94a3b8"/>""");
+            sb.AppendLine("""  <text x="248" y="120" fill="#f8fafc" font-size="10.5" font-weight="700" text-anchor="middle">2:1 Bus</text>""");
+            sb.AppendLine("""  <text x="248" y="136" fill="#cbd5e1" font-size="10" text-anchor="middle">Arbiter</text>""");
+            sb.AppendLine("""  <line x1="183" y1="80" x2="210" y2="112" stroke="#60a5fa" stroke-width="1.5"/>""");
+            sb.AppendLine("""  <line x1="183" y1="170" x2="210" y2="138" stroke="#a78bfa" stroke-width="1.5"/>""");
+            sb.AppendLine("""  <line x1="286" y1="124" x2="318" y2="124" stroke="#38bdf8" stroke-width="2"/>""");
+        }
+        else
+        {
+            sb.AppendLine("""  <line x1="183" y1="80" x2="318" y2="124" stroke="#38bdf8" stroke-width="2"/>""");
+        }
+
+        // Center: Core RegBlock + Safety Suite
+        sb.AppendLine("""  <rect x="318" y="42" width="286" height="196" rx="8" fill="#0b1222" stroke="#38bdf8" stroke-width="1.5"/>""");
+        sb.AppendLine($"""  <text x="461" y="64" fill="#38bdf8" font-size="12" font-weight="700" text-anchor="middle">{Esc(block.Name)}_regblock ({block.DataWidth}-bit)</text>""");
+        sb.AppendLine($"""  <text x="461" y="82" fill="#94a3b8" font-size="10" text-anchor="middle">Endian: {block.Endian} (Bus {block.BusEndian}) | BitOrder: {block.BitOrder}</text>""");
+
+        var features = new List<(string Label, string Fill)>
+        {
+            ($"Locks: {block.Locks.Count}", block.HasAnyLocks ? "#be123c" : "#1e293b"),
+            ($"TMR: {block.Registers.Count(r => r.Hardening == HardeningKind.Tmr)}", block.HasAnyTmr ? "#065f46" : "#1e293b"),
+            ($"SECDED+Scrub: {block.Registers.Count(r => r.Hardening is HardeningKind.SecdedHsiao or HardeningKind.SecdedHamming)}", block.HasAnySecded ? "#065f46" : "#1e293b"),
+            ($"Parity: {block.Registers.Count(r => r.Hardening is HardeningKind.ParityEven or HardeningKind.ParityOdd)}", block.HasAnyParity ? "#92400e" : "#1e293b"),
+            ($"Shadow: {block.Registers.Count(r => r.Hardening == HardeningKind.Shadow)}", block.HasAnyShadow ? "#581c87" : "#1e293b"),
+            ($"Health CSRs: {(block.AutoHealth ? "ON" : "OFF")}", block.AutoHealth ? "#1e3a8a" : "#1e293b")
+        };
+        for (int i = 0; i < features.Count; i++)
+        {
+            int col = i % 2, row = i / 2;
+            int fx = 334 + col * 130, fy = 96 + row * 42;
+            sb.AppendLine($"""  <rect x="{fx}" y="{fy}" width="122" height="32" rx="4" fill="{features[i].Fill}" stroke="#475569"/>""");
+            sb.AppendLine($"""  <text x="{fx + 61}" y="{fy + 20}" fill="#f8fafc" font-size="10" font-weight="600" text-anchor="middle">{Esc(features[i].Label)}</text>""");
+        }
+
+        // Right: Clock Domains & Outputs
+        int ry = 46;
+        sb.AppendLine("""  <line x1="604" y1="80" x2="646" y2="80" stroke="#34d399" stroke-width="1.6"/>""");
+        sb.AppendLine("""  <rect x="646" y="46" width="194" height="58" rx="6" fill="#064e3b" stroke="#34d399"/>""");
+        sb.AppendLine("""  <text x="743" y="70" fill="#f8fafc" font-size="11" font-weight="700" text-anchor="middle">bus_clk Domain</text>""");
+        sb.AppendLine("""  <text x="743" y="88" fill="#a7f3d0" font-size="9.5" text-anchor="middle">irq_o, irq_fault_o, scrub_pulse</text>""");
+        ry += 72;
+
+        foreach (var cd in block.ClockDomains.Take(2))
+        {
+            sb.AppendLine($"""  <line x1="604" y1="{ry + 28}" x2="646" y2="{ry + 28}" stroke="#fbbf24" stroke-width="1.6" stroke-dasharray="4,2"/>""");
+            sb.AppendLine($"""  <rect x="646" y="{ry}" width="194" height="54" rx="6" fill="#172554" stroke="#60a5fa"/>""");
+            sb.AppendLine($"""  <text x="743" y="{ry + 22}" fill="#f8fafc" font-size="11" font-weight="700" text-anchor="middle">CDC: {Esc(cd.Name)}</text>""");
+            sb.AppendLine($"""  <text x="743" y="{ry + 40}" fill="#bfdbfe" font-size="9.5" text-anchor="middle">{cd.FreqMhz:0.###} MHz ({Esc(cd.ResetName)})</text>""");
+            ry += 64;
+        }
+
+        sb.AppendLine("</svg>");
+        return sb.ToString();
+    }
+
     private static string BuildHeaderBadges(RegisterBlock block, RegisterDef reg)
     {
         var tags = new List<string> { block.BitOrder.ToString().ToUpperInvariant(), block.Endian.ToString().ToUpperInvariant() };

@@ -266,6 +266,7 @@ public sealed class InMemorySimTransport : IRfgpTransport
         if (reg.Name == "RF_FAULT_ADDR") return (true, FaultAddr);
         if (reg.Name == "RF_ERR_COUNTERS") return (true, (ulong)ParityErrors | ((ulong)SecdedSbeCount << 8) | ((ulong)SecdedDbeCount << 16) | ((ulong)TmrMismatchCount << 24));
         if (reg.Name == "RF_SEC_COUNTERS") return (true, (ulong)LockErrors | ((ulong)ShadowErrors << 8) | ((ulong)BusErrors << 16));
+        if (reg.Name == "RF_SCRUB_CTRL") return (true, (_regs.GetValueOrDefault(addr, 1UL) & 1UL) | ((ulong)(SecdedSbeCount + TmrMismatchCount) << 8));
         if (reg.IsLockRegister)
         {
             var lk = _manifest.GetLock(reg.Name);
@@ -294,6 +295,7 @@ public sealed class InMemorySimTransport : IRfgpTransport
         if (reg.Name == "RF_HEALTH_FLAGS") { HealthFlags &= (byte)~(data & 0xFF); return true; }
         if (reg.Name == "RF_ERR_COUNTERS") { ParityErrors = SecdedSbeCount = SecdedDbeCount = TmrMismatchCount = 0; return true; }
         if (reg.Name == "RF_SEC_COUNTERS") { LockErrors = ShadowErrors = BusErrors = 0; return true; }
+        if (reg.Name == "RF_SCRUB_CTRL") { _regs[addr] = data & 1UL; return true; }
 
         if (reg.IsLockRegister)
         {

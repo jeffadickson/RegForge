@@ -49,6 +49,7 @@ module sensor_hub_secded_reg #(
     input  wire            clk,
     input  wire            rst_n,
     input  wire            we,
+    input  wire            scrub_en,
     input  wire            scrub_req,
     input  wire [31:0] d,
     output wire [31:0] q,
@@ -135,7 +136,7 @@ module sensor_hub_secded_reg #(
 
     reg [31:0] scrub_cnt;
     wire       scrub_due = (SCRUB_PERIOD > 0) ? (scrub_cnt >= (SCRUB_PERIOD - 1)) : 1'b1;
-    wire       do_scrub  = ((SCRUB != 0) && scrub_due && sbe_err) || (scrub_req && sbe_err);
+    wire       do_scrub  = ((SCRUB != 0) && scrub_en && scrub_due && sbe_err) || (scrub_req && sbe_err);
 
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin

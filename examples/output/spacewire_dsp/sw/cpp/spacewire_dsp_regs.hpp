@@ -4,7 +4,7 @@
  *
  * @details
  * - Version       : 2.0.0
- * - Schema Hash   : 0xFA86AB0C (matches FPGA RF_SCHEMA_HASH & UART RFGP PING)
+ * - Schema Hash   : 0x3FD47C99 (matches FPGA RF_SCHEMA_HASH & UART RFGP PING)
  * - Address Width : 10 bits | Data Width: 32 bits
  * - Endianness    : Logical=Big, Bus=Little, BitOrder=Msb0
  * - Bit Packing   : PackedViews
@@ -35,7 +35,7 @@ struct BlockInfo {
     static constexpr const char* kName        = "spacewire_dsp";
     static constexpr const char* kVersion     = "2.0.0";
     static constexpr uint32_t    kMagicId     = 0x52464731U;
-    static constexpr uint32_t    kSchemaHash  = 0xFA86AB0CU;
+    static constexpr uint32_t    kSchemaHash  = 0x3FD47C99U;
     static constexpr unsigned    kAddrWidth   = 10U;
     static constexpr unsigned    kDataWidth   = 32U;
     static constexpr unsigned    kByteWidth   = 4U;
@@ -469,24 +469,24 @@ namespace reg_rf_magic_id {
 } // namespace reg_rf_magic_id
 
 /**
- * @brief Register `RF_SCHEMA_HASH` at offset `0x104` (reset `0xFA86AB0C`).
+ * @brief Register `RF_SCHEMA_HASH` at offset `0x104` (reset `0x3FD47C99`).
  * @details Deterministic CRC-32 schema hash matching .regmap.json and UART RFGP PING.
  * Hardening: None | WriteMask: ByteStrobe | Lock: none | Domain: bus_clk (None)
  */
 namespace reg_rf_schema_hash {
     static constexpr uintptr_t kOffset       = 0x104U;
-    static constexpr Word      kResetValue   = 0xFA86AB0CU;
+    static constexpr Word      kResetValue   = 0x3FD47C99U;
     static constexpr bool      kUpperHalfMask= false;
     static constexpr bool      kIsShadowed   = false;
 
-    /// Field `HASH` [31:0] (RoConst, reset=0xFA86AB0C) — Compile-time register map fingerprint.
+    /// Field `HASH` [31:0] (RoConst, reset=0x3FD47C99) — Compile-time register map fingerprint.
     struct HASH {
         static constexpr unsigned kLsb   = 0U;
         static constexpr unsigned kMsb   = 31U;
         static constexpr unsigned kWidth = 32U;
         static constexpr Word     kRawMask = 0xFFFFFFFFU;
         static constexpr Word     kMask  = 0xFFFFFFFFU;
-        static constexpr Word     kReset = 0xFA86AB0CU;
+        static constexpr Word     kReset = 0x3FD47C99U;
         [[nodiscard]] static constexpr Word extract(Word reg_val) noexcept {
             return static_cast<Word>((reg_val >> kLsb) & kRawMask);
         }
@@ -978,6 +978,121 @@ namespace reg_rf_sec_counters {
 } // namespace reg_rf_sec_counters
 
 /**
+ * @brief Register `RF_SCRUB_CTRL` at offset `0x118` (reset `0x1`).
+ * @details ECC (SECDED) & TMR hardware scrubber control and healed-upset counter.
+ * Hardening: None | WriteMask: ByteStrobe | Lock: none | Domain: bus_clk (None)
+ */
+namespace reg_rf_scrub_ctrl {
+    static constexpr uintptr_t kOffset       = 0x118U;
+    static constexpr Word      kResetValue   = 0x1U;
+    static constexpr bool      kUpperHalfMask= false;
+    static constexpr bool      kIsShadowed   = false;
+
+    /// Field `SCRUB_EN` [0:0] (Rw, reset=0x1) — Master enable for automatic/periodic ECC & TMR scrubbing.
+    struct SCRUB_EN {
+        static constexpr unsigned kLsb   = 0U;
+        static constexpr unsigned kMsb   = 0U;
+        static constexpr unsigned kWidth = 1U;
+        static constexpr Word     kRawMask = 0x1U;
+        static constexpr Word     kMask  = 0x1U;
+        static constexpr Word     kReset = 0x1U;
+        [[nodiscard]] static constexpr Word extract(Word reg_val) noexcept {
+            return static_cast<Word>((reg_val >> kLsb) & kRawMask);
+        }
+        [[nodiscard]] static constexpr Word encode(Word v) noexcept {
+            return (static_cast<Word>(v) & kRawMask) << kLsb;
+        }
+        [[nodiscard]] static constexpr Word insert(Word reg_val, Word v) noexcept {
+            return (reg_val & static_cast<Word>(~kMask)) | encode(v);
+        }
+    };
+    /// Field `SCRUB_FORCE` [1:1] (W1p, reset=0x0) — Write 1 to trigger an immediate 1-cycle scrub sweep across all SECDED & TMR registers.
+    struct SCRUB_FORCE {
+        static constexpr unsigned kLsb   = 1U;
+        static constexpr unsigned kMsb   = 1U;
+        static constexpr unsigned kWidth = 1U;
+        static constexpr Word     kRawMask = 0x1U;
+        static constexpr Word     kMask  = 0x2U;
+        static constexpr Word     kReset = 0x0U;
+        [[nodiscard]] static constexpr Word extract(Word reg_val) noexcept {
+            return static_cast<Word>((reg_val >> kLsb) & kRawMask);
+        }
+        [[nodiscard]] static constexpr Word encode(Word v) noexcept {
+            return (static_cast<Word>(v) & kRawMask) << kLsb;
+        }
+        [[nodiscard]] static constexpr Word insert(Word reg_val, Word v) noexcept {
+            return (reg_val & static_cast<Word>(~kMask)) | encode(v);
+        }
+    };
+    /// Field `SCRUB_CNT_CLR` [2:2] (W1p, reset=0x0) — Write 1 to clear SCRUB_CNT.
+    struct SCRUB_CNT_CLR {
+        static constexpr unsigned kLsb   = 2U;
+        static constexpr unsigned kMsb   = 2U;
+        static constexpr unsigned kWidth = 1U;
+        static constexpr Word     kRawMask = 0x1U;
+        static constexpr Word     kMask  = 0x4U;
+        static constexpr Word     kReset = 0x0U;
+        [[nodiscard]] static constexpr Word extract(Word reg_val) noexcept {
+            return static_cast<Word>((reg_val >> kLsb) & kRawMask);
+        }
+        [[nodiscard]] static constexpr Word encode(Word v) noexcept {
+            return (static_cast<Word>(v) & kRawMask) << kLsb;
+        }
+        [[nodiscard]] static constexpr Word insert(Word reg_val, Word v) noexcept {
+            return (reg_val & static_cast<Word>(~kMask)) | encode(v);
+        }
+    };
+    /// Field `SCRUB_CNT` [15:8] (Ro, reset=0x0) — Saturating count of SEU upsets healed by hardware ECC/TMR scrubbing.
+    struct SCRUB_CNT {
+        static constexpr unsigned kLsb   = 8U;
+        static constexpr unsigned kMsb   = 15U;
+        static constexpr unsigned kWidth = 8U;
+        static constexpr Word     kRawMask = 0xFFU;
+        static constexpr Word     kMask  = 0xFF00U;
+        static constexpr Word     kReset = 0x0U;
+        [[nodiscard]] static constexpr Word extract(Word reg_val) noexcept {
+            return static_cast<Word>((reg_val >> kLsb) & kRawMask);
+        }
+        [[nodiscard]] static constexpr Word encode(Word v) noexcept {
+            return (static_cast<Word>(v) & kRawMask) << kLsb;
+        }
+        [[nodiscard]] static constexpr Word insert(Word reg_val, Word v) noexcept {
+            return (reg_val & static_cast<Word>(~kMask)) | encode(v);
+        }
+    };
+
+    /**
+     * @brief Bit-packed value wrapper for `RF_SCRUB_CTRL` (mode=PackedViews).
+     * @details Provides zero-overhead, portable shift/mask field packing with fluent setters.
+     */
+    struct Packed {
+        Word value{kResetValue};
+
+        constexpr Packed() noexcept = default;
+        explicit constexpr Packed(Word raw) noexcept : value(raw) {}
+        [[nodiscard]] constexpr Word raw() const noexcept { return value; }
+
+        /// Get field `SCRUB_EN` [0:0].
+        [[nodiscard]] constexpr Word get_scrub_en() const noexcept { return SCRUB_EN::extract(value); }
+        /// Set field `SCRUB_EN` [0:0] and return *this for fluent chaining.
+        constexpr Packed& set_scrub_en(Word v) noexcept { value = SCRUB_EN::insert(value, v); return *this; }
+        /// Get field `SCRUB_FORCE` [1:1].
+        [[nodiscard]] constexpr Word get_scrub_force() const noexcept { return SCRUB_FORCE::extract(value); }
+        /// Set field `SCRUB_FORCE` [1:1] and return *this for fluent chaining.
+        constexpr Packed& set_scrub_force(Word v) noexcept { value = SCRUB_FORCE::insert(value, v); return *this; }
+        /// Get field `SCRUB_CNT_CLR` [2:2].
+        [[nodiscard]] constexpr Word get_scrub_cnt_clr() const noexcept { return SCRUB_CNT_CLR::extract(value); }
+        /// Set field `SCRUB_CNT_CLR` [2:2] and return *this for fluent chaining.
+        constexpr Packed& set_scrub_cnt_clr(Word v) noexcept { value = SCRUB_CNT_CLR::insert(value, v); return *this; }
+        /// Get field `SCRUB_CNT` [15:8].
+        [[nodiscard]] constexpr Word get_scrub_cnt() const noexcept { return SCRUB_CNT::extract(value); }
+        /// Set field `SCRUB_CNT` [15:8] and return *this for fluent chaining.
+        constexpr Packed& set_scrub_cnt(Word v) noexcept { value = SCRUB_CNT::insert(value, v); return *this; }
+    };
+    static_assert(sizeof(Packed) == sizeof(Word), "Packed view must match register word size");
+} // namespace reg_rf_scrub_ctrl
+
+/**
  * @brief Decoded hardware safety, ECC scrubbing, TMR, parity, and lock health telemetry.
  */
 struct HealthSnapshot {
@@ -1136,6 +1251,19 @@ public:
     [[nodiscard]] Word read_rf_sec_counters() const noexcept { return bus_.read(reg_rf_sec_counters::kOffset); }
     /// Read `RF_SEC_COUNTERS` as a bit-packed `reg_rf_sec_counters::Packed` view.
     [[nodiscard]] reg_rf_sec_counters::Packed read_rf_sec_counters_packed() const noexcept { return reg_rf_sec_counters::Packed{bus_.read(reg_rf_sec_counters::kOffset)}; }
+
+    /// Read `RF_SCRUB_CTRL` (offset 0x118).
+    [[nodiscard]] Word read_rf_scrub_ctrl() const noexcept { return bus_.read(reg_rf_scrub_ctrl::kOffset); }
+    /// Read `RF_SCRUB_CTRL` as a bit-packed `reg_rf_scrub_ctrl::Packed` view.
+    [[nodiscard]] reg_rf_scrub_ctrl::Packed read_rf_scrub_ctrl_packed() const noexcept { return reg_rf_scrub_ctrl::Packed{bus_.read(reg_rf_scrub_ctrl::kOffset)}; }
+    /// Write `RF_SCRUB_CTRL` (offset 0x118).
+    void write_rf_scrub_ctrl(Word v) const noexcept { bus_.write(reg_rf_scrub_ctrl::kOffset, v); }
+    /// Write `RF_SCRUB_CTRL` from a bit-packed `reg_rf_scrub_ctrl::Packed` view.
+    void write_rf_scrub_ctrl(const reg_rf_scrub_ctrl::Packed& p) const noexcept { write_rf_scrub_ctrl(p.raw()); }
+    /// Masked bit-level update of `RF_SCRUB_CTRL` (only bits set in `mask` are modified).
+    void write_rf_scrub_ctrl_masked(Word mask, Word value) const noexcept {
+        write_masked_rmw(reg_rf_scrub_ctrl::kOffset, mask, value);
+    }
 
     /// Verify FPGA bitstream matches this C++ header's Magic ID and CRC-32 Schema Hash.
     [[nodiscard]] bool verify_fingerprint() const noexcept {

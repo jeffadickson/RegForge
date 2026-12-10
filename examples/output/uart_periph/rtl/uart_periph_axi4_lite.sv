@@ -27,6 +27,7 @@ module uart_periph_axi4_lite (
     output reg                   s_axi_rvalid,
     input  wire                  s_axi_rready,
     output wire                  irq_fault_o,
+    output wire                  irq_o,
     output wire                  ecc_scrub_pulse_o,
     output wire [63:0]           health_summary_o,
     output wire               ctrl_tx_en_o,
@@ -107,11 +108,11 @@ module uart_periph_axi4_lite (
                 rd_inflight <= 1'b1;
 
             if (resp_valid) begin
-                if (wr_inflight) begin
+                if (wr_inflight && !s_axi_bvalid) begin
                     wr_inflight  <= 1'b0;
                     s_axi_bvalid <= 1'b1;
                     s_axi_bresp  <= resp_err ? 2'b10 : 2'b00;
-                end else if (rd_inflight) begin
+                end else if (rd_inflight && !s_axi_rvalid) begin
                     rd_inflight  <= 1'b0;
                     s_axi_rvalid <= 1'b1;
                     s_axi_rdata  <= resp_rdata;
@@ -134,6 +135,7 @@ module uart_periph_axi4_lite (
         .resp_rdata(resp_rdata),
         .resp_err(resp_err),
         .irq_fault_o(irq_fault_o),
+        .irq_o(irq_o),
         .ecc_scrub_pulse_o(ecc_scrub_pulse_o),
         .health_summary_o(health_summary_o),
         .ctrl_tx_en_o(ctrl_tx_en_o),

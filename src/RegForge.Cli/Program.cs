@@ -24,6 +24,8 @@ public static class Program
                 "validate" or "check" => RunValidate(args[1..]),
                 "inspect" or "info" => RunInspect(args[1..]),
                 "hse" => RunHse(args[1..]),
+                "llm-guide" or "llm" => RunLlmGuide(),
+                "init" => RunInit(args[1..]),
                 _ => UnknownCommand(args[0])
             };
         }
@@ -170,19 +172,105 @@ public static class Program
         return 1;
     }
 
+    private static int RunLlmGuide()
+    {
+        Console.WriteLine("""
+# RegForge Cameo-Reg (.rfg) Compact LLM Cheat Sheet
+@regblock(name="my_ip", version="1.0.0", addr_width=10, data_width=32,
+          bus="direct, axi4_lite, apb4", endian="little|big", bus_endian="little|big",
+          bit_order="lsb0|msb0", bit_packing="none|packed_views|bitfields",
+          vendor="GENERIC|XILINX|ACTEL|RTG4|RTAX|LATTICE|GOWIN",
+          reset="async_low|sync_low|async_high|sync_high", auto_health=true)
+@uart_debug(enable=true, clk_hz=50_000_000, baud=115_200, timeout_ms=25)
+block my_ip {
+    @clock_domain(name="adc_clk", reset="adc_rst_n", freq_mhz=100.0)
+    enum Mode : u2 { IDLE = 0, RUN = 1 }
+    @lock(name="SYS_LOCK", offset=0x00, keys=[0xCAFE_BABE, 0xA55A_1234], mode="auto_relock_after_write|sticky|lock_until_reset")
+    @reg(offset=0x04, hardening="none|parity_even|parity_odd|secded|tmr|shadow",
+         scrub=true, scrub_mode="auto|periodic", scrub_period=16,
+         write_mask="byte_strobe|upper_half", lock="SYS_LOCK",
+         domain="adc_clk", cdc="sync_ff|toggle_pulse|gray|mcp_handshake", cdc_stages=3,
+         irq=true, external=false)
+    reg CTRL {
+        field EN   [0]   : rw = 0             // access: rw,ro,wo,w1c,w1s,w0c,w0s,w1t,rc,rs,wrc,wrs,w1p,wo1,ro_const
+        field MODE [2:1] : rw = Mode::IDLE    // modifiers: , hw=r|w|rw|set|clear|none, strobe=true, units="mV"
+    }
+    @bank(name="CH", count=4, offset=0x20, stride=0x04)
+    reg THRESH { field VAL [15:0] : rw = 0 }
+}
+Rules: align offsets to data_width/8; no overlapping bits; upper_half fields must stay in [data_width/2-1:0].
+Validate: regforge validate my_ip.rfg | Generate: regforge generate my_ip.rfg -o out/ --emit all
+""");
+        return 0;
+    }
+
+    private static int RunInit(string[] args)
+    {
+        string name = args.Length > 0 ? args[0] : "my_regblock";
+        string outPath = args.Length > 2 && args[1] is "-o" or "--out" ? args[2] : $"{name}.rfg";
+        string template = $$"""
+/// {{name}} Hardware Register Block
+@regblock(
+    name        = "{{name}}",
+    version     = "1.0.0",
+    addr_width  = 10,
+    data_width  = 32,
+    bus         = "direct, axi4_lite",
+    endian      = "little",
+    bit_order   = "lsb0",
+    bit_packing = "packed_views",
+    vendor      = "XILINX",
+    auto_health = true
+)
+@uart_debug(enable = true, clk_hz = 50_000_000, baud = 115_200, timeout_ms = 25)
+block {{name}} {
+    @lock(name = "SYS_LOCK", offset = 0x000, keys = [0xCAFE_BABE, 0xA55A_1234], mode = "auto_relock_after_write")
+
+    @reg(offset = 0x004, hardening = "tmr", scrub = true, lock = "SYS_LOCK")
+    reg CTRL {
+        /// Master peripheral enable
+        field ENABLE [0] : rw = 0
+        /// Soft reset strobe
+        field SRST   [1] : w1p = 0
+    }
+
+    @reg(offset = 0x008, hardening = "secded", scrub_mode = "auto")
+    reg COEFF {
+        field VALUE [31:0] : rw = 0x0001_0000
+    }
+
+    @reg(offset = 0x00C, write_mask = "upper_half")
+    reg GPIO_MASKED {
+        field OUT_PINS [15:0] : rw = 0x0000
+    }
+
+    @reg(offset = 0x010, irq = true)
+    reg IRQ_STATUS {
+        field DONE [0] : w1c = 0, hw = set
+    }
+}
+""";
+        File.WriteAllText(outPath, template);
+        Console.WriteLine($"Scaffolded Cameo-Reg specification: {Path.GetFullPath(outPath)}");
+        return 0;
+    }
+
     private static void PrintHelp()
     {
         Console.WriteLine("""
 RegForge — Aerospace-Grade Verilog/SystemVerilog Register Generator & HSE Toolchain
 
 Usage:
-  regforge generate <spec.(rfg|rdl|yaml|json)> -o <outdir> [--emit <targets>] [--bit-packing <mode>]
-  regforge validate <spec.(rfg|rdl|yaml|json)>
-  regforge inspect  <spec.(rfg|rdl|yaml|json)>
-  regforge hse      <file.regmap.json> [--sim | --tcp host:port] [--ping] [--health] [--dump]
+  regforge generate  <spec.(rfg|rdl|yaml|json)> -o <outdir> [--emit <targets>] [--bit-packing <mode>]
+  regforge validate  <spec.(rfg|rdl|yaml|json)>
+  regforge inspect   <spec.(rfg|rdl|yaml|json)>
+  regforge hse       <file.regmap.json> [--sim | --tcp host:port] [--ping] [--health] [--dump]
+  regforge init      <block_name> [-o file.rfg]
+  regforge llm-guide
 
 Emit targets (comma-separated, default: all):
-  all, verilog, axi4_lite, apb4, uart, constraints, testbench, formal, cpp, json, html, markdown, svg, docs
+  all, verilog, axi4_lite, apb4, uart, constraints, testbench, cocotb, formal,
+  cpp, c, json, html, markdown, asciidoc, rst, latex, csv, wavedrom, ipxact, svg, docs
 
 Bit packing modes:
   none | packed_views | bitfields

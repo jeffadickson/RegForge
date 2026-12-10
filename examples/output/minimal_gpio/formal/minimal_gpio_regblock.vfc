@@ -1,5 +1,5 @@
 // RegForge Auto-Generated VeloFormal Contract (.vfc v1.0) for minimal_gpio_regblock
-// Run: veloformal contract minimal_gpio_regblock.sv --top minimal_gpio_regblock --spec minimal_gpio.vfc --vacuity
+// Run: veloformal contract minimal_gpio_regblock.sv --top minimal_gpio_regblock --spec minimal_gpio_regblock.vfc --vacuity
 contract RegForgeSafety for minimal_gpio_regblock {
     clock posedge clk;
     reset when !rst_n;
@@ -17,6 +17,12 @@ contract RegForgeSafety for minimal_gpio_regblock {
     operation bus_idle when !req_valid {
         ensure no_spurious_resp after 1 cycles:
             resp_valid == 1'b0;
+    }
+
+    // Unmapped address MUST raise resp_err on the next cycle
+    operation unmapped_access when (req_valid && req_addr == 8'hFC) {
+        ensure unmapped_err after 1 cycles:
+            resp_valid && resp_err;
     }
 
     // Reachability covers (non-vacuity witness)

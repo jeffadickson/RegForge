@@ -1,0 +1,25 @@
+// RegForge Auto-Generated AMBA AXI4-Lite Formal Protocol Contract for spacewire_dsp_axi4_lite
+// Proves AMBA IHI0022E channel stability under arbitrary BREADY/RREADY backpressure!
+contract Axi4LiteProtocol for spacewire_dsp_axi4_lite {
+    clock posedge s_axi_aclk;
+    reset when !s_axi_aresetn;
+
+    // AMBA AXI4-Lite A3.2.1: Once BVALID is asserted it MUST remain stable until BREADY
+    operation bvalid_hold when (s_axi_bvalid && !s_axi_bready) {
+        ensure bvalid_and_bresp_stable after 1 cycles:
+            s_axi_bvalid && (s_axi_bresp == at_trigger(s_axi_bresp));
+    }
+
+    // AMBA AXI4-Lite A3.2.1: Once RVALID is asserted it MUST remain stable until RREADY
+    operation rvalid_hold when (s_axi_rvalid && !s_axi_rready) {
+        ensure rvalid_and_rdata_stable after 1 cycles:
+            s_axi_rvalid && (s_axi_rdata == at_trigger(s_axi_rdata)) && (s_axi_rresp == at_trigger(s_axi_rresp));
+    }
+
+    // Reachability covers for decoupled AW/W/AR channels
+    cover can_aw_hs: s_axi_awvalid && s_axi_awready;
+    cover can_w_hs:  s_axi_wvalid  && s_axi_wready;
+    cover can_ar_hs: s_axi_arvalid && s_axi_arready;
+    cover can_b_hs:  s_axi_bvalid  && s_axi_bready;
+    cover can_r_hs:  s_axi_rvalid  && s_axi_rready;
+}
