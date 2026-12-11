@@ -28,13 +28,18 @@ jobs:
           dotnet build src/RegForge.Cli/RegForge.Cli.csproj -c Release
           dotnet test tests/RegForge.Tests/RegForge.Tests.csproj -c Release
 
-      - name: Simulate All 5 Generated RTL Examples (Icarus Verilog)
+      - name: Simulate All 6 Generated RTL Examples & 5 Exhaustive Directed Testers (Icarus Verilog)
         run: |
-          for ex in spacecraft_ctrl spacewire_dsp minimal_gpio sensor_hub uart_periph; do
+          for ex in spacecraft_ctrl spacewire_dsp minimal_gpio sensor_hub uart_periph watchdog_ctrl; do
             echo "=== Simulating $ex ==="
             iverilog -g2012 -Wall -o /tmp/${ex}.vvp examples/output/${ex}/rtl/*.sv examples/output/${ex}/tb/${ex}_tb.sv
             vvp /tmp/${ex}.vvp
           done
+          iverilog -g2012 -Wall -o /tmp/d1.vvp examples/output/spacecraft_ctrl/rtl/spacecraft_ctrl_hardening_prims.sv tests/rtl_verify/tb_directed_secded_exhaustive.sv && vvp /tmp/d1.vvp
+          iverilog -g2012 -Wall -o /tmp/d2.vvp examples/output/spacecraft_ctrl/rtl/spacecraft_ctrl_hardening_prims.sv tests/rtl_verify/tb_directed_tmr_and_parity_faults.sv && vvp /tmp/d2.vvp
+          iverilog -g2012 -Wall -o /tmp/d3.vvp examples/output/watchdog_ctrl/rtl/watchdog_ctrl_hardening_prims.sv examples/output/watchdog_ctrl/rtl/watchdog_ctrl_regblock.sv tests/rtl_verify/tb_directed_lock_sequences.sv && vvp /tmp/d3.vvp
+          iverilog -g2012 -Wall -o /tmp/d4.vvp examples/output/spacecraft_ctrl/rtl/spacecraft_ctrl_hardening_prims.sv examples/output/spacecraft_ctrl/rtl/spacecraft_ctrl_cdc_prims.sv examples/output/spacecraft_ctrl/rtl/spacecraft_ctrl_regblock.sv examples/output/spacecraft_ctrl/rtl/spacecraft_ctrl_uart_bridge.sv examples/output/spacecraft_ctrl/rtl/spacecraft_ctrl_top.sv tests/rtl_verify/tb_directed_uart_rfgp_and_arbiter.sv && vvp /tmp/d4.vvp
+          iverilog -g2012 -Wall -o /tmp/d5.vvp examples/output/watchdog_ctrl/rtl/watchdog_ctrl_hardening_prims.sv examples/output/watchdog_ctrl/rtl/watchdog_ctrl_cdc_prims.sv examples/output/watchdog_ctrl/rtl/watchdog_ctrl_regblock.sv examples/output/watchdog_ctrl/rtl/watchdog_ctrl_cdc_bridge.sv tests/rtl_verify/tb_directed_cdc_and_axi4_stress.sv && vvp /tmp/d5.vvp
 
       - name: Verilator Lint & Yosys Synthesis Check
         run: |

@@ -39,6 +39,25 @@ foreach ($e in $examples) {
     if ($LASTEXITCODE -ne 0) { throw "vvp failed for $name" }
 }
 
+Write-Host "=== [3b/8] Exhaustive Directed RTL Testers (1,100+ Fault-Injection, Lock, UART RFGP, Arbiter & AXI4-Lite CDC Checks) ===" -ForegroundColor Cyan
+$scRtlDir  = "$RepoRoot\examples\output\spacecraft_ctrl\rtl"
+$wdtRtlDir = "$RepoRoot\examples\output\watchdog_ctrl\rtl"
+$directedDir = "$RepoRoot\tests\rtl_verify"
+$directedRuns = @(
+    @{ Name = "secded_exhaustive"; Files = @("$scRtlDir\spacecraft_ctrl_hardening_prims.sv", "$directedDir\tb_directed_secded_exhaustive.sv") },
+    @{ Name = "tmr_parity_shadow"; Files = @("$scRtlDir\spacecraft_ctrl_hardening_prims.sv", "$directedDir\tb_directed_tmr_and_parity_faults.sv") },
+    @{ Name = "lock_sequences";    Files = @("$wdtRtlDir\watchdog_ctrl_hardening_prims.sv", "$wdtRtlDir\watchdog_ctrl_regblock.sv", "$directedDir\tb_directed_lock_sequences.sv") },
+    @{ Name = "uart_rfgp_arbiter"; Files = @("$scRtlDir\spacecraft_ctrl_hardening_prims.sv", "$scRtlDir\spacecraft_ctrl_cdc_prims.sv", "$scRtlDir\spacecraft_ctrl_regblock.sv", "$scRtlDir\spacecraft_ctrl_uart_bridge.sv", "$scRtlDir\spacecraft_ctrl_top.sv", "$directedDir\tb_directed_uart_rfgp_and_arbiter.sv") },
+    @{ Name = "cdc_axi4_stress";   Files = @("$wdtRtlDir\watchdog_ctrl_hardening_prims.sv", "$wdtRtlDir\watchdog_ctrl_cdc_prims.sv", "$wdtRtlDir\watchdog_ctrl_regblock.sv", "$wdtRtlDir\watchdog_ctrl_cdc_bridge.sv", "$directedDir\tb_directed_cdc_and_axi4_stress.sv") }
+)
+foreach ($d in $directedRuns) {
+    $dvvp = "$simTmp\directed_$($d.Name).vvp"
+    iverilog -g2012 -Wall -o $dvvp @($d.Files)
+    if ($LASTEXITCODE -ne 0) { throw "iverilog failed for directed tester $($d.Name)" }
+    vvp $dvvp
+    if ($LASTEXITCODE -ne 0) { throw "vvp failed for directed tester $($d.Name)" }
+}
+
 Write-Host "=== [4/8] Verilator Lint & Yosys Synthesis Check ===" -ForegroundColor Cyan
 $scRtl = "$RepoRoot\examples\output\spacecraft_ctrl\rtl"
 verilator_bin --lint-only --top-module spacecraft_ctrl_top "$scRtl\spacecraft_ctrl_hardening_prims.sv" "$scRtl\spacecraft_ctrl_cdc_prims.sv" "$scRtl\spacecraft_ctrl_regblock.sv" "$scRtl\spacecraft_ctrl_uart_bridge.sv" "$scRtl\spacecraft_ctrl_top.sv"
