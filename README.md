@@ -2,6 +2,8 @@
 
 **RegForge** is an open-source (MIT) register automation compiler, hardware safety suite, and Ground Support Equipment (HSE/GSE) toolchain engineered as a clean superset of PeakRDL, hdl-registers, Axion-HDL, OpenTitan `reggen`, RgGen, Corsair, Cheby, SpinalHDL RegIf, and commercial Agnisys IDesignSpec.
 
+> **Complete Documentation:** Read the **[RegForge User Manual (`docs/USER_MANUAL.md`)](docs/USER_MANUAL.md)** (10 chapters covering Cameo-Reg v2, multi-HDL backends, radiation hardening, CDC, static-alloc C++20 Bus Decorators, Python/C# GSE Transport Decorators, formal verification, CLI reference, and the StarTracker-G4 end-to-end walkthrough) or open the **[Documentation Hub (`docs/index.html`)](docs/index.html)**.
+
 From a single readable **Cameo-Reg (`.rfg`)**, **SystemRDL 2.0 (`.rdl`)**, **YAML**, or **JSON** specification, RegForge generates **bulletproof, simulated, linted, synthesis-checked Verilog/SystemVerilog**, **Doxygen-documented C++20 embedded headers**, **versioned `.regmap.json` manifests**, **Python & C# HSE/GSE libraries + sample C# GUI**, **a synthesizable Debug UART Verilog bridge (`RFGP v1`)**, **vendor timing constraints (XDC/SDC)**, **auto-generated self-checking testbenches**, **VeloFormal `.vfc` formal contracts**, and **interactive HTML5 + Markdown + vector SVG bitfield datasheets**.
 
 ---
