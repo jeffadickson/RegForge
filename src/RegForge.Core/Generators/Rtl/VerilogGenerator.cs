@@ -523,7 +523,20 @@ public static class VerilogGenerator
 
                 foreach (var f in reg.Fields.OrderBy(x => x.Lsb))
                 {
-                    if (!f.NeedsStorage || f.Access == FieldAccess.W1p) continue;
+                    if (f.Access == FieldAccess.W1p)
+                    {
+                        // Inside a TX mailbox, include W1P trigger bits in next-word so dst_clk sees them atomically!
+                        if (reg.UsesCdc && reg.CdcKind == CdcKind.Mailbox && reg.HasSwWritableFields)
+                        {
+                            string slp = $"[{f.Msb}:{f.Lsb}]";
+                            sb.AppendLine($"        if (reg_{rn}_sel_wr && (|reg_{rn}_wmask{slp})) begin");
+                            sb.AppendLine($"            reg_{rn}_we = 1'b1;");
+                            sb.AppendLine($"            reg_{rn}_next{slp} = wdata_int{slp} & reg_{rn}_wmask{slp};");
+                            sb.AppendLine("        end");
+                        }
+                        continue;
+                    }
+                    if (!f.NeedsStorage) continue;
                     string fn = $"{rn}_{f.Name.ToLowerInvariant()}";
                     string sl = $"[{f.Msb}:{f.Lsb}]";
                     string wm = $"reg_{rn}_wmask{sl}";
@@ -706,8 +719,9 @@ public static class VerilogGenerator
                 int lo = grpInfo.Index * dw;
                 foreach (var f in reg.Fields.OrderBy(x => x.Lsb))
                 {
-                    if (f.Access == FieldAccess.W1p) continue;
-                    if (f.HwAccess is HwAccess.Read or HwAccess.ReadWrite)
+                    if (f.Access == FieldAccess.W1p)
+                        sb.AppendLine($"    assign {rn}_{f.Name.ToLowerInvariant()}_pulse_o = mbox_{grpInfo.GroupKey}_dst_word[{lo + f.Msb}:{lo + f.Lsb}] & {{{f.Width}{{mbox_{grpInfo.GroupKey}_valid_o}}}};");
+                    else if (f.HwAccess is HwAccess.Read or HwAccess.ReadWrite)
                         sb.AppendLine($"    assign {rn}_{f.Name.ToLowerInvariant()}_o = mbox_{grpInfo.GroupKey}_dst_word[{lo + f.Msb}:{lo + f.Lsb}];");
                 }
             }
@@ -722,8 +736,9 @@ public static class VerilogGenerator
                 sb.AppendLine($"    assign {rn}_mbox_tx_ready_o = reg_{rn}_mbox_src_ready;");
                 foreach (var f in reg.Fields.OrderBy(x => x.Lsb))
                 {
-                    if (f.Access == FieldAccess.W1p) continue;
-                    if (f.HwAccess is HwAccess.Read or HwAccess.ReadWrite)
+                    if (f.Access == FieldAccess.W1p)
+                        sb.AppendLine($"    assign {rn}_{f.Name.ToLowerInvariant()}_pulse_o = reg_{rn}_dst_word[{f.Msb}:{f.Lsb}] & {{{f.Width}{{{rn}_mbox_valid_o}}}};");
+                    else if (f.HwAccess is HwAccess.Read or HwAccess.ReadWrite)
                         sb.AppendLine($"    assign {rn}_{f.Name.ToLowerInvariant()}_o = reg_{rn}_dst_word[{f.Msb}:{f.Lsb}];");
                 }
             }
@@ -1417,6 +1432,249 @@ public static class VerilogGenerator
             sb.AppendLine($"        {conns[i]}{(i + 1 < conns.Count ? "," : "")}");
         sb.AppendLine("    );");
         sb.AppendLine("endmodule");
+        return sb.ToString();
+    }
+
+    /// <summary>
+    /// Generates the Universal Whole-Block CDC Bus Wrapper ({name}_cdc_bridge.sv):
+    /// - {name}_cdc_regblock: Bridges Direct Register Bus (bus_clk) -> {name}_regblock (reg_clk)
+    ///   via {name}_req_resp_cdc so EVERY register type (TMR, SECDED+Scrub, Parity, Shadow,
+    ///   3-Byte Timed Sequence Locks, Upper-Half Write-Masks, W1C, W1P, External FIFO, IRQ, Health)
+    ///   runs natively in reg_clk with stopped-clock watchdog timeout protection!
+    /// - {name}_axi4_lite_cdc (when AXI4-Lite enabled): Bridges AXI4-Lite (s_axi_aclk) -> {name}_regblock (reg_clk)!
+    /// </summary>
+    public static string GenerateCdcBusBridgeWrapper(RegisterBlock block)
+    {
+        var sb = new StringBuilder();
+        string pfx = block.Name;
+        int aw = block.AddrWidth;
+        int dw = block.DataWidth;
+        int bw = block.ByteWidth;
+        int reqW = 1 + aw + dw + bw;
+        int respW = 1 + dw;
+        string rstPort = HardeningPrimitives.ResetPortName(block.Reset);
+        var lockParams = BuildLockParamList(block);
+
+        sb.AppendLine("// =============================================================================");
+        sb.AppendLine($"// RegForge Universal Whole-Block CDC Bus Wrapper: {pfx}_cdc_regblock");
+        sb.AppendLine("// Bridges ANY register type (TMR, SECDED+Scrub, Parity, Shadow, Locks, W1C,");
+        sb.AppendLine("// W1P, Upper-Half Write-Mask, External Windows) across bus_clk <-> reg_clk!");
+        sb.AppendLine("// Includes stopped-clock watchdog timeout (returns resp_err/SLVERR without hang).");
+        sb.AppendLine("// =============================================================================");
+        sb.AppendLine("`timescale 1ns/1ps");
+        sb.AppendLine();
+
+        var ports = new List<string>
+        {
+            "input  wire                  bus_clk",
+            $"input  wire                  bus_{rstPort}",
+            "input  wire                  reg_clk",
+            $"input  wire                  reg_{rstPort}",
+            "// Bus-domain Direct Register Interface (bus_clk)",
+            "input  wire                  req_valid",
+            "output wire                  req_ready",
+            "input  wire                  req_write",
+            $"input  wire [{aw - 1}:0]           req_addr",
+            $"input  wire [{dw - 1}:0]           req_wdata",
+            $"input  wire [{bw - 1}:0]           req_wstrb",
+            "output wire                  resp_valid",
+            $"output wire [{dw - 1}:0]           resp_rdata",
+            "output wire                  resp_err",
+            "output wire                  cdc_timeout_o"
+        };
+
+        var conns = new List<string>();
+        foreach (var cd in block.ClockDomains)
+        {
+            ports.Add($"input  wire                  {cd.Name}");
+            ports.Add($"input  wire                  {cd.ResetName}");
+            conns.Add($".{cd.Name}({cd.Name})");
+            conns.Add($".{cd.ResetName}({cd.ResetName})");
+        }
+        ports.Add("output wire                  irq_fault_o");
+        ports.Add("output wire                  irq_o");
+        ports.Add("output wire                  ecc_scrub_pulse_o");
+        ports.Add("output wire [63:0]           health_summary_o");
+        conns.Add(".irq_fault_o(irq_fault_o)");
+        conns.Add(".irq_o(irq_o)");
+        conns.Add(".ecc_scrub_pulse_o(ecc_scrub_pulse_o)");
+        conns.Add(".health_summary_o(health_summary_o)");
+        AddHwPassthroughPorts(block, ports, conns);
+
+        sb.AppendLine($"module {pfx}_cdc_regblock #(");
+        sb.AppendLine($"    parameter integer CDC_STAGES    = {block.CdcBridgeStages},");
+        sb.AppendLine($"    parameter integer CDC_TIMEOUT_W = {block.CdcBridgeTimeoutW}{(lockParams.Count > 0 ? "," : "")}");
+        for (int i = 0; i < lockParams.Count; i++)
+            sb.AppendLine($"    {lockParams[i].Decl}{(i + 1 < lockParams.Count ? "," : "")}");
+        sb.AppendLine(") (");
+        for (int i = 0; i < ports.Count; i++)
+            sb.AppendLine($"    {ports[i]}{(i + 1 < ports.Count ? "," : "")}");
+        sb.AppendLine(");");
+        sb.AppendLine($"    wire [{reqW - 1}:0]  src_req_packed = {{req_write, req_addr, req_wdata, req_wstrb}};");
+        sb.AppendLine($"    wire [{respW - 1}:0] src_resp_packed;");
+        sb.AppendLine($"    wire [{reqW - 1}:0]  dst_req_packed;");
+        sb.AppendLine("    wire              dst_req_valid, dst_req_ready;");
+        sb.AppendLine("    wire              dst_resp_valid, dst_resp_ready_unused;");
+        sb.AppendLine($"    wire [{dw - 1}:0]  dst_resp_rdata;");
+        sb.AppendLine("    wire              dst_resp_err;");
+        sb.AppendLine();
+        sb.AppendLine($"    {pfx}_req_resp_cdc #(");
+        sb.AppendLine($"        .REQ_W({reqW}), .RESP_W({respW}), .STAGES(CDC_STAGES), .TIMEOUT_W(CDC_TIMEOUT_W)");
+        sb.AppendLine("    ) u_req_resp_cdc (");
+        sb.AppendLine($"        .src_clk(bus_clk), .src_{rstPort}(bus_{rstPort}),");
+        sb.AppendLine("        .src_req_valid(req_valid), .src_req_ready(req_ready), .src_req_data(src_req_packed),");
+        sb.AppendLine("        .src_resp_valid(resp_valid), .src_resp_ready(1'b1), .src_resp_data(src_resp_packed),");
+        sb.AppendLine("        .src_timeout(cdc_timeout_o),");
+        sb.AppendLine($"        .dst_clk(reg_clk), .dst_{rstPort}(reg_{rstPort}),");
+        sb.AppendLine("        .dst_req_valid(dst_req_valid), .dst_req_ready(dst_req_ready), .dst_req_data(dst_req_packed),");
+        sb.AppendLine("        .dst_resp_valid(dst_resp_valid), .dst_resp_ready(dst_resp_ready_unused), .dst_resp_data({dst_resp_err, dst_resp_rdata})");
+        sb.AppendLine("    );");
+        sb.AppendLine();
+        sb.AppendLine($"    assign resp_err   = src_resp_packed[{dw}];");
+        sb.AppendLine($"    assign resp_rdata = src_resp_packed[{dw - 1}:0];");
+        sb.AppendLine();
+        sb.AppendLine($"    wire              dst_req_write = dst_req_packed[{reqW - 1}];");
+        sb.AppendLine($"    wire [{aw - 1}:0] dst_req_addr  = dst_req_packed[{dw + bw + aw - 1}:{dw + bw}];");
+        sb.AppendLine($"    wire [{dw - 1}:0] dst_req_wdata = dst_req_packed[{dw + bw - 1}:{bw}];");
+        sb.AppendLine($"    wire [{bw - 1}:0] dst_req_wstrb = dst_req_packed[{bw - 1}:0];");
+        sb.AppendLine();
+        if (lockParams.Count > 0)
+        {
+            sb.AppendLine($"    {pfx}_regblock #(");
+            for (int i = 0; i < lockParams.Count; i++)
+                sb.AppendLine($"        .{lockParams[i].Name}({lockParams[i].Name}){(i + 1 < lockParams.Count ? "," : "")}");
+            sb.AppendLine("    ) u_regblock (");
+        }
+        else
+        {
+            sb.AppendLine($"    {pfx}_regblock u_regblock (");
+        }
+        sb.AppendLine($"        .clk(reg_clk), .{rstPort}(reg_{rstPort}),");
+        sb.AppendLine("        .req_valid(dst_req_valid), .req_ready(dst_req_ready), .req_write(dst_req_write),");
+        sb.AppendLine("        .req_addr(dst_req_addr), .req_wdata(dst_req_wdata), .req_wstrb(dst_req_wstrb),");
+        sb.AppendLine("        .resp_valid(dst_resp_valid), .resp_rdata(dst_resp_rdata), .resp_err(dst_resp_err),");
+        for (int i = 0; i < conns.Count; i++)
+            sb.AppendLine($"        {conns[i]}{(i + 1 < conns.Count ? "," : "")}");
+        sb.AppendLine("    );");
+        sb.AppendLine("endmodule");
+        sb.AppendLine();
+
+        // Also generate AXI4-Lite CDC top wrapper when AXI4-Lite is enabled!
+        if (block.Buses.Contains(BusProtocol.Axi4Lite))
+        {
+            string axiSens = block.Reset is ResetStyle.SyncLow or ResetStyle.SyncHigh
+                ? "posedge s_axi_aclk"
+                : "posedge s_axi_aclk or negedge s_axi_aresetn";
+            string busRstExpr = block.Reset is ResetStyle.AsyncHigh or ResetStyle.SyncHigh ? "~s_axi_aresetn" : "s_axi_aresetn";
+
+            var axiPorts = new List<string>
+            {
+                "input  wire                  s_axi_aclk",
+                "input  wire                  s_axi_aresetn",
+                "input  wire                  reg_clk",
+                $"input  wire                  reg_{rstPort}",
+                $"input  wire [{aw - 1}:0]           s_axi_awaddr",
+                "input  wire [2:0]            s_axi_awprot",
+                "input  wire                  s_axi_awvalid",
+                "output wire                  s_axi_awready",
+                $"input  wire [{dw - 1}:0]           s_axi_wdata",
+                $"input  wire [{bw - 1}:0]           s_axi_wstrb",
+                "input  wire                  s_axi_wvalid",
+                "output wire                  s_axi_wready",
+                "output reg  [1:0]            s_axi_bresp",
+                "output reg                   s_axi_bvalid",
+                "input  wire                  s_axi_bready",
+                $"input  wire [{aw - 1}:0]           s_axi_araddr",
+                "input  wire [2:0]            s_axi_arprot",
+                "input  wire                  s_axi_arvalid",
+                "output wire                  s_axi_arready",
+                $"output reg  [{dw - 1}:0]           s_axi_rdata",
+                "output reg  [1:0]            s_axi_rresp",
+                "output reg                   s_axi_rvalid",
+                "input  wire                  s_axi_rready",
+                "output wire                  cdc_timeout_o"
+            };
+            var axiConns = new List<string>();
+            foreach (var cd in block.ClockDomains)
+            {
+                axiPorts.Add($"input  wire                  {cd.Name}");
+                axiPorts.Add($"input  wire                  {cd.ResetName}");
+                axiConns.Add($".{cd.Name}({cd.Name})");
+                axiConns.Add($".{cd.ResetName}({cd.ResetName})");
+            }
+            axiPorts.Add("output wire                  irq_fault_o");
+            axiPorts.Add("output wire                  irq_o");
+            axiPorts.Add("output wire                  ecc_scrub_pulse_o");
+            axiPorts.Add("output wire [63:0]           health_summary_o");
+            axiConns.Add(".irq_fault_o(irq_fault_o)");
+            axiConns.Add(".irq_o(irq_o)");
+            axiConns.Add(".ecc_scrub_pulse_o(ecc_scrub_pulse_o)");
+            axiConns.Add(".health_summary_o(health_summary_o)");
+            AddHwPassthroughPorts(block, axiPorts, axiConns);
+
+            sb.AppendLine($"module {pfx}_axi4_lite_cdc #(");
+            sb.AppendLine($"    parameter integer CDC_STAGES    = {block.CdcBridgeStages},");
+            sb.AppendLine($"    parameter integer CDC_TIMEOUT_W = {block.CdcBridgeTimeoutW}{(lockParams.Count > 0 ? "," : "")}");
+            for (int i = 0; i < lockParams.Count; i++)
+                sb.AppendLine($"    {lockParams[i].Decl}{(i + 1 < lockParams.Count ? "," : "")}");
+            sb.AppendLine(") (");
+            for (int i = 0; i < axiPorts.Count; i++)
+                sb.AppendLine($"    {axiPorts[i]}{(i + 1 < axiPorts.Count ? "," : "")}");
+            sb.AppendLine(");");
+            sb.AppendLine("    wire _unused_prot = &{1'b0, s_axi_awprot, s_axi_arprot};");
+            sb.AppendLine($"    reg aw_hold; reg [{aw - 1}:0] aw_addr_r;");
+            sb.AppendLine($"    reg w_hold;  reg [{dw - 1}:0] w_data_r; reg [{bw - 1}:0] w_strb_r;");
+            sb.AppendLine("    reg wr_inflight, rd_inflight;");
+            sb.AppendLine("    wire req_ready, resp_valid, resp_err;");
+            sb.AppendLine($"    wire [{dw - 1}:0] resp_rdata;");
+            sb.AppendLine("    wire aw_avail = aw_hold | s_axi_awvalid;");
+            sb.AppendLine("    wire w_avail  = w_hold  | s_axi_wvalid;");
+            sb.AppendLine("    wire can_wr   = aw_avail & w_avail & req_ready & (~wr_inflight) & (~rd_inflight) & (~s_axi_bvalid);");
+            sb.AppendLine("    wire can_rd   = s_axi_arvalid & req_ready & (~can_wr) & (~wr_inflight) & (~rd_inflight) & (~s_axi_rvalid);");
+            sb.AppendLine("    assign s_axi_awready = (~aw_hold) & (~wr_inflight) & (~s_axi_bvalid);");
+            sb.AppendLine("    assign s_axi_wready  = (~w_hold)  & (~wr_inflight) & (~s_axi_bvalid);");
+            sb.AppendLine("    assign s_axi_arready = can_rd;");
+            sb.AppendLine("    wire              req_valid = can_wr | can_rd;");
+            sb.AppendLine("    wire              req_write = can_wr;");
+            sb.AppendLine($"    wire [{aw - 1}:0] req_addr  = can_wr ? (aw_hold ? aw_addr_r : s_axi_awaddr) : s_axi_araddr;");
+            sb.AppendLine($"    wire [{dw - 1}:0] req_wdata = w_hold ? w_data_r : s_axi_wdata;");
+            sb.AppendLine($"    wire [{bw - 1}:0] req_wstrb = w_hold ? w_strb_r : s_axi_wstrb;");
+            sb.AppendLine();
+            sb.AppendLine($"    always @({axiSens}) begin");
+            sb.AppendLine("        if (!s_axi_aresetn) begin");
+            sb.AppendLine($"            aw_hold <= 1'b0; aw_addr_r <= {aw}'d0; w_hold <= 1'b0; w_data_r <= {dw}'d0; w_strb_r <= {bw}'d0;");
+            sb.AppendLine($"            wr_inflight <= 1'b0; rd_inflight <= 1'b0;");
+            sb.AppendLine($"            s_axi_bvalid <= 1'b0; s_axi_bresp <= 2'b00; s_axi_rvalid <= 1'b0; s_axi_rdata <= {dw}'d0; s_axi_rresp <= 2'b00;");
+            sb.AppendLine("        end else begin");
+            sb.AppendLine("            if (s_axi_bvalid && s_axi_bready) s_axi_bvalid <= 1'b0;");
+            sb.AppendLine("            if (s_axi_rvalid && s_axi_rready) s_axi_rvalid <= 1'b0;");
+            sb.AppendLine("            if (can_wr) begin aw_hold <= 1'b0; w_hold <= 1'b0; wr_inflight <= 1'b1; end");
+            sb.AppendLine("            else begin");
+            sb.AppendLine("                if (s_axi_awvalid && s_axi_awready) begin aw_hold <= 1'b1; aw_addr_r <= s_axi_awaddr; end");
+            sb.AppendLine("                if (s_axi_wvalid  && s_axi_wready)  begin w_hold  <= 1'b1; w_data_r  <= s_axi_wdata; w_strb_r <= s_axi_wstrb; end");
+            sb.AppendLine("            end");
+            sb.AppendLine("            if (can_rd) rd_inflight <= 1'b1;");
+            sb.AppendLine("            if (resp_valid) begin");
+            sb.AppendLine("                if (wr_inflight && !s_axi_bvalid) begin wr_inflight <= 1'b0; s_axi_bvalid <= 1'b1; s_axi_bresp <= resp_err ? 2'b10 : 2'b00; end");
+            sb.AppendLine("                else if (rd_inflight && !s_axi_rvalid) begin rd_inflight <= 1'b0; s_axi_rvalid <= 1'b1; s_axi_rdata <= resp_rdata; s_axi_rresp <= resp_err ? 2'b10 : 2'b00; end");
+            sb.AppendLine("            end");
+            sb.AppendLine("        end");
+            sb.AppendLine("    end");
+            sb.AppendLine();
+            sb.AppendLine($"    {pfx}_cdc_regblock #(");
+            sb.AppendLine($"        .CDC_STAGES(CDC_STAGES), .CDC_TIMEOUT_W(CDC_TIMEOUT_W){(lockParams.Count > 0 ? "," : "")}");
+            for (int i = 0; i < lockParams.Count; i++)
+                sb.AppendLine($"        .{lockParams[i].Name}({lockParams[i].Name}){(i + 1 < lockParams.Count ? "," : "")}");
+            sb.AppendLine("    ) u_cdc_regblock (");
+            sb.AppendLine($"        .bus_clk(s_axi_aclk), .bus_{rstPort}({busRstExpr}), .reg_clk(reg_clk), .reg_{rstPort}(reg_{rstPort}),");
+            sb.AppendLine("        .req_valid(req_valid), .req_ready(req_ready), .req_write(req_write), .req_addr(req_addr), .req_wdata(req_wdata), .req_wstrb(req_wstrb),");
+            sb.AppendLine("        .resp_valid(resp_valid), .resp_rdata(resp_rdata), .resp_err(resp_err), .cdc_timeout_o(cdc_timeout_o),");
+            for (int i = 0; i < axiConns.Count; i++)
+                sb.AppendLine($"        {axiConns[i]}{(i + 1 < axiConns.Count ? "," : "")}");
+            sb.AppendLine("    );");
+            sb.AppendLine("endmodule");
+        }
+
         return sb.ToString();
     }
 

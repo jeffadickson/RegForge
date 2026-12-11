@@ -279,6 +279,9 @@ public sealed class RegisterBlock
     public BitPackingMode BitPacking { get; set; } = BitPackingMode.PackedViews;
     public int DefaultScrubPeriod { get; set; }
     public ulong BusClockHz { get; set; } = 50_000_000;
+    public bool CdcBridge { get; set; }
+    public int CdcBridgeStages { get; set; } = 2;
+    public int CdcBridgeTimeoutW { get; set; } = 10;
     public bool AutoHealth { get; set; } = true;
     public ulong? HealthBaseOffset { get; set; }
     public UartDebugConfig UartDebug { get; set; } = new();

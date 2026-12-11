@@ -268,6 +268,41 @@ public static class TestbenchGenerator
             sb.AppendLine();
         }
 
+        // Whole-Block Universal CDC Bus Bridge DUT (bus_clk <-> independent gateable reg_clk!)
+        if (block.CdcBridge)
+        {
+            sb.AppendLine("    // Universal Whole-Block CDC Bus Bridge DUT (async reg_clk + stopped-clock watchdog test)");
+            sb.AppendLine("    reg  cdc_reg_clk_en = 1'b1;");
+            sb.AppendLine("    reg  cdc_reg_clk_raw = 1'b0;");
+            sb.AppendLine("    always #6.3 cdc_reg_clk_raw = ~cdc_reg_clk_raw;");
+            sb.AppendLine("    wire cdc_reg_clk = cdc_reg_clk_raw & cdc_reg_clk_en;");
+            sb.AppendLine("    reg               cdc_req_valid = 1'b0; wire cdc_req_ready; reg cdc_req_write = 1'b0;");
+            sb.AppendLine($"    reg  [{aw - 1}:0] cdc_req_addr  = {aw}'d0; reg [{dw - 1}:0] cdc_req_wdata = {dw}'d0; reg [{bw - 1}:0] cdc_req_wstrb = {{{bw}{{1'b1}}}};");
+            sb.AppendLine($"    wire              cdc_resp_valid; wire [{dw - 1}:0] cdc_resp_rdata; wire cdc_resp_err, cdc_timeout;");
+            sb.AppendLine($"    {pfx}_cdc_regblock #(.CDC_STAGES(2), .CDC_TIMEOUT_W(6)) u_cdc_bridge (");
+            sb.AppendLine($"        .bus_clk(clk), .bus_{rstPort}({rstPort}), .reg_clk(cdc_reg_clk), .reg_{rstPort}({rstPort}),");
+            sb.AppendLine("        .req_valid(cdc_req_valid), .req_ready(cdc_req_ready), .req_write(cdc_req_write),");
+            sb.AppendLine("        .req_addr(cdc_req_addr), .req_wdata(cdc_req_wdata), .req_wstrb(cdc_req_wstrb),");
+            sb.AppendLine("        .resp_valid(cdc_resp_valid), .resp_rdata(cdc_resp_rdata), .resp_err(cdc_resp_err), .cdc_timeout_o(cdc_timeout),");
+            foreach (var cd in block.ClockDomains)
+                sb.AppendLine($"        .{cd.Name}({cd.Name}), .{cd.ResetName}({cd.ResetName}),");
+            sb.AppendLine("        .irq_fault_o(), .irq_o(), .ecc_scrub_pulse_o(), .health_summary_o()");
+            EmitZeroTiedInputs(sb, block);
+            sb.AppendLine("    );");
+            sb.AppendLine();
+            sb.AppendLine("    task cdc_bus_read;");
+            sb.AppendLine($"        input [{aw - 1}:0] addr; output [{dw - 1}:0] data; output err; output tout;");
+            sb.AppendLine("        begin");
+            sb.AppendLine("            @(negedge clk); while (!cdc_req_ready) @(negedge clk);");
+            sb.AppendLine($"            cdc_req_valid = 1'b1; cdc_req_write = 1'b0; cdc_req_addr = addr; cdc_req_wstrb = {{{bw}{{1'b1}}}};");
+            sb.AppendLine("            @(posedge clk); @(negedge clk); cdc_req_valid = 1'b0;");
+            sb.AppendLine("            while (!cdc_resp_valid) begin @(posedge clk); #1; end");
+            sb.AppendLine("            data = maybe_bswap(cdc_resp_rdata); err = cdc_resp_err; tout = cdc_timeout;");
+            sb.AppendLine("        end");
+            sb.AppendLine("    endtask");
+            sb.AppendLine();
+        }
+
         // Helper functions & tasks
         sb.AppendLine($"    function automatic [{dw - 1}:0] maybe_bswap(input [{dw - 1}:0] val);");
         sb.AppendLine("        begin");
@@ -400,6 +435,7 @@ public static class TestbenchGenerator
         // Main stimulus
         sb.AppendLine($"    reg [{dw - 1}:0] rd_val;");
         sb.AppendLine("    reg        err_flag;");
+        if (block.CdcBridge) sb.AppendLine("    reg        cdc_tout_flag;");
         if (hasAxi) sb.AppendLine("    reg [1:0]  axi_resp;");
         if (hasUart) sb.AppendLine("    reg [7:0]  ub [0:31]; integer ui; reg [15:0] ucrc;");
         sb.AppendLine();
@@ -716,6 +752,25 @@ public static class TestbenchGenerator
             sb.AppendLine($"        apb_read({aw}'h{magicReg.Offset:X}, rd_val, err_flag);");
             sb.AppendLine($"        check_eq(\"APB4_MAGIC\", rd_val, {dw}'h{magicReg.ResetValue:X});");
             sb.AppendLine($"        check_eq(\"APB4_OKAY\", {{{dw - 1}'d0, err_flag}}, {dw}'d0);");
+        }
+
+        if (block.CdcBridge && block.AutoHealth)
+        {
+            var magicReg = block.Registers.First(r => r.Name == "RF_MAGIC_ID");
+            sb.AppendLine("        // Universal Whole-Block CDC Bus Bridge test: async read + stopped-clock watchdog + recovery!");
+            sb.AppendLine($"        cdc_bus_read({aw}'h{magicReg.Offset:X}, rd_val, err_flag, cdc_tout_flag);");
+            sb.AppendLine($"        check_eq(\"CDC_BRIDGE_MAGIC\", rd_val, {dw}'h{magicReg.ResetValue:X});");
+            sb.AppendLine($"        check_eq(\"CDC_BRIDGE_OK\", {{{dw - 1}'d0, err_flag}}, {dw}'d0);");
+            sb.AppendLine("        // Gate reg_clk off -> watchdog MUST return error without hanging bus!");
+            sb.AppendLine("        cdc_reg_clk_en = 1'b0;");
+            sb.AppendLine($"        cdc_bus_read({aw}'h{magicReg.Offset:X}, rd_val, err_flag, cdc_tout_flag);");
+            sb.AppendLine($"        check_eq(\"CDC_BRIDGE_STOP_ERR\", {{{dw - 1}'d0, err_flag}}, {dw}'d1);");
+            sb.AppendLine($"        check_eq(\"CDC_BRIDGE_STOP_TOUT\", {{{dw - 1}'d0, cdc_tout_flag}}, {dw}'d1);");
+            sb.AppendLine("        // Re-enable reg_clk -> bridge drains late ack and resumes cleanly!");
+            sb.AppendLine("        cdc_reg_clk_en = 1'b1; repeat (20) @(posedge clk);");
+            sb.AppendLine($"        cdc_bus_read({aw}'h{magicReg.Offset:X}, rd_val, err_flag, cdc_tout_flag);");
+            sb.AppendLine($"        check_eq(\"CDC_BRIDGE_RECOVER\", rd_val, {dw}'h{magicReg.ResetValue:X});");
+            sb.AppendLine($"        check_eq(\"CDC_BRIDGE_RECOVER_OK\", {{{dw - 1}'d0, err_flag}}, {dw}'d0);");
         }
 
         if (hasUart)

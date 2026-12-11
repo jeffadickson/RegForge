@@ -17,6 +17,9 @@
     bit_packing = "packed_views",
     vendor      = "RTG4",
     reset       = "async_low",
+    cdc_bridge  = true,
+    cdc_bridge_stages = 2,
+    cdc_bridge_timeout_w = 10,
     auto_health = true
 )
 @uart_debug(

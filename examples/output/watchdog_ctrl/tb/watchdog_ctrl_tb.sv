@@ -76,6 +76,36 @@ module watchdog_ctrl_tb;
         ,.wdt_status_active_i(1'd0)
     );
 
+    // Universal Whole-Block CDC Bus Bridge DUT (async reg_clk + stopped-clock watchdog test)
+    reg  cdc_reg_clk_en = 1'b1;
+    reg  cdc_reg_clk_raw = 1'b0;
+    always #6.3 cdc_reg_clk_raw = ~cdc_reg_clk_raw;
+    wire cdc_reg_clk = cdc_reg_clk_raw & cdc_reg_clk_en;
+    reg               cdc_req_valid = 1'b0; wire cdc_req_ready; reg cdc_req_write = 1'b0;
+    reg  [9:0] cdc_req_addr  = 10'd0; reg [31:0] cdc_req_wdata = 32'd0; reg [3:0] cdc_req_wstrb = {4{1'b1}};
+    wire              cdc_resp_valid; wire [31:0] cdc_resp_rdata; wire cdc_resp_err, cdc_timeout;
+    watchdog_ctrl_cdc_regblock #(.CDC_STAGES(2), .CDC_TIMEOUT_W(6)) u_cdc_bridge (
+        .bus_clk(clk), .bus_rst_n(rst_n), .reg_clk(cdc_reg_clk), .reg_rst_n(rst_n),
+        .req_valid(cdc_req_valid), .req_ready(cdc_req_ready), .req_write(cdc_req_write),
+        .req_addr(cdc_req_addr), .req_wdata(cdc_req_wdata), .req_wstrb(cdc_req_wstrb),
+        .resp_valid(cdc_resp_valid), .resp_rdata(cdc_resp_rdata), .resp_err(cdc_resp_err), .cdc_timeout_o(cdc_timeout),
+        .irq_fault_o(), .irq_o(), .ecc_scrub_pulse_o(), .health_summary_o()
+        ,.wdt_status_warn_irq_set_i(1'd0)
+        ,.wdt_status_reset_flag_set_i(1'd0)
+        ,.wdt_status_active_i(1'd0)
+    );
+
+    task cdc_bus_read;
+        input [9:0] addr; output [31:0] data; output err; output tout;
+        begin
+            @(negedge clk); while (!cdc_req_ready) @(negedge clk);
+            cdc_req_valid = 1'b1; cdc_req_write = 1'b0; cdc_req_addr = addr; cdc_req_wstrb = {4{1'b1}};
+            @(posedge clk); @(negedge clk); cdc_req_valid = 1'b0;
+            while (!cdc_resp_valid) begin @(posedge clk); #1; end
+            data = maybe_bswap(cdc_resp_rdata); err = cdc_resp_err; tout = cdc_timeout;
+        end
+    endtask
+
     function automatic [31:0] maybe_bswap(input [31:0] val);
         begin
             maybe_bswap = val;
@@ -173,6 +203,7 @@ module watchdog_ctrl_tb;
 
     reg [31:0] rd_val;
     reg        err_flag;
+    reg        cdc_tout_flag;
     reg [1:0]  axi_resp;
     reg [7:0]  ub [0:31]; integer ui; reg [15:0] ucrc;
 
@@ -252,6 +283,20 @@ module watchdog_ctrl_tb;
         axil_read_stalled(10'h100, rd_val, axi_resp);
         check_eq("AXIL_STALL_MAGIC", rd_val, 32'h52464731);
         check_eq("AXIL_STALL_OKAY", {30'd0, axi_resp}, 32'd0);
+        // Universal Whole-Block CDC Bus Bridge test: async read + stopped-clock watchdog + recovery!
+        cdc_bus_read(10'h100, rd_val, err_flag, cdc_tout_flag);
+        check_eq("CDC_BRIDGE_MAGIC", rd_val, 32'h52464731);
+        check_eq("CDC_BRIDGE_OK", {31'd0, err_flag}, 32'd0);
+        // Gate reg_clk off -> watchdog MUST return error without hanging bus!
+        cdc_reg_clk_en = 1'b0;
+        cdc_bus_read(10'h100, rd_val, err_flag, cdc_tout_flag);
+        check_eq("CDC_BRIDGE_STOP_ERR", {31'd0, err_flag}, 32'd1);
+        check_eq("CDC_BRIDGE_STOP_TOUT", {31'd0, cdc_tout_flag}, 32'd1);
+        // Re-enable reg_clk -> bridge drains late ack and resumes cleanly!
+        cdc_reg_clk_en = 1'b1; repeat (20) @(posedge clk);
+        cdc_bus_read(10'h100, rd_val, err_flag, cdc_tout_flag);
+        check_eq("CDC_BRIDGE_RECOVER", rd_val, 32'h52464731);
+        check_eq("CDC_BRIDGE_RECOVER_OK", {31'd0, err_flag}, 32'd0);
         // Debug UART RFGP v1: PING + ERR_CRC + READ_REG + HEALTH
         ucrc = 16'hFFFF;
         ucrc = tb_crc16(ucrc, 8'h01); ucrc = tb_crc16(ucrc, 8'h42); ucrc = tb_crc16(ucrc, 8'h01); ucrc = tb_crc16(ucrc, 8'h00); ucrc = tb_crc16(ucrc, 8'h00);

@@ -208,6 +208,12 @@ public sealed class CameoRegParser
                     block.DefaultScrubPeriod = (int)spv;
                 if (attr.Args.TryGetValue("clk_hz", out var bclk) && bclk.IntVal is { } bclkv)
                     block.BusClockHz = bclkv;
+                if (attr.Args.TryGetValue("cdc_bridge", out var cb) && cb.BoolVal is { } cbv)
+                    block.CdcBridge = cbv;
+                if (attr.Args.TryGetValue("cdc_bridge_stages", out var cbs) && cbs.IntVal is { } cbsv)
+                    block.CdcBridgeStages = (int)cbsv;
+                if (attr.Args.TryGetValue("cdc_bridge_timeout_w", out var cbt) && cbt.IntVal is { } cbtv)
+                    block.CdcBridgeTimeoutW = (int)cbtv;
             }
             else if (attr.Name.Equals("uart_debug", StringComparison.OrdinalIgnoreCase))
             {

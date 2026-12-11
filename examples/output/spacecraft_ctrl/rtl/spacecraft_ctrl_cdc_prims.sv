@@ -268,3 +268,136 @@ module spacecraft_ctrl_rst_sync #(
     assign srst_n = rst_pipe[STAGES-1];
 endmodule
 
+// Universal Bidirectional Request/Response CDC Bus Bridge (spacecraft_ctrl_req_resp_cdc)
+// Wraps an entire register block so ALL register types work natively in dst_clk!
+module spacecraft_ctrl_req_resp_cdc #(
+    parameter integer REQ_W     = 64,
+    parameter integer RESP_W    = 33,
+    parameter integer STAGES    = 2,
+    parameter integer TIMEOUT_W = 10
+) (
+    input  wire              src_clk,
+    input  wire              src_rst_n,
+    input  wire              src_req_valid,
+    output wire              src_req_ready,
+    input  wire [REQ_W-1:0]  src_req_data,
+    output reg               src_resp_valid,
+    input  wire              src_resp_ready,
+    output reg  [RESP_W-1:0] src_resp_data,
+    output reg               src_timeout,
+    input  wire              dst_clk,
+    input  wire              dst_rst_n,
+    output reg               dst_req_valid,
+    input  wire              dst_req_ready,
+    output reg  [REQ_W-1:0]  dst_req_data,
+    input  wire              dst_resp_valid,
+    output wire              dst_resp_ready,
+    input  wire [RESP_W-1:0] dst_resp_data
+);
+    localparam integer EFF_TO_W = (TIMEOUT_W > 0) ? TIMEOUT_W : 1;
+    localparam [EFF_TO_W-1:0] TO_MAX = {EFF_TO_W{1'b1}};
+
+    reg  [REQ_W-1:0]    req_hold;
+    reg  [RESP_W-1:0]   resp_hold;
+    reg                 src_req_tog;
+    wire                src_ack_sync;
+    reg                 src_wait_ack;
+    reg                 src_drain_to;
+    reg  [EFF_TO_W-1:0] to_cnt;
+    wire                dst_req_sync;
+    reg                 dst_ack_tog;
+    wire                dst_req_pending = dst_req_sync ^ dst_ack_tog;
+
+    localparam [1:0] DST_IDLE = 2'd0, DST_WAIT_REQ = 2'd1, DST_WAIT_RESP = 2'd2;
+    reg [1:0] dst_state;
+
+    assign src_req_ready  = (!(!src_rst_n)) & (~src_wait_ack) & (~src_drain_to) & (~src_resp_valid) & (~(src_req_tog ^ src_ack_sync));
+    assign dst_resp_ready = (dst_state == DST_WAIT_RESP);
+
+    always @(posedge src_clk or negedge src_rst_n) begin
+        if (!src_rst_n) begin
+            src_req_tog    <= 1'b0;
+            src_wait_ack   <= 1'b0;
+            src_drain_to   <= 1'b0;
+            src_resp_valid <= 1'b0;
+            src_resp_data  <= {RESP_W{1'b0}};
+            src_timeout    <= 1'b0;
+            to_cnt         <= {EFF_TO_W{1'b0}};
+            req_hold       <= {REQ_W{1'b0}};
+        end else begin
+            src_timeout <= 1'b0;
+            if (src_resp_valid && src_resp_ready)
+                src_resp_valid <= 1'b0;
+
+            if (src_drain_to) begin
+                // Wait silently for late ack when a stopped dst_clk resumes
+                if (src_ack_sync == src_req_tog)
+                    src_drain_to <= 1'b0;
+            end else if (src_req_valid && src_req_ready) begin
+                req_hold     <= src_req_data;
+                src_req_tog  <= ~src_req_tog;
+                src_wait_ack <= 1'b1;
+                to_cnt       <= {EFF_TO_W{1'b0}};
+            end else if (src_wait_ack) begin
+                if (src_ack_sync == src_req_tog) begin
+                    src_wait_ack   <= 1'b0;
+                    src_resp_valid <= 1'b1;
+                    src_resp_data  <= resp_hold;
+                end else if ((TIMEOUT_W > 0) && (to_cnt == TO_MAX)) begin
+                    // Stopped/dead dst_clk watchdog: return error cleanly without bus hang!
+                    src_wait_ack   <= 1'b0;
+                    src_drain_to   <= 1'b1;
+                    src_timeout    <= 1'b1;
+                    src_resp_valid <= 1'b1;
+                    src_resp_data  <= {1'b1, {(RESP_W-1){1'b0}}}; // MSB=1 marks resp_err!
+                end else if (TIMEOUT_W > 0) begin
+                    to_cnt <= to_cnt + {{(EFF_TO_W-1){1'b0}}, 1'b1};
+                end
+            end
+        end
+    end
+
+    spacecraft_ctrl_sync_ff #(.WIDTH(1), .STAGES(STAGES)) u_req_sync (
+        .dst_clk(dst_clk), .dst_rst_n(dst_rst_n), .d_in(src_req_tog), .q_out(dst_req_sync)
+    );
+
+    always @(posedge dst_clk or negedge dst_rst_n) begin
+        if (!dst_rst_n) begin
+            dst_state     <= DST_IDLE;
+            dst_req_valid <= 1'b0;
+            dst_req_data  <= {REQ_W{1'b0}};
+            dst_ack_tog   <= 1'b0;
+            resp_hold     <= {RESP_W{1'b0}};
+        end else begin
+            case (dst_state)
+                DST_IDLE: begin
+                    dst_req_valid <= 1'b0;
+                    if (dst_req_pending) begin
+                        dst_req_valid <= 1'b1;
+                        dst_req_data  <= req_hold;
+                        dst_state     <= DST_WAIT_REQ;
+                    end
+                end
+                DST_WAIT_REQ: begin
+                    if (dst_req_valid && dst_req_ready) begin
+                        dst_req_valid <= 1'b0;
+                        dst_state     <= DST_WAIT_RESP;
+                    end
+                end
+                DST_WAIT_RESP: begin
+                    if (dst_resp_valid) begin
+                        resp_hold   <= dst_resp_data;
+                        dst_ack_tog <= ~dst_ack_tog;
+                        dst_state   <= DST_IDLE;
+                    end
+                end
+                default: dst_state <= DST_IDLE;
+            endcase
+        end
+    end
+
+    spacecraft_ctrl_sync_ff #(.WIDTH(1), .STAGES(STAGES)) u_ack_sync (
+        .dst_clk(src_clk), .dst_rst_n(src_rst_n), .d_in(dst_ack_tog), .q_out(src_ack_sync)
+    );
+endmodule
+

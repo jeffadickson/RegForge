@@ -47,6 +47,11 @@ verilator_bin --lint-only --top-module spacecraft_ctrl_axi4_lite "$scRtl\spacecr
 if ($LASTEXITCODE -ne 0) { throw "Verilator axi4_lite lint failed" }
 verilator_bin --lint-only --top-module spacecraft_ctrl_apb4 "$scRtl\spacecraft_ctrl_hardening_prims.sv" "$scRtl\spacecraft_ctrl_cdc_prims.sv" "$scRtl\spacecraft_ctrl_regblock.sv" "$scRtl\spacecraft_ctrl_apb4.sv"
 if ($LASTEXITCODE -ne 0) { throw "Verilator apb4 lint failed" }
+$wdtRtl = "$RepoRoot\examples\output\watchdog_ctrl\rtl"
+verilator_bin --lint-only --top-module watchdog_ctrl_axi4_lite_cdc "$wdtRtl\watchdog_ctrl_hardening_prims.sv" "$wdtRtl\watchdog_ctrl_cdc_prims.sv" "$wdtRtl\watchdog_ctrl_regblock.sv" "$wdtRtl\watchdog_ctrl_cdc_bridge.sv"
+if ($LASTEXITCODE -ne 0) { throw "Verilator watchdog_ctrl_axi4_lite_cdc lint failed" }
+yosys -q -p "read_verilog -sv $wdtRtl/watchdog_ctrl_hardening_prims.sv $wdtRtl/watchdog_ctrl_cdc_prims.sv $wdtRtl/watchdog_ctrl_regblock.sv $wdtRtl/watchdog_ctrl_cdc_bridge.sv; hierarchy -check -top watchdog_ctrl_axi4_lite_cdc; proc; opt; check -assert"
+if ($LASTEXITCODE -ne 0) { throw "Yosys watchdog_ctrl_axi4_lite_cdc synthesis check failed" }
 yosys -q -p "read_verilog -sv $scRtl/spacecraft_ctrl_hardening_prims.sv $scRtl/spacecraft_ctrl_cdc_prims.sv $scRtl/spacecraft_ctrl_regblock.sv $scRtl/spacecraft_ctrl_axi4_lite.sv; hierarchy -check -top spacecraft_ctrl_axi4_lite; proc; opt; check -assert"
 if ($LASTEXITCODE -ne 0) { throw "Yosys synthesis check failed" }
 

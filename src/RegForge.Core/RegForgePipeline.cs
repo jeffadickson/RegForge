@@ -19,6 +19,7 @@ public enum EmitTargets
     Testbench      = 1 << 5,
     Cocotb         = 1 << 6,
     SharpTestBench = 1 << 20,
+    CdcBridge      = 1 << 21,
     Formal         = 1 << 7,
     Cpp            = 1 << 8,
     CHeader        = 1 << 9,
@@ -33,7 +34,7 @@ public enum EmitTargets
     IpXact         = 1 << 18,
     Svg            = 1 << 19,
     AllDocs        = Html | Markdown | AsciiDoc | Rst | Latex | Csv | WaveDrom | IpXact | Svg,
-    All            = Verilog | Axi4Lite | Apb4 | Uart | Constraints | Testbench | Cocotb | SharpTestBench | Formal | Cpp | CHeader | RegMapJson | AllDocs
+    All            = Verilog | Axi4Lite | Apb4 | Uart | CdcBridge | Constraints | Testbench | Cocotb | SharpTestBench | Formal | Cpp | CHeader | RegMapJson | AllDocs
 }
 
 public sealed record GeneratedFile(string RelativePath, string Content, string Category);
@@ -76,10 +77,13 @@ public static class RegForgePipeline
         {
             if (block.HasAnyParity || block.HasAnySecded || block.HasAnyTmr || block.HasAnyShadow)
                 files.Add(new GeneratedFile($"rtl/{pfx}_hardening_prims.sv", HardeningPrimitives.Generate(block), "rtl"));
-            if (block.HasAnyCdc)
+            if (block.HasAnyCdc || block.CdcBridge)
                 files.Add(new GeneratedFile($"rtl/{pfx}_cdc_prims.sv", CdcPrimitives.Generate(block), "rtl"));
             files.Add(new GeneratedFile($"rtl/{pfx}_regblock.sv", VerilogGenerator.GenerateRegBlock(block), "rtl"));
         }
+
+        if (targets.HasFlag(EmitTargets.CdcBridge) && block.CdcBridge)
+            files.Add(new GeneratedFile($"rtl/{pfx}_cdc_bridge.sv", VerilogGenerator.GenerateCdcBusBridgeWrapper(block), "rtl"));
 
         if (targets.HasFlag(EmitTargets.Axi4Lite) && block.Buses.Contains(BusProtocol.Axi4Lite))
             files.Add(new GeneratedFile($"rtl/{pfx}_axi4_lite.sv", VerilogGenerator.GenerateAxi4LiteWrapper(block), "rtl"));
@@ -197,6 +201,7 @@ public static class RegForgePipeline
                 "axi" or "axi4_lite" or "axi4-lite" => EmitTargets.Axi4Lite,
                 "apb" or "apb4" => EmitTargets.Apb4,
                 "uart" or "debug_uart" => EmitTargets.Uart,
+                "cdc_bridge" or "cdc-bridge" => EmitTargets.CdcBridge,
                 "constraints" or "xdc" or "sdc" => EmitTargets.Constraints,
                 "tb" or "testbench" => EmitTargets.Testbench,
                 "cocotb" => EmitTargets.Cocotb,
