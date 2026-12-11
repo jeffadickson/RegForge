@@ -1,24 +1,46 @@
-// Embedded C++20 verification test compiled with:
-//   g++ -std=c++20 -Wall -Wextra -Werror -pedantic -fno-exceptions -fno-rtti
+// Embedded C++20 verification test — 100% STATIC ALLOCATION ONLY (zero heap!)
+// Compiled with:
+//   g++ -std=c++20 -Wall -Wextra -Werror -pedantic -fno-exceptions -fno-rtti -DREGFORGE_FORBID_DYNAMIC_ALLOCATION
+#include <array>
 #include <cassert>
 #include <cstdio>
 #include <cstdint>
-#include <unordered_map>
 
+#include "static_alloc_checker.hpp"
 #include "spacecraft_ctrl_regs.hpp"
 
 using namespace regforge::spacecraft_ctrl;
 
-// Zero-dependency mock bus proving pluggable transport concept
+// Ultra-compact statically allocated mock register store (< 160 bytes total RAM, zero heap!)
+struct StaticRegBank {
+    static constexpr size_t kMaxSlots = 16U;
+    struct Slot { uint16_t offset; Word value; bool used; };
+    std::array<Slot, kMaxSlots> slots{};
+
+    [[nodiscard]] Word read(uintptr_t off) const noexcept {
+        for (const auto& s : slots)
+            if (s.used && s.offset == static_cast<uint16_t>(off)) return s.value;
+        return 0U;
+    }
+
+    void write(uintptr_t off, Word val) noexcept {
+        for (auto& s : slots)
+            if (s.used && s.offset == static_cast<uint16_t>(off)) { s.value = val; return; }
+        for (auto& s : slots)
+            if (!s.used) { s = {static_cast<uint16_t>(off), val, true}; return; }
+    }
+};
+static_assert(sizeof(StaticRegBank) <= 256U, "Mock register bank must stay tiny in static RAM");
+
+// Zero-dependency mock bus proving pluggable transport concept with static allocation only
 struct MockBus {
-    std::unordered_map<uintptr_t, Word>* regs;
+    StaticRegBank* regs;
     int shadow_stage_count{0};
     Word shadow_pending{0};
     int unlock_step{0};
 
-    Word read(uintptr_t off) const noexcept {
-        auto it = regs->find(off);
-        return it == regs->end() ? 0U : it->second;
+    [[nodiscard]] Word read(uintptr_t off) const noexcept {
+        return regs->read(off);
     }
 
     void write(uintptr_t off, Word val) const noexcept {
@@ -26,20 +48,24 @@ struct MockBus {
         if (off == reg_gpio_atomic::kOffset) {
             const Word mask = (val >> 16U) & 0xFFFFU;
             const Word cur  = read(off);
-            (*regs)[off] = (cur & ~mask) | (val & mask);
+            regs->write(off, (cur & ~mask) | (val & mask));
             return;
         }
-        (*regs)[off] = val;
+        regs->write(off, val);
     }
 };
 
+REGFORGE_ASSERT_STATIC_TYPE(StaticRegBank);
+REGFORGE_ASSERT_STATIC_TYPE(MockBus);
+REGFORGE_ASSERT_STATIC_TYPE(Device<MockBus>);
+
 int main() {
-    std::unordered_map<uintptr_t, Word> mem;
-    mem[reg_rf_magic_id::kOffset]    = BlockInfo::kMagicId;
-    mem[reg_rf_schema_hash::kOffset] = BlockInfo::kSchemaHash;
-    mem[reg_gpio_atomic::kOffset]    = reg_gpio_atomic::kResetValue;
-    mem[reg_flight_ctrl::kOffset]    = reg_flight_ctrl::kResetValue;
-    mem[reg_pyro_arm::kOffset]       = reg_pyro_arm::kResetValue;
+    static StaticRegBank mem{};
+    mem.write(reg_rf_magic_id::kOffset,    BlockInfo::kMagicId);
+    mem.write(reg_rf_schema_hash::kOffset, BlockInfo::kSchemaHash);
+    mem.write(reg_gpio_atomic::kOffset,    reg_gpio_atomic::kResetValue);
+    mem.write(reg_flight_ctrl::kOffset,    reg_flight_ctrl::kResetValue);
+    mem.write(reg_pyro_arm::kOffset,       reg_pyro_arm::kResetValue);
 
     Device<MockBus> dev{MockBus{&mem}};
 
@@ -96,6 +122,6 @@ int main() {
     auto h = dev.read_health();
     assert(h.is_healthy());
 
-    std::printf("C++20 embedded verification PASSED (Schema 0x%08X)\n", BlockInfo::kSchemaHash);
+    std::printf("C++20 embedded static-alloc verification PASSED (Schema 0x%08X)\n", BlockInfo::kSchemaHash);
     return 0;
 }

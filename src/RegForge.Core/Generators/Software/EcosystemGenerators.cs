@@ -267,6 +267,236 @@ public static class EcosystemGenerators
         return sb.ToString();
     }
 
+    /// <summary>
+    /// Generates a SpinalHDL Scala integration package ({name}_spinal.scala) providing:
+    /// - Object `{Name}Regs` with compile-time address offsets, reset values, and field masks
+    /// - Typed `BlackBox` wrapper `{Name}RegBlockBlackBox` instantiating the verified SystemVerilog RTL
+    ///   with `addRTLPath` and explicit clock/reset mapping.
+    /// </summary>
+    public static string GenerateSpinalHdlWrapper(RegisterBlock block)
+    {
+        var sb = new StringBuilder();
+        string pfx = block.Name;
+        string cls = ToPascal(pfx);
+        string rstPort = Rtl.HardeningPrimitives.ResetPortName(block.Reset);
+        bool activeLow = block.Reset is ResetStyle.AsyncLow or ResetStyle.SyncLow;
+
+        sb.AppendLine("// =============================================================================");
+        sb.AppendLine($"// RegForge Auto-Generated SpinalHDL Integration Wrapper for `{pfx}`");
+        sb.AppendLine($"// Schema Hash: 0x{block.SchemaHash:X8} | Data Width: {block.DataWidth} | Addr Width: {block.AddrWidth}");
+        sb.AppendLine("// =============================================================================");
+        sb.AppendLine($"package regforge.{pfx}");
+        sb.AppendLine();
+        sb.AppendLine("import spinal.core._");
+        sb.AppendLine();
+        sb.AppendLine($"object {cls}Regs {{");
+        sb.AppendLine("  val MagicId: BigInt    = BigInt(\"52464731\", 16)");
+        sb.AppendLine($"  val SchemaHash: BigInt = BigInt(\"{block.SchemaHash:X8}\", 16)");
+        sb.AppendLine($"  val AddrWidth: Int     = {block.AddrWidth}");
+        sb.AppendLine($"  val DataWidth: Int     = {block.DataWidth}");
+        sb.AppendLine($"  val ByteWidth: Int     = {block.ByteWidth}");
+        foreach (var r in block.Registers)
+            sb.AppendLine($"  val ADDR_{r.Name.ToUpperInvariant()}: BigInt = BigInt(\"{r.Offset:X}\", 16)");
+        sb.AppendLine("}");
+        sb.AppendLine();
+        sb.AppendLine($"/** SpinalHDL BlackBox wrapping the formally verified `{pfx}_regblock` RTL. */");
+        sb.AppendLine($"class {cls}RegBlockBlackBox extends BlackBox {{");
+        sb.AppendLine($"  setBlackBoxName(\"{pfx}_regblock\")");
+        sb.AppendLine("  val io = new Bundle {");
+        sb.AppendLine("    val clk               = in Bool()");
+        sb.AppendLine($"    val {rstPort,-17} = in Bool()");
+        sb.AppendLine("    val req_valid         = in Bool()");
+        sb.AppendLine("    val req_ready         = out Bool()");
+        sb.AppendLine("    val req_write         = in Bool()");
+        sb.AppendLine($"    val req_addr          = in UInt({block.AddrWidth} bits)");
+        sb.AppendLine($"    val req_wdata         = in Bits({block.DataWidth} bits)");
+        sb.AppendLine($"    val req_wstrb         = in Bits({block.ByteWidth} bits)");
+        sb.AppendLine("    val resp_valid        = out Bool()");
+        sb.AppendLine($"    val resp_rdata        = out Bits({block.DataWidth} bits)");
+        sb.AppendLine("    val resp_err          = out Bool()");
+        sb.AppendLine("    val irq_fault_o       = out Bool()");
+        sb.AppendLine("    val irq_o             = out Bool()");
+        sb.AppendLine("    val ecc_scrub_pulse_o = out Bool()");
+        sb.AppendLine("    val health_summary_o  = out Bits(64 bits)");
+        sb.AppendLine("  }");
+        sb.AppendLine("  noIoPrefix()");
+        sb.AppendLine($"  mapClockDomain(clock = io.clk, reset = io.{rstPort}, resetActiveLevel = {(activeLow ? "LOW" : "HIGH")})");
+        sb.AppendLine($"  addRTLPath(\"../{pfx}_regblock.sv\")");
+        sb.AppendLine("}");
+        return sb.ToString();
+    }
+
+    /// <summary>
+    /// Generates an Amaranth / nMigen Python HDL integration module ({name}_amaranth.py) providing:
+    /// - Class `{Name}Regs` with address offsets, reset values, and field masks
+    /// - Typed `Elaboratable` wrapper `{Name}RegBlock` instantiating `{name}_regblock` via `Instance(...)`.
+    /// </summary>
+    public static string GenerateAmaranthWrapper(RegisterBlock block)
+    {
+        var sb = new StringBuilder();
+        string pfx = block.Name;
+        string cls = ToPascal(pfx);
+        string rstPort = Rtl.HardeningPrimitives.ResetPortName(block.Reset);
+        bool activeLow = block.Reset is ResetStyle.AsyncLow or ResetStyle.SyncLow;
+
+        sb.AppendLine($"\"\"\"RegForge Auto-Generated Amaranth / nMigen HDL Wrapper for `{pfx}`.");
+        sb.AppendLine($"Schema Hash: 0x{block.SchemaHash:X8} | Data Width: {block.DataWidth} | Addr Width: {block.AddrWidth}");
+        sb.AppendLine("\"\"\"");
+        sb.AppendLine("from __future__ import annotations");
+        sb.AppendLine();
+        sb.AppendLine("try:");
+        sb.AppendLine("    from amaranth import ClockSignal, Elaboratable, Instance, Module, ResetSignal, Signal");
+        sb.AppendLine("except ImportError:  # Fallback for legacy nMigen installations");
+        sb.AppendLine("    from nmigen import ClockSignal, Elaboratable, Instance, Module, ResetSignal, Signal  # type: ignore");
+        sb.AppendLine();
+        sb.AppendLine();
+        sb.AppendLine($"class {cls}Regs:");
+        sb.AppendLine("    \"\"\"Compile-time register map constants for Amaranth/nMigen testbenches & SoCs.\"\"\"");
+        sb.AppendLine("    MAGIC_ID    = 0x52464731");
+        sb.AppendLine($"    SCHEMA_HASH = 0x{block.SchemaHash:X8}");
+        sb.AppendLine($"    ADDR_WIDTH  = {block.AddrWidth}");
+        sb.AppendLine($"    DATA_WIDTH  = {block.DataWidth}");
+        sb.AppendLine($"    BYTE_WIDTH  = {block.ByteWidth}");
+        foreach (var r in block.Registers)
+            sb.AppendLine($"    ADDR_{r.Name.ToUpperInvariant()} = 0x{r.Offset:X}");
+        sb.AppendLine();
+        sb.AppendLine();
+        sb.AppendLine($"class {cls}RegBlock(Elaboratable):");
+        sb.AppendLine($"    \"\"\"Typed Amaranth/nMigen BlackBox Elaboratable wrapping `{pfx}_regblock.sv`.\"\"\"");
+        sb.AppendLine();
+        sb.AppendLine("    def __init__(self) -> None:");
+        sb.AppendLine("        self.req_valid         = Signal()");
+        sb.AppendLine("        self.req_ready         = Signal()");
+        sb.AppendLine("        self.req_write         = Signal()");
+        sb.AppendLine($"        self.req_addr          = Signal({block.AddrWidth})");
+        sb.AppendLine($"        self.req_wdata         = Signal({block.DataWidth})");
+        sb.AppendLine($"        self.req_wstrb         = Signal({block.ByteWidth})");
+        sb.AppendLine("        self.resp_valid        = Signal()");
+        sb.AppendLine($"        self.resp_rdata        = Signal({block.DataWidth})");
+        sb.AppendLine("        self.resp_err          = Signal()");
+        sb.AppendLine("        self.irq_fault_o       = Signal()");
+        sb.AppendLine("        self.irq_o             = Signal()");
+        sb.AppendLine("        self.ecc_scrub_pulse_o = Signal()");
+        sb.AppendLine("        self.health_summary_o  = Signal(64)");
+        sb.AppendLine();
+        sb.AppendLine("    def elaborate(self, platform) -> Module:");
+        sb.AppendLine("        m = Module()");
+        sb.AppendLine("        rst_sig = ~ResetSignal(\"sync\")" + (activeLow ? "" : "  # active-high"));
+        if (!activeLow)
+        {
+            sb.Length -= ("        rst_sig = ~ResetSignal(\"sync\")  # active-high" + Environment.NewLine).Length;
+            sb.AppendLine("        rst_sig = ResetSignal(\"sync\")");
+        }
+        sb.AppendLine($"        m.submodules.{pfx}_inst = Instance(");
+        sb.AppendLine($"            \"{pfx}_regblock\",");
+        sb.AppendLine("            i_clk=ClockSignal(\"sync\"),");
+        sb.AppendLine($"            i_{rstPort}=rst_sig,");
+        sb.AppendLine("            i_req_valid=self.req_valid,");
+        sb.AppendLine("            o_req_ready=self.req_ready,");
+        sb.AppendLine("            i_req_write=self.req_write,");
+        sb.AppendLine("            i_req_addr=self.req_addr,");
+        sb.AppendLine("            i_req_wdata=self.req_wdata,");
+        sb.AppendLine("            i_req_wstrb=self.req_wstrb,");
+        sb.AppendLine("            o_resp_valid=self.resp_valid,");
+        sb.AppendLine("            o_resp_rdata=self.resp_rdata,");
+        sb.AppendLine("            o_resp_err=self.resp_err,");
+        sb.AppendLine("            o_irq_fault_o=self.irq_fault_o,");
+        sb.AppendLine("            o_irq_o=self.irq_o,");
+        sb.AppendLine("            o_ecc_scrub_pulse_o=self.ecc_scrub_pulse_o,");
+        sb.AppendLine("            o_health_summary_o=self.health_summary_o,");
+        sb.AppendLine("        )");
+        sb.AppendLine("        return m");
+        return sb.ToString();
+    }
+
+    /// <summary>
+    /// Generates a Clash (Haskell HDL) integration module ({Name}RegBlock.hs) providing:
+    /// - Strongly typed `BitVector` register address constants and bus request/response records
+    /// - Clash Verilog BlackBox primitive annotation (`{-# ANN ... BlackBox #-}`) binding `{name}_regblock`.
+    /// </summary>
+    public static string GenerateClashWrapper(RegisterBlock block)
+    {
+        var sb = new StringBuilder();
+        string pfx = block.Name;
+        string cls = ToPascal(pfx);
+        string rstPort = Rtl.HardeningPrimitives.ResetPortName(block.Reset);
+
+        sb.AppendLine("-- =============================================================================");
+        sb.AppendLine($"-- RegForge Auto-Generated Clash (Haskell HDL) Wrapper for `{pfx}`");
+        sb.AppendLine($"-- Schema Hash: 0x{block.SchemaHash:X8} | Data Width: {block.DataWidth} | Addr Width: {block.AddrWidth}");
+        sb.AppendLine("-- =============================================================================");
+        sb.AppendLine("{-# LANGUAGE DataKinds, DeriveGeneric, DeriveAnyClass, TemplateHaskell #-}");
+        sb.AppendLine($"module RegForge.{cls}RegBlock where");
+        sb.AppendLine();
+        sb.AppendLine("import Clash.Prelude");
+        sb.AppendLine("import Clash.Annotations.Primitive");
+        sb.AppendLine();
+        sb.AppendLine($"type RegAddr = BitVector {block.AddrWidth}");
+        sb.AppendLine($"type RegData = BitVector {block.DataWidth}");
+        sb.AppendLine($"type RegStrb = BitVector {block.ByteWidth}");
+        sb.AppendLine();
+        sb.AppendLine("magicId :: BitVector 32");
+        sb.AppendLine("magicId = 0x52464731");
+        sb.AppendLine();
+        sb.AppendLine("schemaHash :: BitVector 32");
+        sb.AppendLine($"schemaHash = 0x{block.SchemaHash:X8}");
+        sb.AppendLine();
+        foreach (var r in block.Registers)
+        {
+            string fn = "addr" + ToPascal(r.Name);
+            sb.AppendLine($"{fn} :: RegAddr");
+            sb.AppendLine($"{fn} = 0x{r.Offset:X}");
+        }
+        sb.AppendLine();
+        sb.AppendLine("data RegReq = RegReq");
+        sb.AppendLine("  { reqValid :: Bool");
+        sb.AppendLine("  , reqWrite :: Bool");
+        sb.AppendLine("  , reqAddr  :: RegAddr");
+        sb.AppendLine("  , reqWdata :: RegData");
+        sb.AppendLine("  , reqWstrb :: RegStrb");
+        sb.AppendLine("  } deriving (Generic, NFDataX, Show, Eq)");
+        sb.AppendLine();
+        sb.AppendLine("data RegResp = RegResp");
+        sb.AppendLine("  { respValid :: Bool");
+        sb.AppendLine("  , respRdata :: RegData");
+        sb.AppendLine("  , respErr   :: Bool");
+        sb.AppendLine("  , irqFault  :: Bool");
+        sb.AppendLine("  , irqOut    :: Bool");
+        sb.AppendLine("  } deriving (Generic, NFDataX, Show, Eq)");
+        sb.AppendLine();
+        sb.AppendLine($"-- | Clash Verilog BlackBox binding to `{pfx}_regblock` (clk, {rstPort}).");
+        sb.AppendLine($"{{-# NOINLINE {pfx}RegBlockBB #-}}");
+        sb.AppendLine($"{pfx}RegBlockBB");
+        sb.AppendLine("  :: Clock dom -> Reset dom");
+        sb.AppendLine("  -> Signal dom Bool -> Signal dom Bool -> Signal dom RegAddr -> Signal dom RegData -> Signal dom RegStrb");
+        sb.AppendLine("  -> Signal dom (Bool, RegData, Bool, Bool, Bool)");
+        sb.AppendLine($"{pfx}RegBlockBB _ _ _ _ _ _ _ = pure (False, 0, False, False, False)");
+        sb.AppendLine($"{{-# ANN {pfx}RegBlockBB (InlineYamlPrimitive [Verilog, SystemVerilog] \"\"\"");
+        sb.AppendLine("BlackBox:");
+        sb.AppendLine($"  name: RegForge.{cls}RegBlock.{pfx}RegBlockBB");
+        sb.AppendLine("  kind: Declaration");
+        sb.AppendLine("  template: |-");
+        sb.AppendLine($"    {pfx}_regblock ~GENSYM[{pfx}_inst][0] (");
+        sb.AppendLine("      .clk(~ARG[0]),");
+        sb.AppendLine($"      .{rstPort}(~ARG[1]),");
+        sb.AppendLine("      .req_valid(~ARG[2]),");
+        sb.AppendLine("      .req_ready(),");
+        sb.AppendLine("      .req_write(~ARG[3]),");
+        sb.AppendLine("      .req_addr(~ARG[4]),");
+        sb.AppendLine("      .req_wdata(~ARG[5]),");
+        sb.AppendLine("      .req_wstrb(~ARG[6]),");
+        sb.AppendLine("      .resp_valid(~RESULT[0]),");
+        sb.AppendLine("      .resp_rdata(~RESULT[1]),");
+        sb.AppendLine("      .resp_err(~RESULT[2]),");
+        sb.AppendLine("      .irq_fault_o(~RESULT[3]),");
+        sb.AppendLine("      .irq_o(~RESULT[4]),");
+        sb.AppendLine("      .ecc_scrub_pulse_o(),");
+        sb.AppendLine("      .health_summary_o()");
+        sb.AppendLine("    );");
+        sb.AppendLine("\"\"\") #-}}");
+        return sb.ToString();
+    }
+
     private static string ToPascal(string raw)
     {
         var sb = new StringBuilder();

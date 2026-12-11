@@ -2,38 +2,60 @@
  * @file flight_software.cpp
  * @brief StarTracker-G4 Killer End-to-End Embedded C++20 Flight Controller Demo & Unit Test.
  *
+ * 100% STATIC ALLOCATION ONLY — zero heap, zero dynamic containers, zero exceptions, zero RTTI!
  * Demonstrates adapting generated RegForge C++20 code cleanly to a real flight application
  * using composable zero-heap Bus Decorators:
- *   Device<LoggingBus<RangeGuardBus<StarTrackerHwSim>, TraceSink>>
+ *   Device<LoggingBus<RangeGuardBus<StarTrackerHwSim>, FlightTraceSink>>
  *
  * Compiled with strict freestanding embedded flags:
- *   g++ -std=c++20 -Wall -Wextra -Werror -pedantic -fno-exceptions -fno-rtti
+ *   g++ -std=c++20 -Wall -Wextra -Werror -pedantic -fno-exceptions -fno-rtti -DREGFORGE_FORBID_DYNAMIC_ALLOCATION
  */
+#include <array>
 #include <cassert>
 #include <cstdint>
 #include <cstdio>
-#include <unordered_map>
 
+#include "static_alloc_checker.hpp"
 #include "startracker_g4_regs.hpp"
 
 using namespace regforge::startracker_g4;
 
+/// Ultra-compact statically allocated register backing store (< 384 bytes total RAM, zero heap!)
+struct StaticMemSpace {
+    static constexpr size_t kMaxSlots = 32U;
+    struct Slot { uint16_t offset; Word value; bool used; };
+    std::array<Slot, kMaxSlots> slots{};
+
+    [[nodiscard]] Word load(uintptr_t off) const noexcept {
+        for (const auto& s : slots)
+            if (s.used && s.offset == static_cast<uint16_t>(off)) return s.value;
+        return 0U;
+    }
+
+    void store(uintptr_t off, Word val) noexcept {
+        for (auto& s : slots)
+            if (s.used && s.offset == static_cast<uint16_t>(off)) { s.value = val; return; }
+        for (auto& s : slots)
+            if (!s.used) { s = {static_cast<uint16_t>(off), val, true}; return; }
+    }
+};
+static_assert(sizeof(StaticMemSpace) <= 512U, "StaticMemSpace must keep minimal static RAM footprint");
+
 /// Behavioral hardware simulator implementing StarTracker-G4's atomic write-mask,
 /// 3-byte lock FSM, shadowed dual-write, burst star catalog LUT, and health telemetry.
 struct StarTrackerHwSim {
-    std::unordered_map<uintptr_t, Word>* mem;
+    StaticMemSpace* mem;
     int*  lock_step;
     bool* shadow_staged;
     Word* shadow_val;
     int*  slew_commits;
 
-    Word read(uintptr_t off) const noexcept {
+    [[nodiscard]] Word read(uintptr_t off) const noexcept {
         if (off == reg_adcs_safe_lock::kOffset) {
             return static_cast<Word>(((*lock_step) << 1) | ((*lock_step == 3) ? 1 : 0));
         }
         if (off == reg_mode_alias::kOffset) off = reg_adcs_mode_ctrl::kOffset;
-        auto it = mem->find(off);
-        return it == mem->end() ? 0U : it->second;
+        return mem->load(off);
     }
 
     void write(uintptr_t off, Word val) const noexcept {
@@ -50,17 +72,17 @@ struct StarTrackerHwSim {
         if (off == reg_power_switches::kOffset) {
             const Word mask = (val >> 16U) & 0xFFFFU;
             const Word cur  = read(off);
-            (*mem)[off] = (cur & ~mask) | (val & mask);
+            mem->store(off, (cur & ~mask) | (val & mask));
             return;
         }
         if (off == reg_thruster_arm::kOffset) {
             if (!(*shadow_staged)) { *shadow_staged = true; *shadow_val = val; return; }
             *shadow_staged = false;
-            if (*shadow_val == val) (*mem)[off] = val;
+            if (*shadow_val == val) mem->store(off, val);
             return;
         }
         if (off == reg_target_commit::kOffset) ++(*slew_commits);
-        (*mem)[off] = val;
+        mem->store(off, val);
     }
 };
 
@@ -72,14 +94,24 @@ struct FlightTraceSink {
     }
 };
 
+using GuardedBus = RangeGuardBus<StarTrackerHwSim>;
+using TracedBus  = LoggingBus<GuardedBus, FlightTraceSink>;
+using AdcsDevice = Device<TracedBus>;
+
+REGFORGE_ASSERT_STATIC_TYPE(StaticMemSpace);
+REGFORGE_ASSERT_STATIC_TYPE(StarTrackerHwSim);
+REGFORGE_ASSERT_STATIC_TYPE(GuardedBus);
+REGFORGE_ASSERT_STATIC_TYPE(TracedBus);
+REGFORGE_ASSERT_STATIC_TYPE(AdcsDevice);
+
 int main() {
-    std::unordered_map<uintptr_t, Word> mem;
-    mem[reg_rf_magic_id::kOffset]       = BlockInfo::kMagicId;
-    mem[reg_rf_schema_hash::kOffset]    = BlockInfo::kSchemaHash;
-    mem[reg_adcs_mode_ctrl::kOffset]    = reg_adcs_mode_ctrl::kResetValue;
-    mem[reg_power_switches::kOffset]    = reg_power_switches::kResetValue;
-    mem[reg_pid_kp::kOffset]            = reg_pid_kp::kResetValue;
-    mem[reg_thruster_arm::kOffset]      = reg_thruster_arm::kResetValue;
+    static StaticMemSpace mem{};
+    mem.store(reg_rf_magic_id::kOffset,    BlockInfo::kMagicId);
+    mem.store(reg_rf_schema_hash::kOffset, BlockInfo::kSchemaHash);
+    mem.store(reg_adcs_mode_ctrl::kOffset, reg_adcs_mode_ctrl::kResetValue);
+    mem.store(reg_power_switches::kOffset, reg_power_switches::kResetValue);
+    mem.store(reg_pid_kp::kOffset,         reg_pid_kp::kResetValue);
+    mem.store(reg_thruster_arm::kOffset,   reg_thruster_arm::kResetValue);
 
     int lock_step = 0, slew_commits = 0;
     bool shadow_staged = false;
@@ -88,9 +120,9 @@ int main() {
 
     // Compose zero-heap Decorator Stack: LoggingBus -> RangeGuardBus -> StarTrackerHwSim!
     StarTrackerHwSim hw{&mem, &lock_step, &shadow_staged, &shadow_val, &slew_commits};
-    RangeGuardBus<StarTrackerHwSim> guarded{hw};
-    LoggingBus<RangeGuardBus<StarTrackerHwSim>, FlightTraceSink> logged{guarded, FlightTraceSink{&trace_events}};
-    Device<LoggingBus<RangeGuardBus<StarTrackerHwSim>, FlightTraceSink>> adcs{logged};
+    GuardedBus guarded{hw};
+    TracedBus  logged{guarded, FlightTraceSink{&trace_events}};
+    AdcsDevice adcs{logged};
 
     // 1. Boot BIST & Fingerprint Check
     assert(adcs.verify_reset_defaults());
@@ -125,7 +157,7 @@ int main() {
     assert(adcs.read_adcs_mode_ctrl_packed().get_mode() == AttitudeMode::SAFE);
 
     {
-        Device<LoggingBus<RangeGuardBus<StarTrackerHwSim>, FlightTraceSink>>::ScopedUnlock_ADCS_SAFE_LOCK guard(adcs);
+        AdcsDevice::ScopedUnlock_ADCS_SAFE_LOCK guard(adcs);
         adcs.write_adcs_mode_ctrl(targetMode);
     }
     assert(adcs.read_adcs_mode_ctrl_packed().get_mode() == AttitudeMode::STAR_LOCK);
@@ -146,7 +178,7 @@ int main() {
     assert(adcs.read_health().is_healthy());
     assert(trace_events > 30U);
 
-    std::printf("StarTracker-G4 E2E C++20 Flight Software PASSED (%u traced bus ops, Schema 0x%08X)\n",
+    std::printf("StarTracker-G4 E2E C++20 Static-Alloc Flight Software PASSED (%u traced bus ops, Schema 0x%08X)\n",
                 trace_events, BlockInfo::kSchemaHash);
     return 0;
 }

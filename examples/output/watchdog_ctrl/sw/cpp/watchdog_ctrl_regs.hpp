@@ -1592,6 +1592,15 @@ private:
     Bus bus_;
 };
 
+// Compile-time static-allocation & zero-overhead proofs
+static_assert(std::is_trivially_copyable_v<MmioBus>, "MmioBus must be trivially copyable (static allocation only)");
+static_assert(std::is_trivially_destructible_v<Device<MmioBus>>, "Device<MmioBus> must have zero heap ownership");
+static_assert(sizeof(Device<MmioBus>) == sizeof(MmioBus), "Device<MmioBus> must have zero memory overhead");
+
+#if defined(REGFORGE_FORBID_DYNAMIC_ALLOCATION) && (defined(__GNUC__) || defined(__clang__))
+#pragma GCC poison malloc calloc realloc free aligned_alloc
+#endif
+
 } // namespace regforge::watchdog_ctrl
 
 #endif // REGFORGE_WATCHDOG_CTRL_REGS_HPP

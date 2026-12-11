@@ -14,6 +14,9 @@ public enum EmitTargets : ulong
     Verilog        = 1UL << 0,
     Vhdl           = 1UL << 29,
     Chisel         = 1UL << 32,
+    SpinalHdl      = 1UL << 33,
+    Amaranth       = 1UL << 34,
+    Clash          = 1UL << 35,
     Axi4Lite       = 1UL << 1,
     Axi4Full       = 1UL << 30,
     TileLinkUl     = 1UL << 31,
@@ -45,7 +48,7 @@ public enum EmitTargets : ulong
     IpXact         = 1UL << 18,
     Svg            = 1UL << 19,
     AllDocs        = Html | Markdown | AsciiDoc | Rst | Latex | Csv | WaveDrom | IpXact | CmsisSvd | Svg,
-    All            = Verilog | Vhdl | Chisel | Axi4Lite | Axi4Full | TileLinkUl | Apb4 | Risc | Wishbone | Uart | SpiSlave | ExtChip | CdcBridge | Constraints | Testbench | Cocotb | SharpTestBench | Formal | UvmRal | Cpp | CHeader | Rust | RegMapJson | AllDocs
+    All            = Verilog | Vhdl | Chisel | SpinalHdl | Amaranth | Clash | Axi4Lite | Axi4Full | TileLinkUl | Apb4 | Risc | Wishbone | Uart | SpiSlave | ExtChip | CdcBridge | Constraints | Testbench | Cocotb | SharpTestBench | Formal | UvmRal | Cpp | CHeader | Rust | RegMapJson | AllDocs
 }
 
 public sealed record GeneratedFile(string RelativePath, string Content, string Category);
@@ -113,6 +116,15 @@ public static class RegForgePipeline
         if (targets.HasFlag(EmitTargets.Chisel))
             files.Add(new GeneratedFile($"rtl/chisel/{pfx}_chisel.scala", EcosystemGenerators.GenerateChiselWrapper(block), "chisel"));
 
+        if (targets.HasFlag(EmitTargets.SpinalHdl))
+            files.Add(new GeneratedFile($"rtl/spinalhdl/{pfx}_spinal.scala", EcosystemGenerators.GenerateSpinalHdlWrapper(block), "spinalhdl"));
+
+        if (targets.HasFlag(EmitTargets.Amaranth))
+            files.Add(new GeneratedFile($"rtl/amaranth/{pfx}_amaranth.py", EcosystemGenerators.GenerateAmaranthWrapper(block), "amaranth"));
+
+        if (targets.HasFlag(EmitTargets.Clash))
+            files.Add(new GeneratedFile($"rtl/clash/{ToPascalStatic(pfx)}RegBlock.hs", EcosystemGenerators.GenerateClashWrapper(block), "clash"));
+
         if (targets.HasFlag(EmitTargets.Axi4Lite) && block.Buses.Contains(BusProtocol.Axi4Lite))
             files.Add(new GeneratedFile($"rtl/{pfx}_axi4_lite.sv", VerilogGenerator.GenerateAxi4LiteWrapper(block), "rtl"));
 
@@ -178,7 +190,12 @@ public static class RegForgePipeline
         }
 
         if (targets.HasFlag(EmitTargets.Cpp))
-            files.Add(new GeneratedFile($"sw/cpp/{pfx}_regs.hpp", CppHeaderGenerator.Generate(block), "cpp"));
+        {
+            string cppHeader = CppHeaderGenerator.Generate(block);
+            string cppPath = $"sw/cpp/{pfx}_regs.hpp";
+            allDiags.AddRange(CppStaticAllocChecker.Verify(cppHeader, cppPath));
+            files.Add(new GeneratedFile(cppPath, cppHeader, "cpp"));
+        }
 
         if (targets.HasFlag(EmitTargets.CHeader))
             files.Add(new GeneratedFile($"sw/c/{pfx}_regs.h", CHeaderGenerator.Generate(block), "c"));
@@ -267,6 +284,9 @@ public static class RegForgePipeline
                 "rtl" or "verilog" or "sv" => EmitTargets.Verilog,
                 "vhdl" or "vhd" => EmitTargets.Vhdl,
                 "chisel" or "scala" => EmitTargets.Chisel,
+                "spinal" or "spinalhdl" => EmitTargets.SpinalHdl,
+                "amaranth" or "nmigen" => EmitTargets.Amaranth,
+                "clash" or "haskell" => EmitTargets.Clash,
                 "axi" or "axi4_lite" or "axi4-lite" => EmitTargets.Axi4Lite,
                 "axi4" or "axi4_full" or "axi4-full" => EmitTargets.Axi4Full,
                 "tlul" or "tilelink" => EmitTargets.TileLinkUl,
@@ -302,5 +322,18 @@ public static class RegForgePipeline
             };
         }
         return res;
+    }
+
+    private static string ToPascalStatic(string raw)
+    {
+        var sb = new System.Text.StringBuilder();
+        bool cap = true;
+        foreach (char c in raw)
+        {
+            if (c is '_' or '-') { cap = true; continue; }
+            sb.Append(cap ? char.ToUpperInvariant(c) : c);
+            cap = false;
+        }
+        return sb.Length == 0 ? "RegBlock" : sb.ToString();
     }
 }

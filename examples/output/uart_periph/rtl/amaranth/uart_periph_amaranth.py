@@ -1,0 +1,70 @@
+"""RegForge Auto-Generated Amaranth / nMigen HDL Wrapper for `uart_periph`.
+Schema Hash: 0xACA6297F | Data Width: 32 | Addr Width: 8
+"""
+from __future__ import annotations
+
+try:
+    from amaranth import ClockSignal, Elaboratable, Instance, Module, ResetSignal, Signal
+except ImportError:  # Fallback for legacy nMigen installations
+    from nmigen import ClockSignal, Elaboratable, Instance, Module, ResetSignal, Signal  # type: ignore
+
+
+class UartPeriphRegs:
+    """Compile-time register map constants for Amaranth/nMigen testbenches & SoCs."""
+    MAGIC_ID    = 0x52464731
+    SCHEMA_HASH = 0xACA6297F
+    ADDR_WIDTH  = 8
+    DATA_WIDTH  = 32
+    BYTE_WIDTH  = 4
+    ADDR_CTRL = 0x0
+    ADDR_BAUD_DIV = 0x4
+    ADDR_STATUS = 0x8
+    ADDR_RF_MAGIC_ID = 0xC
+    ADDR_RF_SCHEMA_HASH = 0x10
+    ADDR_RF_HEALTH_FLAGS = 0x14
+    ADDR_RF_FAULT_ADDR = 0x18
+    ADDR_RF_ERR_COUNTERS = 0x1C
+    ADDR_RF_SEC_COUNTERS = 0x20
+    ADDR_RF_SCRUB_CTRL = 0x24
+
+
+class UartPeriphRegBlock(Elaboratable):
+    """Typed Amaranth/nMigen BlackBox Elaboratable wrapping `uart_periph_regblock.sv`."""
+
+    def __init__(self) -> None:
+        self.req_valid         = Signal()
+        self.req_ready         = Signal()
+        self.req_write         = Signal()
+        self.req_addr          = Signal(8)
+        self.req_wdata         = Signal(32)
+        self.req_wstrb         = Signal(4)
+        self.resp_valid        = Signal()
+        self.resp_rdata        = Signal(32)
+        self.resp_err          = Signal()
+        self.irq_fault_o       = Signal()
+        self.irq_o             = Signal()
+        self.ecc_scrub_pulse_o = Signal()
+        self.health_summary_o  = Signal(64)
+
+    def elaborate(self, platform) -> Module:
+        m = Module()
+        rst_sig = ~ResetSignal("sync")
+        m.submodules.uart_periph_inst = Instance(
+            "uart_periph_regblock",
+            i_clk=ClockSignal("sync"),
+            i_rst_n=rst_sig,
+            i_req_valid=self.req_valid,
+            o_req_ready=self.req_ready,
+            i_req_write=self.req_write,
+            i_req_addr=self.req_addr,
+            i_req_wdata=self.req_wdata,
+            i_req_wstrb=self.req_wstrb,
+            o_resp_valid=self.resp_valid,
+            o_resp_rdata=self.resp_rdata,
+            o_resp_err=self.resp_err,
+            o_irq_fault_o=self.irq_fault_o,
+            o_irq_o=self.irq_o,
+            o_ecc_scrub_pulse_o=self.ecc_scrub_pulse_o,
+            o_health_summary_o=self.health_summary_o,
+        )
+        return m

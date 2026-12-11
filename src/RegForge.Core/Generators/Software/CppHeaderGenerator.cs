@@ -686,6 +686,15 @@ public static class CppHeaderGenerator
         sb.AppendLine("    Bus bus_;");
         sb.AppendLine("};");
         sb.AppendLine();
+        sb.AppendLine("// Compile-time static-allocation & zero-overhead proofs");
+        sb.AppendLine("static_assert(std::is_trivially_copyable_v<MmioBus>, \"MmioBus must be trivially copyable (static allocation only)\");");
+        sb.AppendLine("static_assert(std::is_trivially_destructible_v<Device<MmioBus>>, \"Device<MmioBus> must have zero heap ownership\");");
+        sb.AppendLine("static_assert(sizeof(Device<MmioBus>) == sizeof(MmioBus), \"Device<MmioBus> must have zero memory overhead\");");
+        sb.AppendLine();
+        sb.AppendLine("#if defined(REGFORGE_FORBID_DYNAMIC_ALLOCATION) && (defined(__GNUC__) || defined(__clang__))");
+        sb.AppendLine("#pragma GCC poison malloc calloc realloc free aligned_alloc");
+        sb.AppendLine("#endif");
+        sb.AppendLine();
         sb.AppendLine($"}} // namespace regforge::{ns}");
         sb.AppendLine();
         sb.AppendLine($"#endif // {guard}");

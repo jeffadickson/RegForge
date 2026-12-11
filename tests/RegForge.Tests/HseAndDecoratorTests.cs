@@ -92,4 +92,50 @@ public sealed class HseAndDecoratorTests
         Assert.Equal(101_287_155UL, client.ReadRegister("TARGET_RA"));
         Assert.True(metrics.TxBytes > 0 && metrics.RxBytes > 0);
     }
+
+    [Fact]
+    public void CppStaticAllocChecker_RejectsDynamicHeapAndPassesAllGeneratedAndDemoCpp()
+    {
+        string badCpp = """
+            #include <vector>
+            #include <unordered_map>
+            void oops() {
+                int* p = new int[4];
+                void* q = malloc(16);
+                delete[] p;
+                free(q);
+            }
+            """;
+        var badDiags = RegForge.Core.Validation.CppStaticAllocChecker.Verify(badCpp, "bad.cpp");
+        Assert.Contains(badDiags, d => d.Code == "RF_CPP_HEAP_HDR" && d.Message.Contains("<vector>"));
+        Assert.Contains(badDiags, d => d.Code == "RF_CPP_HEAP_HDR" && d.Message.Contains("<unordered_map>"));
+        Assert.Contains(badDiags, d => d.Code == "RF_CPP_HEAP_OP" && d.Message.Contains("'new'"));
+        Assert.Contains(badDiags, d => d.Code == "RF_CPP_HEAP_OP" && d.Message.Contains("'malloc'"));
+
+        // Verify both embedded C++20 test & StarTracker-G4 flight software are 100% static allocation!
+        foreach (string cppFile in new[]
+        {
+            Path.Combine(RepoRoot, "tests", "cpp_verify", "test_spacecraft_regs.cpp"),
+            Path.Combine(RepoRoot, "examples", "startracker_e2e_demo", "flight_software.cpp")
+        })
+        {
+            var diags = RegForge.Core.Validation.CppStaticAllocChecker.Verify(File.ReadAllText(cppFile), cppFile);
+            Assert.Empty(diags);
+        }
+
+        // Verify generated StarTracker-G4 C++20 header + all 6 HDL targets (SV, VHDL-2008, Chisel, SpinalHDL, Amaranth, Clash)
+        string spec = Path.Combine(RepoRoot, "examples", "09_startracker_flight_computer.rfg");
+        var res = RegForgePipeline.RunFromFile(
+            spec,
+            EmitTargets.Verilog | EmitTargets.Vhdl | EmitTargets.Chisel | EmitTargets.SpinalHdl | EmitTargets.Amaranth | EmitTargets.Clash | EmitTargets.Cpp);
+        Assert.False(res.HasErrors, string.Join('\n', res.Diagnostics));
+        var rels = res.Files.Select(f => f.RelativePath).ToHashSet();
+        Assert.Contains("rtl/startracker_g4_regblock.sv", rels);
+        Assert.Contains("rtl/vhdl/startracker_g4_regblock.vhd", rels);
+        Assert.Contains("rtl/chisel/startracker_g4_chisel.scala", rels);
+        Assert.Contains("rtl/spinalhdl/startracker_g4_spinal.scala", rels);
+        Assert.Contains("rtl/amaranth/startracker_g4_amaranth.py", rels);
+        Assert.Contains("rtl/clash/StartrackerG4RegBlock.hs", rels);
+        Assert.Contains("sw/cpp/startracker_g4_regs.hpp", rels);
+    }
 }

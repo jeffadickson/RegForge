@@ -9,7 +9,9 @@ if (Test-Path $VerRoot) { $env:VERILATOR_ROOT = $VerRoot }
 
 Write-Host "=== [1/8] .NET 11 Build & xUnit Test Suite (Core + HSE + CLI + WinForms GUI) ===" -ForegroundColor Cyan
 dotnet build "$RepoRoot\RegForge.slnx" -c Release
+if ($LASTEXITCODE -ne 0) { throw "dotnet build failed" }
 dotnet test  "$RepoRoot\RegForge.slnx" -c Release --no-build
+if ($LASTEXITCODE -ne 0) { throw "dotnet test failed" }
 
 Write-Host "=== [2/8] Regenerate All 5 Multi-Format Examples (20+ Emit Targets Each) ===" -ForegroundColor Cyan
 $cli = "$RepoRoot\src\RegForge.Cli\bin\Release\net11.0\regforge.exe"
@@ -124,15 +126,21 @@ if (Test-Path $vf) {
     if ($LASTEXITCODE -ne 0) { throw "VeloFormal spacecraft_ctrl_shadow_reg.cameo failed" }
 }
 
-Write-Host "=== [6/8] Python HSE/GSE Runtime Test Suite ===" -ForegroundColor Cyan
+Write-Host "=== [6/8] Python HSE/GSE Runtime Test Suite + Amaranth HDL Syntax Check ===" -ForegroundColor Cyan
 $py = if (Test-Path "$OssLib\python3.exe") { "$OssLib\python3.exe" } else { "python3" }
 & $py -m unittest discover -s "$RepoRoot\runtime\python\tests" -v
 if ($LASTEXITCODE -ne 0) { throw "Python HSE tests failed" }
+foreach ($e in $examples) {
+    $n = $e[1]
+    & $py -m py_compile "$RepoRoot\examples\output\$n\rtl\amaranth\${n}_amaranth.py"
+    if ($LASTEXITCODE -ne 0) { throw "Amaranth py_compile failed for $n" }
+}
+Write-Host "Amaranth/nMigen Python HDL wrapper syntax check PASSED for all 9 examples!" -ForegroundColor Green
 
-Write-Host "=== [7/8] Freestanding C++20 Embedded Verification (Spacecraft + StarTracker-G4 E2E Decorator Demo) ===" -ForegroundColor Cyan
+Write-Host "=== [7/8] Freestanding C++20 Embedded Verification + Static-Allocation ELF Symbol & RAM Audit ===" -ForegroundColor Cyan
 if (Get-Command wsl -ErrorAction SilentlyContinue) {
-    wsl -d Ubuntu-24.04 -- bash -c "g++ -std=c++20 -Wall -Wextra -Werror -pedantic -fno-exceptions -fno-rtti -I/mnt/j/dev/RegForge/examples/output/spacecraft_ctrl/sw/cpp /mnt/j/dev/RegForge/tests/cpp_verify/test_spacecraft_regs.cpp -o /tmp/test_spacecraft_regs && /tmp/test_spacecraft_regs && g++ -std=c++20 -Wall -Wextra -Werror -pedantic -fno-exceptions -fno-rtti -I/mnt/j/dev/RegForge/examples/output/startracker_g4/sw/cpp /mnt/j/dev/RegForge/examples/startracker_e2e_demo/flight_software.cpp -o /tmp/startracker_fsw && /tmp/startracker_fsw"
-    if ($LASTEXITCODE -ne 0) { throw "C++20 embedded test failed" }
+    wsl -d Ubuntu-24.04 -- bash /mnt/j/dev/RegForge/tests/cpp_verify/verify_static_alloc.sh
+    if ($LASTEXITCODE -ne 0) { throw "C++20 embedded test or static-allocation audit failed" }
 }
 
 Write-Host "=== [8/8] MISRA-Clean C99 Header Verification (WSL gcc -std=c99 -Wall -Wextra -Werror -pedantic) ===" -ForegroundColor Cyan

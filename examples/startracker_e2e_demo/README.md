@@ -10,6 +10,9 @@
    - **SystemVerilog**: Direct native regblock, AXI4-Lite, AXI4-Full Burst, APB4, RISC/OBI + AXI→RISC, Wishbone B4, OpenTitan TileLink-UL, 4-Wire SPI Slave, Off-Chip SPI Master Adapter, Universal Whole-Block CDC Bus Bridge, RFGP v1 Debug UART Bridge + Dual-Master Top.
    - **VHDL-2008**: `rtl/vhdl/startracker_g4_regblock.vhd` (GHDL `--std=08` verified).
    - **Chisel 3/6**: `rtl/chisel/startracker_g4_chisel.scala` (`BlackBox` + `StartrackerG4Regs` object for RocketChip/Chipyard SoCs).
+   - **SpinalHDL**: `rtl/spinalhdl/startracker_g4_spinal.scala` (typed `BlackBox` + `mapClockDomain` + `addRTLPath`).
+   - **Amaranth / nMigen**: `rtl/amaranth/startracker_g4_amaranth.py` (typed Python `Elaboratable` `Instance` wrapper).
+   - **Clash (Haskell HDL)**: `rtl/clash/StartrackerG4RegBlock.hs` (typed `BitVector` records + `InlineYamlPrimitive` Verilog BlackBox).
 3. **Radiation Hardening, Safety Locks & CDC**
    - 3-byte timed sequence lock (`ADCS_SAFE_LOCK`: `0x53 -> 0x54 -> 0x41`, 10 ms sequence timeout, 60 s unlock timeout, auto-relock after write).
    - Every-cycle self-refreshing TMR (`ADCS_MODE_CTRL`), Hsiao `(39,32)` SECDED + auto & periodic scrubbing (`PID_KP`, `PID_KD`), Shadowed dual-write (`THRUSTER_ARM`), Atomic Upper-Half Write-Mask (`POWER_SWITCHES`).

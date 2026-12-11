@@ -30,7 +30,7 @@ public static class FileBannerFormatter
         {
             ".sv" or ".v" or ".hpp" or ".h" or ".cs" or ".vfc" or ".cameo" or ".rs" or ".scala" =>
                 WrapLineComment(content, "//", headerLines, footerLines),
-            ".vhd" or ".vhdl" =>
+            ".vhd" or ".vhdl" or ".hs" =>
                 WrapLineComment(content, "--", headerLines, footerLines),
             ".py" or ".xdc" or ".sdc" or ".ldc" or ".sby" or ".toml" or ".yaml" or ".yml" =>
                 WrapLineComment(content, "#", headerLines, footerLines),
