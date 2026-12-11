@@ -1307,7 +1307,7 @@ namespace reg_irq_status {
 
 /**
  * @brief Register `CH_0_THRESHOLD` at offset `0x40` (reset `0xFE000100`).
- * @details Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (Bank CH[0])
+ * @details Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (CH[0])
  * Hardening: None | WriteMask: ByteStrobe | Lock: none | Domain: bus_clk (None)
  */
 namespace reg_ch_0_threshold {
@@ -1390,7 +1390,7 @@ namespace reg_ch_0_threshold {
 
 /**
  * @brief Register `CH_1_THRESHOLD` at offset `0x44` (reset `0xFE000100`).
- * @details Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (Bank CH[1])
+ * @details Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (CH[1])
  * Hardening: None | WriteMask: ByteStrobe | Lock: none | Domain: bus_clk (None)
  */
 namespace reg_ch_1_threshold {
@@ -1473,7 +1473,7 @@ namespace reg_ch_1_threshold {
 
 /**
  * @brief Register `CH_2_THRESHOLD` at offset `0x48` (reset `0xFE000100`).
- * @details Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (Bank CH[2])
+ * @details Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (CH[2])
  * Hardening: None | WriteMask: ByteStrobe | Lock: none | Domain: bus_clk (None)
  */
 namespace reg_ch_2_threshold {
@@ -1556,7 +1556,7 @@ namespace reg_ch_2_threshold {
 
 /**
  * @brief Register `CH_3_THRESHOLD` at offset `0x4C` (reset `0xFE000100`).
- * @details Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (Bank CH[3])
+ * @details Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (CH[3])
  * Hardening: None | WriteMask: ByteStrobe | Lock: none | Domain: bus_clk (None)
  */
 namespace reg_ch_3_threshold {

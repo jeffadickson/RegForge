@@ -24,7 +24,8 @@ $examples = @(
     @("06_watchdog_seq_lock.rfg",         "watchdog_ctrl"),
     @("07_custom_24bit_adc.rfg",          "adc24_ctrl"),
     @("08_bus_adapters_fifo_mem.rfg",     "io_hub"),
-    @("09_startracker_flight_computer.rfg","startracker_g4")
+    @("09_startracker_flight_computer.rfg","startracker_g4"),
+    @("10_cameoreg_v2_showcase.rfg",       "v2_telemetry_hub")
 )
 foreach ($e in $examples) {
     & $cli generate "$RepoRoot\examples\$($e[0])" -o "$RepoRoot\examples\output\$($e[1])" --emit all | Out-Null

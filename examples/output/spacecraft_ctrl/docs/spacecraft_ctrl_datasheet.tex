@@ -35,10 +35,10 @@ Debug UART (RFGP v1) & 115200 baud \\
 \texttt{0x34} & \texttt{ADC\_SAMPLE\_CNT} & \texttt{0x0} & None & -- & Cross-Clock-Domain (CDC) Gray-Code Counter Readback (adc\_clk -> bus\_clk) \\
 \texttt{0x38} & \texttt{RF\_TRIGGER} & \texttt{0x0} & None & -- & Cross-Clock-Domain (CDC) Trigger Pulse (bus\_clk -> rf\_clk via closed-loop toggle pulse sync) \\
 \texttt{0x3C} & \texttt{IRQ\_STATUS} & \texttt{0x0} & None & -- & Sticky Interrupt Status Register (HW sets, SW writes 1 to clear; aggregates into irq\_o) \\
-\texttt{0x40} & \texttt{CH\_0\_THRESHOLD} & \texttt{0xFE000100} & None & -- & Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (Bank CH[0]) \\
-\texttt{0x44} & \texttt{CH\_1\_THRESHOLD} & \texttt{0xFE000100} & None & -- & Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (Bank CH[1]) \\
-\texttt{0x48} & \texttt{CH\_2\_THRESHOLD} & \texttt{0xFE000100} & None & -- & Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (Bank CH[2]) \\
-\texttt{0x4C} & \texttt{CH\_3\_THRESHOLD} & \texttt{0xFE000100} & None & -- & Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (Bank CH[3]) \\
+\texttt{0x40} & \texttt{CH\_0\_THRESHOLD} & \texttt{0xFE000100} & None & -- & Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (CH[0]) \\
+\texttt{0x44} & \texttt{CH\_1\_THRESHOLD} & \texttt{0xFE000100} & None & -- & Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (CH[1]) \\
+\texttt{0x48} & \texttt{CH\_2\_THRESHOLD} & \texttt{0xFE000100} & None & -- & Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (CH[2]) \\
+\texttt{0x4C} & \texttt{CH\_3\_THRESHOLD} & \texttt{0xFE000100} & None & -- & Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (CH[3]) \\
 \texttt{0x50} & \texttt{TELEM\_FIFO} & \texttt{0x0} & None & -- & External Hardware FIFO Window (direct bus pass-through to downstream telemetry FIFO) \\
 \texttt{0x54} & \texttt{RF\_CMD\_MBOX} & \texttt{0x0} & None & -- & Backpressured Ready/Valid CDC Bus Mailbox (bus\_clk -> rf\_clk; returns bus error if full) \\
 \texttt{0x60} & \texttt{RF\_PKT\_HDR} & \texttt{0x0} & None & -- & Staging word 0: Packet header \& destination ID \\
@@ -167,7 +167,7 @@ Sticky Interrupt Status Register (HW sets, SW writes 1 to clear; aggregates into
 \bottomrule\end{longtable}
 \subsection{\texttt{CH\_0\_THRESHOLD} @ \texttt{0x40}}
 \noindent\textbf{Reset:} \texttt{0xFE000100} \quad \textbf{Hardening:} None \quad \textbf{Write Mask:} ByteStrobe\\
-Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (Bank CH[0])
+Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (CH[0])
 
 \begin{longtable}{llll p{7cm}}\toprule
 \textbf{Bits} & \textbf{Field} & \textbf{Access} & \textbf{Reset} & \textbf{Description} \\\midrule\endhead
@@ -176,7 +176,7 @@ Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (Bank CH[
 \bottomrule\end{longtable}
 \subsection{\texttt{CH\_1\_THRESHOLD} @ \texttt{0x44}}
 \noindent\textbf{Reset:} \texttt{0xFE000100} \quad \textbf{Hardening:} None \quad \textbf{Write Mask:} ByteStrobe\\
-Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (Bank CH[1])
+Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (CH[1])
 
 \begin{longtable}{llll p{7cm}}\toprule
 \textbf{Bits} & \textbf{Field} & \textbf{Access} & \textbf{Reset} & \textbf{Description} \\\midrule\endhead
@@ -185,7 +185,7 @@ Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (Bank CH[
 \bottomrule\end{longtable}
 \subsection{\texttt{CH\_2\_THRESHOLD} @ \texttt{0x48}}
 \noindent\textbf{Reset:} \texttt{0xFE000100} \quad \textbf{Hardening:} None \quad \textbf{Write Mask:} ByteStrobe\\
-Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (Bank CH[2])
+Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (CH[2])
 
 \begin{longtable}{llll p{7cm}}\toprule
 \textbf{Bits} & \textbf{Field} & \textbf{Access} & \textbf{Reset} & \textbf{Description} \\\midrule\endhead
@@ -194,7 +194,7 @@ Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (Bank CH[
 \bottomrule\end{longtable}
 \subsection{\texttt{CH\_3\_THRESHOLD} @ \texttt{0x4C}}
 \noindent\textbf{Reset:} \texttt{0xFE000100} \quad \textbf{Hardening:} None \quad \textbf{Write Mask:} ByteStrobe\\
-Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (Bank CH[3])
+Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (CH[3])
 
 \begin{longtable}{llll p{7cm}}\toprule
 \textbf{Bits} & \textbf{Field} & \textbf{Access} & \textbf{Reset} & \textbf{Description} \\\midrule\endhead

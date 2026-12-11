@@ -34,10 +34,10 @@ Spacecraft Telemetry, Flight Control & Radiation-Hardened Supervisor Block Showc
 | `0x34` | <<reg-adc_sample_cnt,ADC_SAMPLE_CNT>> | `0x0` | — | `ByteStrobe` | — | Cross-Clock-Domain (CDC) Gray-Code Counter Readback (adc_clk -> bus_clk)
 | `0x38` | <<reg-rf_trigger,RF_TRIGGER>> | `0x0` | — | `ByteStrobe` | — | Cross-Clock-Domain (CDC) Trigger Pulse (bus_clk -> rf_clk via closed-loop toggle pulse sync)
 | `0x3C` | <<reg-irq_status,IRQ_STATUS>> | `0x0` | — | `ByteStrobe` | — | Sticky Interrupt Status Register (HW sets, SW writes 1 to clear; aggregates into irq_o)
-| `0x40` | <<reg-ch_0_threshold,CH_0_THRESHOLD>> | `0xFE000100` | — | `ByteStrobe` | — | Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (Bank CH[0])
-| `0x44` | <<reg-ch_1_threshold,CH_1_THRESHOLD>> | `0xFE000100` | — | `ByteStrobe` | — | Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (Bank CH[1])
-| `0x48` | <<reg-ch_2_threshold,CH_2_THRESHOLD>> | `0xFE000100` | — | `ByteStrobe` | — | Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (Bank CH[2])
-| `0x4C` | <<reg-ch_3_threshold,CH_3_THRESHOLD>> | `0xFE000100` | — | `ByteStrobe` | — | Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (Bank CH[3])
+| `0x40` | <<reg-ch_0_threshold,CH_0_THRESHOLD>> | `0xFE000100` | — | `ByteStrobe` | — | Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (CH[0])
+| `0x44` | <<reg-ch_1_threshold,CH_1_THRESHOLD>> | `0xFE000100` | — | `ByteStrobe` | — | Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (CH[1])
+| `0x48` | <<reg-ch_2_threshold,CH_2_THRESHOLD>> | `0xFE000100` | — | `ByteStrobe` | — | Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (CH[2])
+| `0x4C` | <<reg-ch_3_threshold,CH_3_THRESHOLD>> | `0xFE000100` | — | `ByteStrobe` | — | Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (CH[3])
 | `0x50` | <<reg-telem_fifo,TELEM_FIFO>> | `0x0` | — | `ByteStrobe` | — | External Hardware FIFO Window (direct bus pass-through to downstream telemetry FIFO)
 | `0x54` | <<reg-rf_cmd_mbox,RF_CMD_MBOX>> | `0x0` | — | `ByteStrobe` | — | Backpressured Ready/Valid CDC Bus Mailbox (bus_clk -> rf_clk; returns bus error if full)
 | `0x60` | <<reg-rf_pkt_hdr,RF_PKT_HDR>> | `0x0` | — | `ByteStrobe` | — | Staging word 0: Packet header & destination ID
@@ -227,7 +227,7 @@ image::svg/irq_status.svg[IRQ_STATUS Bitfield Diagram]
 [[reg-ch_0_threshold]]
 === CH_0_THRESHOLD (`0x40`)
 
-Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (Bank CH[0])
+Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (CH[0])
 
 image::svg/ch_0_threshold.svg[CH_0_THRESHOLD Bitfield Diagram]
 
@@ -241,7 +241,7 @@ image::svg/ch_0_threshold.svg[CH_0_THRESHOLD Bitfield Diagram]
 [[reg-ch_1_threshold]]
 === CH_1_THRESHOLD (`0x44`)
 
-Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (Bank CH[1])
+Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (CH[1])
 
 image::svg/ch_1_threshold.svg[CH_1_THRESHOLD Bitfield Diagram]
 
@@ -255,7 +255,7 @@ image::svg/ch_1_threshold.svg[CH_1_THRESHOLD Bitfield Diagram]
 [[reg-ch_2_threshold]]
 === CH_2_THRESHOLD (`0x48`)
 
-Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (Bank CH[2])
+Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (CH[2])
 
 image::svg/ch_2_threshold.svg[CH_2_THRESHOLD Bitfield Diagram]
 
@@ -269,7 +269,7 @@ image::svg/ch_2_threshold.svg[CH_2_THRESHOLD Bitfield Diagram]
 [[reg-ch_3_threshold]]
 === CH_3_THRESHOLD (`0x4C`)
 
-Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (Bank CH[3])
+Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (CH[3])
 
 image::svg/ch_3_threshold.svg[CH_3_THRESHOLD Bitfield Diagram]
 

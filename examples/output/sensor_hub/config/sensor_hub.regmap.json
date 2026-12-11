@@ -85,6 +85,9 @@
           "enum_type": null,
           "units": null,
           "scale": null,
+          "min": null,
+          "max": null,
+          "format": null,
           "description": "Enable sensor acquisition engine"
         },
         {
@@ -103,6 +106,9 @@
           "enum_type": null,
           "units": null,
           "scale": null,
+          "min": null,
+          "max": null,
+          "format": null,
           "description": "Oversampling ratio"
         },
         {
@@ -121,6 +127,9 @@
           "enum_type": null,
           "units": null,
           "scale": null,
+          "min": null,
+          "max": null,
+          "format": null,
           "description": "Trigger single conversion"
         }
       ]
@@ -166,6 +175,9 @@
           "enum_type": null,
           "units": null,
           "scale": null,
+          "min": null,
+          "max": null,
+          "format": null,
           "description": "Calibration gain"
         }
       ]
@@ -211,6 +223,9 @@
           "enum_type": null,
           "units": null,
           "scale": null,
+          "min": null,
+          "max": null,
+          "format": null,
           "description": "Data ready interrupt"
         },
         {
@@ -229,9 +244,13 @@
           "enum_type": null,
           "units": null,
           "scale": null,
+          "min": null,
+          "max": null,
+          "format": null,
           "description": "FIFO overflow interrupt"
         }
       ]
     }
-  ]
+  ],
+  "invariants": []
 }

@@ -79,6 +79,9 @@
           "enum_type": null,
           "units": null,
           "scale": null,
+          "min": null,
+          "max": null,
+          "format": null,
           "description": ""
         }
       ]
@@ -124,6 +127,9 @@
           "enum_type": null,
           "units": null,
           "scale": null,
+          "min": null,
+          "max": null,
+          "format": null,
           "description": ""
         }
       ]
@@ -169,6 +175,9 @@
           "enum_type": null,
           "units": null,
           "scale": null,
+          "min": null,
+          "max": null,
+          "format": null,
           "description": ""
         }
       ]
@@ -214,6 +223,9 @@
           "enum_type": null,
           "units": null,
           "scale": null,
+          "min": null,
+          "max": null,
+          "format": null,
           "description": ""
         },
         {
@@ -232,6 +244,9 @@
           "enum_type": null,
           "units": null,
           "scale": null,
+          "min": null,
+          "max": null,
+          "format": null,
           "description": ""
         },
         {
@@ -250,9 +265,13 @@
           "enum_type": null,
           "units": null,
           "scale": null,
+          "min": null,
+          "max": null,
+          "format": null,
           "description": ""
         }
       ]
     }
-  ]
+  ],
+  "invariants": []
 }

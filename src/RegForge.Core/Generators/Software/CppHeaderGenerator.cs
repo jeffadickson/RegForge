@@ -288,6 +288,17 @@ public static class CppHeaderGenerator
                 sb.AppendLine($"        static constexpr Word     kRawMask = 0x{f.RawMask:X}{litSuffix};");
                 sb.AppendLine($"        static constexpr Word     kMask  = 0x{f.Mask:X}{litSuffix};");
                 sb.AppendLine($"        static constexpr Word     kReset = 0x{f.ResetValue:X}{litSuffix};");
+                if (f.MinValue is { } fMin && f.MaxValue is { } fMax)
+                {
+                    sb.AppendLine($"        static constexpr Word     kMin   = 0x{fMin:X}{litSuffix};");
+                    sb.AppendLine($"        static constexpr Word     kMax   = 0x{fMax:X}{litSuffix};");
+                    sb.AppendLine("        [[nodiscard]] static constexpr bool in_range(Word v) noexcept { return (v >= kMin) && (v <= kMax); }");
+                }
+                if (f.Scale is { } fScale)
+                {
+                    sb.AppendLine($"        static constexpr double   kScale = {fScale.ToString("G17", System.Globalization.CultureInfo.InvariantCulture)};");
+                    sb.AppendLine("        [[nodiscard]] static constexpr double to_physical(Word raw) noexcept { return static_cast<double>(raw) * kScale; }");
+                }
                 if (reg.WriteMask == WriteMaskMode.UpperHalf)
                 {
                     int half = reg.Width / 2;

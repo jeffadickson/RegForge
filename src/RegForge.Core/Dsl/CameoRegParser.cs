@@ -11,20 +11,38 @@ public sealed class CameoRegParser
 {
     private readonly List<Token> _tokens;
     private readonly List<Diagnostic> _diagnostics;
+    private readonly string _file;
+    private readonly Dictionary<string, ulong> _paramOverrides;
+    private readonly HashSet<string> _visitedImports;
     private int _idx;
 
-    private CameoRegParser(List<Token> tokens, List<Diagnostic> diagnostics)
+    private CameoRegParser(
+        List<Token> tokens,
+        List<Diagnostic> diagnostics,
+        string file,
+        Dictionary<string, ulong>? paramOverrides,
+        HashSet<string>? visitedImports)
     {
         _tokens = tokens;
         _diagnostics = diagnostics;
+        _file = file;
+        _paramOverrides = paramOverrides ?? new Dictionary<string, ulong>(StringComparer.OrdinalIgnoreCase);
+        _visitedImports = visitedImports ?? new HashSet<string>(StringComparer.OrdinalIgnoreCase);
     }
 
-    public static (RegisterBlock Block, List<Diagnostic> Diagnostics) Parse(string source, string file = "<input>")
+    public static (RegisterBlock Block, List<Diagnostic> Diagnostics) Parse(
+        string source,
+        string file = "<input>",
+        Dictionary<string, ulong>? paramOverrides = null,
+        HashSet<string>? visitedImports = null)
     {
         var diagnostics = new List<Diagnostic>();
         var lexer = new CameoRegLexer(source, file);
         var tokens = lexer.Tokenize(diagnostics);
-        var parser = new CameoRegParser(tokens, diagnostics);
+        var visited = visitedImports ?? new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (!string.IsNullOrEmpty(file) && File.Exists(file))
+            visited.Add(Path.GetFullPath(file));
+        var parser = new CameoRegParser(tokens, diagnostics, file, paramOverrides, visited);
         var block = parser.ParseDocument();
         return (block, diagnostics);
     }
@@ -36,7 +54,9 @@ public sealed class CameoRegParser
         ulong? IntVal = null,
         double? FloatVal = null,
         bool? BoolVal = null,
-        List<ulong>? IntList = null);
+        List<ulong>? IntList = null,
+        List<string>? StrList = null,
+        UnitKind Unit = UnitKind.None);
 
     private Token Cur => _idx < _tokens.Count ? _tokens[_idx] : _tokens[^1];
     private Token Next() => _idx < _tokens.Count ? _tokens[_idx++] : _tokens[^1];
@@ -114,7 +134,7 @@ public sealed class CameoRegParser
         if (Check(TokenKind.Float))
         {
             var t = Next();
-            return new AttrVal(FloatVal: t.FloatValue, IntVal: t.IntValue);
+            return new AttrVal(FloatVal: t.FloatValue, IntVal: t.IntValue, Unit: t.Unit);
         }
 
         if (CheckIdent("true")) { Next(); return new AttrVal(BoolVal: true, IntVal: 1); }
@@ -122,6 +142,20 @@ public sealed class CameoRegParser
 
         if (Match(TokenKind.LBracket))
         {
+            // Support both numeric arrays [0x53, 0x54, 0x41] AND typed identifier/string arrays [direct, axi4_lite, tlul]
+            if (Check(TokenKind.Ident) && !block.Constants.ContainsKey(Cur.Text) && !block.Params.ContainsKey(Cur.Text)
+                && PeekKind(1) is TokenKind.Comma or TokenKind.RBracket
+                || Check(TokenKind.String))
+            {
+                var strItems = new List<string>();
+                while (!Check(TokenKind.RBracket) && !Check(TokenKind.Eof))
+                {
+                    strItems.Add(Check(TokenKind.String) ? Next().Text : Expect(TokenKind.Ident, "identifier").Text);
+                    if (!Match(TokenKind.Comma)) break;
+                }
+                Expect(TokenKind.RBracket, "']'");
+                return new AttrVal(StrList: strItems, StrVal: string.Join(", ", strItems));
+            }
             var items = new List<ulong>();
             while (!Check(TokenKind.RBracket) && !Check(TokenKind.Eof))
             {
@@ -134,8 +168,14 @@ public sealed class CameoRegParser
 
         if (Check(TokenKind.Number) || Check(TokenKind.LParen) || Check(TokenKind.Ident))
         {
+            if (Check(TokenKind.Number) && Cur.Unit != UnitKind.None && PeekKind(1) is TokenKind.Comma or TokenKind.RParen)
+            {
+                var t = Next();
+                return new AttrVal(IntVal: t.IntValue, FloatVal: t.FloatValue, Unit: t.Unit);
+            }
             // Could be constant expression or bare identifier string
-            if (Check(TokenKind.Ident) && !block.Constants.ContainsKey(Cur.Text) && PeekKind(1) is TokenKind.Comma or TokenKind.RParen)
+            if (Check(TokenKind.Ident) && !block.Constants.ContainsKey(Cur.Text) && !block.Params.ContainsKey(Cur.Text)
+                && PeekKind(1) is TokenKind.Comma or TokenKind.RParen)
             {
                 return new AttrVal(StrVal: Next().Text);
             }
@@ -155,13 +195,58 @@ public sealed class CameoRegParser
     private RegisterBlock ParseDocument()
     {
         var block = new RegisterBlock();
-        string doc = ConsumeDocComments();
-        var attrs = ParseAttributes(block);
-        if (string.IsNullOrEmpty(doc))
-            doc = ConsumeDocComments();
+        foreach (var (k, v) in _paramOverrides)
+            block.Params[k] = v;
 
-        block.Description = doc;
-        ApplyBlockAttributes(block, attrs);
+        // Parse top-level preamble items: import "...", const, param, enum, group, and leading @banner/@regblock attributes
+        string pendingDoc = "";
+        var pendingAttrs = new List<Attr>();
+        while (!Check(TokenKind.Eof))
+        {
+            string doc = ConsumeDocComments();
+            if (!string.IsNullOrEmpty(doc)) pendingDoc = doc;
+
+            if (CheckIdent("import"))
+            {
+                ParseImport(block);
+                continue;
+            }
+            if (CheckIdent("const"))
+            {
+                ParseConstDecl(block);
+                continue;
+            }
+            if (CheckIdent("param"))
+            {
+                ParseParamDecl(block);
+                continue;
+            }
+            if (CheckIdent("enum"))
+            {
+                block.Enums.Add(ParseEnum(block, pendingDoc));
+                pendingDoc = "";
+                continue;
+            }
+            if (CheckIdent("group"))
+            {
+                var grp = ParseGroupDecl(block, pendingDoc);
+                block.Groups[grp.Name] = grp;
+                pendingDoc = "";
+                continue;
+            }
+            if (Check(TokenKind.At))
+            {
+                pendingAttrs.AddRange(ParseAttributes(block));
+                continue;
+            }
+            break;
+        }
+
+        if (string.IsNullOrEmpty(pendingDoc))
+            pendingDoc = ConsumeDocComments();
+
+        block.Description = pendingDoc;
+        ApplyBlockAttributes(block, pendingAttrs);
 
         if (CheckIdent("block") || CheckIdent("regblock"))
         {
@@ -171,16 +256,132 @@ public sealed class CameoRegParser
                 block.Name = nameTok.Text;
             block.Span = nameTok.Span;
             Expect(TokenKind.LBrace, "'{'");
-            ParseBlockBody(block);
+            ulong autoOffset = 0;
+            ParseBlockStatements(block, ref autoOffset);
             Expect(TokenKind.RBrace, "'}'");
         }
-        else
+        else if (!Check(TokenKind.Eof))
         {
             _diagnostics.Add(new Diagnostic(DiagnosticSeverity.Error, "RF102",
                 $"Expected 'block <name> {{ ... }}', found '{Cur.Text}'", Cur.Span));
         }
 
         return block;
+    }
+
+    private void ParseImport(RegisterBlock block)
+    {
+        var kw = Next(); // 'import'
+        var pathTok = Expect(TokenKind.String, "import file path string");
+        Match(TokenKind.Semi);
+
+        string rawPath = pathTok.Text;
+        string? baseDir = (!string.IsNullOrEmpty(_file) && _file != "<input>")
+            ? Path.GetDirectoryName(Path.GetFullPath(_file))
+            : Directory.GetCurrentDirectory();
+        string fullPath = Path.IsPathRooted(rawPath) ? rawPath : Path.GetFullPath(Path.Combine(baseDir ?? ".", rawPath));
+
+        if (!File.Exists(fullPath))
+        {
+            _diagnostics.Add(new Diagnostic(DiagnosticSeverity.Error, "RF110",
+                $"Imported file '{rawPath}' not found (resolved to '{fullPath}').", pathTok.Span));
+            return;
+        }
+        if (!_visitedImports.Add(fullPath))
+            return; // Already imported (cycle-safe)
+
+        block.Imports.Add(rawPath);
+        string src = File.ReadAllText(fullPath);
+        var (imported, impDiags) = Parse(src, fullPath, _paramOverrides, _visitedImports);
+        _diagnostics.AddRange(impDiags);
+
+        // Merge imported constants, params, enums, groups, and banner defaults
+        foreach (var (k, v) in imported.Constants) block.Constants.TryAdd(k, v);
+        foreach (var (k, v) in imported.Params) block.Params.TryAdd(k, v);
+        foreach (var ed in imported.Enums)
+            if (block.FindEnum(ed.Name) is null) block.Enums.Add(ed);
+        foreach (var (k, g) in imported.Groups) block.Groups.TryAdd(k, g);
+        if (imported.Banner.HasAnyContent)
+        {
+            block.Banner.Copyright ??= imported.Banner.Copyright;
+            block.Banner.License ??= imported.Banner.License;
+            block.Banner.Author ??= imported.Banner.Author;
+            block.Banner.Classification ??= imported.Banner.Classification;
+            block.Banner.Header ??= imported.Banner.Header;
+            block.Banner.Footer ??= imported.Banner.Footer;
+            foreach (var (k, v) in imported.Banner.TargetHeaders) block.Banner.TargetHeaders.TryAdd(k, v);
+            foreach (var (k, v) in imported.Banner.TargetFooters) block.Banner.TargetFooters.TryAdd(k, v);
+        }
+    }
+
+    private void ParseConstDecl(RegisterBlock block)
+    {
+        Next(); // 'const'
+        var cname = Expect(TokenKind.Ident, "constant name");
+        Expect(TokenKind.Equals, "'='");
+        ulong val = ParseExpr(block);
+        Match(TokenKind.Semi);
+        block.Constants[cname.Text] = val;
+    }
+
+    private void ParseParamDecl(RegisterBlock block)
+    {
+        Next(); // 'param'
+        var pname = Expect(TokenKind.Ident, "parameter name");
+        Expect(TokenKind.Equals, "'='");
+        ulong defaultVal = CheckIdent("true") ? (Next(), 1UL).Item2
+            : CheckIdent("false") ? (Next(), 0UL).Item2
+            : ParseExpr(block);
+        Match(TokenKind.Semi);
+        // Preserve CLI override if already provided in _paramOverrides!
+        if (_paramOverrides.TryGetValue(pname.Text, out ulong ov))
+            block.Params[pname.Text] = ov;
+        else
+            block.Params[pname.Text] = defaultVal;
+    }
+
+    private RegisterGroupDef ParseGroupDecl(RegisterBlock block, string doc)
+    {
+        Next(); // 'group'
+        var gName = Expect(TokenKind.Ident, "group name");
+        var grp = new RegisterGroupDef { Name = gName.Text, Description = doc, Span = gName.Span };
+        Expect(TokenKind.LBrace, "'{'");
+        ulong localOff = 0;
+        while (!Check(TokenKind.RBrace) && !Check(TokenKind.Eof))
+        {
+            string rDoc = ConsumeDocComments();
+            var rAttrs = ParseAttributes(block);
+            if (string.IsNullOrEmpty(rDoc)) rDoc = ConsumeDocComments();
+            if (Check(TokenKind.RBrace)) break;
+            if (CheckIdent("reg"))
+            {
+                var rAttr = rAttrs.FirstOrDefault(a => a.Name.Equals("reg", StringComparison.OrdinalIgnoreCase));
+                var r = ParseRegister(block, rDoc, rAttr, localOff);
+                grp.Registers.Add(r);
+                localOff = Math.Max(localOff, r.Offset + block.AddrStride);
+            }
+            else if (CheckIdent("align"))
+            {
+                Next();
+                ulong a = ParseExpr(block);
+                Match(TokenKind.Semi);
+                if (a > 0 && localOff % a != 0) localOff = ((localOff + a - 1) / a) * a;
+            }
+            else if (CheckIdent("reserve"))
+            {
+                Next();
+                localOff += ParseExpr(block);
+                Match(TokenKind.Semi);
+            }
+            else
+            {
+                _diagnostics.Add(new Diagnostic(DiagnosticSeverity.Error, "RF111",
+                    $"Unexpected token '{Cur.Text}' inside group '{grp.Name}'", Cur.Span));
+                Next();
+            }
+        }
+        Expect(TokenKind.RBrace, "'}'");
+        return grp;
     }
 
     private void ApplyBlockAttributes(RegisterBlock block, List<Attr> attrs)
@@ -198,12 +399,19 @@ public sealed class CameoRegParser
                 if (attr.Args.TryGetValue("auto_health", out var ah) && ah.BoolVal is { } ahv) block.AutoHealth = ahv;
                 if (attr.Args.TryGetValue("health_base", out var hb) && hb.IntVal is { } hbv) block.HealthBaseOffset = hbv;
 
-                if (attr.Args.TryGetValue("bus", out var bus) && bus.StrVal is not null)
+                if (attr.Args.TryGetValue("bus", out var bus))
                 {
-                    block.Buses.Clear();
-                    foreach (var part in bus.StrVal.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                    if (bus.StrList is { Count: > 0 })
                     {
-                        block.Buses.Add(ParseBusProtocol(part, attr.Span));
+                        block.Buses.Clear();
+                        foreach (var part in bus.StrList)
+                            block.Buses.Add(ParseBusProtocol(part, attr.Span));
+                    }
+                    else if (bus.StrVal is not null)
+                    {
+                        block.Buses.Clear();
+                        foreach (var part in bus.StrVal.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                            block.Buses.Add(ParseBusProtocol(part, attr.Span));
                     }
                 }
 
@@ -226,6 +434,8 @@ public sealed class CameoRegParser
                     block.DefaultScrubPeriod = (int)spv;
                 if (attr.Args.TryGetValue("clk_hz", out var bclk) && bclk.IntVal is { } bclkv)
                     block.BusClockHz = bclkv;
+                else if (attr.Args.TryGetValue("clk", out var bclku) && bclku.IntVal is { } bclkuv)
+                    block.BusClockHz = bclkuv;
                 if (attr.Args.TryGetValue("cdc_bridge", out var cb) && cb.BoolVal is { } cbv)
                     block.CdcBridge = cbv;
                 if (attr.Args.TryGetValue("cdc_bridge_stages", out var cbs) && cbs.IntVal is { } cbsv)
@@ -281,10 +491,8 @@ public sealed class CameoRegParser
         }
     }
 
-    private void ParseBlockBody(RegisterBlock block)
+    private void ParseBlockStatements(RegisterBlock block, ref ulong autoOffset)
     {
-        ulong autoOffset = 0;
-
         while (!Check(TokenKind.RBrace) && !Check(TokenKind.Eof))
         {
             string doc = ConsumeDocComments();
@@ -303,7 +511,9 @@ public sealed class CameoRegParser
                     {
                         Name = attr.Args.TryGetValue("name", out var n) ? n.StrVal ?? "" : "",
                         ResetName = attr.Args.TryGetValue("reset", out var r) ? r.StrVal ?? "" : "",
-                        FreqMhz = attr.Args.TryGetValue("freq_mhz", out var f) ? f.FloatVal ?? 100.0 : 100.0,
+                        FreqMhz = attr.Args.TryGetValue("freq_mhz", out var f) ? f.FloatVal ?? 100.0
+                            : attr.Args.TryGetValue("freq", out var fu) && fu.FloatVal is { } fuv ? (fu.Unit == UnitKind.FreqHz ? fuv / 1_000_000.0 : fuv)
+                            : 100.0,
                         Description = doc,
                         Span = attr.Span
                     };
@@ -331,14 +541,49 @@ public sealed class CameoRegParser
             if (Check(TokenKind.RBrace) || Check(TokenKind.Eof))
                 break;
 
-            if (CheckIdent("const"))
+            if (CheckIdent("import"))
+            {
+                ParseImport(block);
+            }
+            else if (CheckIdent("const"))
+            {
+                ParseConstDecl(block);
+            }
+            else if (CheckIdent("param"))
+            {
+                ParseParamDecl(block);
+            }
+            else if (CheckIdent("align"))
             {
                 Next();
-                var cname = Expect(TokenKind.Ident, "constant name");
-                Expect(TokenKind.Equals, "'='");
-                ulong val = ParseExpr(block);
+                ulong a = ParseExpr(block);
                 Match(TokenKind.Semi);
-                block.Constants[cname.Text] = val;
+                if (a > 0 && autoOffset % a != 0)
+                    autoOffset = ((autoOffset + a - 1) / a) * a;
+            }
+            else if (CheckIdent("reserve"))
+            {
+                Next();
+                ulong bytes = ParseExpr(block);
+                Match(TokenKind.Semi);
+                autoOffset += bytes;
+            }
+            else if (CheckIdent("group"))
+            {
+                var grp = ParseGroupDecl(block, doc);
+                block.Groups[grp.Name] = grp;
+            }
+            else if (CheckIdent("instantiate"))
+            {
+                ParseInstantiate(block, ref autoOffset);
+            }
+            else if (CheckIdent("invariant"))
+            {
+                ParseInvariant(block, doc);
+            }
+            else if (CheckIdent("if"))
+            {
+                ParseConditional(block, ref autoOffset);
             }
             else if (CheckIdent("enum"))
             {
@@ -497,11 +742,189 @@ public sealed class CameoRegParser
         }
     }
 
+    private void ParseInstantiate(RegisterBlock block, ref ulong autoOffset)
+    {
+        var kw = Next(); // 'instantiate'
+        var grpTok = Expect(TokenKind.Ident, "group name");
+        var pfxTok = Expect(TokenKind.Ident, "instance prefix");
+
+        int count = 1;
+        bool isArray = false;
+        if (Match(TokenKind.LBracket))
+        {
+            count = Math.Max(1, (int)ParseExpr(block));
+            Expect(TokenKind.RBracket, "']'");
+            isArray = true;
+        }
+
+        ulong baseOff = autoOffset;
+        if (Match(TokenKind.At))
+            baseOff = ParseExpr(block);
+
+        ulong stride = 0;
+        if (Match(TokenKind.PlusEq))
+            stride = ParseExpr(block);
+        Match(TokenKind.Semi);
+
+        if (!block.Groups.TryGetValue(grpTok.Text, out var grp))
+        {
+            _diagnostics.Add(new Diagnostic(DiagnosticSeverity.Error, "RF112",
+                $"Unknown register group '{grpTok.Text}' in instantiate statement.", grpTok.Span));
+            return;
+        }
+
+        ulong naturalSize = grp.Registers.Count == 0
+            ? block.AddrStride
+            : grp.Registers.Max(r => r.Offset + block.AddrStride);
+        if (stride == 0) stride = naturalSize;
+
+        for (int i = 0; i < count; i++)
+        {
+            ulong instBase = baseOff + (ulong)i * stride;
+            foreach (var tmpl in grp.Registers)
+            {
+                string instName = isArray ? $"{pfxTok.Text}{i}_{tmpl.Name}" : $"{pfxTok.Text}_{tmpl.Name}";
+                var clone = CloneRegister(tmpl, instName, instBase + tmpl.Offset, pfxTok.Text, isArray ? i : null);
+                block.Registers.Add(clone);
+                autoOffset = Math.Max(autoOffset, clone.Offset + block.AddrStride);
+            }
+        }
+    }
+
+    private void ParseInvariant(RegisterBlock block, string doc)
+    {
+        var kw = Next(); // 'invariant'
+        string name = Check(TokenKind.String) ? Next().Text : Expect(TokenKind.Ident, "invariant name").Text;
+        Expect(TokenKind.Colon, "':'");
+
+        var exprTokens = new List<string>();
+        while (!Check(TokenKind.Semi) && !Check(TokenKind.RBrace) && !Check(TokenKind.Eof))
+            exprTokens.Add(Next().Text);
+        Match(TokenKind.Semi);
+
+        string expr = string.Join(" ", exprTokens)
+            .Replace(" . ", ".").Replace(" :: ", "::")
+            .Replace("( ", "(").Replace(" )", ")").Replace("! ", "!");
+        block.Invariants.Add(new InvariantDef
+        {
+            Name = name,
+            Expression = expr.Trim(),
+            Description = string.IsNullOrEmpty(doc) ? name : doc,
+            Span = kw.Span
+        });
+    }
+
+    private void ParseConditional(RegisterBlock block, ref ulong autoOffset)
+    {
+        Next(); // 'if'
+        bool hasParen = Match(TokenKind.LParen);
+        bool cond = ParseBoolOr(block);
+        if (hasParen) Expect(TokenKind.RParen, "')'");
+
+        Expect(TokenKind.LBrace, "'{'");
+        if (cond)
+        {
+            ParseBlockStatements(block, ref autoOffset);
+            Expect(TokenKind.RBrace, "'}'");
+            if (CheckIdent("else"))
+            {
+                Next();
+                if (CheckIdent("if")) SkipConditional();
+                else SkipBraceBlock();
+            }
+        }
+        else
+        {
+            SkipUntilMatchingRBrace();
+            if (CheckIdent("else"))
+            {
+                Next();
+                if (CheckIdent("if"))
+                {
+                    ParseConditional(block, ref autoOffset);
+                }
+                else
+                {
+                    Expect(TokenKind.LBrace, "'{'");
+                    ParseBlockStatements(block, ref autoOffset);
+                    Expect(TokenKind.RBrace, "'}'");
+                }
+            }
+        }
+    }
+
+    private void SkipConditional()
+    {
+        Next(); // 'if'
+        while (!Check(TokenKind.LBrace) && !Check(TokenKind.Eof)) Next();
+        SkipBraceBlock();
+        if (CheckIdent("else"))
+        {
+            Next();
+            if (CheckIdent("if")) SkipConditional();
+            else SkipBraceBlock();
+        }
+    }
+
+    private void SkipBraceBlock()
+    {
+        if (!Match(TokenKind.LBrace)) return;
+        SkipUntilMatchingRBrace();
+    }
+
+    private void SkipUntilMatchingRBrace()
+    {
+        int depth = 1;
+        while (!Check(TokenKind.Eof) && depth > 0)
+        {
+            if (Check(TokenKind.LBrace)) depth++;
+            else if (Check(TokenKind.RBrace)) depth--;
+            Next();
+        }
+    }
+
+    private bool ParseBoolOr(RegisterBlock block)
+    {
+        bool left = ParseBoolAnd(block);
+        while (Match(TokenKind.OrOr))
+        {
+            bool right = ParseBoolAnd(block);
+            left = left || right;
+        }
+        return left;
+    }
+
+    private bool ParseBoolAnd(RegisterBlock block)
+    {
+        bool left = ParseBoolNot(block);
+        while (Match(TokenKind.AndAnd))
+        {
+            bool right = ParseBoolNot(block);
+            left = left && right;
+        }
+        return left;
+    }
+
+    private bool ParseBoolNot(RegisterBlock block)
+    {
+        if (Match(TokenKind.Bang)) return !ParseBoolNot(block);
+        ulong lhs = ParseExpr(block);
+        if (Match(TokenKind.EqEq))   return lhs == ParseExpr(block);
+        if (Match(TokenKind.BangEq)) return lhs != ParseExpr(block);
+        if (Match(TokenKind.Lt))     return lhs < ParseExpr(block);
+        if (Match(TokenKind.Le))     return lhs <= ParseExpr(block);
+        if (Match(TokenKind.Gt))     return lhs > ParseExpr(block);
+        if (Match(TokenKind.Ge))     return lhs >= ParseExpr(block);
+        return lhs != 0;
+    }
+
     private LockDef ParseLockAttr(RegisterBlock block, Attr attr, string doc, ulong defaultOffset)
     {
         ulong unlockCycles = 0;
         if (attr.Args.TryGetValue("unlock_timeout_cycles", out var ut) && ut.IntVal is { } utv) unlockCycles = utv;
         else if (attr.Args.TryGetValue("timeout_cycles", out var t) && t.IntVal is { } tv) unlockCycles = tv;
+        else if (attr.Args.TryGetValue("unlock_timeout", out var utu) && utu.FloatVal is { } utuv)
+            unlockCycles = utu.Unit == UnitKind.TimeSec ? (ulong)Math.Max(1.0, Math.Round(block.BusClockHz * utuv)) : (ulong)Math.Max(0.0, utuv);
         else if (attr.Args.TryGetValue("unlock_timeout_ms", out var utms) && utms.FloatVal is { } utmsv)
             unlockCycles = (ulong)Math.Max(1.0, Math.Round(block.BusClockHz * utmsv / 1000.0));
         else if (attr.Args.TryGetValue("unlock_timeout_s", out var uts) && uts.FloatVal is { } utsv)
@@ -509,6 +932,8 @@ public sealed class CameoRegParser
 
         ulong seqCycles = 0;
         if (attr.Args.TryGetValue("seq_timeout_cycles", out var st) && st.IntVal is { } stv) seqCycles = stv;
+        else if (attr.Args.TryGetValue("seq_timeout", out var stu) && stu.FloatVal is { } stuv)
+            seqCycles = stu.Unit == UnitKind.TimeSec ? (ulong)Math.Max(1.0, Math.Round(block.BusClockHz * stuv)) : (ulong)Math.Max(0.0, stuv);
         else if (attr.Args.TryGetValue("seq_timeout_ms", out var stms) && stms.FloatVal is { } stmsv)
             seqCycles = (ulong)Math.Max(1.0, Math.Round(block.BusClockHz * stmsv / 1000.0));
         else if (attr.Args.TryGetValue("seq_timeout_us", out var stus) && stus.FloatVal is { } stusv)
@@ -545,7 +970,12 @@ public sealed class CameoRegParser
             };
         }
 
-        if (attr.Args.TryGetValue("key_bytes", out var kb) && kb.IntList is not null)
+        if (attr.Args.TryGetValue("key_ascii", out var ka) && !string.IsNullOrEmpty(ka.StrVal))
+        {
+            foreach (char ch in ka.StrVal) l.Keys.Add((byte)ch);
+            if (l.KeyWidth == 0) l.KeyWidth = 8;
+        }
+        else if (attr.Args.TryGetValue("key_bytes", out var kb) && kb.IntList is not null)
         {
             l.Keys.AddRange(kb.IntList);
             if (l.KeyWidth == 0) l.KeyWidth = 8;
@@ -824,6 +1254,16 @@ public sealed class CameoRegParser
                 case "scale":
                     field.Scale = Check(TokenKind.Float) ? Next().FloatValue : ParseExpr(block);
                     break;
+                case "range":
+                    ulong rMin = ParseExpr(block);
+                    Expect(TokenKind.DotDot, "'..'");
+                    ulong rMax = ParseExpr(block);
+                    field.MinValue = rMin;
+                    field.MaxValue = rMax;
+                    break;
+                case "format":
+                    field.Format = Expect(TokenKind.String, "format string (e.g. \"q16.16\")").Text;
+                    break;
                 case "desc":
                     field.Description = Expect(TokenKind.String, "description string").Text;
                     break;
@@ -925,7 +1365,10 @@ public sealed class CameoRegParser
         if (Check(TokenKind.Ident))
         {
             var t = Next();
+            if (block.Params.TryGetValue(t.Text, out ulong pval)) return pval;
             if (block.Constants.TryGetValue(t.Text, out ulong val)) return val;
+            if (t.Text.Equals("true", StringComparison.OrdinalIgnoreCase)) return 1;
+            if (t.Text.Equals("false", StringComparison.OrdinalIgnoreCase)) return 0;
             _diagnostics.Add(new Diagnostic(DiagnosticSeverity.Error, "RF108",
                 $"Undefined constant '{t.Text}'", t.Span));
             return 0;
@@ -936,14 +1379,14 @@ public sealed class CameoRegParser
         return 0;
     }
 
-    private static RegisterDef CloneRegister(RegisterDef src, string newName, ulong newOffset, string bankName, int bankIdx)
+    private static RegisterDef CloneRegister(RegisterDef src, string newName, ulong newOffset, string bankName, int? bankIdx)
     {
         var r = new RegisterDef
         {
             Name = newName,
             Offset = newOffset,
             Width = src.Width,
-            Description = $"{src.Description} (Bank {bankName}[{bankIdx}])".Trim(),
+            Description = bankIdx is { } bi ? $"{src.Description} ({bankName}[{bi}])".Trim() : $"{src.Description} ({bankName})".Trim(),
             Hardening = src.Hardening,
             Scrub = src.Scrub,
             ScrubMode = src.ScrubMode,
@@ -954,6 +1397,11 @@ public sealed class CameoRegParser
             CdcKind = src.CdcKind,
             CdcStages = src.CdcStages,
             IsExternal = src.IsExternal,
+            IsIrqRegister = src.IsIrqRegister,
+            Kind = src.Kind,
+            MemDepth = src.MemDepth,
+            Saturate = src.Saturate,
+            AliasOf = src.AliasOf,
             BankName = bankName,
             BankIndex = bankIdx,
             Span = src.Span
@@ -974,6 +1422,9 @@ public sealed class CameoRegParser
                 Description = f.Description,
                 Units = f.Units,
                 Scale = f.Scale,
+                MinValue = f.MinValue,
+                MaxValue = f.MaxValue,
+                Format = f.Format,
                 SwStrobe = f.SwStrobe,
                 SwPrecedence = f.SwPrecedence,
                 Span = f.Span

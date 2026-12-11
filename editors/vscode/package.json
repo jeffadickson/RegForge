@@ -1,0 +1,26 @@
+{
+  "name": "cameo-reg-vscode",
+  "displayName": "RegForge Cameo-Reg (.rfg)",
+  "description": "Syntax highlighting and language support for RegForge Cameo-Reg v2 hardware register specifications (.rfg).",
+  "version": "2.0.0",
+  "publisher": "regforge",
+  "engines": { "vscode": "^1.80.0" },
+  "categories": ["Programming Languages"],
+  "contributes": {
+    "languages": [
+      {
+        "id": "cameo-reg",
+        "aliases": ["Cameo-Reg", "RegForge", "rfg"],
+        "extensions": [".rfg"],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "cameo-reg",
+        "scopeName": "source.cameo-reg",
+        "path": "./syntaxes/cameo-reg.tmLanguage.json"
+      }
+    ]
+  }
+}

@@ -1,0 +1,54 @@
+// -----------------------------------------------------------------------------
+// DO-254 DAL-B SHARED LIBRARY
+// Copyright (c) 2026 RegForge Aerospace Systems
+// SPDX-License-Identifier: MIT
+// File: formal/v2_telemetry_hub_regblock.cameo | Block: v2_telemetry_hub v2.0.0 | Schema: 0xF450C57F
+// -----------------------------------------------------------------------------
+// RegForge Auto-Generated Cameo.Formal (.cameo) Contract for `v2_telemetry_hub_regblock`
+// Run: veloformal contract rtl/v2_telemetry_hub_regblock.sv --top v2_telemetry_hub_regblock --spec formal/v2_telemetry_hub_regblock.cameo --vacuity
+@contract(module = "v2_telemetry_hub_regblock", clock = "posedge clk", reset = "!rst_n")
+fn V2TelemetryHubRegBlockSafety() {
+    @invariant
+    let direct_always_ready = req_ready == 1'b1
+
+    @operation(when = "req_valid")
+    fn bus_request() {
+        @ensure(after = 1)
+        let responds_next_cycle = resp_valid == 1'b1
+    }
+
+    @operation(when = "!req_valid")
+    fn bus_idle() {
+        @ensure(after = 1)
+        let no_spurious_resp = resp_valid == 1'b0
+    }
+
+    @operation(when = "req_valid && req_addr == 10'h3FC")
+    fn unmapped_access() {
+        @ensure(after = 1)
+        let unmapped_err = resp_valid && resp_err
+    }
+
+    @operation(when = "req_valid && !req_write && req_addr == 10'h100")
+    fn read_magic() {
+        @ensure(after = 1)
+        let magic_ok = resp_valid && !resp_err
+    }
+
+    @operation(when = "req_valid && req_write && req_addr == 10'h100")
+    fn write_magic_rejected() {
+        @ensure(after = 1)
+        let magic_ro_err = resp_valid && resp_err
+    }
+
+    @operation(when = "req_valid && !req_write && req_addr == 10'h104")
+    fn read_schema_hash() {
+        @ensure(after = 1)
+        let schema_hash_ok = resp_valid && !resp_err
+    }
+
+    @cover
+    let can_read = req_valid && !req_write
+    @cover
+    let can_write = req_valid && req_write
+}

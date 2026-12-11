@@ -347,6 +347,13 @@
         <tr><td><code>#70</code></td><td><code>0x118</code></td><td><a style="color:#38bdf8;text-decoration:none;font-weight:600;" href="#reg-RF_SCRUB_CTRL">RF_SCRUB_CTRL</a></td><td><code>0x1</code></td><td>—</td><td>ByteStrobe</td><td>—</td><td>bus_clk</td><td style="color:#94a3b8;">ECC (SECDED) &amp; TMR hardware scrubber control and healed-upset counter.</td></tr>
       </tbody></table>
     </section>
+    <section id="invariants" class="card">
+      <h2>Safety Invariants &amp; Hardware/GSE Interlocks</h2>
+      <table><thead><tr><th>Invariant</th><th>Formal Specification</th><th>Notes</th></tr></thead><tbody>
+        <tr><td><strong>Thrusters forbidden in SAFE mode</strong></td><td><code>!(ADCS_MODE_CTRL.MODE == AttitudeMode::SAFE &amp;&amp; THRUSTER_ARM.VALVE_EN == 1)</code></td><td style="color:#94a3b8;">Flight Safety Interlock: thrusters must remain disarmed whenever spacecraft is in SAFE mode</td></tr>
+        <tr><td><strong>Exposure requires camera power</strong></td><td><code>!(ADCS_MODE_CTRL.EXPOSE_TRIG == 1 &amp;&amp; POWER_SWITCHES.CAM_PWR == 0)</code></td><td style="color:#94a3b8;">Optical Safety Interlock: star-tracker exposure requires camera power rail enabled</td></tr>
+      </tbody></table>
+    </section>
     <section id="uart" class="card">
       <h2>Debug UART HSE/GSE Bridge (RFGP v1)</h2>
       <p style="color:#cbd5e1;font-size:13px;">Clock: <code>50,000,000 Hz</code> &bull; Baud: <code>115200 8N1</code> &bull; RX Watchdog: <code>25 ms</code> &bull; Commands: <code>PING (0x01)</code>, <code>READ (0x02)</code>, <code>WRITE (0x03)</code>, <code>BURST_READ (0x04)</code>, <code>BURST_WRITE (0x05)</code>, <code>RMW (0x06)</code>, <code>HEALTH (0x07)</code>.</p>
@@ -2944,7 +2951,7 @@
       </div>
       <table><thead><tr><th>Bits</th><th>Field</th><th>SW Access</th><th>HW Access</th><th>Reset</th><th>Description &amp; Enumerations</th></tr></thead><tbody>
         <tr><td><code>[23:16]</code></td><td><strong>MANEUVER_ID</strong></td><td><code>RW</code></td><td><code>READ</code></td><td><code>0x0</code></td><td></td></tr>
-        <tr><td><code>[15:0]</code></td><td><strong>MAX_RATE_MDPS</strong></td><td><code>RW</code></td><td><code>READ</code></td><td><code>0x1F4</code></td><td> <span class="badge">Units: mdeg/s</span></td></tr>
+        <tr><td><code>[15:0]</code></td><td><strong>MAX_RATE_MDPS</strong></td><td><code>RW</code></td><td><code>READ</code></td><td><code>0x1F4</code></td><td> <span class="badge">Units: deg/s</span> <span class="badge">Range: 10..5000</span> <span class="badge">Scale: 0.001</span> <span class="badge">Format: u16</span></td></tr>
       </tbody></table>
     </section>
     <section id="reg-STAR_CATALOG_LUT" class="card reg-card" data-search="star_catalog_lut 16-word (64-byte) burst-accessible onboard star catalog lookup window (0x080..0x0bc) data">

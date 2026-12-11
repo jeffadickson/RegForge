@@ -1,0 +1,26 @@
+/// Shared Flight Avionics Library (imported by Cameo-Reg v2 blocks)
+@banner(
+    copyright      = "Copyright (c) 2026 RegForge Aerospace Systems",
+    license        = "SPDX-License-Identifier: MIT",
+    classification = "DO-254 DAL-B SHARED LIBRARY"
+)
+
+enum ChannelState : u2 {
+    DISABLED = 0 /// Channel powered down
+    ARMED    = 1 /// Ready for trigger
+    ACTIVE   = 2 /// Actively transferring
+    FAULT    = 3 /// Hardware fault latched
+}
+
+/// Reusable 2-register Telemetry Channel Group
+group TelemChannel {
+    /// Channel Control Register
+    reg CTRL {
+        field STATE [1:0] : rw = ChannelState::DISABLED, enum = ChannelState
+        field GAIN  [15:8]: rw = 10, range = 1..200, scale = 0.05, units = "dB", format = "u8"
+    }
+    /// Channel Sample Data Register
+    reg DATA {
+        field SAMPLE [31:0] : ro = 0, hw = w
+    }
+}

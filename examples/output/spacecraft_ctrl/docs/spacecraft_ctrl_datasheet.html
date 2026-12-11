@@ -332,10 +332,10 @@
         <tr><td><code>#13</code></td><td><code>0x34</code></td><td><a style="color:#38bdf8;text-decoration:none;font-weight:600;" href="#reg-ADC_SAMPLE_CNT">ADC_SAMPLE_CNT</a></td><td><code>0x0</code></td><td>—</td><td>ByteStrobe</td><td>—</td><td>adc_clk (Gray, 3s)</td><td style="color:#94a3b8;">Cross-Clock-Domain (CDC) Gray-Code Counter Readback (adc_clk -&gt; bus_clk)</td></tr>
         <tr><td><code>#14</code></td><td><code>0x38</code></td><td><a style="color:#38bdf8;text-decoration:none;font-weight:600;" href="#reg-RF_TRIGGER">RF_TRIGGER</a></td><td><code>0x0</code></td><td>—</td><td>ByteStrobe</td><td>—</td><td>rf_clk (TogglePulse, 2s)</td><td style="color:#94a3b8;">Cross-Clock-Domain (CDC) Trigger Pulse (bus_clk -&gt; rf_clk via closed-loop toggle pulse sync)</td></tr>
         <tr><td><code>#15</code></td><td><code>0x3C</code></td><td><a style="color:#38bdf8;text-decoration:none;font-weight:600;" href="#reg-IRQ_STATUS">IRQ_STATUS</a></td><td><code>0x0</code></td><td>—</td><td>ByteStrobe</td><td>—</td><td>bus_clk</td><td style="color:#94a3b8;">Sticky Interrupt Status Register (HW sets, SW writes 1 to clear; aggregates into irq_o)</td></tr>
-        <tr><td><code>#16</code></td><td><code>0x40</code></td><td><a style="color:#38bdf8;text-decoration:none;font-weight:600;" href="#reg-CH_0_THRESHOLD">CH_0_THRESHOLD</a></td><td><code>0xFE000100</code></td><td>—</td><td>ByteStrobe</td><td>—</td><td>bus_clk</td><td style="color:#94a3b8;">Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (Bank CH[0])</td></tr>
-        <tr><td><code>#17</code></td><td><code>0x44</code></td><td><a style="color:#38bdf8;text-decoration:none;font-weight:600;" href="#reg-CH_1_THRESHOLD">CH_1_THRESHOLD</a></td><td><code>0xFE000100</code></td><td>—</td><td>ByteStrobe</td><td>—</td><td>bus_clk</td><td style="color:#94a3b8;">Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (Bank CH[1])</td></tr>
-        <tr><td><code>#18</code></td><td><code>0x48</code></td><td><a style="color:#38bdf8;text-decoration:none;font-weight:600;" href="#reg-CH_2_THRESHOLD">CH_2_THRESHOLD</a></td><td><code>0xFE000100</code></td><td>—</td><td>ByteStrobe</td><td>—</td><td>bus_clk</td><td style="color:#94a3b8;">Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (Bank CH[2])</td></tr>
-        <tr><td><code>#19</code></td><td><code>0x4C</code></td><td><a style="color:#38bdf8;text-decoration:none;font-weight:600;" href="#reg-CH_3_THRESHOLD">CH_3_THRESHOLD</a></td><td><code>0xFE000100</code></td><td>—</td><td>ByteStrobe</td><td>—</td><td>bus_clk</td><td style="color:#94a3b8;">Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (Bank CH[3])</td></tr>
+        <tr><td><code>#16</code></td><td><code>0x40</code></td><td><a style="color:#38bdf8;text-decoration:none;font-weight:600;" href="#reg-CH_0_THRESHOLD">CH_0_THRESHOLD</a></td><td><code>0xFE000100</code></td><td>—</td><td>ByteStrobe</td><td>—</td><td>bus_clk</td><td style="color:#94a3b8;">Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (CH[0])</td></tr>
+        <tr><td><code>#17</code></td><td><code>0x44</code></td><td><a style="color:#38bdf8;text-decoration:none;font-weight:600;" href="#reg-CH_1_THRESHOLD">CH_1_THRESHOLD</a></td><td><code>0xFE000100</code></td><td>—</td><td>ByteStrobe</td><td>—</td><td>bus_clk</td><td style="color:#94a3b8;">Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (CH[1])</td></tr>
+        <tr><td><code>#18</code></td><td><code>0x48</code></td><td><a style="color:#38bdf8;text-decoration:none;font-weight:600;" href="#reg-CH_2_THRESHOLD">CH_2_THRESHOLD</a></td><td><code>0xFE000100</code></td><td>—</td><td>ByteStrobe</td><td>—</td><td>bus_clk</td><td style="color:#94a3b8;">Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (CH[2])</td></tr>
+        <tr><td><code>#19</code></td><td><code>0x4C</code></td><td><a style="color:#38bdf8;text-decoration:none;font-weight:600;" href="#reg-CH_3_THRESHOLD">CH_3_THRESHOLD</a></td><td><code>0xFE000100</code></td><td>—</td><td>ByteStrobe</td><td>—</td><td>bus_clk</td><td style="color:#94a3b8;">Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (CH[3])</td></tr>
         <tr><td><code>#20</code></td><td><code>0x50</code></td><td><a style="color:#38bdf8;text-decoration:none;font-weight:600;" href="#reg-TELEM_FIFO">TELEM_FIFO</a></td><td><code>0x0</code></td><td>—</td><td>ByteStrobe</td><td>—</td><td>bus_clk</td><td style="color:#94a3b8;">External Hardware FIFO Window (direct bus pass-through to downstream telemetry FIFO)</td></tr>
         <tr><td><code>#21</code></td><td><code>0x54</code></td><td><a style="color:#38bdf8;text-decoration:none;font-weight:600;" href="#reg-RF_CMD_MBOX">RF_CMD_MBOX</a></td><td><code>0x0</code></td><td>—</td><td>ByteStrobe</td><td>—</td><td>rf_clk (Mailbox, 2s)</td><td style="color:#94a3b8;">Backpressured Ready/Valid CDC Bus Mailbox (bus_clk -&gt; rf_clk; returns bus error if full)</td></tr>
         <tr><td><code>#24</code></td><td><code>0x60</code></td><td><a style="color:#38bdf8;text-decoration:none;font-weight:600;" href="#reg-RF_PKT_HDR">RF_PKT_HDR</a></td><td><code>0x0</code></td><td>—</td><td>ByteStrobe</td><td>—</td><td>rf_clk (Mailbox, 2s)</td><td style="color:#94a3b8;">Staging word 0: Packet header &amp; destination ID</td></tr>
@@ -2599,12 +2599,12 @@
         <tr><td><code>[0]</code></td><td><strong>ADC_DONE</strong></td><td><code>W1C</code></td><td><code>SET</code></td><td><code>0x0</code></td><td></td></tr>
       </tbody></table>
     </section>
-    <section id="reg-CH_0_THRESHOLD" class="card reg-card" data-search="ch_0_threshold repeated register bank: 4 identical channel thresholds at 0x040..0x04c (bank ch[0]) low_lim high_lim">
+    <section id="reg-CH_0_THRESHOLD" class="card reg-card" data-search="ch_0_threshold repeated register bank: 4 identical channel thresholds at 0x040..0x04c (ch[0]) low_lim high_lim">
       <h2 style="margin-bottom:6px;">CH_0_THRESHOLD <span style="font-size:14px;color:#38bdf8;font-family:monospace;">@ 0x40</span></h2>
       <div style="margin-bottom:8px;">
         <span class="badge">Reset: 0xFE000100</span>
       </div>
-      <p style="color:#cbd5e1;font-size:13.5px;">Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (Bank CH[0])</p>
+      <p style="color:#cbd5e1;font-size:13.5px;">Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (CH[0])</p>
       <div class="svg-wrap">
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 908 198" width="908" height="198" font-family="'Segoe UI', Inter, system-ui, sans-serif">
   <defs>
@@ -2782,12 +2782,12 @@
         <tr><td><code>[15:0]</code></td><td><strong>LOW_LIM</strong></td><td><code>RW</code></td><td><code>READ</code></td><td><code>0x100</code></td><td>Low alarm threshold <span class="badge">Units: mV</span></td></tr>
       </tbody></table>
     </section>
-    <section id="reg-CH_1_THRESHOLD" class="card reg-card" data-search="ch_1_threshold repeated register bank: 4 identical channel thresholds at 0x040..0x04c (bank ch[1]) low_lim high_lim">
+    <section id="reg-CH_1_THRESHOLD" class="card reg-card" data-search="ch_1_threshold repeated register bank: 4 identical channel thresholds at 0x040..0x04c (ch[1]) low_lim high_lim">
       <h2 style="margin-bottom:6px;">CH_1_THRESHOLD <span style="font-size:14px;color:#38bdf8;font-family:monospace;">@ 0x44</span></h2>
       <div style="margin-bottom:8px;">
         <span class="badge">Reset: 0xFE000100</span>
       </div>
-      <p style="color:#cbd5e1;font-size:13.5px;">Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (Bank CH[1])</p>
+      <p style="color:#cbd5e1;font-size:13.5px;">Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (CH[1])</p>
       <div class="svg-wrap">
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 908 198" width="908" height="198" font-family="'Segoe UI', Inter, system-ui, sans-serif">
   <defs>
@@ -2965,12 +2965,12 @@
         <tr><td><code>[15:0]</code></td><td><strong>LOW_LIM</strong></td><td><code>RW</code></td><td><code>READ</code></td><td><code>0x100</code></td><td>Low alarm threshold <span class="badge">Units: mV</span></td></tr>
       </tbody></table>
     </section>
-    <section id="reg-CH_2_THRESHOLD" class="card reg-card" data-search="ch_2_threshold repeated register bank: 4 identical channel thresholds at 0x040..0x04c (bank ch[2]) low_lim high_lim">
+    <section id="reg-CH_2_THRESHOLD" class="card reg-card" data-search="ch_2_threshold repeated register bank: 4 identical channel thresholds at 0x040..0x04c (ch[2]) low_lim high_lim">
       <h2 style="margin-bottom:6px;">CH_2_THRESHOLD <span style="font-size:14px;color:#38bdf8;font-family:monospace;">@ 0x48</span></h2>
       <div style="margin-bottom:8px;">
         <span class="badge">Reset: 0xFE000100</span>
       </div>
-      <p style="color:#cbd5e1;font-size:13.5px;">Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (Bank CH[2])</p>
+      <p style="color:#cbd5e1;font-size:13.5px;">Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (CH[2])</p>
       <div class="svg-wrap">
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 908 198" width="908" height="198" font-family="'Segoe UI', Inter, system-ui, sans-serif">
   <defs>
@@ -3148,12 +3148,12 @@
         <tr><td><code>[15:0]</code></td><td><strong>LOW_LIM</strong></td><td><code>RW</code></td><td><code>READ</code></td><td><code>0x100</code></td><td>Low alarm threshold <span class="badge">Units: mV</span></td></tr>
       </tbody></table>
     </section>
-    <section id="reg-CH_3_THRESHOLD" class="card reg-card" data-search="ch_3_threshold repeated register bank: 4 identical channel thresholds at 0x040..0x04c (bank ch[3]) low_lim high_lim">
+    <section id="reg-CH_3_THRESHOLD" class="card reg-card" data-search="ch_3_threshold repeated register bank: 4 identical channel thresholds at 0x040..0x04c (ch[3]) low_lim high_lim">
       <h2 style="margin-bottom:6px;">CH_3_THRESHOLD <span style="font-size:14px;color:#38bdf8;font-family:monospace;">@ 0x4C</span></h2>
       <div style="margin-bottom:8px;">
         <span class="badge">Reset: 0xFE000100</span>
       </div>
-      <p style="color:#cbd5e1;font-size:13.5px;">Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (Bank CH[3])</p>
+      <p style="color:#cbd5e1;font-size:13.5px;">Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (CH[3])</p>
       <div class="svg-wrap">
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 908 198" width="908" height="198" font-family="'Segoe UI', Inter, system-ui, sans-serif">
   <defs>

@@ -8,6 +8,8 @@
 // -----------------------------------------------------------------------------
 // RegForge Auto-Generated VeloFormal Contract (.vfc v1.0) for startracker_g4_regblock
 // Run: veloformal contract startracker_g4_regblock.sv --top startracker_g4_regblock --spec startracker_g4_regblock.vfc --vacuity
+// Spec Safety Invariant [Thrusters forbidden in SAFE mode]: !(ADCS_MODE_CTRL.MODE == AttitudeMode::SAFE && THRUSTER_ARM.VALVE_EN == 1)
+// Spec Safety Invariant [Exposure requires camera power]: !(ADCS_MODE_CTRL.EXPOSE_TRIG == 1 && POWER_SWITCHES.CAM_PWR == 0)
 contract RegForgeSafety for startracker_g4_regblock {
     clock posedge clk;
     reset when !rst_n;

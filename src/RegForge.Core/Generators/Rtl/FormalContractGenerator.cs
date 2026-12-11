@@ -22,6 +22,8 @@ public static class FormalContractGenerator
 
         sb.AppendLine($"// RegForge Auto-Generated VeloFormal Contract (.vfc v1.0) for {pfx}_regblock");
         sb.AppendLine($"// Run: veloformal contract {pfx}_regblock.sv --top {pfx}_regblock --spec {pfx}_regblock.vfc --vacuity");
+        foreach (var inv in block.Invariants)
+            sb.AppendLine($"// Spec Safety Invariant [{inv.Name}]: {inv.Expression}");
         sb.AppendLine($"contract RegForgeSafety for {pfx}_regblock {{");
         sb.AppendLine("    clock posedge clk;");
         sb.AppendLine($"    reset when {rstExpr};");

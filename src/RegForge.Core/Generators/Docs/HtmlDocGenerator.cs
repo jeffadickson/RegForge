@@ -164,6 +164,18 @@ public static class HtmlDocGenerator
         sb.AppendLine("      </tbody></table>");
         sb.AppendLine("    </section>");
 
+        // Safety Invariants & Interlocks (Cameo-Reg v2 `invariant` declarations)
+        if (block.Invariants.Count > 0)
+        {
+            sb.AppendLine("    <section id=\"invariants\" class=\"card\">");
+            sb.AppendLine("      <h2>Safety Invariants &amp; Hardware/GSE Interlocks</h2>");
+            sb.AppendLine("      <table><thead><tr><th>Invariant</th><th>Formal Specification</th><th>Notes</th></tr></thead><tbody>");
+            foreach (var inv in block.Invariants)
+                sb.AppendLine($"        <tr><td><strong>{H(inv.Name)}</strong></td><td><code>{H(inv.Expression)}</code></td><td style=\"color:#94a3b8;\">{H(inv.Description)}</td></tr>");
+            sb.AppendLine("      </tbody></table>");
+            sb.AppendLine("    </section>");
+        }
+
         // Debug UART Protocol Reference
         if (block.UartDebug.Enabled)
         {
@@ -228,6 +240,9 @@ public static class HtmlDocGenerator
                 string bits = f.Width == 1 ? $"[{f.DeclaredHigh}]" : $"[{f.DeclaredHigh}:{f.DeclaredLow}]";
                 var descSb = new StringBuilder(H(f.Description));
                 if (!string.IsNullOrEmpty(f.Units)) descSb.Append($" <span class=\"badge\">Units: {H(f.Units)}</span>");
+                if (f.MinValue is { } fMin && f.MaxValue is { } fMax) descSb.Append($" <span class=\"badge\">Range: {fMin}..{fMax}</span>");
+                if (f.Scale is { } fSc) descSb.Append($" <span class=\"badge\">Scale: {fSc.ToString("G", System.Globalization.CultureInfo.InvariantCulture)}</span>");
+                if (!string.IsNullOrEmpty(f.Format)) descSb.Append($" <span class=\"badge\">Format: {H(f.Format)}</span>");
                 if (!string.IsNullOrEmpty(f.EnumType) && block.FindEnum(f.EnumType) is { } ed)
                 {
                     descSb.Append("<div style=\"margin-top:5px;\">");

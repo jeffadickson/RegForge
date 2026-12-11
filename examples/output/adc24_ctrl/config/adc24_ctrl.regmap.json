@@ -113,6 +113,9 @@
           "enum_type": null,
           "units": null,
           "scale": null,
+          "min": null,
+          "max": null,
+          "format": null,
           "description": "Write unlock key sequence (3 step(s)). Reads return {step[7:1], unlocked[0]} (keys are never readable)."
         }
       ]
@@ -158,6 +161,9 @@
           "enum_type": null,
           "units": null,
           "scale": null,
+          "min": null,
+          "max": null,
+          "format": null,
           "description": "Master ADC enable (auto-placed at bit [0])"
         },
         {
@@ -176,6 +182,9 @@
           "enum_type": null,
           "units": null,
           "scale": null,
+          "min": null,
+          "max": null,
+          "format": null,
           "description": "Continuous conversion mode (auto-placed at bit [1])"
         },
         {
@@ -194,6 +203,9 @@
           "enum_type": null,
           "units": null,
           "scale": null,
+          "min": null,
+          "max": null,
+          "format": null,
           "description": "Oversampling ratio exponent (auto-placed at bits [5:2])"
         },
         {
@@ -212,6 +224,9 @@
           "enum_type": null,
           "units": null,
           "scale": null,
+          "min": null,
+          "max": null,
+          "format": null,
           "description": "Programmable gain code (auto-placed at bits [8:6])"
         }
       ]
@@ -257,6 +272,9 @@
           "enum_type": null,
           "units": null,
           "scale": null,
+          "min": null,
+          "max": null,
+          "format": null,
           "description": "24-bit signed offset trim word"
         }
       ]
@@ -302,6 +320,9 @@
           "enum_type": null,
           "units": null,
           "scale": null,
+          "min": null,
+          "max": null,
+          "format": null,
           "description": "24-bit gain multiplier"
         }
       ]
@@ -347,6 +368,9 @@
           "enum_type": null,
           "units": null,
           "scale": null,
+          "min": null,
+          "max": null,
+          "format": null,
           "description": "Latest 24-bit conversion sample"
         }
       ]
@@ -392,6 +416,9 @@
           "enum_type": null,
           "units": null,
           "scale": null,
+          "min": null,
+          "max": null,
+          "format": null,
           "description": "ASCII \u0027RFG1\u0027 magic identifier."
         }
       ]
@@ -437,6 +464,9 @@
           "enum_type": null,
           "units": null,
           "scale": null,
+          "min": null,
+          "max": null,
+          "format": null,
           "description": "Compile-time register map fingerprint."
         }
       ]
@@ -482,6 +512,9 @@
           "enum_type": null,
           "units": null,
           "scale": null,
+          "min": null,
+          "max": null,
+          "format": null,
           "description": "Sticky parity check mismatch detected on a protected register."
         },
         {
@@ -500,6 +533,9 @@
           "enum_type": null,
           "units": null,
           "scale": null,
+          "min": null,
+          "max": null,
+          "format": null,
           "description": "Sticky SECDED single-bit error corrected (and scrubbed if enabled)."
         },
         {
@@ -518,6 +554,9 @@
           "enum_type": null,
           "units": null,
           "scale": null,
+          "min": null,
+          "max": null,
+          "format": null,
           "description": "Sticky SECDED uncorrectable double-bit error detected."
         },
         {
@@ -536,6 +575,9 @@
           "enum_type": null,
           "units": null,
           "scale": null,
+          "min": null,
+          "max": null,
+          "format": null,
           "description": "Sticky TMR replica voter disagreement detected."
         },
         {
@@ -554,6 +596,9 @@
           "enum_type": null,
           "units": null,
           "scale": null,
+          "min": null,
+          "max": null,
+          "format": null,
           "description": "Sticky lock sequence wrong-key or write-while-locked violation."
         },
         {
@@ -572,6 +617,9 @@
           "enum_type": null,
           "units": null,
           "scale": null,
+          "min": null,
+          "max": null,
+          "format": null,
           "description": "Sticky shadowed register dual-write mismatch error."
         },
         {
@@ -590,6 +638,9 @@
           "enum_type": null,
           "units": null,
           "scale": null,
+          "min": null,
+          "max": null,
+          "format": null,
           "description": "Sticky shadowed register storage replica mismatch error."
         },
         {
@@ -608,6 +659,9 @@
           "enum_type": null,
           "units": null,
           "scale": null,
+          "min": null,
+          "max": null,
+          "format": null,
           "description": "Sticky bus unmapped-address decode error."
         }
       ]
@@ -653,6 +707,9 @@
           "enum_type": null,
           "units": null,
           "scale": null,
+          "min": null,
+          "max": null,
+          "format": null,
           "description": "Latched fault register byte offset."
         }
       ]
@@ -698,6 +755,9 @@
           "enum_type": null,
           "units": null,
           "scale": null,
+          "min": null,
+          "max": null,
+          "format": null,
           "description": "Master enable for automatic/periodic ECC \u0026 TMR scrubbing."
         },
         {
@@ -716,6 +776,9 @@
           "enum_type": null,
           "units": null,
           "scale": null,
+          "min": null,
+          "max": null,
+          "format": null,
           "description": "Write 1 to trigger an immediate 1-cycle scrub sweep across all SECDED \u0026 TMR registers."
         },
         {
@@ -734,6 +797,9 @@
           "enum_type": null,
           "units": null,
           "scale": null,
+          "min": null,
+          "max": null,
+          "format": null,
           "description": "Write 1 to clear SCRUB_CNT."
         },
         {
@@ -752,9 +818,13 @@
           "enum_type": null,
           "units": null,
           "scale": null,
+          "min": null,
+          "max": null,
+          "format": null,
           "description": "Saturating count of SEU upsets healed by hardware ECC/TMR scrubbing."
         }
       ]
     }
-  ]
+  ],
+  "invariants": []
 }

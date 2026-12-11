@@ -30,10 +30,10 @@ Spacecraft Telemetry, Flight Control & Radiation-Hardened Supervisor Block Showc
 | `0x34` | [`ADC_SAMPLE_CNT`](#adc_sample_cnt) | `0x0` | — | `ByteStrobe` | — | `adc_clk` (Gray) | Cross-Clock-Domain (CDC) Gray-Code Counter Readback (adc_clk -> bus_clk) |
 | `0x38` | [`RF_TRIGGER`](#rf_trigger) | `0x0` | — | `ByteStrobe` | — | `rf_clk` (TogglePulse) | Cross-Clock-Domain (CDC) Trigger Pulse (bus_clk -> rf_clk via closed-loop toggle pulse sync) |
 | `0x3C` | [`IRQ_STATUS`](#irq_status) | `0x0` | — | `ByteStrobe` | — | `bus_clk` | Sticky Interrupt Status Register (HW sets, SW writes 1 to clear; aggregates into irq_o) |
-| `0x40` | [`CH_0_THRESHOLD`](#ch_0_threshold) | `0xFE000100` | — | `ByteStrobe` | — | `bus_clk` | Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (Bank CH[0]) |
-| `0x44` | [`CH_1_THRESHOLD`](#ch_1_threshold) | `0xFE000100` | — | `ByteStrobe` | — | `bus_clk` | Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (Bank CH[1]) |
-| `0x48` | [`CH_2_THRESHOLD`](#ch_2_threshold) | `0xFE000100` | — | `ByteStrobe` | — | `bus_clk` | Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (Bank CH[2]) |
-| `0x4C` | [`CH_3_THRESHOLD`](#ch_3_threshold) | `0xFE000100` | — | `ByteStrobe` | — | `bus_clk` | Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (Bank CH[3]) |
+| `0x40` | [`CH_0_THRESHOLD`](#ch_0_threshold) | `0xFE000100` | — | `ByteStrobe` | — | `bus_clk` | Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (CH[0]) |
+| `0x44` | [`CH_1_THRESHOLD`](#ch_1_threshold) | `0xFE000100` | — | `ByteStrobe` | — | `bus_clk` | Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (CH[1]) |
+| `0x48` | [`CH_2_THRESHOLD`](#ch_2_threshold) | `0xFE000100` | — | `ByteStrobe` | — | `bus_clk` | Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (CH[2]) |
+| `0x4C` | [`CH_3_THRESHOLD`](#ch_3_threshold) | `0xFE000100` | — | `ByteStrobe` | — | `bus_clk` | Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (CH[3]) |
 | `0x50` | [`TELEM_FIFO`](#telem_fifo) | `0x0` | — | `ByteStrobe` | — | `bus_clk` | External Hardware FIFO Window (direct bus pass-through to downstream telemetry FIFO) |
 | `0x54` | [`RF_CMD_MBOX`](#rf_cmd_mbox) | `0x0` | — | `ByteStrobe` | — | `rf_clk` (Mailbox) | Backpressured Ready/Valid CDC Bus Mailbox (bus_clk -> rf_clk; returns bus error if full) |
 | `0x60` | [`RF_PKT_HDR`](#rf_pkt_hdr) | `0x0` | — | `ByteStrobe` | — | `rf_clk` (Mailbox) | Staging word 0: Packet header & destination ID |
@@ -225,7 +225,7 @@ Sticky Interrupt Status Register (HW sets, SW writes 1 to clear; aggregates into
 
 - **Offset:** `0x40` | **Reset:** `0xFE000100` | **Hardening:** `None` | **Write Mask:** `ByteStrobe`
 
-Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (Bank CH[0])
+Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (CH[0])
 
 ![CH_0_THRESHOLD Bitfield](svg/ch_0_threshold.svg)
 
@@ -238,7 +238,7 @@ Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (Bank CH[
 
 - **Offset:** `0x44` | **Reset:** `0xFE000100` | **Hardening:** `None` | **Write Mask:** `ByteStrobe`
 
-Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (Bank CH[1])
+Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (CH[1])
 
 ![CH_1_THRESHOLD Bitfield](svg/ch_1_threshold.svg)
 
@@ -251,7 +251,7 @@ Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (Bank CH[
 
 - **Offset:** `0x48` | **Reset:** `0xFE000100` | **Hardening:** `None` | **Write Mask:** `ByteStrobe`
 
-Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (Bank CH[2])
+Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (CH[2])
 
 ![CH_2_THRESHOLD Bitfield](svg/ch_2_threshold.svg)
 
@@ -264,7 +264,7 @@ Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (Bank CH[
 
 - **Offset:** `0x4C` | **Reset:** `0xFE000100` | **Hardening:** `None` | **Write Mask:** `ByteStrobe`
 
-Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (Bank CH[3])
+Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (CH[3])
 
 ![CH_3_THRESHOLD Bitfield](svg/ch_3_threshold.svg)
 

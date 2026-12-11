@@ -238,6 +238,9 @@ public sealed class FieldDef
     public string Description { get; set; } = "";
     public string? Units { get; set; }
     public double? Scale { get; set; }
+    public ulong? MinValue { get; set; }
+    public ulong? MaxValue { get; set; }
+    public string? Format { get; set; }
     public bool SwStrobe { get; set; }
     public bool SwPrecedence { get; set; } = true;
     public SourceSpan? Span { get; set; }
@@ -304,6 +307,22 @@ public sealed class RegisterDef
     public bool UsesCdc => !string.IsNullOrEmpty(ClockDomain) && CdcKind != CdcKind.None;
 }
 
+public sealed class InvariantDef
+{
+    public string Name { get; set; } = "";
+    public string Expression { get; set; } = "";
+    public string Description { get; set; } = "";
+    public SourceSpan? Span { get; set; }
+}
+
+public sealed class RegisterGroupDef
+{
+    public string Name { get; set; } = "";
+    public string Description { get; set; } = "";
+    public List<RegisterDef> Registers { get; } = [];
+    public SourceSpan? Span { get; set; }
+}
+
 public sealed class UartDebugConfig
 {
     public bool Enabled { get; set; }
@@ -346,6 +365,10 @@ public sealed class RegisterBlock
     public ulong? HealthBaseOffset { get; set; }
     public UartDebugConfig UartDebug { get; set; } = new();
     public Dictionary<string, ulong> Constants { get; } = new(StringComparer.OrdinalIgnoreCase);
+    public Dictionary<string, ulong> Params { get; } = new(StringComparer.OrdinalIgnoreCase);
+    public Dictionary<string, RegisterGroupDef> Groups { get; } = new(StringComparer.OrdinalIgnoreCase);
+    public List<string> Imports { get; } = [];
+    public List<InvariantDef> Invariants { get; } = [];
     public List<ClockDomainDef> ClockDomains { get; } = [];
     public List<EnumDef> Enums { get; } = [];
     public List<LockDef> Locks { get; } = [];

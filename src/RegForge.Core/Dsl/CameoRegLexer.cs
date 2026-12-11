@@ -4,6 +4,14 @@ using RegForge.Core.Model;
 
 namespace RegForge.Core.Dsl;
 
+public enum UnitKind
+{
+    None,
+    FreqHz,
+    TimeSec,
+    Bytes
+}
+
 public enum TokenKind
 {
     Eof,
@@ -24,6 +32,18 @@ public enum TokenKind
     DoubleColon, // ::
     Semi,        // ;
     Equals,      // =
+    EqEq,        // ==
+    BangEq,      // !=
+    Lt,          // <
+    Le,          // <=
+    Gt,          // >
+    Ge,          // >=
+    Bang,        // !
+    AndAnd,      // &&
+    OrOr,        // ||
+    Dot,         // .
+    DotDot,      // ..
+    PlusEq,      // +=
     Plus,        // +
     Minus,       // -
     Star,        // *
@@ -39,7 +59,8 @@ public readonly record struct Token(
     string Text,
     ulong IntValue,
     double FloatValue,
-    SourceSpan Span);
+    SourceSpan Span,
+    UnitKind Unit = UnitKind.None);
 
 public sealed class CameoRegLexer
 {
@@ -154,6 +175,14 @@ public sealed class CameoRegLexer
             if (c == ':' && Peek(1) == ':') { Advance(2); tokens.Add(new Token(TokenKind.DoubleColon, "::", 0, 0, span)); continue; }
             if (c == '<' && Peek(1) == '<') { Advance(2); tokens.Add(new Token(TokenKind.ShiftLeft, "<<", 0, 0, span)); continue; }
             if (c == '>' && Peek(1) == '>') { Advance(2); tokens.Add(new Token(TokenKind.ShiftRight, ">>", 0, 0, span)); continue; }
+            if (c == '=' && Peek(1) == '=') { Advance(2); tokens.Add(new Token(TokenKind.EqEq, "==", 0, 0, span)); continue; }
+            if (c == '!' && Peek(1) == '=') { Advance(2); tokens.Add(new Token(TokenKind.BangEq, "!=", 0, 0, span)); continue; }
+            if (c == '<' && Peek(1) == '=') { Advance(2); tokens.Add(new Token(TokenKind.Le, "<=", 0, 0, span)); continue; }
+            if (c == '>' && Peek(1) == '=') { Advance(2); tokens.Add(new Token(TokenKind.Ge, ">=", 0, 0, span)); continue; }
+            if (c == '&' && Peek(1) == '&') { Advance(2); tokens.Add(new Token(TokenKind.AndAnd, "&&", 0, 0, span)); continue; }
+            if (c == '|' && Peek(1) == '|') { Advance(2); tokens.Add(new Token(TokenKind.OrOr, "||", 0, 0, span)); continue; }
+            if (c == '.' && Peek(1) == '.') { Advance(2); tokens.Add(new Token(TokenKind.DotDot, "..", 0, 0, span)); continue; }
+            if (c == '+' && Peek(1) == '=') { Advance(2); tokens.Add(new Token(TokenKind.PlusEq, "+=", 0, 0, span)); continue; }
 
             // Single-char punctuation
             TokenKind? single = c switch
@@ -169,6 +198,10 @@ public sealed class CameoRegLexer
                 ':' => TokenKind.Colon,
                 ';' => TokenKind.Semi,
                 '=' => TokenKind.Equals,
+                '<' => TokenKind.Lt,
+                '>' => TokenKind.Gt,
+                '!' => TokenKind.Bang,
+                '.' => TokenKind.Dot,
                 '+' => TokenKind.Plus,
                 '-' => TokenKind.Minus,
                 '*' => TokenKind.Star,
@@ -230,18 +263,57 @@ public sealed class CameoRegLexer
 
         string raw = _src[start.._pos];
         string cleanDec = raw.Replace("_", "");
+        double baseVal;
+        ulong baseInt = 0;
         if (isFloat)
         {
-            if (!double.TryParse(cleanDec, NumberStyles.Float, CultureInfo.InvariantCulture, out double d))
+            if (!double.TryParse(cleanDec, NumberStyles.Float, CultureInfo.InvariantCulture, out baseVal))
                 diagnostics.Add(new Diagnostic(DiagnosticSeverity.Error, "RF004", $"Invalid float literal '{raw}'", span));
-            return new Token(TokenKind.Float, raw, (ulong)Math.Max(0, d), d, span);
+            baseInt = (ulong)Math.Max(0, baseVal);
         }
         else
         {
-            if (!ulong.TryParse(cleanDec, NumberStyles.Integer, CultureInfo.InvariantCulture, out ulong v))
+            if (!ulong.TryParse(cleanDec, NumberStyles.Integer, CultureInfo.InvariantCulture, out baseInt))
                 diagnostics.Add(new Diagnostic(DiagnosticSeverity.Error, "RF005", $"Invalid integer literal '{raw}'", span));
-            return new Token(TokenKind.Number, raw, v, v, span);
+            baseVal = baseInt;
         }
+
+        // Optional physical unit suffix directly attached to literal (e.g. 50MHz, 10ms, 250us, 60s, 4KiB, 64B)
+        if (_pos < _src.Length && char.IsLetter(_src[_pos]))
+        {
+            int uStart = _pos;
+            while (_pos < _src.Length && char.IsLetter(_src[_pos])) Advance();
+            string suf = _src[uStart.._pos];
+            (UnitKind unit, double mult) = suf switch
+            {
+                "GHz" or "ghz" => (UnitKind.FreqHz, 1_000_000_000.0),
+                "MHz" or "mhz" => (UnitKind.FreqHz, 1_000_000.0),
+                "kHz" or "khz" => (UnitKind.FreqHz, 1_000.0),
+                "Hz" or "hz"   => (UnitKind.FreqHz, 1.0),
+                "ns"           => (UnitKind.TimeSec, 1e-9),
+                "us"           => (UnitKind.TimeSec, 1e-6),
+                "ms"           => (UnitKind.TimeSec, 1e-3),
+                "s"            => (UnitKind.TimeSec, 1.0),
+                "MiB" or "MB"  => (UnitKind.Bytes, 1024.0 * 1024.0),
+                "KiB" or "KB"  => (UnitKind.Bytes, 1024.0),
+                "B"            => (UnitKind.Bytes, 1.0),
+                _              => (UnitKind.None, 1.0)
+            };
+            if (unit != UnitKind.None)
+            {
+                double scaled = baseVal * mult;
+                ulong scaledInt = (ulong)Math.Max(0, Math.Round(scaled));
+                TokenKind tk = unit == UnitKind.TimeSec ? TokenKind.Float : TokenKind.Number;
+                return new Token(tk, _src[start.._pos], scaledInt, scaled, span, unit);
+            }
+            // Unknown suffix: rewind so parser sees the identifier normally
+            _pos = uStart;
+            _col -= suf.Length;
+        }
+
+        return isFloat
+            ? new Token(TokenKind.Float, raw, baseInt, baseVal, span)
+            : new Token(TokenKind.Number, raw, baseInt, baseVal, span);
     }
 
     private void SkipWhitespace()

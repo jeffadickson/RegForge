@@ -1,0 +1,36 @@
+// -----------------------------------------------------------------------------
+// DO-254 DAL-B SHARED LIBRARY
+// Copyright (c) 2026 RegForge Aerospace Systems
+// SPDX-License-Identifier: MIT
+// File: formal/v2_telemetry_hub_hardening.vfc | Block: v2_telemetry_hub v2.0.0 | Schema: 0xF450C57F
+// -----------------------------------------------------------------------------
+// RegForge Auto-Generated Hardening Primitive Formal Contracts (v2_telemetry_hub)
+
+contract TmrMajoritySafety for v2_telemetry_hub_tmr_reg {
+    clock posedge clk;
+    reset when !rst_n;
+
+    // After any write, all 3 replicas agree and q equals written data
+    operation write_coherent when we {
+        ensure coherent_next_cycle after 1 cycles:
+            (q == at_trigger(d)) && !tmr_err;
+    }
+
+    cover can_write: we;
+}
+
+contract SecdedIntegrity for v2_telemetry_hub_secded_reg {
+    clock posedge clk;
+    reset when !rst_n;
+
+    // Without external SEU injection, Hsiao encoder/decoder maintains zero SBE/DBE
+    invariant clean_secded_no_seu: !sbe_err && !dbe_err;
+
+    operation write_encodes_clean when we {
+        ensure encoded_clean after 1 cycles:
+            (q == at_trigger(d)) && !sbe_err && !dbe_err;
+    }
+
+    cover can_write: we;
+}
+

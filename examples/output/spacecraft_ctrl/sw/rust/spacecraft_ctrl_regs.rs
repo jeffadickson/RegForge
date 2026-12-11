@@ -188,7 +188,7 @@ pub mod reg_irq_status {
     #[inline] pub const fn set_over_temp(reg: u32, v: u32) -> u32 { (reg & !0x8) | ((v & 0x1) << 3) }
 }
 
-/// Register `CH_0_THRESHOLD` @ `0x40` — Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (Bank CH[0])
+/// Register `CH_0_THRESHOLD` @ `0x40` — Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (CH[0])
 pub mod reg_ch_0_threshold {
     pub const OFFSET: usize = 0x40;
     pub const RESET: u32 = 0xFE000100;
@@ -202,7 +202,7 @@ pub mod reg_ch_0_threshold {
     #[inline] pub const fn set_high_lim(reg: u32, v: u32) -> u32 { (reg & !0xFFFF0000) | ((v & 0xFFFF) << 16) }
 }
 
-/// Register `CH_1_THRESHOLD` @ `0x44` — Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (Bank CH[1])
+/// Register `CH_1_THRESHOLD` @ `0x44` — Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (CH[1])
 pub mod reg_ch_1_threshold {
     pub const OFFSET: usize = 0x44;
     pub const RESET: u32 = 0xFE000100;
@@ -216,7 +216,7 @@ pub mod reg_ch_1_threshold {
     #[inline] pub const fn set_high_lim(reg: u32, v: u32) -> u32 { (reg & !0xFFFF0000) | ((v & 0xFFFF) << 16) }
 }
 
-/// Register `CH_2_THRESHOLD` @ `0x48` — Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (Bank CH[2])
+/// Register `CH_2_THRESHOLD` @ `0x48` — Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (CH[2])
 pub mod reg_ch_2_threshold {
     pub const OFFSET: usize = 0x48;
     pub const RESET: u32 = 0xFE000100;
@@ -230,7 +230,7 @@ pub mod reg_ch_2_threshold {
     #[inline] pub const fn set_high_lim(reg: u32, v: u32) -> u32 { (reg & !0xFFFF0000) | ((v & 0xFFFF) << 16) }
 }
 
-/// Register `CH_3_THRESHOLD` @ `0x4C` — Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (Bank CH[3])
+/// Register `CH_3_THRESHOLD` @ `0x4C` — Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (CH[3])
 pub mod reg_ch_3_threshold {
     pub const OFFSET: usize = 0x4C;
     pub const RESET: u32 = 0xFE000100;

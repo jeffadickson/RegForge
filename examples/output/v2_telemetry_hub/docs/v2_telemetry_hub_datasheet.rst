@@ -1,0 +1,488 @@
+.. -----------------------------------------------------------------------------
+.. DO-254 DAL-B SHARED LIBRARY
+.. Copyright (c) 2026 RegForge Aerospace Systems
+.. SPDX-License-Identifier: MIT
+.. File: docs/v2_telemetry_hub_datasheet.rst | Block: v2_telemetry_hub v2.0.0 | Schema: 0xF450C57F
+.. -----------------------------------------------------------------------------
+==========================================
+v2_telemetry_hub Register Reference Manual
+==========================================
+
+Cameo-Reg v2 Showcase: imports, params, if/else, reusable groups, align/reserve, unit literals (50MHz, 10ms, 60s), key_ascii, typed bus lists, field ranges/scales, and safety invariants!
+
+- **Version**: ``2.0.0``
+- **Schema Hash**: ``0xF450C57F``
+- **Geometry**: ``10``-bit addr / ``32``-bit data, ``Little`` endian, ``Lsb0``
+
+Memory Map
+----------
+
+.. list-table::
+   :header-rows: 1
+
+   * - Offset
+     - Register
+     - Reset
+     - Hardening
+     - Lock
+     - Description
+   * - ``0x0``
+     - ``ARM_LOCK``
+     - ``0x0``
+     - None
+     - -
+     - 3-Byte ASCII Timed Sequence Lock ("ARM" = 0x41 -> 0x52 -> 0x4D)
+   * - ``0x4``
+     - ``MASTER_CTRL``
+     - ``0x6402``
+     - Tmr
+     - ARM_LOCK
+     - Master Control Register
+   * - ``0x8``
+     - ``CAL_SCALE``
+     - ``0x10000``
+     - SecdedHsiao+Scrub
+     - -
+     - Conditionally included Hsiao SECDED calibration register (controlled by param ENABLE_ECC)
+   * - ``0x40``
+     - ``CH0_CTRL``
+     - ``0xA00``
+     - None
+     - -
+     - Channel Control Register (CH[0])
+   * - ``0x44``
+     - ``CH0_DATA``
+     - ``0x0``
+     - None
+     - -
+     - Channel Sample Data Register (CH[0])
+   * - ``0x50``
+     - ``CH1_CTRL``
+     - ``0xA00``
+     - None
+     - -
+     - Channel Control Register (CH[1])
+   * - ``0x54``
+     - ``CH1_DATA``
+     - ``0x0``
+     - None
+     - -
+     - Channel Sample Data Register (CH[1])
+   * - ``0x100``
+     - ``RF_MAGIC_ID``
+     - ``0x52464731``
+     - None
+     - -
+     - RegForge constant identification word ('RFG1' = 0x52464731).
+   * - ``0x104``
+     - ``RF_SCHEMA_HASH``
+     - ``0xF450C57F``
+     - None
+     - -
+     - Deterministic CRC-32 schema hash matching .regmap.json and UART RFGP PING.
+   * - ``0x108``
+     - ``RF_HEALTH_FLAGS``
+     - ``0x0``
+     - None
+     - -
+     - Sticky hardware safety & security fault flags (write 1 to clear).
+   * - ``0x10C``
+     - ``RF_FAULT_ADDR``
+     - ``0x0``
+     - None
+     - -
+     - Address offset of the most recent detected hardening, lock, or decode fault.
+   * - ``0x110``
+     - ``RF_ERR_COUNTERS``
+     - ``0x0``
+     - None
+     - -
+     - Saturating 8-bit SEU & hardening event counters (write any value to clear).
+   * - ``0x114``
+     - ``RF_SEC_COUNTERS``
+     - ``0x0``
+     - None
+     - -
+     - Saturating 8-bit security & bus integrity counters.
+   * - ``0x118``
+     - ``RF_SCRUB_CTRL``
+     - ``0x1``
+     - None
+     - -
+     - ECC (SECDED) & TMR hardware scrubber control and healed-upset counter.
+
+ARM_LOCK (0x0)
+^^^^^^^^^^^^^^
+
+.. image:: svg/arm_lock.svg
+   :alt: ARM_LOCK bitfield layout
+
+.. list-table::
+   :header-rows: 1
+
+   * - Bits
+     - Field
+     - SW
+     - Reset
+     - Description
+   * - ``[31:0]``
+     - ``KEY_OR_STATUS``
+     - ``RW``
+     - ``0x0``
+     - Write unlock key sequence (3 step(s)). Reads return {step[7:1], unlocked[0]} (keys are never readable).
+
+MASTER_CTRL (0x4)
+^^^^^^^^^^^^^^^^^
+
+.. image:: svg/master_ctrl.svg
+   :alt: MASTER_CTRL bitfield layout
+
+.. list-table::
+   :header-rows: 1
+
+   * - Bits
+     - Field
+     - SW
+     - Reset
+     - Description
+   * - ``[15:8]``
+     - ``RATE_HZ``
+     - ``RW``
+     - ``0x64``
+     - 
+   * - ``[1]``
+     - ``SAFE_MODE``
+     - ``RW``
+     - ``0x1``
+     - 
+   * - ``[0]``
+     - ``ENABLE``
+     - ``RW``
+     - ``0x0``
+     - 
+
+CAL_SCALE (0x8)
+^^^^^^^^^^^^^^^
+
+.. image:: svg/cal_scale.svg
+   :alt: CAL_SCALE bitfield layout
+
+.. list-table::
+   :header-rows: 1
+
+   * - Bits
+     - Field
+     - SW
+     - Reset
+     - Description
+   * - ``[31:0]``
+     - ``COEFF``
+     - ``RW``
+     - ``0x10000``
+     - 
+
+CH0_CTRL (0x40)
+^^^^^^^^^^^^^^^
+
+.. image:: svg/ch0_ctrl.svg
+   :alt: CH0_CTRL bitfield layout
+
+.. list-table::
+   :header-rows: 1
+
+   * - Bits
+     - Field
+     - SW
+     - Reset
+     - Description
+   * - ``[15:8]``
+     - ``GAIN``
+     - ``RW``
+     - ``0xA``
+     - 
+   * - ``[1:0]``
+     - ``STATE``
+     - ``RW``
+     - ``0x0``
+     - 
+
+CH0_DATA (0x44)
+^^^^^^^^^^^^^^^
+
+.. image:: svg/ch0_data.svg
+   :alt: CH0_DATA bitfield layout
+
+.. list-table::
+   :header-rows: 1
+
+   * - Bits
+     - Field
+     - SW
+     - Reset
+     - Description
+   * - ``[31:0]``
+     - ``SAMPLE``
+     - ``RO``
+     - ``0x0``
+     - 
+
+CH1_CTRL (0x50)
+^^^^^^^^^^^^^^^
+
+.. image:: svg/ch1_ctrl.svg
+   :alt: CH1_CTRL bitfield layout
+
+.. list-table::
+   :header-rows: 1
+
+   * - Bits
+     - Field
+     - SW
+     - Reset
+     - Description
+   * - ``[15:8]``
+     - ``GAIN``
+     - ``RW``
+     - ``0xA``
+     - 
+   * - ``[1:0]``
+     - ``STATE``
+     - ``RW``
+     - ``0x0``
+     - 
+
+CH1_DATA (0x54)
+^^^^^^^^^^^^^^^
+
+.. image:: svg/ch1_data.svg
+   :alt: CH1_DATA bitfield layout
+
+.. list-table::
+   :header-rows: 1
+
+   * - Bits
+     - Field
+     - SW
+     - Reset
+     - Description
+   * - ``[31:0]``
+     - ``SAMPLE``
+     - ``RO``
+     - ``0x0``
+     - 
+
+RF_MAGIC_ID (0x100)
+^^^^^^^^^^^^^^^^^^^
+
+.. image:: svg/rf_magic_id.svg
+   :alt: RF_MAGIC_ID bitfield layout
+
+.. list-table::
+   :header-rows: 1
+
+   * - Bits
+     - Field
+     - SW
+     - Reset
+     - Description
+   * - ``[31:0]``
+     - ``MAGIC``
+     - ``ROCONST``
+     - ``0x52464731``
+     - ASCII 'RFG1' magic identifier.
+
+RF_SCHEMA_HASH (0x104)
+^^^^^^^^^^^^^^^^^^^^^^
+
+.. image:: svg/rf_schema_hash.svg
+   :alt: RF_SCHEMA_HASH bitfield layout
+
+.. list-table::
+   :header-rows: 1
+
+   * - Bits
+     - Field
+     - SW
+     - Reset
+     - Description
+   * - ``[31:0]``
+     - ``HASH``
+     - ``ROCONST``
+     - ``0xF450C57F``
+     - Compile-time register map fingerprint.
+
+RF_HEALTH_FLAGS (0x108)
+^^^^^^^^^^^^^^^^^^^^^^^
+
+.. image:: svg/rf_health_flags.svg
+   :alt: RF_HEALTH_FLAGS bitfield layout
+
+.. list-table::
+   :header-rows: 1
+
+   * - Bits
+     - Field
+     - SW
+     - Reset
+     - Description
+   * - ``[7]``
+     - ``BUS_DECODE_ERR``
+     - ``W1C``
+     - ``0x0``
+     - Sticky bus unmapped-address decode error.
+   * - ``[6]``
+     - ``SHADOW_STG_ERR``
+     - ``W1C``
+     - ``0x0``
+     - Sticky shadowed register storage replica mismatch error.
+   * - ``[5]``
+     - ``SHADOW_UPD_ERR``
+     - ``W1C``
+     - ``0x0``
+     - Sticky shadowed register dual-write mismatch error.
+   * - ``[4]``
+     - ``LOCK_VIOLATION``
+     - ``W1C``
+     - ``0x0``
+     - Sticky lock sequence wrong-key or write-while-locked violation.
+   * - ``[3]``
+     - ``TMR_MISMATCH``
+     - ``W1C``
+     - ``0x0``
+     - Sticky TMR replica voter disagreement detected.
+   * - ``[2]``
+     - ``SECDED_DBE``
+     - ``W1C``
+     - ``0x0``
+     - Sticky SECDED uncorrectable double-bit error detected.
+   * - ``[1]``
+     - ``SECDED_SBE``
+     - ``W1C``
+     - ``0x0``
+     - Sticky SECDED single-bit error corrected (and scrubbed if enabled).
+   * - ``[0]``
+     - ``PARITY_ERR``
+     - ``W1C``
+     - ``0x0``
+     - Sticky parity check mismatch detected on a protected register.
+
+RF_FAULT_ADDR (0x10C)
+^^^^^^^^^^^^^^^^^^^^^
+
+.. image:: svg/rf_fault_addr.svg
+   :alt: RF_FAULT_ADDR bitfield layout
+
+.. list-table::
+   :header-rows: 1
+
+   * - Bits
+     - Field
+     - SW
+     - Reset
+     - Description
+   * - ``[9:0]``
+     - ``ADDR``
+     - ``RO``
+     - ``0x0``
+     - Latched fault register byte offset.
+
+RF_ERR_COUNTERS (0x110)
+^^^^^^^^^^^^^^^^^^^^^^^
+
+.. image:: svg/rf_err_counters.svg
+   :alt: RF_ERR_COUNTERS bitfield layout
+
+.. list-table::
+   :header-rows: 1
+
+   * - Bits
+     - Field
+     - SW
+     - Reset
+     - Description
+   * - ``[31:24]``
+     - ``TMR_CNT``
+     - ``RO``
+     - ``0x0``
+     - TMR voter disagreement count.
+   * - ``[23:16]``
+     - ``SECDED_DBE_CNT``
+     - ``RO``
+     - ``0x0``
+     - SECDED double-bit error detection count.
+   * - ``[15:8]``
+     - ``SECDED_SBE_CNT``
+     - ``RO``
+     - ``0x0``
+     - SECDED single-bit error correction count.
+   * - ``[7:0]``
+     - ``PARITY_CNT``
+     - ``RO``
+     - ``0x0``
+     - Parity error count (saturates at 255).
+
+RF_SEC_COUNTERS (0x114)
+^^^^^^^^^^^^^^^^^^^^^^^
+
+.. image:: svg/rf_sec_counters.svg
+   :alt: RF_SEC_COUNTERS bitfield layout
+
+.. list-table::
+   :header-rows: 1
+
+   * - Bits
+     - Field
+     - SW
+     - Reset
+     - Description
+   * - ``[23:16]``
+     - ``BUS_ERR_CNT``
+     - ``RO``
+     - ``0x0``
+     - Unmapped bus address error count.
+   * - ``[15:8]``
+     - ``SHADOW_ERR_CNT``
+     - ``RO``
+     - ``0x0``
+     - Shadow register update/storage error count.
+   * - ``[7:0]``
+     - ``LOCK_ERR_CNT``
+     - ``RO``
+     - ``0x0``
+     - Lock sequence & write-while-locked violation count.
+
+RF_SCRUB_CTRL (0x118)
+^^^^^^^^^^^^^^^^^^^^^
+
+.. image:: svg/rf_scrub_ctrl.svg
+   :alt: RF_SCRUB_CTRL bitfield layout
+
+.. list-table::
+   :header-rows: 1
+
+   * - Bits
+     - Field
+     - SW
+     - Reset
+     - Description
+   * - ``[15:8]``
+     - ``SCRUB_CNT``
+     - ``RO``
+     - ``0x0``
+     - Saturating count of SEU upsets healed by hardware ECC/TMR scrubbing.
+   * - ``[2]``
+     - ``SCRUB_CNT_CLR``
+     - ``W1P``
+     - ``0x0``
+     - Write 1 to clear SCRUB_CNT.
+   * - ``[1]``
+     - ``SCRUB_FORCE``
+     - ``W1P``
+     - ``0x0``
+     - Write 1 to trigger an immediate 1-cycle scrub sweep across all SECDED & TMR registers.
+   * - ``[0]``
+     - ``SCRUB_EN``
+     - ``RW``
+     - ``0x1``
+     - Master enable for automatic/periodic ECC & TMR scrubbing.
+

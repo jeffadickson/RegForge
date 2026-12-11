@@ -67,17 +67,22 @@ public static class RegForgePipeline
         string inputPath,
         EmitTargets targets = EmitTargets.All,
         BitPackingMode? bitPackingOverride = null,
-        Action<BannerConfig>? configureBanner = null)
+        Action<BannerConfig>? configureBanner = null,
+        Dictionary<string, ulong>? paramOverrides = null)
     {
-        var (block, diags) = SpecImporters.LoadAuto(inputPath);
+        var (block, diags) = SpecImporters.LoadAuto(inputPath, paramOverrides);
         if (bitPackingOverride is { } bp) block.BitPacking = bp;
         configureBanner?.Invoke(block.Banner);
         return ElaborateAndGenerate(block, diags, targets);
     }
 
-    public static PipelineResult RunFromSource(string cameoRegSource, string fileName = "<input>", EmitTargets targets = EmitTargets.All)
+    public static PipelineResult RunFromSource(
+        string cameoRegSource,
+        string fileName = "<input>",
+        EmitTargets targets = EmitTargets.All,
+        Dictionary<string, ulong>? paramOverrides = null)
     {
-        var (block, diags) = Dsl.CameoRegParser.Parse(cameoRegSource, fileName);
+        var (block, diags) = Dsl.CameoRegParser.Parse(cameoRegSource, fileName, paramOverrides);
         return ElaborateAndGenerate(block, diags, targets);
     }
 

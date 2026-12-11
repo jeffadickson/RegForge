@@ -1,0 +1,59 @@
+/// Cameo-Reg v2 Showcase: imports, params, if/else, reusable groups, align/reserve,
+/// unit literals (50MHz, 10ms, 60s), key_ascii, typed bus lists, field ranges/scales, and safety invariants!
+import "common/flight_common.rfg";
+
+param NUM_CHANNELS = 2;
+param ENABLE_ECC   = true;
+
+@regblock(
+    name       = "v2_telemetry_hub",
+    version    = "2.0.0",
+    addr_width = 10,
+    data_width = 32,
+    clk        = 50MHz,
+    bus        = [direct, axi4_lite, tlul],
+    vendor     = "XILINX",
+    auto_health = true
+)
+block v2_telemetry_hub {
+    /// 3-Byte ASCII Timed Sequence Lock ("ARM" = 0x41 -> 0x52 -> 0x4D)
+    @lock(
+        name           = "ARM_LOCK",
+        reg_num        = 0,
+        key_ascii      = "ARM",
+        mode           = "auto_relock_after_write",
+        seq_timeout    = 10ms,
+        unlock_timeout = 60s
+    )
+
+    /// Master Control Register
+    @reg(reg_num = 1, hardening = "tmr", lock = "ARM_LOCK")
+    reg MASTER_CTRL {
+        field ENABLE   : rw = 0
+        field SAFE_MODE: rw = 1
+        field RATE_HZ [15:8] : rw = 100, range = 10..250, scale = 1.0, units = "Hz", format = "u8"
+    }
+
+    if (ENABLE_ECC) {
+        /// Conditionally included Hsiao SECDED calibration register (controlled by param ENABLE_ECC)
+        @reg(hardening = "secded", scrub_mode = "auto")
+        reg CAL_SCALE {
+            field COEFF [31:0] : rw = 0x0001_0000, format = "q16.16", scale = 0.0000152587890625, units = "gain"
+        }
+    } else {
+        @reg()
+        reg CAL_SCALE {
+            field COEFF [31:0] : rw = 0x0001_0000
+        }
+    }
+
+    align 0x20;
+    reserve 0x10;
+
+    /// Instantiate reusable TelemChannel group from imported library!
+    instantiate TelemChannel CH[NUM_CHANNELS] @ 0x40 += 0x10;
+
+    /// First-class Safety Invariant emitted to Formal contracts, RegMap JSON, and HTML5 Datasheet!
+    invariant "Channels cannot activate in SAFE_MODE":
+        !(MASTER_CTRL.SAFE_MODE == 1 && CH0_CTRL.STATE == ChannelState::ACTIVE);
+}

@@ -1,0 +1,65 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "Cameo-Reg",
+  "scopeName": "source.cameo-reg",
+  "patterns": [
+    { "include": "#comments" },
+    { "include": "#attributes" },
+    { "include": "#keywords" },
+    { "include": "#access" },
+    { "include": "#strings" },
+    { "include": "#numbers" },
+    { "include": "#types" }
+  ],
+  "repository": {
+    "comments": {
+      "patterns": [
+        { "name": "comment.line.documentation.cameo-reg", "match": "///.*$" },
+        { "name": "comment.line.double-slash.cameo-reg", "match": "//.*$" },
+        { "name": "comment.block.cameo-reg", "begin": "/\\*", "end": "\\*/" }
+      ]
+    },
+    "attributes": {
+      "patterns": [
+        {
+          "name": "entity.name.tag.attribute.cameo-reg",
+          "match": "@(regblock|banner|reg|lock|clock_domain|mailbox|mem_window|bank|uart_debug|spi_slave|ext_chip|field)\\b"
+        }
+      ]
+    },
+    "keywords": {
+      "patterns": [
+        {
+          "name": "keyword.control.cameo-reg",
+          "match": "\\b(import|block|regblock|reg|field|enum|const|param|group|instantiate|mailbox|mem_window|invariant|align|reserve|if|else|true|false)\\b"
+        }
+      ]
+    },
+    "access": {
+      "patterns": [
+        {
+          "name": "storage.modifier.access.cameo-reg",
+          "match": "\\b(rw|ro|wo|w1c|w1s|w0c|w0s|w1t|rc|rs|wrc|wrs|w1p|wo1|ro_const)\\b"
+        }
+      ]
+    },
+    "strings": {
+      "patterns": [
+        { "name": "string.quoted.double.cameo-reg", "begin": "\"", "end": "\"", "patterns": [{ "name": "constant.character.escape.cameo-reg", "match": "\\\\." }] }
+      ]
+    },
+    "numbers": {
+      "patterns": [
+        { "name": "constant.numeric.hex.cameo-reg", "match": "\\b0[xX][0-9A-Fa-f_]+\\b" },
+        { "name": "constant.numeric.binary.cameo-reg", "match": "\\b0[bB][01_]+\\b" },
+        { "name": "constant.numeric.unit.cameo-reg", "match": "\\b[0-9][0-9_]*(\\.[0-9_]+)?(GHz|MHz|kHz|Hz|ns|us|ms|s|MiB|KiB|MB|KB|B)\\b" },
+        { "name": "constant.numeric.decimal.cameo-reg", "match": "\\b[0-9][0-9_]*(\\.[0-9_]+)?\\b" }
+      ]
+    },
+    "types": {
+      "patterns": [
+        { "name": "storage.type.cameo-reg", "match": "\\bu[0-9]+\\b" }
+      ]
+    }
+  }
+}

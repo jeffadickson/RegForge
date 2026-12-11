@@ -10,20 +10,22 @@ namespace RegForge.Core.Importers;
 /// </summary>
 public static partial class SpecImporters
 {
-    public static (RegisterBlock Block, List<Diagnostic> Diagnostics) LoadAuto(string filePath)
+    public static (RegisterBlock Block, List<Diagnostic> Diagnostics) LoadAuto(
+        string filePath,
+        Dictionary<string, ulong>? paramOverrides = null)
     {
         string src = File.ReadAllText(filePath);
         string ext = Path.GetExtension(filePath).ToLowerInvariant();
         return ext switch
         {
-            ".rfg" or ".cameo" => Dsl.CameoRegParser.Parse(src, filePath),
+            ".rfg" or ".cameo" => Dsl.CameoRegParser.Parse(src, filePath, paramOverrides),
             ".json" => ParseJson(src, filePath),
             ".yaml" or ".yml" => ParseYaml(src, filePath),
             ".rdl" => ParseSystemRdl(src, filePath),
             ".toml" => Translators.UtilityTranslators.ParseHdlRegistersToml(src, Path.GetFileNameWithoutExtension(filePath), filePath),
             ".hjson" => Translators.UtilityTranslators.ParseOpenTitanHjson(src, filePath),
             ".sv" or ".v" or ".vhd" or ".vhdl" => ParseHdlAnnotations(src, filePath),
-            _ => Dsl.CameoRegParser.Parse(src, filePath)
+            _ => Dsl.CameoRegParser.Parse(src, filePath, paramOverrides)
         };
     }
 

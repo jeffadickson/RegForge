@@ -1,0 +1,248 @@
+// -----------------------------------------------------------------------------
+// DO-254 DAL-B SHARED LIBRARY
+// Copyright (c) 2026 RegForge Aerospace Systems
+// SPDX-License-Identifier: MIT
+// File: docs/v2_telemetry_hub_datasheet.adoc | Block: v2_telemetry_hub v2.0.0 | Schema: 0xF450C57F
+// -----------------------------------------------------------------------------
+= v2_telemetry_hub — Hardware Register Datasheet
+:toc: left
+:icons: font
+:source-highlighter: highlightjs
+
+Cameo-Reg v2 Showcase: imports, params, if/else, reusable groups, align/reserve, unit literals (50MHz, 10ms, 60s), key_ascii, typed bus lists, field ranges/scales, and safety invariants!
+
+== Block Configuration
+[cols="1,3", options="header"]
+|===
+| Property | Value
+| Version | `2.0.0`
+| Schema Hash (CRC-32) | `0xF450C57F`
+| Address / Data Width | `10`-bit / `32`-bit
+| Bus Interfaces | `Direct, Axi4Lite, TileLinkUl`
+| Endianness / Bit Order | `Little` (Bus `Little`), `Lsb0`
+| Bit Packing / Vendor | `PackedViews` / `Xilinx`
+| Debug UART (RFGP v1) | Disabled
+|===
+
+== Memory Map
+[cols="1,2,1,2,1,1,3", options="header"]
+|===
+| Offset | Register | Reset | Hardening | WriteMask | Lock | Description
+| `0x0` | <<reg-arm_lock,ARM_LOCK>> | `0x0` | — | `ByteStrobe` | — | 3-Byte ASCII Timed Sequence Lock ("ARM" = 0x41 -> 0x52 -> 0x4D)
+| `0x4` | <<reg-master_ctrl,MASTER_CTRL>> | `0x6402` | Tmr | `ByteStrobe` | ARM_LOCK | Master Control Register
+| `0x8` | <<reg-cal_scale,CAL_SCALE>> | `0x10000` | SecdedHsiao+Scrub | `ByteStrobe` | — | Conditionally included Hsiao SECDED calibration register (controlled by param ENABLE_ECC)
+| `0x40` | <<reg-ch0_ctrl,CH0_CTRL>> | `0xA00` | — | `ByteStrobe` | — | Channel Control Register (CH[0])
+| `0x44` | <<reg-ch0_data,CH0_DATA>> | `0x0` | — | `ByteStrobe` | — | Channel Sample Data Register (CH[0])
+| `0x50` | <<reg-ch1_ctrl,CH1_CTRL>> | `0xA00` | — | `ByteStrobe` | — | Channel Control Register (CH[1])
+| `0x54` | <<reg-ch1_data,CH1_DATA>> | `0x0` | — | `ByteStrobe` | — | Channel Sample Data Register (CH[1])
+| `0x100` | <<reg-rf_magic_id,RF_MAGIC_ID>> | `0x52464731` | — | `ByteStrobe` | — | RegForge constant identification word ('RFG1' = 0x52464731).
+| `0x104` | <<reg-rf_schema_hash,RF_SCHEMA_HASH>> | `0xF450C57F` | — | `ByteStrobe` | — | Deterministic CRC-32 schema hash matching .regmap.json and UART RFGP PING.
+| `0x108` | <<reg-rf_health_flags,RF_HEALTH_FLAGS>> | `0x0` | — | `ByteStrobe` | — | Sticky hardware safety & security fault flags (write 1 to clear).
+| `0x10C` | <<reg-rf_fault_addr,RF_FAULT_ADDR>> | `0x0` | — | `ByteStrobe` | — | Address offset of the most recent detected hardening, lock, or decode fault.
+| `0x110` | <<reg-rf_err_counters,RF_ERR_COUNTERS>> | `0x0` | — | `ByteStrobe` | — | Saturating 8-bit SEU & hardening event counters (write any value to clear).
+| `0x114` | <<reg-rf_sec_counters,RF_SEC_COUNTERS>> | `0x0` | — | `ByteStrobe` | — | Saturating 8-bit security & bus integrity counters.
+| `0x118` | <<reg-rf_scrub_ctrl,RF_SCRUB_CTRL>> | `0x1` | — | `ByteStrobe` | — | ECC (SECDED) & TMR hardware scrubber control and healed-upset counter.
+|===
+
+== Register Reference
+[[reg-arm_lock]]
+=== ARM_LOCK (`0x0`)
+
+3-Byte ASCII Timed Sequence Lock ("ARM" = 0x41 -> 0x52 -> 0x4D)
+
+image::svg/arm_lock.svg[ARM_LOCK Bitfield Diagram]
+
+[cols="1,2,1,1,1,4", options="header"]
+|===
+| Bits | Field | SW | HW | Reset | Description
+| `[31:0]` | `KEY_OR_STATUS` | `RW` | `NONE` | `0x0` | Write unlock key sequence (3 step(s)). Reads return {step[7:1], unlocked[0]} (keys are never readable).
+|===
+
+[[reg-master_ctrl]]
+=== MASTER_CTRL (`0x4`)
+
+Master Control Register
+
+image::svg/master_ctrl.svg[MASTER_CTRL Bitfield Diagram]
+
+[cols="1,2,1,1,1,4", options="header"]
+|===
+| Bits | Field | SW | HW | Reset | Description
+| `[15:8]` | `RATE_HZ` | `RW` | `READ` | `0x64` | 
+| `[1]` | `SAFE_MODE` | `RW` | `READ` | `0x1` | 
+| `[0]` | `ENABLE` | `RW` | `READ` | `0x0` | 
+|===
+
+[[reg-cal_scale]]
+=== CAL_SCALE (`0x8`)
+
+Conditionally included Hsiao SECDED calibration register (controlled by param ENABLE_ECC)
+
+image::svg/cal_scale.svg[CAL_SCALE Bitfield Diagram]
+
+[cols="1,2,1,1,1,4", options="header"]
+|===
+| Bits | Field | SW | HW | Reset | Description
+| `[31:0]` | `COEFF` | `RW` | `READ` | `0x10000` | 
+|===
+
+[[reg-ch0_ctrl]]
+=== CH0_CTRL (`0x40`)
+
+Channel Control Register (CH[0])
+
+image::svg/ch0_ctrl.svg[CH0_CTRL Bitfield Diagram]
+
+[cols="1,2,1,1,1,4", options="header"]
+|===
+| Bits | Field | SW | HW | Reset | Description
+| `[15:8]` | `GAIN` | `RW` | `READ` | `0xA` | 
+| `[1:0]` | `STATE` | `RW` | `READ` | `0x0` | 
+|===
+
+[[reg-ch0_data]]
+=== CH0_DATA (`0x44`)
+
+Channel Sample Data Register (CH[0])
+
+image::svg/ch0_data.svg[CH0_DATA Bitfield Diagram]
+
+[cols="1,2,1,1,1,4", options="header"]
+|===
+| Bits | Field | SW | HW | Reset | Description
+| `[31:0]` | `SAMPLE` | `RO` | `WRITE` | `0x0` | 
+|===
+
+[[reg-ch1_ctrl]]
+=== CH1_CTRL (`0x50`)
+
+Channel Control Register (CH[1])
+
+image::svg/ch1_ctrl.svg[CH1_CTRL Bitfield Diagram]
+
+[cols="1,2,1,1,1,4", options="header"]
+|===
+| Bits | Field | SW | HW | Reset | Description
+| `[15:8]` | `GAIN` | `RW` | `READ` | `0xA` | 
+| `[1:0]` | `STATE` | `RW` | `READ` | `0x0` | 
+|===
+
+[[reg-ch1_data]]
+=== CH1_DATA (`0x54`)
+
+Channel Sample Data Register (CH[1])
+
+image::svg/ch1_data.svg[CH1_DATA Bitfield Diagram]
+
+[cols="1,2,1,1,1,4", options="header"]
+|===
+| Bits | Field | SW | HW | Reset | Description
+| `[31:0]` | `SAMPLE` | `RO` | `WRITE` | `0x0` | 
+|===
+
+[[reg-rf_magic_id]]
+=== RF_MAGIC_ID (`0x100`)
+
+RegForge constant identification word ('RFG1' = 0x52464731).
+
+image::svg/rf_magic_id.svg[RF_MAGIC_ID Bitfield Diagram]
+
+[cols="1,2,1,1,1,4", options="header"]
+|===
+| Bits | Field | SW | HW | Reset | Description
+| `[31:0]` | `MAGIC` | `ROCONST` | `NONE` | `0x52464731` | ASCII 'RFG1' magic identifier.
+|===
+
+[[reg-rf_schema_hash]]
+=== RF_SCHEMA_HASH (`0x104`)
+
+Deterministic CRC-32 schema hash matching .regmap.json and UART RFGP PING.
+
+image::svg/rf_schema_hash.svg[RF_SCHEMA_HASH Bitfield Diagram]
+
+[cols="1,2,1,1,1,4", options="header"]
+|===
+| Bits | Field | SW | HW | Reset | Description
+| `[31:0]` | `HASH` | `ROCONST` | `NONE` | `0xF450C57F` | Compile-time register map fingerprint.
+|===
+
+[[reg-rf_health_flags]]
+=== RF_HEALTH_FLAGS (`0x108`)
+
+Sticky hardware safety & security fault flags (write 1 to clear).
+
+image::svg/rf_health_flags.svg[RF_HEALTH_FLAGS Bitfield Diagram]
+
+[cols="1,2,1,1,1,4", options="header"]
+|===
+| Bits | Field | SW | HW | Reset | Description
+| `[7]` | `BUS_DECODE_ERR` | `W1C` | `SET` | `0x0` | Sticky bus unmapped-address decode error.
+| `[6]` | `SHADOW_STG_ERR` | `W1C` | `SET` | `0x0` | Sticky shadowed register storage replica mismatch error.
+| `[5]` | `SHADOW_UPD_ERR` | `W1C` | `SET` | `0x0` | Sticky shadowed register dual-write mismatch error.
+| `[4]` | `LOCK_VIOLATION` | `W1C` | `SET` | `0x0` | Sticky lock sequence wrong-key or write-while-locked violation.
+| `[3]` | `TMR_MISMATCH` | `W1C` | `SET` | `0x0` | Sticky TMR replica voter disagreement detected.
+| `[2]` | `SECDED_DBE` | `W1C` | `SET` | `0x0` | Sticky SECDED uncorrectable double-bit error detected.
+| `[1]` | `SECDED_SBE` | `W1C` | `SET` | `0x0` | Sticky SECDED single-bit error corrected (and scrubbed if enabled).
+| `[0]` | `PARITY_ERR` | `W1C` | `SET` | `0x0` | Sticky parity check mismatch detected on a protected register.
+|===
+
+[[reg-rf_fault_addr]]
+=== RF_FAULT_ADDR (`0x10C`)
+
+Address offset of the most recent detected hardening, lock, or decode fault.
+
+image::svg/rf_fault_addr.svg[RF_FAULT_ADDR Bitfield Diagram]
+
+[cols="1,2,1,1,1,4", options="header"]
+|===
+| Bits | Field | SW | HW | Reset | Description
+| `[9:0]` | `ADDR` | `RO` | `WRITE` | `0x0` | Latched fault register byte offset.
+|===
+
+[[reg-rf_err_counters]]
+=== RF_ERR_COUNTERS (`0x110`)
+
+Saturating 8-bit SEU & hardening event counters (write any value to clear).
+
+image::svg/rf_err_counters.svg[RF_ERR_COUNTERS Bitfield Diagram]
+
+[cols="1,2,1,1,1,4", options="header"]
+|===
+| Bits | Field | SW | HW | Reset | Description
+| `[31:24]` | `TMR_CNT` | `RO` | `WRITE` | `0x0` | TMR voter disagreement count.
+| `[23:16]` | `SECDED_DBE_CNT` | `RO` | `WRITE` | `0x0` | SECDED double-bit error detection count.
+| `[15:8]` | `SECDED_SBE_CNT` | `RO` | `WRITE` | `0x0` | SECDED single-bit error correction count.
+| `[7:0]` | `PARITY_CNT` | `RO` | `WRITE` | `0x0` | Parity error count (saturates at 255).
+|===
+
+[[reg-rf_sec_counters]]
+=== RF_SEC_COUNTERS (`0x114`)
+
+Saturating 8-bit security & bus integrity counters.
+
+image::svg/rf_sec_counters.svg[RF_SEC_COUNTERS Bitfield Diagram]
+
+[cols="1,2,1,1,1,4", options="header"]
+|===
+| Bits | Field | SW | HW | Reset | Description
+| `[23:16]` | `BUS_ERR_CNT` | `RO` | `WRITE` | `0x0` | Unmapped bus address error count.
+| `[15:8]` | `SHADOW_ERR_CNT` | `RO` | `WRITE` | `0x0` | Shadow register update/storage error count.
+| `[7:0]` | `LOCK_ERR_CNT` | `RO` | `WRITE` | `0x0` | Lock sequence & write-while-locked violation count.
+|===
+
+[[reg-rf_scrub_ctrl]]
+=== RF_SCRUB_CTRL (`0x118`)
+
+ECC (SECDED) & TMR hardware scrubber control and healed-upset counter.
+
+image::svg/rf_scrub_ctrl.svg[RF_SCRUB_CTRL Bitfield Diagram]
+
+[cols="1,2,1,1,1,4", options="header"]
+|===
+| Bits | Field | SW | HW | Reset | Description
+| `[15:8]` | `SCRUB_CNT` | `RO` | `WRITE` | `0x0` | Saturating count of SEU upsets healed by hardware ECC/TMR scrubbing.
+| `[2]` | `SCRUB_CNT_CLR` | `W1P` | `NONE` | `0x0` | Write 1 to clear SCRUB_CNT.
+| `[1]` | `SCRUB_FORCE` | `W1P` | `NONE` | `0x0` | Write 1 to trigger an immediate 1-cycle scrub sweep across all SECDED & TMR registers.
+| `[0]` | `SCRUB_EN` | `RW` | `NONE` | `0x1` | Master enable for automatic/periodic ECC & TMR scrubbing.
+|===
+

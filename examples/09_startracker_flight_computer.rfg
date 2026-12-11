@@ -162,7 +162,7 @@ block startracker_g4 {
         /// Slew Commit & Max Rate (writing launches all 96 bits coherently into adcs_clk!)
         @reg(offset = 0x048, mailbox_commit = true)
         reg TARGET_COMMIT {
-            field MAX_RATE_MDPS [15:0] : rw = 500, units = "mdeg/s"
+            field MAX_RATE_MDPS [15:0] : rw = 500, range = 10..5000, scale = 0.001, units = "deg/s", format = "u16"
             field MANEUVER_ID   [23:16]: rw = 0
         }
     }
@@ -176,4 +176,12 @@ block startracker_g4 {
     reg MISSION_AUTH_KEY {
         field KEY [127:0] : rw = 0
     }
+
+    /// Flight Safety Interlock: thrusters must remain disarmed whenever spacecraft is in SAFE mode
+    invariant "Thrusters forbidden in SAFE mode":
+        !(ADCS_MODE_CTRL.MODE == AttitudeMode::SAFE && THRUSTER_ARM.VALVE_EN == 1);
+
+    /// Optical Safety Interlock: star-tracker exposure requires camera power rail enabled
+    invariant "Exposure requires camera power":
+        !(ADCS_MODE_CTRL.EXPOSE_TRIG == 1 && POWER_SWITCHES.CAM_PWR == 0);
 }

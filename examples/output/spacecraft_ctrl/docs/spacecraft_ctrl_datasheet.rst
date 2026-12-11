@@ -97,25 +97,25 @@ Memory Map
      - ``0xFE000100``
      - None
      - -
-     - Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (Bank CH[0])
+     - Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (CH[0])
    * - ``0x44``
      - ``CH_1_THRESHOLD``
      - ``0xFE000100``
      - None
      - -
-     - Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (Bank CH[1])
+     - Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (CH[1])
    * - ``0x48``
      - ``CH_2_THRESHOLD``
      - ``0xFE000100``
      - None
      - -
-     - Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (Bank CH[2])
+     - Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (CH[2])
    * - ``0x4C``
      - ``CH_3_THRESHOLD``
      - ``0xFE000100``
      - None
      - -
-     - Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (Bank CH[3])
+     - Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (CH[3])
    * - ``0x50``
      - ``TELEM_FIFO``
      - ``0x0``

@@ -311,7 +311,7 @@
         </ipxact:register>
         <ipxact:register>
           <ipxact:name>CH_0_THRESHOLD</ipxact:name>
-          <ipxact:description>Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (Bank CH[0])</ipxact:description>
+          <ipxact:description>Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (CH[0])</ipxact:description>
           <ipxact:addressOffset>0x40</ipxact:addressOffset>
           <ipxact:size>32</ipxact:size>
           <ipxact:reset>
@@ -334,7 +334,7 @@
         </ipxact:register>
         <ipxact:register>
           <ipxact:name>CH_1_THRESHOLD</ipxact:name>
-          <ipxact:description>Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (Bank CH[1])</ipxact:description>
+          <ipxact:description>Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (CH[1])</ipxact:description>
           <ipxact:addressOffset>0x44</ipxact:addressOffset>
           <ipxact:size>32</ipxact:size>
           <ipxact:reset>
@@ -357,7 +357,7 @@
         </ipxact:register>
         <ipxact:register>
           <ipxact:name>CH_2_THRESHOLD</ipxact:name>
-          <ipxact:description>Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (Bank CH[2])</ipxact:description>
+          <ipxact:description>Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (CH[2])</ipxact:description>
           <ipxact:addressOffset>0x48</ipxact:addressOffset>
           <ipxact:size>32</ipxact:size>
           <ipxact:reset>
@@ -380,7 +380,7 @@
         </ipxact:register>
         <ipxact:register>
           <ipxact:name>CH_3_THRESHOLD</ipxact:name>
-          <ipxact:description>Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (Bank CH[3])</ipxact:description>
+          <ipxact:description>Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (CH[3])</ipxact:description>
           <ipxact:addressOffset>0x4C</ipxact:addressOffset>
           <ipxact:size>32</ipxact:size>
           <ipxact:reset>

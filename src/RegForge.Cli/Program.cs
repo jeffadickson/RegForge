@@ -80,6 +80,8 @@ public static class Program
         string emitSpec = "all";
         BitPackingMode? bitPacking = null;
         var catDirs = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var paramOverrides = new Dictionary<string, ulong>(StringComparer.OrdinalIgnoreCase);
+        bool jsonDiags = false;
         string? cliHeader = null, cliFooter = null, cliCopy = null, cliLic = null, cliAuth = null, cliClass = null;
 
         for (int i = 1; i < args.Length; i++)
@@ -87,6 +89,8 @@ public static class Program
             switch (args[i])
             {
                 case "-o" or "--out" or "--output": outDir = args[++i]; break;
+                case "-P" or "--param": ParseParamOverride(args[++i], paramOverrides); break;
+                case "--diagnostics-format": jsonDiags = args[++i].Equals("json", StringComparison.OrdinalIgnoreCase); break;
                 case "--out-rtl": catDirs["rtl"] = args[++i]; break;
                 case "--out-cpp": catDirs["cpp"] = args[++i]; break;
                 case "--out-c": catDirs["c"] = args[++i]; break;
@@ -124,8 +128,8 @@ public static class Program
             if (cliLic is not null) b.License = cliLic;
             if (cliAuth is not null) b.Author = cliAuth;
             if (cliClass is not null) b.Classification = cliClass;
-        });
-        PrintDiagnostics(result.Diagnostics);
+        }, paramOverrides.Count > 0 ? paramOverrides : null);
+        PrintDiagnostics(result.Diagnostics, jsonDiags);
         if (result.HasErrors) return 2;
 
         RegForgePipeline.WriteFiles(outDir, result.Files, catDirs.Count > 0 ? catDirs : null);
@@ -138,10 +142,18 @@ public static class Program
     private static int RunValidate(string[] args)
     {
         if (args.Length == 0) { Console.Error.WriteLine("Missing input specification file."); return 1; }
-        var result = RegForgePipeline.RunFromFile(args[0], EmitTargets.None);
-        PrintDiagnostics(result.Diagnostics);
+        var paramOverrides = new Dictionary<string, ulong>(StringComparer.OrdinalIgnoreCase);
+        bool jsonDiags = false;
+        for (int i = 1; i < args.Length; i++)
+        {
+            if (args[i] is "-P" or "--param" && i + 1 < args.Length) ParseParamOverride(args[++i], paramOverrides);
+            else if (args[i] == "--diagnostics-format" && i + 1 < args.Length) jsonDiags = args[++i].Equals("json", StringComparison.OrdinalIgnoreCase);
+        }
+        var result = RegForgePipeline.RunFromFile(args[0], EmitTargets.None, paramOverrides: paramOverrides.Count > 0 ? paramOverrides : null);
+        PrintDiagnostics(result.Diagnostics, jsonDiags);
         if (result.HasErrors) return 2;
-        Console.WriteLine($"OK: '{result.Block.Name}' passed DRC ({result.Block.Registers.Count} registers, {result.Block.Locks.Count} locks, {result.Block.ClockDomains.Count} CDC domains, Schema 0x{result.Block.SchemaHash:X8}).");
+        if (!jsonDiags)
+            Console.WriteLine($"OK: '{result.Block.Name}' passed DRC ({result.Block.Registers.Count} registers, {result.Block.Locks.Count} locks, {result.Block.ClockDomains.Count} CDC domains, Schema 0x{result.Block.SchemaHash:X8}).");
         return 0;
     }
 
@@ -217,8 +229,34 @@ public static class Program
         return 0;
     }
 
-    private static void PrintDiagnostics(List<Diagnostic> diags)
+    private static void ParseParamOverride(string kv, Dictionary<string, ulong> map)
     {
+        int eq = kv.IndexOf('=');
+        if (eq <= 0) throw new ArgumentException($"Invalid --param '{kv}', expected KEY=VALUE.");
+        string k = kv[..eq].Trim();
+        string v = kv[(eq + 1)..].Trim();
+        if (v.Equals("true", StringComparison.OrdinalIgnoreCase)) map[k] = 1;
+        else if (v.Equals("false", StringComparison.OrdinalIgnoreCase)) map[k] = 0;
+        else if (v.StartsWith("0x", StringComparison.OrdinalIgnoreCase)) map[k] = ulong.Parse(v[2..], NumberStyles.HexNumber, CultureInfo.InvariantCulture);
+        else map[k] = ulong.Parse(v, CultureInfo.InvariantCulture);
+    }
+
+    private static void PrintDiagnostics(List<Diagnostic> diags, bool json = false)
+    {
+        if (json)
+        {
+            var payload = diags.Select(d => new
+            {
+                severity = d.Severity.ToString().ToLowerInvariant(),
+                code = d.Code,
+                message = d.Message,
+                file = d.Span?.File,
+                line = d.Span?.Line,
+                column = d.Span?.Column
+            });
+            Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(payload, new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
+            return;
+        }
         foreach (var d in diags)
             Console.Error.WriteLine(d.ToString());
     }

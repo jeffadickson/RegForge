@@ -127,8 +127,17 @@ public static class RegMapJsonGenerator
                     enum_type = f.EnumType,
                     units = f.Units,
                     scale = f.Scale,
+                    min = f.MinValue,
+                    max = f.MaxValue,
+                    format = f.Format,
                     description = f.Description
                 }).ToArray()
+            }).ToArray(),
+            invariants = block.Invariants.Select(inv => new
+            {
+                name = inv.Name,
+                expression = inv.Expression,
+                description = inv.Description
             }).ToArray()
         };
 

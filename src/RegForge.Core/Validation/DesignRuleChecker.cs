@@ -222,6 +222,19 @@ public static class DesignRuleChecker
                     diags.Add(new Diagnostic(DiagnosticSeverity.Error, "DRC064",
                         $"Field '{reg.Name}.{f.Name}' reset value 0x{f.ResetValue:X} exceeds {f.Width}-bit range (max 0x{f.RawMask:X}).", f.Span));
 
+                if (f.MinValue is { } fMin && f.MaxValue is { } fMax)
+                {
+                    if (fMin > fMax)
+                        diags.Add(new Diagnostic(DiagnosticSeverity.Error, "DRC065",
+                            $"Field '{reg.Name}.{f.Name}' has inverted range ({fMin}..{fMax}).", f.Span));
+                    if (fMax > f.RawMask)
+                        diags.Add(new Diagnostic(DiagnosticSeverity.Error, "DRC066",
+                            $"Field '{reg.Name}.{f.Name}' range max ({fMax}) exceeds {f.Width}-bit capacity (0x{f.RawMask:X}).", f.Span));
+                    if (f.ResetValue < fMin || f.ResetValue > fMax)
+                        diags.Add(new Diagnostic(DiagnosticSeverity.Warning, "DRC067",
+                            $"Field '{reg.Name}.{f.Name}' reset value ({f.ResetValue}) lies outside declared valid range ({fMin}..{fMax}).", f.Span));
+                }
+
                 if (!string.IsNullOrEmpty(f.EnumType))
                 {
                     var ed = block.FindEnum(f.EnumType);

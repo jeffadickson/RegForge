@@ -24,7 +24,7 @@ RegOffset,Register,RegReset,Hardening,Scrub,WriteMask,Lock,ClockDomain,CDC,Field
 0x40,"TARGET_RA",0x0,None,False,ByteStrobe,"","adcs_clk",Mailbox,"MICRODEG",31,0,32,RW,READ,0x0,"","",""
 0x44,"TARGET_DEC",0x0,None,False,ByteStrobe,"","adcs_clk",Mailbox,"MICRODEG",31,0,32,RW,READ,0x0,"","",""
 0x48,"TARGET_COMMIT",0x1F4,None,False,ByteStrobe,"","adcs_clk",Mailbox,"MANEUVER_ID",23,16,8,RW,READ,0x0,"","",""
-0x48,"TARGET_COMMIT",0x1F4,None,False,ByteStrobe,"","adcs_clk",Mailbox,"MAX_RATE_MDPS",15,0,16,RW,READ,0x1F4,"","mdeg/s",""
+0x48,"TARGET_COMMIT",0x1F4,None,False,ByteStrobe,"","adcs_clk",Mailbox,"MAX_RATE_MDPS",15,0,16,RW,READ,0x1F4,"","deg/s",""
 0x80,"STAR_CATALOG_LUT",0x0,None,False,ByteStrobe,"","bus_clk",None,"DATA",31,0,32,RW,READWRITE,0x0,"","","Word element [0..15] inside STAR_CATALOG_LUT burst memory window."
 0xC0,"MISSION_AUTH_KEY_W0",0x0,ParityEven,False,ByteStrobe,"","bus_clk",None,"WORD0",31,0,32,RW,READ,0x0,"","","Bits [31:0] of 128-bit register MISSION_AUTH_KEY."
 0xC4,"MISSION_AUTH_KEY_W1",0x0,ParityEven,False,ByteStrobe,"","bus_clk",None,"WORD1",31,0,32,RW,READ,0x0,"","","Bits [63:32] of 128-bit register MISSION_AUTH_KEY."

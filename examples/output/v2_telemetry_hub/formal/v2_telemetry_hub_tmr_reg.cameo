@@ -1,0 +1,24 @@
+// -----------------------------------------------------------------------------
+// DO-254 DAL-B SHARED LIBRARY
+// Copyright (c) 2026 RegForge Aerospace Systems
+// SPDX-License-Identifier: MIT
+// File: formal/v2_telemetry_hub_tmr_reg.cameo | Block: v2_telemetry_hub v2.0.0 | Schema: 0xF450C57F
+// -----------------------------------------------------------------------------
+// Cameo.Formal contract for every-cycle self-refreshing TMR register `v2_telemetry_hub_tmr_reg`
+@contract(module = "v2_telemetry_hub_tmr_reg", clock = "posedge clk", reset = "!rst_n")
+fn TmrMajoritySafety() {
+    @operation(when = "we")
+    fn write_coherent() {
+        @ensure(after = 1)
+        let coherent_next_cycle = (q == at_trigger(d)) && !tmr_err
+    }
+
+    @operation(when = "!we && !tmr_err")
+    fn self_refresh_preserves_state() {
+        @ensure(after = 1)
+        let stays_coherent = !tmr_err && (q == at_trigger(q))
+    }
+
+    @cover
+    let can_write = we
+}

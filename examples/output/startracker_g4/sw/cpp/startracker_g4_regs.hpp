@@ -1304,6 +1304,11 @@ namespace reg_target_commit {
         static constexpr Word     kRawMask = 0xFFFFU;
         static constexpr Word     kMask  = 0xFFFFU;
         static constexpr Word     kReset = 0x1F4U;
+        static constexpr Word     kMin   = 0xAU;
+        static constexpr Word     kMax   = 0x1388U;
+        [[nodiscard]] static constexpr bool in_range(Word v) noexcept { return (v >= kMin) && (v <= kMax); }
+        static constexpr double   kScale = 0.001;
+        [[nodiscard]] static constexpr double to_physical(Word raw) noexcept { return static_cast<double>(raw) * kScale; }
         [[nodiscard]] static constexpr Word extract(Word reg_val) noexcept {
             return static_cast<Word>((reg_val >> kLsb) & kRawMask);
         }

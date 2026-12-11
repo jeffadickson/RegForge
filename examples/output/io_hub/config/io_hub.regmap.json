@@ -85,6 +85,9 @@
           "enum_type": null,
           "units": null,
           "scale": null,
+          "min": null,
+          "max": null,
+          "format": null,
           "description": "Master enable"
         },
         {
@@ -103,6 +106,9 @@
           "enum_type": null,
           "units": null,
           "scale": null,
+          "min": null,
+          "max": null,
+          "format": null,
           "description": "Loopback diagnostic mode"
         },
         {
@@ -121,6 +127,9 @@
           "enum_type": null,
           "units": null,
           "scale": null,
+          "min": null,
+          "max": null,
+          "format": null,
           "description": "Trigger waveform DMA burst"
         }
       ]
@@ -166,6 +175,9 @@
           "enum_type": null,
           "units": null,
           "scale": null,
+          "min": null,
+          "max": null,
+          "format": null,
           "description": "32-bit command word pushed into TX FIFO"
         }
       ]
@@ -211,6 +223,9 @@
           "enum_type": null,
           "units": null,
           "scale": null,
+          "min": null,
+          "max": null,
+          "format": null,
           "description": "32-bit response word popped from RX FIFO"
         }
       ]
@@ -256,6 +271,9 @@
           "enum_type": null,
           "units": null,
           "scale": null,
+          "min": null,
+          "max": null,
+          "format": null,
           "description": "Bidirectional FIFO data word"
         }
       ]
@@ -301,6 +319,9 @@
           "enum_type": null,
           "units": null,
           "scale": null,
+          "min": null,
+          "max": null,
+          "format": null,
           "description": "Word element [0..15] inside WAVE_RAM burst memory window."
         }
       ]
@@ -346,6 +367,9 @@
           "enum_type": null,
           "units": null,
           "scale": null,
+          "min": null,
+          "max": null,
+          "format": null,
           "description": ""
         }
       ]
@@ -391,6 +415,9 @@
           "enum_type": null,
           "units": null,
           "scale": null,
+          "min": null,
+          "max": null,
+          "format": null,
           "description": ""
         },
         {
@@ -409,6 +436,9 @@
           "enum_type": null,
           "units": null,
           "scale": null,
+          "min": null,
+          "max": null,
+          "format": null,
           "description": ""
         }
       ]
@@ -454,6 +484,9 @@
           "enum_type": null,
           "units": null,
           "scale": null,
+          "min": null,
+          "max": null,
+          "format": null,
           "description": "Bits [31:0] of 128-bit register AES_KEY_128."
         }
       ]
@@ -499,6 +532,9 @@
           "enum_type": null,
           "units": null,
           "scale": null,
+          "min": null,
+          "max": null,
+          "format": null,
           "description": "Bits [63:32] of 128-bit register AES_KEY_128."
         }
       ]
@@ -544,6 +580,9 @@
           "enum_type": null,
           "units": null,
           "scale": null,
+          "min": null,
+          "max": null,
+          "format": null,
           "description": "Bits [95:64] of 128-bit register AES_KEY_128."
         }
       ]
@@ -589,6 +628,9 @@
           "enum_type": null,
           "units": null,
           "scale": null,
+          "min": null,
+          "max": null,
+          "format": null,
           "description": "Bits [127:96] of 128-bit register AES_KEY_128."
         }
       ]
@@ -634,6 +676,9 @@
           "enum_type": null,
           "units": null,
           "scale": null,
+          "min": null,
+          "max": null,
+          "format": null,
           "description": "ASCII \u0027RFG1\u0027 magic identifier."
         }
       ]
@@ -679,6 +724,9 @@
           "enum_type": null,
           "units": null,
           "scale": null,
+          "min": null,
+          "max": null,
+          "format": null,
           "description": "Compile-time register map fingerprint."
         }
       ]
@@ -724,6 +772,9 @@
           "enum_type": null,
           "units": null,
           "scale": null,
+          "min": null,
+          "max": null,
+          "format": null,
           "description": "Sticky parity check mismatch detected on a protected register."
         },
         {
@@ -742,6 +793,9 @@
           "enum_type": null,
           "units": null,
           "scale": null,
+          "min": null,
+          "max": null,
+          "format": null,
           "description": "Sticky SECDED single-bit error corrected (and scrubbed if enabled)."
         },
         {
@@ -760,6 +814,9 @@
           "enum_type": null,
           "units": null,
           "scale": null,
+          "min": null,
+          "max": null,
+          "format": null,
           "description": "Sticky SECDED uncorrectable double-bit error detected."
         },
         {
@@ -778,6 +835,9 @@
           "enum_type": null,
           "units": null,
           "scale": null,
+          "min": null,
+          "max": null,
+          "format": null,
           "description": "Sticky TMR replica voter disagreement detected."
         },
         {
@@ -796,6 +856,9 @@
           "enum_type": null,
           "units": null,
           "scale": null,
+          "min": null,
+          "max": null,
+          "format": null,
           "description": "Sticky lock sequence wrong-key or write-while-locked violation."
         },
         {
@@ -814,6 +877,9 @@
           "enum_type": null,
           "units": null,
           "scale": null,
+          "min": null,
+          "max": null,
+          "format": null,
           "description": "Sticky shadowed register dual-write mismatch error."
         },
         {
@@ -832,6 +898,9 @@
           "enum_type": null,
           "units": null,
           "scale": null,
+          "min": null,
+          "max": null,
+          "format": null,
           "description": "Sticky shadowed register storage replica mismatch error."
         },
         {
@@ -850,6 +919,9 @@
           "enum_type": null,
           "units": null,
           "scale": null,
+          "min": null,
+          "max": null,
+          "format": null,
           "description": "Sticky bus unmapped-address decode error."
         }
       ]
@@ -895,6 +967,9 @@
           "enum_type": null,
           "units": null,
           "scale": null,
+          "min": null,
+          "max": null,
+          "format": null,
           "description": "Latched fault register byte offset."
         }
       ]
@@ -940,6 +1015,9 @@
           "enum_type": null,
           "units": null,
           "scale": null,
+          "min": null,
+          "max": null,
+          "format": null,
           "description": "Parity error count (saturates at 255)."
         },
         {
@@ -958,6 +1036,9 @@
           "enum_type": null,
           "units": null,
           "scale": null,
+          "min": null,
+          "max": null,
+          "format": null,
           "description": "SECDED single-bit error correction count."
         },
         {
@@ -976,6 +1057,9 @@
           "enum_type": null,
           "units": null,
           "scale": null,
+          "min": null,
+          "max": null,
+          "format": null,
           "description": "SECDED double-bit error detection count."
         },
         {
@@ -994,6 +1078,9 @@
           "enum_type": null,
           "units": null,
           "scale": null,
+          "min": null,
+          "max": null,
+          "format": null,
           "description": "TMR voter disagreement count."
         }
       ]
@@ -1039,6 +1126,9 @@
           "enum_type": null,
           "units": null,
           "scale": null,
+          "min": null,
+          "max": null,
+          "format": null,
           "description": "Lock sequence \u0026 write-while-locked violation count."
         },
         {
@@ -1057,6 +1147,9 @@
           "enum_type": null,
           "units": null,
           "scale": null,
+          "min": null,
+          "max": null,
+          "format": null,
           "description": "Shadow register update/storage error count."
         },
         {
@@ -1075,6 +1168,9 @@
           "enum_type": null,
           "units": null,
           "scale": null,
+          "min": null,
+          "max": null,
+          "format": null,
           "description": "Unmapped bus address error count."
         }
       ]
@@ -1120,6 +1216,9 @@
           "enum_type": null,
           "units": null,
           "scale": null,
+          "min": null,
+          "max": null,
+          "format": null,
           "description": "Master enable for automatic/periodic ECC \u0026 TMR scrubbing."
         },
         {
@@ -1138,6 +1237,9 @@
           "enum_type": null,
           "units": null,
           "scale": null,
+          "min": null,
+          "max": null,
+          "format": null,
           "description": "Write 1 to trigger an immediate 1-cycle scrub sweep across all SECDED \u0026 TMR registers."
         },
         {
@@ -1156,6 +1258,9 @@
           "enum_type": null,
           "units": null,
           "scale": null,
+          "min": null,
+          "max": null,
+          "format": null,
           "description": "Write 1 to clear SCRUB_CNT."
         },
         {
@@ -1174,9 +1279,13 @@
           "enum_type": null,
           "units": null,
           "scale": null,
+          "min": null,
+          "max": null,
+          "format": null,
           "description": "Saturating count of SEU upsets healed by hardware ECC/TMR scrubbing."
         }
       ]
     }
-  ]
+  ],
+  "invariants": []
 }

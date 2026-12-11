@@ -168,7 +168,10 @@ int main() {
     adcs.write_thruster_arm(arm);
     assert(adcs.read_thruster_arm_packed().get_valve_en() == 1U);
 
-    // 7. Launch 96-Bit Atomic CDC Slew Maneuver (compiler-fenced staging -> commit!)
+    // 7. Launch 96-Bit Atomic CDC Slew Maneuver (compiler-fenced staging -> commit!) + Cameo-Reg v2 Range/Scale Checks
+    static_assert(reg_target_commit::MAX_RATE_MDPS::in_range(1200U));
+    static_assert(!reg_target_commit::MAX_RATE_MDPS::in_range(9999U));
+    static_assert(reg_target_commit::MAX_RATE_MDPS::to_physical(1200U) > 1.19);
     adcs.send_mbox_slew_target(101287155U, 16716116U, reg_target_commit::Packed{}.set_max_rate_mdps(1200U).set_maneuver_id(7U).raw());
     assert(slew_commits == 1);
     assert(adcs.read_target_ra() == 101287155U);
