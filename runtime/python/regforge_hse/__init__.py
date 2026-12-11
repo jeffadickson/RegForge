@@ -12,6 +12,7 @@ from .protocol import (
     unpack_word,
 )
 from .transport import InMemorySimTransport, TcpRfgpTransport, SerialRfgpTransport
+from .decorators import RetryTransport, MetricsTransport, LoggingTransport, FaultInjectTransport
 from .client import RegForgeDevice, PingInfo, HealthInfo
 
 __all__ = [
@@ -30,6 +31,10 @@ __all__ = [
     "InMemorySimTransport",
     "TcpRfgpTransport",
     "SerialRfgpTransport",
+    "RetryTransport",
+    "MetricsTransport",
+    "LoggingTransport",
+    "FaultInjectTransport",
     "RegForgeDevice",
     "PingInfo",
     "HealthInfo",

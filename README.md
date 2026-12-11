@@ -11,7 +11,9 @@ From a single readable **Cameo-Reg (`.rfg`)**, **SystemRDL 2.0 (`.rdl`)**, **YAM
 | Capability | PeakRDL | hdl-registers | Axion-HDL | OpenTitan `reggen` | Agnisys IDesignSpec ($$$$) | **RegForge (MIT)** |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
 | **Input Languages** | SystemRDL, IP-XACT | TOML/YAML/JSON | HDL comments, YAML/TOML/JSON/XML | Hjson | SystemRDL+UDPs, Word/Excel | **Cameo-Reg DSL (`.rfg`), SystemRDL 2.0, YAML, JSON** |
-| **Bus Protocols** | AXI4-Lite, APB, Avalon | AXI4-Lite | AXI4-Lite | TL-UL | AXI, APB, AHB, Wishbone | **Direct Native Bus, AXI4-Lite, APB4, Dual-Master Arbiter** |
+| **Bus Protocols** | AXI4-Lite, APB, Avalon | AXI4-Lite | AXI4-Lite | TL-UL | AXI, APB, AHB, Wishbone | **Direct, AXI4-Lite, AXI4-Full Burst, APB4, RISC/OBI + AXI→RISC, Wishbone B4, OpenTitan TileLink-UL, 4-Wire SPI Slave, Off-Chip SPI Master, Debug UART** |
+| **HDL & Verification** | SV, UVM | SV, VHDL | SV, VHDL | SV, UVM | SV, Verilog, VHDL, UVM | **SystemVerilog, VHDL-2008 (GHDL verified), Chisel BlackBox, UVM RAL, SV TB, Cocotb, SharpTestBench v0.8, VeloFormal `.vfc` & `Cameo.Formal` `.cameo`, SVA/SBY** |
+| **Embedded & GSE Adaptation** | C (plugins) | C++, C, Py | C | C, Rust | C, C++ | **Freestanding C++20 (Composable Bus Decorators: `LoggingBus`, `RangeGuardBus`, `HooksBus`), MISRA C99, Rust `#![no_std]`, Python & C# HSE (`RetryTransport`, `MetricsTransport`, `LoggingTransport`, `FaultInjectTransport`) + C# GUI** |
 | **Parity Check (Even/Odd)** | Prop only | — | — | Integrity | ✓ | **✓ Continuous check + sticky flags + fault addr + IRQ** |
 | **Hsiao SECDED + Scrubbing** | — | — | — | External | ✓ | **✓ Mathematical Hsiao (n,k) + Auto & Periodic ECC Scrubbing + SBE/DBE** |
 | **Triple Modular Redundancy (TMR)** | — | — | — | — | ✓ | **✓ 3x `dont_touch`/`syn_preserve` FFs + Majority Voter + Mismatch + Auto-Scrub** |

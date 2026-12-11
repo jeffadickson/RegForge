@@ -92,6 +92,44 @@ class TestRegForgeHse(unittest.TestCase):
         self.assertIn('@lock(name = "CTRL_REGWEN"', ot_rfg)
         self.assertIn('hardening = "shadow"', ot_rfg)
 
+    def test_transport_decorators_retry_metrics_logging_and_scrub(self):
+        from regforge_hse import FaultInjectTransport, LoggingTransport, MetricsTransport, RetryTransport, pack_word, unpack_word
+
+        # Endian word packing for 1, 2, 3 (24-bit), 4, 8 bytes
+        for bw in (1, 2, 3, 4, 8):
+            val = 0x0123456789ABCDEF & ((1 << (bw * 8)) - 1)
+            for be in (False, True):
+                self.assertEqual(unpack_word(pack_word(val, bw, be), be), val)
+
+        logged = []
+        sim = InMemorySimTransport(self.manifest)
+        fault = FaultInjectTransport(sim, corrupt_first_n=2)
+        log_t = LoggingTransport(fault, lambda tx, rx, ms: logged.append((len(tx), len(rx))))
+        retry_t = RetryTransport(log_t, max_retries=4)
+        met_t = MetricsTransport(retry_t)
+        dev = RegForgeDevice(self.manifest, met_t)
+
+        ping = dev.ping()
+        self.assertTrue(ping.matches_manifest)
+        self.assertEqual(fault.injected_faults, 2)
+        self.assertEqual(retry_t.retry_count, 2)
+        self.assertEqual(len(logged), 3)
+        self.assertEqual(met_t.frame_count, 1)
+
+        snap = dev.dump_all()
+        dev.trigger_ecc_scrub()
+        self.assertEqual(dev.diff_snapshot(snap), {})
+
+    def test_startracker_g4_e2e_mission_console(self):
+        st_json = self.repo_root / "examples" / "output" / "startracker_g4" / "config" / "startracker_g4.regmap.json"
+        if not st_json.exists():
+            self.skipTest("startracker_g4 example output not generated yet")
+        sys.path.insert(0, str(self.repo_root / "examples" / "startracker_e2e_demo"))
+        import gse_mission_console
+        summary = gse_mission_console.run_mission_console()
+        self.assertEqual(summary["retries_recovered"], 2)
+        self.assertGreater(summary["frames"], 5)
+
 
 if __name__ == "__main__":
     unittest.main()

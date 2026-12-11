@@ -8,43 +8,44 @@ using RegForge.Core.Validation;
 namespace RegForge.Core;
 
 [Flags]
-public enum EmitTargets
+public enum EmitTargets : ulong
 {
     None           = 0,
-    Verilog        = 1 << 0,
-    Vhdl           = 1 << 29,
-    Axi4Lite       = 1 << 1,
-    Axi4Full       = 1 << 30,
-    TileLinkUl     = 1 << 31,
-    Apb4           = 1 << 2,
-    Uart           = 1 << 3,
-    Constraints    = 1 << 4,
-    Testbench      = 1 << 5,
-    Cocotb         = 1 << 6,
-    SharpTestBench = 1 << 20,
-    CdcBridge      = 1 << 21,
-    Risc           = 1 << 22,
-    Wishbone       = 1 << 23,
-    SpiSlave       = 1 << 24,
-    ExtChip        = 1 << 25,
-    CmsisSvd       = 1 << 26,
-    UvmRal         = 1 << 27,
-    Rust           = 1 << 28,
-    Formal         = 1 << 7,
-    Cpp            = 1 << 8,
-    CHeader        = 1 << 9,
-    RegMapJson     = 1 << 10,
-    Html           = 1 << 11,
-    Markdown       = 1 << 12,
-    AsciiDoc       = 1 << 13,
-    Rst            = 1 << 14,
-    Latex          = 1 << 15,
-    Csv            = 1 << 16,
-    WaveDrom       = 1 << 17,
-    IpXact         = 1 << 18,
-    Svg            = 1 << 19,
+    Verilog        = 1UL << 0,
+    Vhdl           = 1UL << 29,
+    Chisel         = 1UL << 32,
+    Axi4Lite       = 1UL << 1,
+    Axi4Full       = 1UL << 30,
+    TileLinkUl     = 1UL << 31,
+    Apb4           = 1UL << 2,
+    Uart           = 1UL << 3,
+    Constraints    = 1UL << 4,
+    Testbench      = 1UL << 5,
+    Cocotb         = 1UL << 6,
+    SharpTestBench = 1UL << 20,
+    CdcBridge      = 1UL << 21,
+    Risc           = 1UL << 22,
+    Wishbone       = 1UL << 23,
+    SpiSlave       = 1UL << 24,
+    ExtChip        = 1UL << 25,
+    CmsisSvd       = 1UL << 26,
+    UvmRal         = 1UL << 27,
+    Rust           = 1UL << 28,
+    Formal         = 1UL << 7,
+    Cpp            = 1UL << 8,
+    CHeader        = 1UL << 9,
+    RegMapJson     = 1UL << 10,
+    Html           = 1UL << 11,
+    Markdown       = 1UL << 12,
+    AsciiDoc       = 1UL << 13,
+    Rst            = 1UL << 14,
+    Latex          = 1UL << 15,
+    Csv            = 1UL << 16,
+    WaveDrom       = 1UL << 17,
+    IpXact         = 1UL << 18,
+    Svg            = 1UL << 19,
     AllDocs        = Html | Markdown | AsciiDoc | Rst | Latex | Csv | WaveDrom | IpXact | CmsisSvd | Svg,
-    All            = Verilog | Vhdl | Axi4Lite | Axi4Full | TileLinkUl | Apb4 | Risc | Wishbone | Uart | SpiSlave | ExtChip | CdcBridge | Constraints | Testbench | Cocotb | SharpTestBench | Formal | UvmRal | Cpp | CHeader | Rust | RegMapJson | AllDocs
+    All            = Verilog | Vhdl | Chisel | Axi4Lite | Axi4Full | TileLinkUl | Apb4 | Risc | Wishbone | Uart | SpiSlave | ExtChip | CdcBridge | Constraints | Testbench | Cocotb | SharpTestBench | Formal | UvmRal | Cpp | CHeader | Rust | RegMapJson | AllDocs
 }
 
 public sealed record GeneratedFile(string RelativePath, string Content, string Category);
@@ -108,6 +109,9 @@ public static class RegForgePipeline
 
         if (targets.HasFlag(EmitTargets.Vhdl))
             files.Add(new GeneratedFile($"rtl/vhdl/{pfx}_regblock.vhd", VhdlGenerator.GenerateRegBlock(block), "vhdl"));
+
+        if (targets.HasFlag(EmitTargets.Chisel))
+            files.Add(new GeneratedFile($"rtl/chisel/{pfx}_chisel.scala", EcosystemGenerators.GenerateChiselWrapper(block), "chisel"));
 
         if (targets.HasFlag(EmitTargets.Axi4Lite) && block.Buses.Contains(BusProtocol.Axi4Lite))
             files.Add(new GeneratedFile($"rtl/{pfx}_axi4_lite.sv", VerilogGenerator.GenerateAxi4LiteWrapper(block), "rtl"));
@@ -218,6 +222,7 @@ public static class RegForgePipeline
         if (targets.HasFlag(EmitTargets.Svg))
         {
             files.Add(new GeneratedFile($"docs/svg/{pfx}_architecture.svg", SvgBitfieldRenderer.RenderArchitectureSvg(block), "svg"));
+            files.Add(new GeneratedFile($"docs/svg/{pfx}_memory_map.svg", SvgBitfieldRenderer.RenderMemoryMapSvg(block), "svg"));
             foreach (var reg in block.Registers)
                 files.Add(new GeneratedFile($"docs/svg/{reg.Name.ToLowerInvariant()}.svg", SvgBitfieldRenderer.RenderRegisterBitfield(block, reg), "svg"));
             if (block.UartDebug.Enabled)
@@ -261,6 +266,7 @@ public static class RegForgePipeline
                 "all" => EmitTargets.All,
                 "rtl" or "verilog" or "sv" => EmitTargets.Verilog,
                 "vhdl" or "vhd" => EmitTargets.Vhdl,
+                "chisel" or "scala" => EmitTargets.Chisel,
                 "axi" or "axi4_lite" or "axi4-lite" => EmitTargets.Axi4Lite,
                 "axi4" or "axi4_full" or "axi4-full" => EmitTargets.Axi4Full,
                 "tlul" or "tilelink" => EmitTargets.TileLinkUl,

@@ -14,14 +14,15 @@ dotnet test  "$RepoRoot\RegForge.slnx" -c Release --no-build
 Write-Host "=== [2/8] Regenerate All 5 Multi-Format Examples (20+ Emit Targets Each) ===" -ForegroundColor Cyan
 $cli = "$RepoRoot\src\RegForge.Cli\bin\Release\net11.0\regforge.exe"
 $examples = @(
-    @("01_spacecraft_telemetry.rfg", "spacecraft_ctrl"),
-    @("02_big_endian_spacewire.rfg", "spacewire_dsp"),
-    @("03_minimal_direct.rfg",       "minimal_gpio"),
-    @("04_sensor_hub.rdl",           "sensor_hub"),
-    @("05_uart_peripheral.yaml",     "uart_periph"),
-    @("06_watchdog_seq_lock.rfg",    "watchdog_ctrl"),
-    @("07_custom_24bit_adc.rfg",     "adc24_ctrl"),
-    @("08_bus_adapters_fifo_mem.rfg","io_hub")
+    @("01_spacecraft_telemetry.rfg",      "spacecraft_ctrl"),
+    @("02_big_endian_spacewire.rfg",      "spacewire_dsp"),
+    @("03_minimal_direct.rfg",            "minimal_gpio"),
+    @("04_sensor_hub.rdl",                "sensor_hub"),
+    @("05_uart_peripheral.yaml",          "uart_periph"),
+    @("06_watchdog_seq_lock.rfg",         "watchdog_ctrl"),
+    @("07_custom_24bit_adc.rfg",          "adc24_ctrl"),
+    @("08_bus_adapters_fifo_mem.rfg",     "io_hub"),
+    @("09_startracker_flight_computer.rfg","startracker_g4")
 )
 foreach ($e in $examples) {
     & $cli generate "$RepoRoot\examples\$($e[0])" -o "$RepoRoot\examples\output\$($e[1])" --emit all | Out-Null
@@ -89,7 +90,7 @@ verilator_bin --lint-only --top-module io_hub_tlul "$ioRtlDir\io_hub_tlul.sv" "$
 if ($LASTEXITCODE -ne 0) { throw "Verilator io_hub_tlul lint failed" }
 if (Get-Command wsl -ErrorAction SilentlyContinue) {
     Write-Host "=== [4b/8] GHDL IEEE 1076-2008 VHDL-2008 Compilation Verification ===" -ForegroundColor Cyan
-    wsl -d Ubuntu-24.04 -- bash -c "mkdir -p /tmp/rf_ghdl && cd /tmp/rf_ghdl && ghdl -a --std=08 /mnt/j/dev/RegForge/examples/output/spacecraft_ctrl/rtl/vhdl/spacecraft_ctrl_regblock.vhd /mnt/j/dev/RegForge/examples/output/watchdog_ctrl/rtl/vhdl/watchdog_ctrl_regblock.vhd /mnt/j/dev/RegForge/examples/output/io_hub/rtl/vhdl/io_hub_regblock.vhd /mnt/j/dev/RegForge/examples/output/adc24_ctrl/rtl/vhdl/adc24_ctrl_regblock.vhd && echo 'GHDL VHDL-2008 analysis PASSED for all 4 flagship blocks!'"
+    wsl -d Ubuntu-24.04 -- bash -c "mkdir -p /tmp/rf_ghdl && cd /tmp/rf_ghdl && ghdl -a --std=08 /mnt/j/dev/RegForge/examples/output/spacecraft_ctrl/rtl/vhdl/spacecraft_ctrl_regblock.vhd /mnt/j/dev/RegForge/examples/output/watchdog_ctrl/rtl/vhdl/watchdog_ctrl_regblock.vhd /mnt/j/dev/RegForge/examples/output/io_hub/rtl/vhdl/io_hub_regblock.vhd /mnt/j/dev/RegForge/examples/output/adc24_ctrl/rtl/vhdl/adc24_ctrl_regblock.vhd /mnt/j/dev/RegForge/examples/output/startracker_g4/rtl/vhdl/startracker_g4_regblock.vhd && echo 'GHDL VHDL-2008 analysis PASSED for all 5 flagship blocks!'"
     if ($LASTEXITCODE -ne 0) { throw "GHDL VHDL-2008 analysis failed" }
 }
 yosys -q -p "read_verilog -sv $scRtl/spacecraft_ctrl_hardening_prims.sv $scRtl/spacecraft_ctrl_cdc_prims.sv $scRtl/spacecraft_ctrl_regblock.sv $scRtl/spacecraft_ctrl_axi4_lite.sv; hierarchy -check -top spacecraft_ctrl_axi4_lite; proc; opt; check -assert"
@@ -128,9 +129,9 @@ $py = if (Test-Path "$OssLib\python3.exe") { "$OssLib\python3.exe" } else { "pyt
 & $py -m unittest discover -s "$RepoRoot\runtime\python\tests" -v
 if ($LASTEXITCODE -ne 0) { throw "Python HSE tests failed" }
 
-Write-Host "=== [7/8] Freestanding C++20 Embedded Verification (WSL g++ -Wall -Wextra -Werror -fno-exceptions -fno-rtti) ===" -ForegroundColor Cyan
+Write-Host "=== [7/8] Freestanding C++20 Embedded Verification (Spacecraft + StarTracker-G4 E2E Decorator Demo) ===" -ForegroundColor Cyan
 if (Get-Command wsl -ErrorAction SilentlyContinue) {
-    wsl -d Ubuntu-24.04 -- bash -c "g++ -std=c++20 -Wall -Wextra -Werror -pedantic -fno-exceptions -fno-rtti -I/mnt/j/dev/RegForge/examples/output/spacecraft_ctrl/sw/cpp /mnt/j/dev/RegForge/tests/cpp_verify/test_spacecraft_regs.cpp -o /tmp/test_spacecraft_regs && /tmp/test_spacecraft_regs"
+    wsl -d Ubuntu-24.04 -- bash -c "g++ -std=c++20 -Wall -Wextra -Werror -pedantic -fno-exceptions -fno-rtti -I/mnt/j/dev/RegForge/examples/output/spacecraft_ctrl/sw/cpp /mnt/j/dev/RegForge/tests/cpp_verify/test_spacecraft_regs.cpp -o /tmp/test_spacecraft_regs && /tmp/test_spacecraft_regs && g++ -std=c++20 -Wall -Wextra -Werror -pedantic -fno-exceptions -fno-rtti -I/mnt/j/dev/RegForge/examples/output/startracker_g4/sw/cpp /mnt/j/dev/RegForge/examples/startracker_e2e_demo/flight_software.cpp -o /tmp/startracker_fsw && /tmp/startracker_fsw"
     if ($LASTEXITCODE -ne 0) { throw "C++20 embedded test failed" }
 }
 

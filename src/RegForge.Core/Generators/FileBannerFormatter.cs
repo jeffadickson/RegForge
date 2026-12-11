@@ -28,7 +28,7 @@ public static class FileBannerFormatter
 
         return ext switch
         {
-            ".sv" or ".v" or ".hpp" or ".h" or ".cs" or ".vfc" or ".cameo" or ".rs" =>
+            ".sv" or ".v" or ".hpp" or ".h" or ".cs" or ".vfc" or ".cameo" or ".rs" or ".scala" =>
                 WrapLineComment(content, "//", headerLines, footerLines),
             ".vhd" or ".vhdl" =>
                 WrapLineComment(content, "--", headerLines, footerLines),

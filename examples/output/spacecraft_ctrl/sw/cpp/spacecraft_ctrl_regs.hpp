@@ -110,6 +110,105 @@ private:
 };
 
 // =============================================================================
+// Composable Zero-Heap Bus Decorators (Application Adaptation Layer)
+// Stack freely: Device<LoggingBus<RangeGuardBus<MmioBus>, MyLogger>>
+// =============================================================================
+/**
+ * @brief Decorator validating address alignment and address-space bounds before bus access.
+ * @tparam Inner Underlying bus transport (e.g. MmioBus, SpiBus, MockBus).
+ */
+template <typename Inner>
+class RangeGuardBus {
+public:
+    explicit constexpr RangeGuardBus(Inner inner) noexcept : inner_(inner) {}
+    static constexpr uintptr_t kMaxAddr = (uintptr_t{1} << BlockInfo::kAddrWidth);
+
+    [[nodiscard]] Word read(uintptr_t offset) const noexcept {
+        if ((offset >= kMaxAddr) || ((offset % BlockInfo::kAddrStride) != 0U)) {
+            ++violations_;
+            return static_cast<Word>(0);
+        }
+        return inner_.read(offset);
+    }
+
+    void write(uintptr_t offset, Word value) const noexcept {
+        if ((offset >= kMaxAddr) || ((offset % BlockInfo::kAddrStride) != 0U)) {
+            ++violations_;
+            return;
+        }
+        inner_.write(offset, static_cast<Word>(value & BlockInfo::kDataMask));
+    }
+
+    [[nodiscard]] uint32_t violations() const noexcept { return violations_; }
+    [[nodiscard]] const Inner& inner() const noexcept { return inner_; }
+
+private:
+    Inner inner_;
+    mutable uint32_t violations_{0};
+};
+
+/**
+ * @brief Decorator invoking a user callback `sink(is_write, offset, value)` on every bus transaction.
+ * @details Ideal for LogForge tracing, flight recorder telemetry, or RTOS bus profiling with zero heap.
+ */
+template <typename Inner, typename Sink>
+class LoggingBus {
+public:
+    constexpr LoggingBus(Inner inner, Sink sink) noexcept : inner_(inner), sink_(sink) {}
+
+    [[nodiscard]] Word read(uintptr_t offset) const noexcept {
+        const Word v = inner_.read(offset);
+        sink_(false, offset, v);
+        ++read_count_;
+        return v;
+    }
+
+    void write(uintptr_t offset, Word value) const noexcept {
+        sink_(true, offset, value);
+        inner_.write(offset, value);
+        ++write_count_;
+    }
+
+    [[nodiscard]] uint32_t read_count() const noexcept { return read_count_; }
+    [[nodiscard]] uint32_t write_count() const noexcept { return write_count_; }
+    [[nodiscard]] const Inner& inner() const noexcept { return inner_; }
+
+private:
+    Inner inner_;
+    Sink  sink_;
+    mutable uint32_t read_count_{0};
+    mutable uint32_t write_count_{0};
+};
+
+/**
+ * @brief Generic Pre/Post Hook Decorator for RTOS mutex locking, cache barriers, or fault injection.
+ */
+template <typename Inner, typename BeforeFn, typename AfterFn>
+class HooksBus {
+public:
+    constexpr HooksBus(Inner inner, BeforeFn before, AfterFn after) noexcept
+        : inner_(inner), before_(before), after_(after) {}
+
+    [[nodiscard]] Word read(uintptr_t offset) const noexcept {
+        before_(false, offset);
+        const Word v = inner_.read(offset);
+        after_(false, offset, v);
+        return v;
+    }
+
+    void write(uintptr_t offset, Word value) const noexcept {
+        before_(true, offset);
+        inner_.write(offset, value);
+        after_(true, offset, value);
+    }
+
+private:
+    Inner    inner_;
+    BeforeFn before_;
+    AfterFn  after_;
+};
+
+// =============================================================================
 // Register Offsets, Field Bit-Masks, and Configurable Bit-Packed Views
 // =============================================================================
 /**

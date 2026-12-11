@@ -210,5 +210,75 @@ public static class EcosystemGenerators
         return sb.ToString();
     }
 
+    /// <summary>
+    /// Generates a Chisel 3/6 Scala integration package ({name}_chisel.scala) providing:
+    /// - Object `{Name}Regs` with compile-time address offsets, reset values, and field masks
+    /// - Typed `BlackBox` wrapper `{Name}RegBlockBlackBox` instantiating the verified SystemVerilog RTL
+    ///   directly inside RocketChip / Chipyard / Chisel SoCs!
+    /// </summary>
+    public static string GenerateChiselWrapper(RegisterBlock block)
+    {
+        var sb = new StringBuilder();
+        string pfx = block.Name;
+        string cls = ToPascal(pfx);
+        string rstPort = Rtl.HardeningPrimitives.ResetPortName(block.Reset);
+
+        sb.AppendLine("// =============================================================================");
+        sb.AppendLine($"// RegForge Auto-Generated Chisel 3/6 Integration Wrapper for `{pfx}`");
+        sb.AppendLine($"// Schema Hash: 0x{block.SchemaHash:X8} | Data Width: {block.DataWidth} | Addr Width: {block.AddrWidth}");
+        sb.AppendLine("// =============================================================================");
+        sb.AppendLine($"package regforge.{pfx}");
+        sb.AppendLine();
+        sb.AppendLine("import chisel3._");
+        sb.AppendLine("import chisel3.util._");
+        sb.AppendLine();
+        sb.AppendLine($"object {cls}Regs {{");
+        sb.AppendLine($"  val MagicId: BigInt    = BigInt(\"52464731\", 16)");
+        sb.AppendLine($"  val SchemaHash: BigInt = BigInt(\"{block.SchemaHash:X8}\", 16)");
+        sb.AppendLine($"  val AddrWidth: Int     = {block.AddrWidth}");
+        sb.AppendLine($"  val DataWidth: Int     = {block.DataWidth}");
+        sb.AppendLine($"  val ByteWidth: Int     = {block.ByteWidth}");
+        foreach (var r in block.Registers)
+            sb.AppendLine($"  val ADDR_{r.Name.ToUpperInvariant()}: BigInt = BigInt(\"{r.Offset:X}\", 16)");
+        sb.AppendLine("}");
+        sb.AppendLine();
+        sb.AppendLine($"/** Chisel BlackBox wrapping the verified `{pfx}_regblock` SystemVerilog module. */");
+        sb.AppendLine($"class {cls}RegBlockBlackBox extends BlackBox with HasBlackBoxResource {{");
+        sb.AppendLine($"  override def desiredName: String = \"{pfx}_regblock\"");
+        sb.AppendLine("  val io = IO(new Bundle {");
+        sb.AppendLine("    val clk              = Input(Clock())");
+        sb.AppendLine($"    val {rstPort,-16} = Input(Bool())");
+        sb.AppendLine("    val req_valid        = Input(Bool())");
+        sb.AppendLine("    val req_ready        = Output(Bool())");
+        sb.AppendLine("    val req_write        = Input(Bool())");
+        sb.AppendLine($"    val req_addr         = Input(UInt({block.AddrWidth}.W))");
+        sb.AppendLine($"    val req_wdata        = Input(UInt({block.DataWidth}.W))");
+        sb.AppendLine($"    val req_wstrb        = Input(UInt({block.ByteWidth}.W))");
+        sb.AppendLine("    val resp_valid       = Output(Bool())");
+        sb.AppendLine($"    val resp_rdata       = Output(UInt({block.DataWidth}.W))");
+        sb.AppendLine("    val resp_err         = Output(Bool())");
+        sb.AppendLine("    val irq_fault_o      = Output(Bool())");
+        sb.AppendLine("    val irq_o            = Output(Bool())");
+        sb.AppendLine("    val ecc_scrub_pulse_o = Output(Bool())");
+        sb.AppendLine("    val health_summary_o = Output(UInt(64.W))");
+        sb.AppendLine("  })");
+        sb.AppendLine($"  addResource(\"/{pfx}_regblock.sv\")");
+        sb.AppendLine("}");
+        return sb.ToString();
+    }
+
+    private static string ToPascal(string raw)
+    {
+        var sb = new StringBuilder();
+        bool cap = true;
+        foreach (char c in raw)
+        {
+            if (c is '_' or '-') { cap = true; continue; }
+            sb.Append(cap ? char.ToUpperInvariant(c) : c);
+            cap = false;
+        }
+        return sb.Length == 0 ? "RegBlock" : sb.ToString();
+    }
+
     private static string Xml(string s) => SecurityElement.Escape(s) ?? "";
 }
