@@ -174,4 +174,12 @@ block spacecraft_ctrl {
         /// 32-bit telemetry packet FIFO word
         field DATA [31:0] : rw = 0
     }
+
+    /// Backpressured Ready/Valid CDC Bus Mailbox (bus_clk -> rf_clk; returns bus error if full)
+    @reg(offset = 0x054, domain = "rf_clk", cdc = "mailbox", cdc_stages = 2)
+    reg RF_CMD_MBOX {
+        /// RF command opcode & argument delivered coherently with valid/ready backpressure
+        field OPCODE [7:0]  : rw = 0x00
+        field ARG    [23:8] : rw = 0x0000
+    }
 }

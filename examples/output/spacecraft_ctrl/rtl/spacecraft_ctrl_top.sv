@@ -69,7 +69,12 @@ module spacecraft_ctrl_top #(
     output wire [31:0]           ext_telem_fifo_wdata_o,
     output wire [3:0]           ext_telem_fifo_wstrb_o,
     input  wire [31:0]           ext_telem_fifo_rdata_i,
-    input  wire                  ext_telem_fifo_err_i
+    input  wire                  ext_telem_fifo_err_i,
+    output wire                  rf_cmd_mbox_mbox_valid_o,
+    input  wire                  rf_cmd_mbox_mbox_ready_i,
+    output wire                  rf_cmd_mbox_mbox_tx_ready_o,
+    output wire [7:0]         rf_cmd_mbox_opcode_o,
+    output wire [15:0]        rf_cmd_mbox_arg_o
 );
 
     wire              uart_req_valid;
@@ -190,6 +195,11 @@ module spacecraft_ctrl_top #(
         .ext_telem_fifo_wdata_o(ext_telem_fifo_wdata_o),
         .ext_telem_fifo_wstrb_o(ext_telem_fifo_wstrb_o),
         .ext_telem_fifo_rdata_i(ext_telem_fifo_rdata_i),
-        .ext_telem_fifo_err_i(ext_telem_fifo_err_i)
+        .ext_telem_fifo_err_i(ext_telem_fifo_err_i),
+        .rf_cmd_mbox_mbox_valid_o(rf_cmd_mbox_mbox_valid_o),
+        .rf_cmd_mbox_mbox_ready_i(rf_cmd_mbox_mbox_ready_i),
+        .rf_cmd_mbox_mbox_tx_ready_o(rf_cmd_mbox_mbox_tx_ready_o),
+        .rf_cmd_mbox_opcode_o(rf_cmd_mbox_opcode_o),
+        .rf_cmd_mbox_arg_o(rf_cmd_mbox_arg_o)
     );
 endmodule

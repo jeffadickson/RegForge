@@ -809,6 +809,7 @@ public sealed class CameoRegParser
         "toggle" or "toggle_pulse" or "pulse" => CdcKind.TogglePulse,
         "gray" or "gray_sync" => CdcKind.Gray,
         "mcp" or "mcp_handshake" or "handshake" => CdcKind.McpHandshake,
+        "mailbox" or "bus_mailbox" or "rv_mailbox" => CdcKind.Mailbox,
         _ => ReportDefault(CdcKind.McpHandshake, $"Unknown CDC mode '{s}'", span)
     };
 

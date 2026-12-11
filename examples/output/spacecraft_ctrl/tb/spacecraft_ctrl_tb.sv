@@ -72,6 +72,11 @@ module spacecraft_ctrl_tb;
     wire [3:0] tb_ext_telem_fifo_wstrb;
     reg  [31:0] tb_ext_telem_fifo_mem = 32'h0;
     always @(posedge clk) if (tb_ext_telem_fifo_wr) tb_ext_telem_fifo_mem <= tb_ext_telem_fifo_wdata;
+    wire tb_rf_cmd_mbox_mbox_valid;
+    reg  tb_rf_cmd_mbox_mbox_ready = 1'b0;
+    wire tb_rf_cmd_mbox_mbox_tx_ready;
+    wire [7:0] tb_rf_cmd_mbox_opcode_o;
+    wire [15:0] tb_rf_cmd_mbox_arg_o;
 
     spacecraft_ctrl_top #(.UART_CLKS_PER_BIT(8), .UART_TIMEOUT_CYCLES(400)) u_top (
         .clk(clk),
@@ -123,7 +128,12 @@ module spacecraft_ctrl_tb;
         .ext_telem_fifo_wdata_o(tb_ext_telem_fifo_wdata),
         .ext_telem_fifo_wstrb_o(tb_ext_telem_fifo_wstrb),
         .ext_telem_fifo_rdata_i(tb_ext_telem_fifo_mem),
-        .ext_telem_fifo_err_i(1'b0)
+        .ext_telem_fifo_err_i(1'b0),
+        .rf_cmd_mbox_mbox_valid_o(tb_rf_cmd_mbox_mbox_valid),
+        .rf_cmd_mbox_mbox_ready_i(tb_rf_cmd_mbox_mbox_ready),
+        .rf_cmd_mbox_mbox_tx_ready_o(tb_rf_cmd_mbox_mbox_tx_ready),
+        .rf_cmd_mbox_opcode_o(tb_rf_cmd_mbox_opcode_o),
+        .rf_cmd_mbox_arg_o(tb_rf_cmd_mbox_arg_o)
     );
 
     reg  [11:0] axil_awaddr = 12'd0; reg axil_awvalid = 1'b0; wire axil_awready;
@@ -148,6 +158,7 @@ module spacecraft_ctrl_tb;
         ,.irq_status_wdt_expire_set_i(1'd0)
         ,.irq_status_over_temp_set_i(1'd0)
         ,.ext_telem_fifo_rdata_i(32'd0), .ext_telem_fifo_err_i(1'b0)
+        ,.rf_cmd_mbox_mbox_ready_i(1'b1)
     );
 
     reg apb_psel = 1'b0, apb_penable = 1'b0, apb_pwrite = 1'b0;
@@ -166,6 +177,7 @@ module spacecraft_ctrl_tb;
         ,.irq_status_wdt_expire_set_i(1'd0)
         ,.irq_status_over_temp_set_i(1'd0)
         ,.ext_telem_fifo_rdata_i(32'd0), .ext_telem_fifo_err_i(1'b0)
+        ,.rf_cmd_mbox_mbox_ready_i(1'b1)
     );
 
     function automatic [31:0] maybe_bswap(input [31:0] val);
@@ -280,7 +292,7 @@ module spacecraft_ctrl_tb;
     reg [7:0]  ub [0:31]; integer ui; reg [15:0] ucrc;
 
     initial begin
-        $display("=== RegForge Self-Checking TB: spacecraft_ctrl (Schema 0x3A5F661A) ===");
+        $display("=== RegForge Self-Checking TB: spacecraft_ctrl (Schema 0x21481094) ===");
         repeat (6) @(posedge clk);
         rst_n = 1'b1;
         adc_rst_n = 1'b1;
@@ -289,7 +301,7 @@ module spacecraft_ctrl_tb;
         bus_read(12'h100, rd_val, err_flag);
         check_eq("RF_MAGIC_ID", rd_val, 32'h52464731);
         bus_read(12'h104, rd_val, err_flag);
-        check_eq("RF_SCHEMA_HASH", rd_val, 32'h3A5F661A);
+        check_eq("RF_SCHEMA_HASH", rd_val, 32'h21481094);
         bus_read(12'hFFC, rd_val, err_flag);
         check_eq("UNMAPPED_ERR", {31'd0, err_flag}, 32'd1);
         bus_write(12'h10, 32'h5A5A5A5A, {4{1'b1}}, err_flag);
@@ -373,6 +385,19 @@ module spacecraft_ctrl_tb;
         bus_write(12'h50, 32'h55AA1234, {4{1'b1}}, err_flag);
         bus_read(12'h50, rd_val, err_flag);
         check_eq("EXT_WIN_TELEM_FIFO", rd_val, 32'h55AA1234);
+        // Backpressured CDC Bus Mailbox test on RF_CMD_MBOX (bus_clk -> rf_clk)
+        tb_rf_cmd_mbox_mbox_ready = 1'b0;
+        bus_write(12'h54, 32'hA51234, {4{1'b1}}, err_flag);
+        check_eq("MBOX_TX_OK_RF_CMD_MBOX", {31'd0, err_flag}, 32'd0);
+        repeat (16) @(posedge clk);
+        check_eq("MBOX_DST_VALID_RF_CMD_MBOX", {31'd0, tb_rf_cmd_mbox_mbox_valid}, 32'd1);
+        check_eq("MBOX_DST_DATA_RF_CMD_MBOX", {24'd0, tb_rf_cmd_mbox_opcode_o}, 32'h34);
+        // Second write while dst_ready==0 MUST backpressure with bus error!
+        bus_write(12'h54, 32'hA51234, {4{1'b1}}, err_flag);
+        check_eq("MBOX_BACKPRESSURE_RF_CMD_MBOX", {31'd0, err_flag}, 32'd1);
+        // Assert dst_ready to complete handoff & release src_ready
+        tb_rf_cmd_mbox_mbox_ready = 1'b1; repeat (20) @(posedge clk); tb_rf_cmd_mbox_mbox_ready = 1'b0;
+        check_eq("MBOX_TX_READY_AGAIN_RF_CMD_MBOX", {31'd0, tb_rf_cmd_mbox_mbox_tx_ready}, 32'd1);
         // Verify RF_SCRUB_CTRL on-demand SCRUB_FORCE heals an upset when auto-scrub is disabled
         bus_write(12'h118, 32'h0000_0004, {4{1'b1}}, err_flag); // disable auto-scrub + clear SCRUB_CNT
         u_top.u_regblock.u_secded_nav_gain.data_q = u_top.u_regblock.u_secded_nav_gain.data_q ^ 32'h4;
@@ -403,7 +428,7 @@ module spacecraft_ctrl_tb;
             begin for (ui = 0; ui < 17; ui = ui + 1) uart_recv_byte(ub[ui]); end
         join
         check_eq("UART_PING_ST", {24'd0, ub[7]}, 32'h00);
-        check_eq("UART_PING_HASH", {ub[14], ub[13], ub[12], ub[11]}, 32'h3A5F661A);
+        check_eq("UART_PING_HASH", {ub[14], ub[13], ub[12], ub[11]}, 32'h21481094);
         ucrc = 16'hFFFF;
         ucrc = tb_crc16(ucrc, 8'h01); ucrc = tb_crc16(ucrc, 8'h43); ucrc = tb_crc16(ucrc, 8'h07); ucrc = tb_crc16(ucrc, 8'h00); ucrc = tb_crc16(ucrc, 8'h00);
         fork

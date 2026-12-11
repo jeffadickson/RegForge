@@ -111,7 +111,8 @@ public enum CdcKind
     SyncFf,
     TogglePulse,
     Gray,
-    McpHandshake
+    McpHandshake,
+    Mailbox
 }
 
 public enum DiagnosticSeverity

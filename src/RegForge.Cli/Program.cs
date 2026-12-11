@@ -189,7 +189,7 @@ block my_ip {
     @reg(offset=0x04, hardening="none|parity_even|parity_odd|secded|tmr|shadow",
          scrub=true, scrub_mode="auto|periodic", scrub_period=16,
          write_mask="byte_strobe|upper_half", lock="SYS_LOCK",
-         domain="adc_clk", cdc="sync_ff|toggle_pulse|gray|mcp_handshake", cdc_stages=3,
+         domain="adc_clk", cdc="sync_ff|toggle_pulse|gray|mcp_handshake|mailbox", cdc_stages=3,
          irq=true, external=false)
     reg CTRL {
         field EN   [0]   : rw = 0             // access: rw,ro,wo,w1c,w1s,w0c,w0s,w1t,rc,rs,wrc,wrs,w1p,wo1,ro_const

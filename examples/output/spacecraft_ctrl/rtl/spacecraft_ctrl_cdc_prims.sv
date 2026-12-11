@@ -189,3 +189,66 @@ module spacecraft_ctrl_mcp_reg #(
     );
 endmodule
 
+// Backpressured Ready/Valid CDC Bus Mailbox (spacecraft_ctrl_bus_mailbox)
+// Holds dst_valid and dst_data strictly stable while !dst_ready;
+// src_ready stays LOW until downstream handoff (dst_valid && dst_ready) acknowledges.
+module spacecraft_ctrl_bus_mailbox #(
+    parameter integer WIDTH = 32,
+    parameter integer STAGES = 2,
+    parameter [WIDTH-1:0] RESET_VAL = {WIDTH{1'b0}}
+) (
+    input  wire             src_clk,
+    input  wire             src_rst_n,
+    input  wire             src_valid,
+    output wire             src_ready,
+    input  wire [WIDTH-1:0] src_data,
+    input  wire             dst_clk,
+    input  wire             dst_rst_n,
+    output reg              dst_valid,
+    input  wire             dst_ready,
+    output reg  [WIDTH-1:0] dst_data
+);
+    reg  [WIDTH-1:0] msg_reg;
+    reg              src_req_tog;
+    wire             src_ack_sync;
+    wire             dst_req_sync;
+    reg              dst_ack_tog;
+    wire             dst_pending = dst_req_sync ^ dst_ack_tog;
+
+    assign src_ready = (!(!src_rst_n)) & (~(src_req_tog ^ src_ack_sync));
+
+    always @(posedge src_clk or negedge src_rst_n) begin
+        if (!src_rst_n) begin
+            src_req_tog <= 1'b0;
+            msg_reg     <= RESET_VAL;
+        end else if (src_valid && src_ready) begin
+            src_req_tog <= ~src_req_tog;
+            msg_reg     <= src_data;
+        end
+    end
+
+    spacecraft_ctrl_sync_ff #(.WIDTH(1), .STAGES(STAGES)) u_req_sync (
+        .dst_clk(dst_clk), .dst_rst_n(dst_rst_n), .d_in(src_req_tog), .q_out(dst_req_sync)
+    );
+
+    always @(posedge dst_clk or negedge dst_rst_n) begin
+        if (!dst_rst_n) begin
+            dst_valid   <= 1'b0;
+            dst_data    <= RESET_VAL;
+            dst_ack_tog <= 1'b0;
+        end else begin
+            if (!dst_valid && dst_pending) begin
+                dst_valid <= 1'b1;
+                dst_data  <= msg_reg;
+            end else if (dst_valid && dst_ready) begin
+                dst_valid   <= 1'b0;
+                dst_ack_tog <= ~dst_ack_tog;
+            end
+        end
+    end
+
+    spacecraft_ctrl_sync_ff #(.WIDTH(1), .STAGES(STAGES)) u_ack_sync (
+        .dst_clk(src_clk), .dst_rst_n(src_rst_n), .d_in(dst_ack_tog), .q_out(src_ack_sync)
+    );
+endmodule
+

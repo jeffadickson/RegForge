@@ -14,6 +14,7 @@ Use this guide when prompting an LLM (Claude, Gemini, GPT, local models) to gene
 - **Write protection against runaway firmware**: `@lock(..., mode = "auto_relock_after_write", keys = [0xCAFE_BABE, 0xA55A_1234])` or `mode = "lock_until_reset"`
 
 ### Clock Domain Crossing (CDC)
+- **Backpressured ready/valid command/data mailbox (`bus_clk` ↔ peripheral)**: `domain = "periph_clk", cdc = "mailbox", cdc_stages = 2` (holds `dst_valid`/`dst_data` strictly stable while `!dst_ready`, rejects overwrites with bus `SLVERR` while full)
 - **Multi-bit control register (`bus_clk` → peripheral)**: `domain = "periph_clk", cdc = "mcp_handshake", cdc_stages = 3`
 - **Monotonic hardware counter (peripheral → `bus_clk`)**: `domain = "periph_clk", cdc = "gray", cdc_stages = 3`
 - **Single-cycle command trigger (`w1p`)**: `domain = "periph_clk", cdc = "toggle_pulse", cdc_stages = 2`

@@ -40,4 +40,5 @@
   - `toggle_pulse` (closed-loop toggle handshake, safe for any fast↔slow clock ratio)
   - `gray_sync` (registered Binary→Gray → N-FF sync → Gray→Binary for monotonic counters)
   - `mcp_handshake` (closed-loop Multi-Cycle Path coherent multi-bit word transfer with zero bitwise tearing)
+  - `mailbox` (CDCForge-grade backpressured ready/valid CDC bus mailbox: holds `dst_valid`/`dst_data` strictly stable while `!dst_ready`; returns bus `SLVERR` on TX write-while-full so commands are never silently dropped)
 - Emits scoped Vivado `.xdc` and portable Libero/RTG4/Lattice/Gowin `.sdc` timing constraints.

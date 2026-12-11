@@ -50,7 +50,7 @@
   <aside>
     <div class="brand">RegForge Datasheet</div>
     <h2 style="margin:6px 0 4px;font-size:18px;">spacecraft_ctrl</h2>
-    <div style="font-size:12px;color:#94a3b8;">v1.2.0 &bull; Hash <code>0x3A5F661A</code></div>
+    <div style="font-size:12px;color:#94a3b8;">v1.2.0 &bull; Hash <code>0x21481094</code></div>
     <button class="theme-btn" onclick="document.body.classList.toggle('light')">Toggle Light / Dark</button>
     <input id="regSearch" class="search" type="text" placeholder="Filter registers / fields..." oninput="filterRegs()">
     <div style="font-size:11px;color:#64748b;text-transform:uppercase;margin:8px 0 4px;">Overview</div>
@@ -76,6 +76,7 @@
       <a class="nav-item" data-name="ch_2_threshold" href="#reg-CH_2_THRESHOLD"><span>CH_2_THRESHOLD</span><span class="nav-off">0x48</span></a>
       <a class="nav-item" data-name="ch_3_threshold" href="#reg-CH_3_THRESHOLD"><span>CH_3_THRESHOLD</span><span class="nav-off">0x4C</span></a>
       <a class="nav-item" data-name="telem_fifo" href="#reg-TELEM_FIFO"><span>TELEM_FIFO</span><span class="nav-off">0x50</span></a>
+      <a class="nav-item" data-name="rf_cmd_mbox" href="#reg-RF_CMD_MBOX"><span>RF_CMD_MBOX</span><span class="nav-off">0x54</span></a>
       <a class="nav-item" data-name="rf_magic_id" href="#reg-RF_MAGIC_ID"><span>RF_MAGIC_ID</span><span class="nav-off">0x100</span></a>
       <a class="nav-item" data-name="rf_schema_hash" href="#reg-RF_SCHEMA_HASH"><span>RF_SCHEMA_HASH</span><span class="nav-off">0x104</span></a>
       <a class="nav-item" data-name="rf_health_flags" href="#reg-RF_HEALTH_FLAGS"><span>RF_HEALTH_FLAGS</span><span class="nav-off">0x108</span></a>
@@ -93,8 +94,8 @@
         <div class="kpi"><div class="kpi-lbl">Bus Interfaces</div><div class="kpi-val">Direct, Axi4Lite, Apb4</div></div>
         <div class="kpi"><div class="kpi-lbl">Width (Addr / Data)</div><div class="kpi-val">12-bit / 32-bit</div></div>
         <div class="kpi"><div class="kpi-lbl">Endian / Bit Order</div><div class="kpi-val">Little / Lsb0</div></div>
-        <div class="kpi"><div class="kpi-lbl">Schema Hash (CRC32)</div><div class="kpi-val">0x3A5F661A</div></div>
-        <div class="kpi"><div class="kpi-lbl">Registers / Locks / CDC</div><div class="kpi-val">24 / 2 / 2</div></div>
+        <div class="kpi"><div class="kpi-lbl">Schema Hash (CRC32)</div><div class="kpi-val">0x21481094</div></div>
+        <div class="kpi"><div class="kpi-lbl">Registers / Locks / CDC</div><div class="kpi-val">25 / 2 / 2</div></div>
         <div class="kpi"><div class="kpi-lbl">Bit Packing / Vendor</div><div class="kpi-val">Bitfields / Xilinx</div></div>
       </div>
       <div class="card">
@@ -171,8 +172,9 @@
         <tr><td><code>0x48</code></td><td><a style="color:#38bdf8;text-decoration:none;font-weight:600;" href="#reg-CH_2_THRESHOLD">CH_2_THRESHOLD</a></td><td><code>0xFE000100</code></td><td>—</td><td>ByteStrobe</td><td>—</td><td>bus_clk</td><td style="color:#94a3b8;">Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (Bank CH[2])</td></tr>
         <tr><td><code>0x4C</code></td><td><a style="color:#38bdf8;text-decoration:none;font-weight:600;" href="#reg-CH_3_THRESHOLD">CH_3_THRESHOLD</a></td><td><code>0xFE000100</code></td><td>—</td><td>ByteStrobe</td><td>—</td><td>bus_clk</td><td style="color:#94a3b8;">Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (Bank CH[3])</td></tr>
         <tr><td><code>0x50</code></td><td><a style="color:#38bdf8;text-decoration:none;font-weight:600;" href="#reg-TELEM_FIFO">TELEM_FIFO</a></td><td><code>0x0</code></td><td>—</td><td>ByteStrobe</td><td>—</td><td>bus_clk</td><td style="color:#94a3b8;">External Hardware FIFO Window (direct bus pass-through to downstream telemetry FIFO)</td></tr>
+        <tr><td><code>0x54</code></td><td><a style="color:#38bdf8;text-decoration:none;font-weight:600;" href="#reg-RF_CMD_MBOX">RF_CMD_MBOX</a></td><td><code>0x0</code></td><td>—</td><td>ByteStrobe</td><td>—</td><td>rf_clk (Mailbox, 2s)</td><td style="color:#94a3b8;">Backpressured Ready/Valid CDC Bus Mailbox (bus_clk -&gt; rf_clk; returns bus error if full)</td></tr>
         <tr><td><code>0x100</code></td><td><a style="color:#38bdf8;text-decoration:none;font-weight:600;" href="#reg-RF_MAGIC_ID">RF_MAGIC_ID</a></td><td><code>0x52464731</code></td><td>—</td><td>ByteStrobe</td><td>—</td><td>bus_clk</td><td style="color:#94a3b8;">RegForge constant identification word (&#39;RFG1&#39; = 0x52464731).</td></tr>
-        <tr><td><code>0x104</code></td><td><a style="color:#38bdf8;text-decoration:none;font-weight:600;" href="#reg-RF_SCHEMA_HASH">RF_SCHEMA_HASH</a></td><td><code>0x3A5F661A</code></td><td>—</td><td>ByteStrobe</td><td>—</td><td>bus_clk</td><td style="color:#94a3b8;">Deterministic CRC-32 schema hash matching .regmap.json and UART RFGP PING.</td></tr>
+        <tr><td><code>0x104</code></td><td><a style="color:#38bdf8;text-decoration:none;font-weight:600;" href="#reg-RF_SCHEMA_HASH">RF_SCHEMA_HASH</a></td><td><code>0x21481094</code></td><td>—</td><td>ByteStrobe</td><td>—</td><td>bus_clk</td><td style="color:#94a3b8;">Deterministic CRC-32 schema hash matching .regmap.json and UART RFGP PING.</td></tr>
         <tr><td><code>0x108</code></td><td><a style="color:#38bdf8;text-decoration:none;font-weight:600;" href="#reg-RF_HEALTH_FLAGS">RF_HEALTH_FLAGS</a></td><td><code>0x0</code></td><td>—</td><td>ByteStrobe</td><td>—</td><td>bus_clk</td><td style="color:#94a3b8;">Sticky hardware safety &amp; security fault flags (write 1 to clear).</td></tr>
         <tr><td><code>0x10C</code></td><td><a style="color:#38bdf8;text-decoration:none;font-weight:600;" href="#reg-RF_FAULT_ADDR">RF_FAULT_ADDR</a></td><td><code>0x0</code></td><td>—</td><td>ByteStrobe</td><td>—</td><td>bus_clk</td><td style="color:#94a3b8;">Address offset of the most recent detected hardening, lock, or decode fault.</td></tr>
         <tr><td><code>0x110</code></td><td><a style="color:#38bdf8;text-decoration:none;font-weight:600;" href="#reg-RF_ERR_COUNTERS">RF_ERR_COUNTERS</a></td><td><code>0x0</code></td><td>—</td><td>ByteStrobe</td><td>—</td><td>bus_clk</td><td style="color:#94a3b8;">Saturating 8-bit SEU &amp; hardening event counters (write any value to clear).</td></tr>
@@ -3342,6 +3344,191 @@
         <tr><td><code>[31:0]</code></td><td><strong>DATA</strong></td><td><code>RW</code></td><td><code>READ</code></td><td><code>0x0</code></td><td>32-bit telemetry packet FIFO word</td></tr>
       </tbody></table>
     </section>
+    <section id="reg-RF_CMD_MBOX" class="card reg-card" data-search="rf_cmd_mbox backpressured ready/valid cdc bus mailbox (bus_clk -&gt; rf_clk; returns bus error if full) opcode arg">
+      <h2 style="margin-bottom:6px;">RF_CMD_MBOX <span style="font-size:14px;color:#38bdf8;font-family:monospace;">@ 0x54</span></h2>
+      <div style="margin-bottom:8px;">
+        <span class="badge">Reset: 0x0</span>
+        <span class="badge cdc">CDC: rf_clk (Mailbox, 2 stages)</span>
+      </div>
+      <p style="color:#cbd5e1;font-size:13.5px;">Backpressured Ready/Valid CDC Bus Mailbox (bus_clk -&gt; rf_clk; returns bus error if full)</p>
+      <div class="svg-wrap">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 908 198" width="908" height="198" font-family="'Segoe UI', Inter, system-ui, sans-serif">
+  <defs>
+    <pattern id="rsvdHatch" width="6" height="6" patternTransform="rotate(45 0 0)" patternUnits="userSpaceOnUse">
+      <rect width="6" height="6" fill="#1e293b"/>
+      <line x1="0" y1="0" x2="0" y2="6" stroke="#334155" stroke-width="2"/>
+    </pattern>
+    <pattern id="wmaskHatch" width="6" height="6" patternTransform="rotate(-45 0 0)" patternUnits="userSpaceOnUse">
+      <rect width="6" height="6" fill="#312e81"/>
+      <line x1="0" y1="0" x2="0" y2="6" stroke="#4f46e5" stroke-width="1.5"/>
+    </pattern>
+  </defs>
+  <rect x="0" y="0" width="908" height="198" rx="8" fill="#0f172a" stroke="#334155" stroke-width="1"/>
+  <text x="14" y="22" fill="#f8fafc" font-size="13" font-weight="700">RF_CMD_MBOX @ 0x54 (32-bit, Reset 0x0)</text>
+  <text x="894" y="22" fill="#94a3b8" font-size="11" text-anchor="end">LSB0 | LITTLE | CDC:rf_clk(Mailbox)</text>
+  <text x="48" y="85" fill="#64748b" font-size="10" text-anchor="end" font-family="monospace">[31:0]</text>
+  <text x="69" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">31</text>
+  <text x="69" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="95" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">30</text>
+  <text x="95" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="121" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">29</text>
+  <text x="121" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="147" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">28</text>
+  <text x="147" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="173" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">27</text>
+  <text x="173" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="199" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">26</text>
+  <text x="199" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="225" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">25</text>
+  <text x="225" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="251" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">24</text>
+  <text x="251" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <line x1="264" y1="40" x2="264" y2="126" stroke="#475569" stroke-width="1" stroke-dasharray="3,2"/>
+  <text x="277" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">23</text>
+  <text x="277" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="303" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">22</text>
+  <text x="303" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="329" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">21</text>
+  <text x="329" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="355" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">20</text>
+  <text x="355" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="381" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">19</text>
+  <text x="381" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="407" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">18</text>
+  <text x="407" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="433" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">17</text>
+  <text x="433" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="459" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">16</text>
+  <text x="459" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <line x1="472" y1="40" x2="472" y2="126" stroke="#475569" stroke-width="1" stroke-dasharray="3,2"/>
+  <text x="485" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">15</text>
+  <text x="485" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="511" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">14</text>
+  <text x="511" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="537" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">13</text>
+  <text x="537" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="563" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">12</text>
+  <text x="563" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="589" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">11</text>
+  <text x="589" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="615" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">10</text>
+  <text x="615" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="641" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">9</text>
+  <text x="641" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="667" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">8</text>
+  <text x="667" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <line x1="680" y1="40" x2="680" y2="126" stroke="#475569" stroke-width="1" stroke-dasharray="3,2"/>
+  <text x="693" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">7</text>
+  <text x="693" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="719" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">6</text>
+  <text x="719" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="745" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">5</text>
+  <text x="745" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="771" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">4</text>
+  <text x="771" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="797" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">3</text>
+  <text x="797" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="823" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">2</text>
+  <text x="823" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="849" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">1</text>
+  <text x="849" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="875" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="875" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="48" y="121" fill="#64748b" font-size="9" text-anchor="end">RST:</text>
+  <rect x="56.5" y="54" width="207.0" height="54" rx="3" fill="url(#rsvdHatch)" stroke="#334155" stroke-width="1.2"/>
+  <line x1="82" y1="54" x2="82" y2="60" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="82" y1="102" x2="82" y2="108" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="108" y1="54" x2="108" y2="60" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="108" y1="102" x2="108" y2="108" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="134" y1="54" x2="134" y2="60" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="134" y1="102" x2="134" y2="108" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="160" y1="54" x2="160" y2="60" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="160" y1="102" x2="160" y2="108" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="186" y1="54" x2="186" y2="60" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="186" y1="102" x2="186" y2="108" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="212" y1="54" x2="212" y2="60" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="212" y1="102" x2="212" y2="108" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="238" y1="54" x2="238" y2="60" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="238" y1="102" x2="238" y2="108" stroke="#334155" stroke-opacity="0.45" stroke-width="1"/>
+  <text x="160" y="79" fill="#64748b" font-size="11" font-weight="600" text-anchor="middle">RSVD</text>
+  <text x="160" y="94" fill="#cbd5e1" font-size="9" text-anchor="middle" opacity="0.85">—</text>
+  <rect x="264.5" y="54" width="415.0" height="54" rx="3" fill="#1e3a8a" stroke="#60a5fa" stroke-width="1.2"/>
+  <line x1="290" y1="54" x2="290" y2="60" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="290" y1="102" x2="290" y2="108" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="316" y1="54" x2="316" y2="60" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="316" y1="102" x2="316" y2="108" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="342" y1="54" x2="342" y2="60" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="342" y1="102" x2="342" y2="108" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="368" y1="54" x2="368" y2="60" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="368" y1="102" x2="368" y2="108" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="394" y1="54" x2="394" y2="60" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="394" y1="102" x2="394" y2="108" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="420" y1="54" x2="420" y2="60" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="420" y1="102" x2="420" y2="108" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="446" y1="54" x2="446" y2="60" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="446" y1="102" x2="446" y2="108" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="472" y1="54" x2="472" y2="60" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="472" y1="102" x2="472" y2="108" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="498" y1="54" x2="498" y2="60" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="498" y1="102" x2="498" y2="108" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="524" y1="54" x2="524" y2="60" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="524" y1="102" x2="524" y2="108" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="550" y1="54" x2="550" y2="60" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="550" y1="102" x2="550" y2="108" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="576" y1="54" x2="576" y2="60" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="576" y1="102" x2="576" y2="108" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="602" y1="54" x2="602" y2="60" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="602" y1="102" x2="602" y2="108" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="628" y1="54" x2="628" y2="60" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="628" y1="102" x2="628" y2="108" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="654" y1="54" x2="654" y2="60" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="654" y1="102" x2="654" y2="108" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+  <text x="472" y="79" fill="#f8fafc" font-size="11" font-weight="600" text-anchor="middle">ARG</text>
+  <text x="472" y="94" fill="#cbd5e1" font-size="9" text-anchor="middle" opacity="0.85">RW</text>
+  <rect x="680.5" y="54" width="207.0" height="54" rx="3" fill="#1e3a8a" stroke="#60a5fa" stroke-width="1.2"/>
+  <line x1="706" y1="54" x2="706" y2="60" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="706" y1="102" x2="706" y2="108" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="732" y1="54" x2="732" y2="60" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="732" y1="102" x2="732" y2="108" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="758" y1="54" x2="758" y2="60" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="758" y1="102" x2="758" y2="108" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="784" y1="54" x2="784" y2="60" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="784" y1="102" x2="784" y2="108" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="810" y1="54" x2="810" y2="60" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="810" y1="102" x2="810" y2="108" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="836" y1="54" x2="836" y2="60" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="836" y1="102" x2="836" y2="108" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="862" y1="54" x2="862" y2="60" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+  <line x1="862" y1="102" x2="862" y2="108" stroke="#60a5fa" stroke-opacity="0.45" stroke-width="1"/>
+  <text x="784" y="79" fill="#f8fafc" font-size="11" font-weight="600" text-anchor="middle">OPCODE</text>
+  <text x="784" y="94" fill="#cbd5e1" font-size="9" text-anchor="middle" opacity="0.85">RW</text>
+  <rect x="14" y="177" width="10" height="10" rx="2" fill="#1d4ed8" stroke="#60a5fa" stroke-width="1"/>
+  <text x="28" y="186" fill="#94a3b8" font-size="9.5">RW</text>
+  <rect x="52" y="177" width="10" height="10" rx="2" fill="#047857" stroke="#34d399" stroke-width="1"/>
+  <text x="66" y="186" fill="#94a3b8" font-size="9.5">RO / CONST</text>
+  <rect x="138" y="177" width="10" height="10" rx="2" fill="#b45309" stroke="#fbbf24" stroke-width="1"/>
+  <text x="152" y="186" fill="#94a3b8" font-size="9.5">W1C / W1S / RC</text>
+  <rect x="248" y="177" width="10" height="10" rx="2" fill="#7e22ce" stroke="#c084fc" stroke-width="1"/>
+  <text x="262" y="186" fill="#94a3b8" font-size="9.5">WO / W1P</text>
+  <rect x="322" y="177" width="10" height="10" rx="2" fill="#be123c" stroke="#fb7185" stroke-width="1"/>
+  <text x="336" y="186" fill="#94a3b8" font-size="9.5">LOCK</text>
+  <rect x="372" y="177" width="10" height="10" rx="2" fill="#1e293b" stroke="#475569" stroke-width="1"/>
+  <text x="386" y="186" fill="#94a3b8" font-size="9.5">RESERVED</text>
+</svg>
+
+      </div>
+      <div class="calc" data-reg="RF_CMD_MBOX" data-fields='[{&quot;name&quot;:&quot;OPCODE&quot;,&quot;lsb&quot;:0,&quot;msb&quot;:7,&quot;width&quot;:8,&quot;access&quot;:&quot;RW&quot;,&quot;enums&quot;:null},{&quot;name&quot;:&quot;ARG&quot;,&quot;lsb&quot;:8,&quot;msb&quot;:23,&quot;width&quot;:16,&quot;access&quot;:&quot;RW&quot;,&quot;enums&quot;:null}]'>
+        <div class="calc-row">
+          <strong style="font-size:12px;color:#94a3b8;">Live Bitfield Decoder:</strong>
+          <input type="text" value="0x0" oninput="decodeReg(this)" aria-label="Hex register value">
+        </div>
+        <div class="calc-out"></div>
+      </div>
+      <table><thead><tr><th>Bits</th><th>Field</th><th>SW Access</th><th>HW Access</th><th>Reset</th><th>Description &amp; Enumerations</th></tr></thead><tbody>
+        <tr><td><code>[23:8]</code></td><td><strong>ARG</strong></td><td><code>RW</code></td><td><code>READ</code></td><td><code>0x0</code></td><td></td></tr>
+        <tr><td><code>[7:0]</code></td><td><strong>OPCODE</strong></td><td><code>RW</code></td><td><code>READ</code></td><td><code>0x0</code></td><td>RF command opcode &amp; argument delivered coherently with valid/ready backpressure</td></tr>
+      </tbody></table>
+    </section>
     <section id="reg-RF_MAGIC_ID" class="card reg-card" data-search="rf_magic_id regforge constant identification word (&#39;rfg1&#39; = 0x52464731). magic">
       <h2 style="margin-bottom:6px;">RF_MAGIC_ID <span style="font-size:14px;color:#38bdf8;font-family:monospace;">@ 0x100</span></h2>
       <div style="margin-bottom:8px;">
@@ -3526,7 +3713,7 @@
     <section id="reg-RF_SCHEMA_HASH" class="card reg-card" data-search="rf_schema_hash deterministic crc-32 schema hash matching .regmap.json and uart rfgp ping. hash">
       <h2 style="margin-bottom:6px;">RF_SCHEMA_HASH <span style="font-size:14px;color:#38bdf8;font-family:monospace;">@ 0x104</span></h2>
       <div style="margin-bottom:8px;">
-        <span class="badge">Reset: 0x3A5F661A</span>
+        <span class="badge">Reset: 0x21481094</span>
       </div>
       <p style="color:#cbd5e1;font-size:13.5px;">Deterministic CRC-32 schema hash matching .regmap.json and UART RFGP PING.</p>
       <div class="svg-wrap">
@@ -3542,7 +3729,7 @@
     </pattern>
   </defs>
   <rect x="0" y="0" width="908" height="198" rx="8" fill="#0f172a" stroke="#334155" stroke-width="1"/>
-  <text x="14" y="22" fill="#f8fafc" font-size="13" font-weight="700">RF_SCHEMA_HASH @ 0x104 (32-bit, Reset 0x3A5F661A)</text>
+  <text x="14" y="22" fill="#f8fafc" font-size="13" font-weight="700">RF_SCHEMA_HASH @ 0x104 (32-bit, Reset 0x21481094)</text>
   <text x="894" y="22" fill="#94a3b8" font-size="11" text-anchor="end">LSB0 | LITTLE</text>
   <text x="48" y="85" fill="#64748b" font-size="10" text-anchor="end" font-family="monospace">[31:0]</text>
   <text x="69" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">31</text>
@@ -3552,15 +3739,15 @@
   <text x="121" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">29</text>
   <text x="121" y="121" fill="#38bdf8" font-size="9.5" text-anchor="middle" font-family="monospace">1</text>
   <text x="147" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">28</text>
-  <text x="147" y="121" fill="#38bdf8" font-size="9.5" text-anchor="middle" font-family="monospace">1</text>
+  <text x="147" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
   <text x="173" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">27</text>
-  <text x="173" y="121" fill="#38bdf8" font-size="9.5" text-anchor="middle" font-family="monospace">1</text>
+  <text x="173" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
   <text x="199" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">26</text>
   <text x="199" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
   <text x="225" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">25</text>
-  <text x="225" y="121" fill="#38bdf8" font-size="9.5" text-anchor="middle" font-family="monospace">1</text>
+  <text x="225" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
   <text x="251" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">24</text>
-  <text x="251" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="251" y="121" fill="#38bdf8" font-size="9.5" text-anchor="middle" font-family="monospace">1</text>
   <line x1="264" y1="40" x2="264" y2="126" stroke="#475569" stroke-width="1" stroke-dasharray="3,2"/>
   <text x="277" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">23</text>
   <text x="277" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
@@ -3569,35 +3756,35 @@
   <text x="329" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">21</text>
   <text x="329" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
   <text x="355" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">20</text>
-  <text x="355" y="121" fill="#38bdf8" font-size="9.5" text-anchor="middle" font-family="monospace">1</text>
+  <text x="355" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
   <text x="381" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">19</text>
   <text x="381" y="121" fill="#38bdf8" font-size="9.5" text-anchor="middle" font-family="monospace">1</text>
   <text x="407" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">18</text>
-  <text x="407" y="121" fill="#38bdf8" font-size="9.5" text-anchor="middle" font-family="monospace">1</text>
+  <text x="407" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
   <text x="433" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">17</text>
-  <text x="433" y="121" fill="#38bdf8" font-size="9.5" text-anchor="middle" font-family="monospace">1</text>
+  <text x="433" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
   <text x="459" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">16</text>
-  <text x="459" y="121" fill="#38bdf8" font-size="9.5" text-anchor="middle" font-family="monospace">1</text>
+  <text x="459" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
   <line x1="472" y1="40" x2="472" y2="126" stroke="#475569" stroke-width="1" stroke-dasharray="3,2"/>
   <text x="485" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">15</text>
   <text x="485" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
   <text x="511" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">14</text>
-  <text x="511" y="121" fill="#38bdf8" font-size="9.5" text-anchor="middle" font-family="monospace">1</text>
+  <text x="511" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
   <text x="537" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">13</text>
-  <text x="537" y="121" fill="#38bdf8" font-size="9.5" text-anchor="middle" font-family="monospace">1</text>
+  <text x="537" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
   <text x="563" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">12</text>
-  <text x="563" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="563" y="121" fill="#38bdf8" font-size="9.5" text-anchor="middle" font-family="monospace">1</text>
   <text x="589" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">11</text>
   <text x="589" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
   <text x="615" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">10</text>
-  <text x="615" y="121" fill="#38bdf8" font-size="9.5" text-anchor="middle" font-family="monospace">1</text>
+  <text x="615" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
   <text x="641" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">9</text>
-  <text x="641" y="121" fill="#38bdf8" font-size="9.5" text-anchor="middle" font-family="monospace">1</text>
+  <text x="641" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
   <text x="667" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">8</text>
   <text x="667" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
   <line x1="680" y1="40" x2="680" y2="126" stroke="#475569" stroke-width="1" stroke-dasharray="3,2"/>
   <text x="693" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">7</text>
-  <text x="693" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="693" y="121" fill="#38bdf8" font-size="9.5" text-anchor="middle" font-family="monospace">1</text>
   <text x="719" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">6</text>
   <text x="719" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
   <text x="745" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">5</text>
@@ -3605,11 +3792,11 @@
   <text x="771" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">4</text>
   <text x="771" y="121" fill="#38bdf8" font-size="9.5" text-anchor="middle" font-family="monospace">1</text>
   <text x="797" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">3</text>
-  <text x="797" y="121" fill="#38bdf8" font-size="9.5" text-anchor="middle" font-family="monospace">1</text>
+  <text x="797" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
   <text x="823" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">2</text>
-  <text x="823" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
+  <text x="823" y="121" fill="#38bdf8" font-size="9.5" text-anchor="middle" font-family="monospace">1</text>
   <text x="849" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">1</text>
-  <text x="849" y="121" fill="#38bdf8" font-size="9.5" text-anchor="middle" font-family="monospace">1</text>
+  <text x="849" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
   <text x="875" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
   <text x="875" y="121" fill="#64748b" font-size="9.5" text-anchor="middle" font-family="monospace">0</text>
   <text x="48" y="121" fill="#64748b" font-size="9" text-anchor="end">RST:</text>
@@ -3696,12 +3883,12 @@
       <div class="calc" data-reg="RF_SCHEMA_HASH" data-fields='[{&quot;name&quot;:&quot;HASH&quot;,&quot;lsb&quot;:0,&quot;msb&quot;:31,&quot;width&quot;:32,&quot;access&quot;:&quot;ROCONST&quot;,&quot;enums&quot;:null}]'>
         <div class="calc-row">
           <strong style="font-size:12px;color:#94a3b8;">Live Bitfield Decoder:</strong>
-          <input type="text" value="0x3A5F661A" oninput="decodeReg(this)" aria-label="Hex register value">
+          <input type="text" value="0x21481094" oninput="decodeReg(this)" aria-label="Hex register value">
         </div>
         <div class="calc-out"></div>
       </div>
       <table><thead><tr><th>Bits</th><th>Field</th><th>SW Access</th><th>HW Access</th><th>Reset</th><th>Description &amp; Enumerations</th></tr></thead><tbody>
-        <tr><td><code>[31:0]</code></td><td><strong>HASH</strong></td><td><code>ROCONST</code></td><td><code>NONE</code></td><td><code>0x3A5F661A</code></td><td>Compile-time register map fingerprint.</td></tr>
+        <tr><td><code>[31:0]</code></td><td><strong>HASH</strong></td><td><code>ROCONST</code></td><td><code>NONE</code></td><td><code>0x21481094</code></td><td>Compile-time register map fingerprint.</td></tr>
       </tbody></table>
     </section>
     <section id="reg-RF_HEALTH_FLAGS" class="card reg-card" data-search="rf_health_flags sticky hardware safety &amp; security fault flags (write 1 to clear). parity_err secded_sbe secded_dbe tmr_mismatch lock_violation shadow_upd_err shadow_stg_err bus_decode_err">

@@ -24,6 +24,7 @@ public static class ConstraintsGenerator
             sb.AppendLine("# CDC Synchronizer Stage-0 Async Input False Paths & Tight Inter-Stage Delays");
             sb.AppendLine("set_false_path -to [get_cells -hier -filter {NAME =~ *u_*/sync_pipe_reg[0]*}]");
             sb.AppendLine("set_max_delay -datapath_only -from [get_cells -hier -filter {NAME =~ *src_hold_reg*}] -to [get_cells -hier -filter {NAME =~ *dst_data_reg*}] 4.0");
+            sb.AppendLine("set_max_delay -datapath_only -from [get_cells -hier -filter {NAME =~ *msg_reg_reg*}] -to [get_cells -hier -filter {NAME =~ *dst_data_reg*}] 4.0");
             sb.AppendLine("set_max_delay -datapath_only -from [get_cells -hier -filter {NAME =~ *src_gray_r_reg*}] -to [get_cells -hier -filter {NAME =~ *u_gray_ff/sync_pipe_reg[0]*}] 4.0");
             sb.AppendLine();
         }
@@ -68,8 +69,9 @@ public static class ConstraintsGenerator
             sb.AppendLine("set_false_path -to [get_pins -hierarchical *sync_pipe*0*/D]");
             sb.AppendLine("# Tight inter-stage metastability settling delay (adjacent placement guidance)");
             sb.AppendLine("set_max_delay 2.0 -from [get_cells -hierarchical *sync_pipe*0*] -to [get_cells -hierarchical *sync_pipe*1*]");
-            sb.AppendLine("# MCP coherent payload crossing bound");
+            sb.AppendLine("# MCP & Bus Mailbox coherent payload crossing bound");
             sb.AppendLine("set_max_delay 4.0 -from [get_cells -hierarchical *src_hold*] -to [get_cells -hierarchical *dst_data*]");
+            sb.AppendLine("set_max_delay 4.0 -from [get_cells -hierarchical *msg_reg*] -to [get_cells -hierarchical *dst_data*]");
         }
         return sb.ToString();
     }

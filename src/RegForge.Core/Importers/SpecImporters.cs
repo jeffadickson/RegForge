@@ -513,6 +513,7 @@ public static partial class SpecImporters
         "toggle" or "toggle_pulse" => CdcKind.TogglePulse,
         "gray" => CdcKind.Gray,
         "mcp" or "mcp_handshake" => CdcKind.McpHandshake,
+        "mailbox" or "bus_mailbox" => CdcKind.Mailbox,
         _ => CdcKind.None
     };
 

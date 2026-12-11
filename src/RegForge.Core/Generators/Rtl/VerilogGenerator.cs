@@ -88,6 +88,18 @@ public static class VerilogGenerator
             {
                 ports.Add($"output wire                  {rn}_cdc_valid_o");
             }
+            if (reg.UsesCdc && reg.CdcKind == CdcKind.Mailbox && reg.HasSwWritableFields)
+            {
+                ports.Add($"output wire                  {rn}_mbox_valid_o");
+                ports.Add($"input  wire                  {rn}_mbox_ready_i");
+                ports.Add($"output wire                  {rn}_mbox_tx_ready_o");
+            }
+            if (reg.UsesCdc && reg.CdcKind == CdcKind.Mailbox && !reg.HasSwWritableFields)
+            {
+                ports.Add($"input  wire                  {rn}_mbox_valid_i");
+                ports.Add($"output wire                  {rn}_mbox_ready_o");
+                ports.Add($"output wire                  {rn}_mbox_rx_valid_o");
+            }
 
             foreach (var f in reg.Fields.OrderBy(x => x.Lsb))
             {
@@ -309,7 +321,10 @@ public static class VerilogGenerator
             sb.AppendLine($"    // -------------------------------------------------------------------------");
             sb.AppendLine($"    // Register: {reg.Name} @ 0x{reg.Offset:X} (hardening={reg.Hardening}, cdc={reg.CdcKind}{(reg.IsExternal ? ", external" : "")})");
             sb.AppendLine($"    // -------------------------------------------------------------------------");
-            sb.AppendLine($"    wire reg_{rn}_sel_wr = bus_wr && (req_addr == {rAddr}) && {lockGate};");
+            bool isTxMailbox = reg.UsesCdc && reg.CdcKind == CdcKind.Mailbox && reg.HasSwWritableFields;
+            if (isTxMailbox)
+                sb.AppendLine($"    wire reg_{rn}_mbox_src_ready;");
+            sb.AppendLine($"    wire reg_{rn}_sel_wr = bus_wr && (req_addr == {rAddr}) && {lockGate}{(isTxMailbox ? $" && reg_{rn}_mbox_src_ready" : "")};");
             sb.AppendLine($"    wire reg_{rn}_sel_rd = bus_rd && (req_addr == {rAddr});");
 
             if (reg.IsExternal)
@@ -348,6 +363,19 @@ public static class VerilogGenerator
                     sb.AppendLine($"    {pfx}_sync_ff #(.WIDTH({dw}), .STAGES({reg.CdcStages}), .RESET_VAL({dw}'h{reg.ResetValue:X})) u_cdc_ff_{rn} (");
                     sb.AppendLine($"        .dst_clk(clk), .dst_{rstPort}({rstPort}), .d_in(reg_{rn}_src_word), .q_out(reg_{rn}_sync_word)");
                     sb.AppendLine("    );");
+                    sb.AppendLine($"    assign reg_{rn}_q  = reg_{rn}_sync_word;");
+                    sb.AppendLine($"    assign reg_{rn}_rd = reg_{rn}_sync_word;");
+                }
+                else if (reg.CdcKind == CdcKind.Mailbox)
+                {
+                    sb.AppendLine($"    wire [{dw - 1}:0] reg_{rn}_src_word = {BuildHwInputWord(reg, rn, dw)};");
+                    sb.AppendLine($"    wire [{dw - 1}:0] reg_{rn}_sync_word;");
+                    sb.AppendLine($"    wire              reg_{rn}_mbox_dst_valid;");
+                    sb.AppendLine($"    {pfx}_bus_mailbox #(.WIDTH({dw}), .STAGES({reg.CdcStages}), .RESET_VAL({dw}'h{reg.ResetValue:X})) u_cdc_mbox_{rn} (");
+                    sb.AppendLine($"        .src_clk({cd.Name}), .src_{rstPort}({cd.ResetName}), .src_valid({rn}_mbox_valid_i), .src_ready({rn}_mbox_ready_o), .src_data(reg_{rn}_src_word),");
+                    sb.AppendLine($"        .dst_clk(clk), .dst_{rstPort}({rstPort}), .dst_valid(reg_{rn}_mbox_dst_valid), .dst_ready(reg_{rn}_sel_rd & reg_{rn}_mbox_dst_valid), .dst_data(reg_{rn}_sync_word)");
+                    sb.AppendLine("    );");
+                    sb.AppendLine($"    assign {rn}_mbox_rx_valid_o = reg_{rn}_mbox_dst_valid;");
                     sb.AppendLine($"    assign reg_{rn}_q  = reg_{rn}_sync_word;");
                     sb.AppendLine($"    assign reg_{rn}_rd = reg_{rn}_sync_word;");
                 }
@@ -570,7 +598,23 @@ public static class VerilogGenerator
             }
 
             // Output wiring (with optional CDC to peripheral domain)
-            if (reg.UsesCdc && reg.CdcKind == CdcKind.McpHandshake && reg.HasSwWritableFields)
+            if (reg.UsesCdc && reg.CdcKind == CdcKind.Mailbox && reg.HasSwWritableFields)
+            {
+                var cd = block.FindDomain(reg.ClockDomain!)!;
+                sb.AppendLine($"    wire [{dw - 1}:0] reg_{rn}_dst_word;");
+                sb.AppendLine($"    {pfx}_bus_mailbox #(.WIDTH({dw}), .STAGES({reg.CdcStages}), .RESET_VAL({dw}'h{reg.ResetValue:X})) u_cdc_mbox_{rn} (");
+                sb.AppendLine($"        .src_clk(clk), .src_{rstPort}({rstPort}), .src_valid(reg_{rn}_we & reg_{rn}_mbox_src_ready), .src_ready(reg_{rn}_mbox_src_ready), .src_data(reg_{rn}_next),");
+                sb.AppendLine($"        .dst_clk({cd.Name}), .dst_{rstPort}({cd.ResetName}), .dst_valid({rn}_mbox_valid_o), .dst_ready({rn}_mbox_ready_i), .dst_data(reg_{rn}_dst_word)");
+                sb.AppendLine("    );");
+                sb.AppendLine($"    assign {rn}_mbox_tx_ready_o = reg_{rn}_mbox_src_ready;");
+                foreach (var f in reg.Fields.OrderBy(x => x.Lsb))
+                {
+                    if (f.Access == FieldAccess.W1p) continue;
+                    if (f.HwAccess is HwAccess.Read or HwAccess.ReadWrite)
+                        sb.AppendLine($"    assign {rn}_{f.Name.ToLowerInvariant()}_o = reg_{rn}_dst_word[{f.Msb}:{f.Lsb}];");
+                }
+            }
+            else if (reg.UsesCdc && reg.CdcKind == CdcKind.McpHandshake && reg.HasSwWritableFields)
             {
                 var cd = block.FindDomain(reg.ClockDomain!)!;
                 sb.AppendLine($"    wire [{dw - 1}:0] reg_{rn}_dst_word;");
@@ -751,6 +795,8 @@ public static class VerilogGenerator
                 sb.AppendLine($"                rdata_int = reg_{rn}_rd;");
                 if (reg.IsExternal)
                     sb.AppendLine($"                if (req_valid && ext_{rn}_err_i) rd_fault_err = 1'b1;");
+                else if (reg.UsesCdc && reg.CdcKind == CdcKind.Mailbox && reg.HasSwWritableFields)
+                    sb.AppendLine($"                if (bus_wr && !reg_{rn}_mbox_src_ready) wr_ro_err = 1'b1;");
                 else if (!reg.HasSwWritableFields)
                     sb.AppendLine("                if (bus_wr) wr_ro_err = 1'b1;");
                 if (reg.Hardening is HardeningKind.ParityEven or HardeningKind.ParityOdd)
@@ -1199,6 +1245,24 @@ public static class VerilogGenerator
             {
                 ports.Add($"output wire                  {rn}_cdc_valid_o");
                 conns.Add($".{rn}_cdc_valid_o({rn}_cdc_valid_o)");
+            }
+            if (reg.UsesCdc && reg.CdcKind == CdcKind.Mailbox && reg.HasSwWritableFields)
+            {
+                ports.Add($"output wire                  {rn}_mbox_valid_o");
+                ports.Add($"input  wire                  {rn}_mbox_ready_i");
+                ports.Add($"output wire                  {rn}_mbox_tx_ready_o");
+                conns.Add($".{rn}_mbox_valid_o({rn}_mbox_valid_o)");
+                conns.Add($".{rn}_mbox_ready_i({rn}_mbox_ready_i)");
+                conns.Add($".{rn}_mbox_tx_ready_o({rn}_mbox_tx_ready_o)");
+            }
+            if (reg.UsesCdc && reg.CdcKind == CdcKind.Mailbox && !reg.HasSwWritableFields)
+            {
+                ports.Add($"input  wire                  {rn}_mbox_valid_i");
+                ports.Add($"output wire                  {rn}_mbox_ready_o");
+                ports.Add($"output wire                  {rn}_mbox_rx_valid_o");
+                conns.Add($".{rn}_mbox_valid_i({rn}_mbox_valid_i)");
+                conns.Add($".{rn}_mbox_ready_o({rn}_mbox_ready_o)");
+                conns.Add($".{rn}_mbox_rx_valid_o({rn}_mbox_rx_valid_o)");
             }
 
             foreach (var f in reg.Fields.OrderBy(x => x.Lsb))

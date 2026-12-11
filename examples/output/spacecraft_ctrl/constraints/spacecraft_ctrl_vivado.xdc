@@ -6,6 +6,7 @@
 # CDC Synchronizer Stage-0 Async Input False Paths & Tight Inter-Stage Delays
 set_false_path -to [get_cells -hier -filter {NAME =~ *u_*/sync_pipe_reg[0]*}]
 set_max_delay -datapath_only -from [get_cells -hier -filter {NAME =~ *src_hold_reg*}] -to [get_cells -hier -filter {NAME =~ *dst_data_reg*}] 4.0
+set_max_delay -datapath_only -from [get_cells -hier -filter {NAME =~ *msg_reg_reg*}] -to [get_cells -hier -filter {NAME =~ *dst_data_reg*}] 4.0
 set_max_delay -datapath_only -from [get_cells -hier -filter {NAME =~ *src_gray_r_reg*}] -to [get_cells -hier -filter {NAME =~ *u_gray_ff/sync_pipe_reg[0]*}] 4.0
 
 # Prevent Vivado from merging or optimizing away TMR replica flip-flops

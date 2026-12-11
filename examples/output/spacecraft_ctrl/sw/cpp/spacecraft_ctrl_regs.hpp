@@ -4,7 +4,7 @@
  *
  * @details
  * - Version       : 1.2.0
- * - Schema Hash   : 0x3A5F661A (matches FPGA RF_SCHEMA_HASH & UART RFGP PING)
+ * - Schema Hash   : 0x21481094 (matches FPGA RF_SCHEMA_HASH & UART RFGP PING)
  * - Address Width : 12 bits | Data Width: 32 bits
  * - Endianness    : Logical=Little, Bus=Little, BitOrder=Lsb0
  * - Bit Packing   : Bitfields
@@ -35,7 +35,7 @@ struct BlockInfo {
     static constexpr const char* kName        = "spacecraft_ctrl";
     static constexpr const char* kVersion     = "1.2.0";
     static constexpr uint32_t    kMagicId     = 0x52464731U;
-    static constexpr uint32_t    kSchemaHash  = 0x3A5F661AU;
+    static constexpr uint32_t    kSchemaHash  = 0x21481094U;
     static constexpr unsigned    kAddrWidth   = 12U;
     static constexpr unsigned    kDataWidth   = 32U;
     static constexpr unsigned    kByteWidth   = 4U;
@@ -1579,6 +1579,89 @@ namespace reg_telem_fifo {
 } // namespace reg_telem_fifo
 
 /**
+ * @brief Register `RF_CMD_MBOX` at offset `0x54` (reset `0x0`).
+ * @details Backpressured Ready/Valid CDC Bus Mailbox (bus_clk -> rf_clk; returns bus error if full)
+ * Hardening: None | WriteMask: ByteStrobe | Lock: none | Domain: rf_clk (Mailbox)
+ */
+namespace reg_rf_cmd_mbox {
+    static constexpr uintptr_t kOffset       = 0x54U;
+    static constexpr Word      kResetValue   = 0x0U;
+    static constexpr bool      kUpperHalfMask= false;
+    static constexpr bool      kIsShadowed   = false;
+
+    /// Field `OPCODE` [7:0] (Rw, reset=0x0) — RF command opcode & argument delivered coherently with valid/ready backpressure
+    struct OPCODE {
+        static constexpr unsigned kLsb   = 0U;
+        static constexpr unsigned kMsb   = 7U;
+        static constexpr unsigned kWidth = 8U;
+        static constexpr Word     kRawMask = 0xFFU;
+        static constexpr Word     kMask  = 0xFFU;
+        static constexpr Word     kReset = 0x0U;
+        [[nodiscard]] static constexpr Word extract(Word reg_val) noexcept {
+            return static_cast<Word>((reg_val >> kLsb) & kRawMask);
+        }
+        [[nodiscard]] static constexpr Word encode(Word v) noexcept {
+            return (static_cast<Word>(v) & kRawMask) << kLsb;
+        }
+        [[nodiscard]] static constexpr Word insert(Word reg_val, Word v) noexcept {
+            return (reg_val & static_cast<Word>(~kMask)) | encode(v);
+        }
+    };
+    /// Field `ARG` [23:8] (Rw, reset=0x0)
+    struct ARG {
+        static constexpr unsigned kLsb   = 8U;
+        static constexpr unsigned kMsb   = 23U;
+        static constexpr unsigned kWidth = 16U;
+        static constexpr Word     kRawMask = 0xFFFFU;
+        static constexpr Word     kMask  = 0xFFFF00U;
+        static constexpr Word     kReset = 0x0U;
+        [[nodiscard]] static constexpr Word extract(Word reg_val) noexcept {
+            return static_cast<Word>((reg_val >> kLsb) & kRawMask);
+        }
+        [[nodiscard]] static constexpr Word encode(Word v) noexcept {
+            return (static_cast<Word>(v) & kRawMask) << kLsb;
+        }
+        [[nodiscard]] static constexpr Word insert(Word reg_val, Word v) noexcept {
+            return (reg_val & static_cast<Word>(~kMask)) | encode(v);
+        }
+    };
+
+    /**
+     * @brief Bit-packed value wrapper for `RF_CMD_MBOX` (mode=Bitfields).
+     * @details Provides zero-overhead, portable shift/mask field packing with fluent setters.
+     */
+    struct Packed {
+        Word value{kResetValue};
+
+        constexpr Packed() noexcept = default;
+        explicit constexpr Packed(Word raw) noexcept : value(raw) {}
+        [[nodiscard]] constexpr Word raw() const noexcept { return value; }
+
+        /// Get field `OPCODE` [7:0].
+        [[nodiscard]] constexpr Word get_opcode() const noexcept { return OPCODE::extract(value); }
+        /// Set field `OPCODE` [7:0] and return *this for fluent chaining.
+        constexpr Packed& set_opcode(Word v) noexcept { value = OPCODE::insert(value, v); return *this; }
+        /// Get field `ARG` [23:8].
+        [[nodiscard]] constexpr Word get_arg() const noexcept { return ARG::extract(value); }
+        /// Set field `ARG` [23:8] and return *this for fluent chaining.
+        constexpr Packed& set_arg(Word v) noexcept { value = ARG::insert(value, v); return *this; }
+    };
+    static_assert(sizeof(Packed) == sizeof(Word), "Packed view must match register word size");
+
+    /**
+     * @brief Compiler-packed C++ bitfield layout for `RF_CMD_MBOX` (little-endian host ABI).
+     * @warning Bitfield ordering is compiler/ABI-dependent; prefer `Packed` for cross-endian portability.
+     */
+    struct RawBits {
+        Word opcode : 8;
+        Word arg : 16;
+        Word _reserved_0 : 8;
+    };
+    union BitUnion { Word raw; RawBits bits; };
+    static_assert(sizeof(BitUnion) == sizeof(Word), "BitUnion size must equal Word");
+} // namespace reg_rf_cmd_mbox
+
+/**
  * @brief Register `RF_MAGIC_ID` at offset `0x100` (reset `0x52464731`).
  * @details RegForge constant identification word ('RFG1' = 0x52464731).
  * Hardening: None | WriteMask: ByteStrobe | Lock: none | Domain: bus_clk (None)
@@ -1638,24 +1721,24 @@ namespace reg_rf_magic_id {
 } // namespace reg_rf_magic_id
 
 /**
- * @brief Register `RF_SCHEMA_HASH` at offset `0x104` (reset `0x3A5F661A`).
+ * @brief Register `RF_SCHEMA_HASH` at offset `0x104` (reset `0x21481094`).
  * @details Deterministic CRC-32 schema hash matching .regmap.json and UART RFGP PING.
  * Hardening: None | WriteMask: ByteStrobe | Lock: none | Domain: bus_clk (None)
  */
 namespace reg_rf_schema_hash {
     static constexpr uintptr_t kOffset       = 0x104U;
-    static constexpr Word      kResetValue   = 0x3A5F661AU;
+    static constexpr Word      kResetValue   = 0x21481094U;
     static constexpr bool      kUpperHalfMask= false;
     static constexpr bool      kIsShadowed   = false;
 
-    /// Field `HASH` [31:0] (RoConst, reset=0x3A5F661A) — Compile-time register map fingerprint.
+    /// Field `HASH` [31:0] (RoConst, reset=0x21481094) — Compile-time register map fingerprint.
     struct HASH {
         static constexpr unsigned kLsb   = 0U;
         static constexpr unsigned kMsb   = 31U;
         static constexpr unsigned kWidth = 32U;
         static constexpr Word     kRawMask = 0xFFFFFFFFU;
         static constexpr Word     kMask  = 0xFFFFFFFFU;
-        static constexpr Word     kReset = 0x3A5F661AU;
+        static constexpr Word     kReset = 0x21481094U;
         [[nodiscard]] static constexpr Word extract(Word reg_val) noexcept {
             return static_cast<Word>((reg_val >> kLsb) & kRawMask);
         }
@@ -2621,6 +2704,19 @@ public:
     /// Masked bit-level update of `TELEM_FIFO` (only bits set in `mask` are modified).
     void write_telem_fifo_masked(Word mask, Word value) const noexcept {
         write_masked_rmw(reg_telem_fifo::kOffset, mask, value);
+    }
+
+    /// Read `RF_CMD_MBOX` (offset 0x54).
+    [[nodiscard]] Word read_rf_cmd_mbox() const noexcept { return bus_.read(reg_rf_cmd_mbox::kOffset); }
+    /// Read `RF_CMD_MBOX` as a bit-packed `reg_rf_cmd_mbox::Packed` view.
+    [[nodiscard]] reg_rf_cmd_mbox::Packed read_rf_cmd_mbox_packed() const noexcept { return reg_rf_cmd_mbox::Packed{bus_.read(reg_rf_cmd_mbox::kOffset)}; }
+    /// Write `RF_CMD_MBOX` (offset 0x54).
+    void write_rf_cmd_mbox(Word v) const noexcept { bus_.write(reg_rf_cmd_mbox::kOffset, v); }
+    /// Write `RF_CMD_MBOX` from a bit-packed `reg_rf_cmd_mbox::Packed` view.
+    void write_rf_cmd_mbox(const reg_rf_cmd_mbox::Packed& p) const noexcept { write_rf_cmd_mbox(p.raw()); }
+    /// Masked bit-level update of `RF_CMD_MBOX` (only bits set in `mask` are modified).
+    void write_rf_cmd_mbox_masked(Word mask, Word value) const noexcept {
+        write_masked_rmw(reg_rf_cmd_mbox::kOffset, mask, value);
     }
 
     /// Read `RF_MAGIC_ID` (offset 0x100).

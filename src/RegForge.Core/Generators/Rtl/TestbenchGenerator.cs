@@ -106,6 +106,24 @@ public static class TestbenchGenerator
                 sb.AppendLine($"    wire tb_{rn}_cdc_valid;");
                 hwConns.Add($".{rn}_cdc_valid_o(tb_{rn}_cdc_valid)");
             }
+            if (reg.UsesCdc && reg.CdcKind == CdcKind.Mailbox && reg.HasSwWritableFields)
+            {
+                sb.AppendLine($"    wire tb_{rn}_mbox_valid;");
+                sb.AppendLine($"    reg  tb_{rn}_mbox_ready = 1'b0;");
+                sb.AppendLine($"    wire tb_{rn}_mbox_tx_ready;");
+                hwConns.Add($".{rn}_mbox_valid_o(tb_{rn}_mbox_valid)");
+                hwConns.Add($".{rn}_mbox_ready_i(tb_{rn}_mbox_ready)");
+                hwConns.Add($".{rn}_mbox_tx_ready_o(tb_{rn}_mbox_tx_ready)");
+            }
+            if (reg.UsesCdc && reg.CdcKind == CdcKind.Mailbox && !reg.HasSwWritableFields)
+            {
+                sb.AppendLine($"    reg  tb_{rn}_mbox_valid = 1'b0;");
+                sb.AppendLine($"    wire tb_{rn}_mbox_ready;");
+                sb.AppendLine($"    wire tb_{rn}_mbox_rx_valid;");
+                hwConns.Add($".{rn}_mbox_valid_i(tb_{rn}_mbox_valid)");
+                hwConns.Add($".{rn}_mbox_ready_o(tb_{rn}_mbox_ready)");
+                hwConns.Add($".{rn}_mbox_rx_valid_o(tb_{rn}_mbox_rx_valid)");
+            }
             foreach (var f in reg.Fields.OrderBy(x => x.Lsb))
             {
                 string fn = $"{rn}_{f.Name.ToLowerInvariant()}";
@@ -502,6 +520,28 @@ public static class TestbenchGenerator
                 sb.AppendLine($"        bus_write({aw}'h{reg.Offset:X}, {dw}'h{maskBit << half:X}, {{{bw}{{1'b1}}}}, err_flag);");
                 sb.AppendLine($"        bus_read({aw}'h{reg.Offset:X}, rd_val, err_flag);");
                 sb.AppendLine($"        check_eq(\"WMASK_CLR_{reg.Name}\", rd_val & {dw}'h{maskBit:X}, {dw}'d0);");
+            }
+
+            if (reg.UsesCdc && reg.CdcKind == CdcKind.Mailbox && reg.HasSwWritableFields)
+            {
+                var f0 = reg.Fields.FirstOrDefault(f => f.IsSwWritable && f.Access != FieldAccess.W1p);
+                if (f0 is not null)
+                {
+                    ulong pat = BuildSafeWritablePattern(reg, 0x00A5_1234UL);
+                    sb.AppendLine($"        // Backpressured CDC Bus Mailbox test on {reg.Name} (bus_clk -> {reg.ClockDomain})");
+                    sb.AppendLine($"        tb_{rn}_mbox_ready = 1'b0;");
+                    sb.AppendLine($"        bus_write({aw}'h{reg.Offset:X}, {dw}'h{pat:X}, {{{bw}{{1'b1}}}}, err_flag);");
+                    sb.AppendLine($"        check_eq(\"MBOX_TX_OK_{reg.Name}\", {{{dw - 1}'d0, err_flag}}, {dw}'d0);");
+                    sb.AppendLine("        repeat (16) @(posedge clk);");
+                    sb.AppendLine($"        check_eq(\"MBOX_DST_VALID_{reg.Name}\", {{{dw - 1}'d0, tb_{rn}_mbox_valid}}, {dw}'d1);");
+                    sb.AppendLine($"        check_eq(\"MBOX_DST_DATA_{reg.Name}\", {{{dw - f0.Width}'d0, tb_{rn}_{f0.Name.ToLowerInvariant()}_o}}, {dw}'h{(pat >> f0.Lsb) & f0.RawMask:X});");
+                    sb.AppendLine($"        // Second write while dst_ready==0 MUST backpressure with bus error!");
+                    sb.AppendLine($"        bus_write({aw}'h{reg.Offset:X}, {dw}'h{pat:X}, {{{bw}{{1'b1}}}}, err_flag);");
+                    sb.AppendLine($"        check_eq(\"MBOX_BACKPRESSURE_{reg.Name}\", {{{dw - 1}'d0, err_flag}}, {dw}'d1);");
+                    sb.AppendLine($"        // Assert dst_ready to complete handoff & release src_ready");
+                    sb.AppendLine($"        tb_{rn}_mbox_ready = 1'b1; repeat (20) @(posedge clk); tb_{rn}_mbox_ready = 1'b0;");
+                    sb.AppendLine($"        check_eq(\"MBOX_TX_READY_AGAIN_{reg.Name}\", {{{dw - 1}'d0, tb_{rn}_mbox_tx_ready}}, {dw}'d1);");
+                }
             }
 
             if (reg.UsesCdc && reg.CdcKind == CdcKind.McpHandshake && reg.HasSwWritableFields)
@@ -971,6 +1011,10 @@ public static class TestbenchGenerator
             }
             if (reg.UsesCdc && reg.CdcKind == CdcKind.McpHandshake && !reg.HasSwWritableFields)
                 sb.AppendLine($"        ,.{rn}_hw_we_i(1'b0)");
+            if (reg.UsesCdc && reg.CdcKind == CdcKind.Mailbox && reg.HasSwWritableFields)
+                sb.AppendLine($"        ,.{rn}_mbox_ready_i(1'b1)");
+            if (reg.UsesCdc && reg.CdcKind == CdcKind.Mailbox && !reg.HasSwWritableFields)
+                sb.AppendLine($"        ,.{rn}_mbox_valid_i(1'b0)");
             foreach (var f in reg.Fields.OrderBy(x => x.Lsb))
             {
                 string fn = $"{rn}_{f.Name.ToLowerInvariant()}";
