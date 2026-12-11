@@ -56,7 +56,8 @@ $directedRuns = @(
     @{ Name = "lock_sequences";    Files = @("$wdtRtlDir\watchdog_ctrl_hardening_prims.sv", "$wdtRtlDir\watchdog_ctrl_regblock.sv", "$directedDir\tb_directed_lock_sequences.sv") },
     @{ Name = "uart_rfgp_arbiter"; Files = @("$scRtlDir\spacecraft_ctrl_hardening_prims.sv", "$scRtlDir\spacecraft_ctrl_cdc_prims.sv", "$scRtlDir\spacecraft_ctrl_regblock.sv", "$scRtlDir\spacecraft_ctrl_uart_bridge.sv", "$scRtlDir\spacecraft_ctrl_top.sv", "$directedDir\tb_directed_uart_rfgp_and_arbiter.sv") },
     @{ Name = "cdc_axi4_stress";   Files = @("$wdtRtlDir\watchdog_ctrl_hardening_prims.sv", "$wdtRtlDir\watchdog_ctrl_cdc_prims.sv", "$wdtRtlDir\watchdog_ctrl_regblock.sv", "$wdtRtlDir\watchdog_ctrl_cdc_bridge.sv", "$directedDir\tb_directed_cdc_and_axi4_stress.sv") },
-    @{ Name = "adapters_fifo_mem"; Files = @("$ioRtlDir\io_hub_hardening_prims.sv", "$ioRtlDir\io_hub_regblock.sv", "$ioRtlDir\io_hub_axi_to_risc.sv", "$ioRtlDir\io_hub_wishbone.sv", "$ioRtlDir\io_hub_spi_slave.sv", "$ioRtlDir\io_hub_ext_chip_adapter.sv", "$directedDir\tb_directed_adapters_fifo_mem.sv") }
+    @{ Name = "adapters_fifo_mem"; Files = @("$ioRtlDir\io_hub_hardening_prims.sv", "$ioRtlDir\io_hub_regblock.sv", "$ioRtlDir\io_hub_axi_to_risc.sv", "$ioRtlDir\io_hub_wishbone.sv", "$ioRtlDir\io_hub_spi_slave.sv", "$ioRtlDir\io_hub_ext_chip_adapter.sv", "$directedDir\tb_directed_adapters_fifo_mem.sv") },
+    @{ Name = "axi4_full_tlul";    Files = @("$ioRtlDir\io_hub_hardening_prims.sv", "$ioRtlDir\io_hub_regblock.sv", "$ioRtlDir\io_hub_axi4_full.sv", "$ioRtlDir\io_hub_tlul.sv", "$directedDir\tb_directed_axi4_full_and_tlul.sv") }
 )
 foreach ($d in $directedRuns) {
     $dvvp = "$simTmp\directed_$($d.Name).vvp"
@@ -92,9 +93,22 @@ if ($LASTEXITCODE -ne 0) { throw "Verilator io_hub_axi4_full lint failed" }
 verilator_bin --lint-only --top-module io_hub_tlul "$ioRtlDir\io_hub_tlul.sv" "$ioRtlDir\io_hub_hardening_prims.sv" "$ioRtlDir\io_hub_regblock.sv"
 if ($LASTEXITCODE -ne 0) { throw "Verilator io_hub_tlul lint failed" }
 if (Get-Command wsl -ErrorAction SilentlyContinue) {
-    Write-Host "=== [4b/8] GHDL IEEE 1076-2008 VHDL-2008 Compilation Verification ===" -ForegroundColor Cyan
-    wsl -d Ubuntu-24.04 -- bash -c "mkdir -p /tmp/rf_ghdl && cd /tmp/rf_ghdl && ghdl -a --std=08 /mnt/j/dev/RegForge/examples/output/spacecraft_ctrl/rtl/vhdl/spacecraft_ctrl_regblock.vhd /mnt/j/dev/RegForge/examples/output/watchdog_ctrl/rtl/vhdl/watchdog_ctrl_regblock.vhd /mnt/j/dev/RegForge/examples/output/io_hub/rtl/vhdl/io_hub_regblock.vhd /mnt/j/dev/RegForge/examples/output/adc24_ctrl/rtl/vhdl/adc24_ctrl_regblock.vhd /mnt/j/dev/RegForge/examples/output/startracker_g4/rtl/vhdl/startracker_g4_regblock.vhd && echo 'GHDL VHDL-2008 analysis PASSED for all 5 flagship blocks!'"
-    if ($LASTEXITCODE -ne 0) { throw "GHDL VHDL-2008 analysis failed" }
+    Write-Host "=== [4b/8] GHDL IEEE 1076-2008 VHDL-2008 Analysis + LIVE Simulation (startracker_g4) ===" -ForegroundColor Cyan
+    wsl -d Ubuntu-24.04 -- bash -c "set -e && mkdir -p /tmp/rf_ghdl && cd /tmp/rf_ghdl && rm -f work-obj08.cf && ghdl -a --std=08 /mnt/j/dev/RegForge/examples/output/spacecraft_ctrl/rtl/vhdl/spacecraft_ctrl_regblock.vhd /mnt/j/dev/RegForge/examples/output/watchdog_ctrl/rtl/vhdl/watchdog_ctrl_regblock.vhd /mnt/j/dev/RegForge/examples/output/io_hub/rtl/vhdl/io_hub_regblock.vhd /mnt/j/dev/RegForge/examples/output/adc24_ctrl/rtl/vhdl/adc24_ctrl_regblock.vhd /mnt/j/dev/RegForge/examples/output/startracker_g4/rtl/vhdl/startracker_g4_regblock.vhd /mnt/j/dev/RegForge/examples/output/v2_telemetry_hub/rtl/vhdl/v2_telemetry_hub_regblock.vhd /mnt/j/dev/RegForge/tests/rtl_verify/tb_vhdl_startracker_g4.vhd && ghdl -e --std=08 tb_vhdl_startracker_g4 && ghdl -r --std=08 tb_vhdl_startracker_g4 --assert-level=error"
+    if ($LASTEXITCODE -ne 0) { throw "GHDL VHDL-2008 live simulation failed" }
+}
+Write-Host "=== [4c/8] Multi-HDL Live BlackBox Co-Simulation (Chisel 3/6, SpinalHDL, Amaranth/nMigen, Clash) ===" -ForegroundColor Cyan
+$pyCoSim = if (Test-Path "$OssLib\python3.exe") { "$OssLib\python3.exe" } else { "python3" }
+& $pyCoSim "$RepoRoot\tests\rtl_verify\verify_multi_hdl_blackboxes.py"
+if ($LASTEXITCODE -ne 0) { throw "Multi-HDL BlackBox co-simulation failed" }
+$rustcExe = Join-Path $env:USERPROFILE ".cargo\bin\rustc.exe"
+if (Test-Path $rustcExe) {
+    Write-Host "=== [4d/8] Rust #![no_std] Generated Driver Compile Verification (rustc --deny warnings) ===" -ForegroundColor Cyan
+    & $rustcExe --crate-type lib --edition 2021 --deny warnings "$RepoRoot\examples\output\startracker_g4\sw\rust\startracker_g4_regs.rs" -o "$simTmp\libstartracker_regs.rlib"
+    if ($LASTEXITCODE -ne 0) { throw "rustc check failed for startracker_g4_regs.rs" }
+    & $rustcExe --crate-type lib --edition 2021 --deny warnings "$RepoRoot\examples\output\v2_telemetry_hub\sw\rust\v2_telemetry_hub_regs.rs" -o "$simTmp\libv2_hub_regs.rlib"
+    if ($LASTEXITCODE -ne 0) { throw "rustc check failed for v2_telemetry_hub_regs.rs" }
+    Write-Host "Rust #![no_std] HAL compile verification PASSED (0 warnings)!" -ForegroundColor Green
 }
 yosys -q -p "read_verilog -sv $scRtl/spacecraft_ctrl_hardening_prims.sv $scRtl/spacecraft_ctrl_cdc_prims.sv $scRtl/spacecraft_ctrl_regblock.sv $scRtl/spacecraft_ctrl_axi4_lite.sv; hierarchy -check -top spacecraft_ctrl_axi4_lite; proc; opt; check -assert"
 if ($LASTEXITCODE -ne 0) { throw "Yosys synthesis check failed" }

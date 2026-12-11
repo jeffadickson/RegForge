@@ -15,7 +15,7 @@ jobs:
       - name: Install HDL & C++ tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y iverilog verilator yosys g++ python3
+          sudo apt-get install -y iverilog verilator yosys ghdl g++ python3
 
       - name: Setup .NET 11
         uses: actions/setup-dotnet@v4
@@ -40,6 +40,11 @@ jobs:
           iverilog -g2012 -Wall -o /tmp/d3.vvp examples/output/watchdog_ctrl/rtl/watchdog_ctrl_hardening_prims.sv examples/output/watchdog_ctrl/rtl/watchdog_ctrl_regblock.sv tests/rtl_verify/tb_directed_lock_sequences.sv && vvp /tmp/d3.vvp
           iverilog -g2012 -Wall -o /tmp/d4.vvp examples/output/spacecraft_ctrl/rtl/spacecraft_ctrl_hardening_prims.sv examples/output/spacecraft_ctrl/rtl/spacecraft_ctrl_cdc_prims.sv examples/output/spacecraft_ctrl/rtl/spacecraft_ctrl_regblock.sv examples/output/spacecraft_ctrl/rtl/spacecraft_ctrl_uart_bridge.sv examples/output/spacecraft_ctrl/rtl/spacecraft_ctrl_top.sv tests/rtl_verify/tb_directed_uart_rfgp_and_arbiter.sv && vvp /tmp/d4.vvp
           iverilog -g2012 -Wall -o /tmp/d5.vvp examples/output/watchdog_ctrl/rtl/watchdog_ctrl_hardening_prims.sv examples/output/watchdog_ctrl/rtl/watchdog_ctrl_cdc_prims.sv examples/output/watchdog_ctrl/rtl/watchdog_ctrl_regblock.sv examples/output/watchdog_ctrl/rtl/watchdog_ctrl_cdc_bridge.sv tests/rtl_verify/tb_directed_cdc_and_axi4_stress.sv && vvp /tmp/d5.vvp
+          iverilog -g2012 -Wall -o /tmp/d7.vvp examples/output/io_hub/rtl/io_hub_hardening_prims.sv examples/output/io_hub/rtl/io_hub_regblock.sv examples/output/io_hub/rtl/io_hub_axi4_full.sv examples/output/io_hub/rtl/io_hub_tlul.sv tests/rtl_verify/tb_directed_axi4_full_and_tlul.sv && vvp /tmp/d7.vvp
+          mkdir -p /tmp/rf_ghdl && cd /tmp/rf_ghdl
+          ghdl -a --std=08 "$GITHUB_WORKSPACE/examples/output/startracker_g4/rtl/vhdl/startracker_g4_regblock.vhd" "$GITHUB_WORKSPACE/tests/rtl_verify/tb_vhdl_startracker_g4.vhd"
+          ghdl -e --std=08 tb_vhdl_startracker_g4 && ghdl -r --std=08 tb_vhdl_startracker_g4 --assert-level=error
+          cd "$GITHUB_WORKSPACE" && python3 tests/rtl_verify/verify_multi_hdl_blackboxes.py
 
       - name: Verilator Lint & Yosys Synthesis Check
         run: |
