@@ -147,6 +147,13 @@ public static class DesignRuleChecker
                 diags.Add(new Diagnostic(DiagnosticSeverity.Error, "DRC024",
                     $"Register '{reg.Name}' width ({reg.Width}) must match block data_width ({block.DataWidth}).", reg.Span));
 
+            if (!string.IsNullOrEmpty(reg.AliasOf))
+            {
+                if (!block.Registers.Any(r => r.Name.Equals(reg.AliasOf, StringComparison.OrdinalIgnoreCase)))
+                    diags.Add(new Diagnostic(DiagnosticSeverity.Error, "DRC035",
+                        $"Alias register '{reg.Name}' references undefined target register '{reg.AliasOf}'.", reg.Span));
+            }
+
             if (!string.IsNullOrEmpty(reg.LockName) && block.FindLock(reg.LockName) is null)
                 diags.Add(new Diagnostic(DiagnosticSeverity.Error, "DRC030",
                     $"Register '{reg.Name}' references undefined lock '{reg.LockName}'.", reg.Span));

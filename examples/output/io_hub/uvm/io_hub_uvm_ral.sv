@@ -1,6 +1,6 @@
 // =============================================================================
 // RegForge Auto-Generated IEEE 1800 UVM Register Abstraction Layer (io_hub_ral_pkg)
-// Schema Hash: 0x039CF160 | Data Width: 32 | Endian: Little
+// Schema Hash: 0x63F717C3 | Data Width: 32 | Endian: Little
 // =============================================================================
 package io_hub_ral_pkg;
     import uvm_pkg::*;
@@ -60,6 +60,81 @@ package io_hub_ral_pkg;
         endfunction
     endclass
 
+    class io_hub_reg_pkt_counter extends uvm_reg;
+        `uvm_object_utils(io_hub_reg_pkt_counter)
+        rand uvm_reg_field count;
+        function new(string name = "PKT_COUNTER");
+            super.new(name, 32, UVM_NO_COVERAGE);
+        endfunction
+        virtual function void build();
+            count = uvm_reg_field::type_id::create("count");
+            count.configure(this, 32, 0, "RW", 0, 32'h0, 1, 1, 0);
+        endfunction
+    endclass
+
+    class io_hub_reg_hub_ctrl_alias extends uvm_reg;
+        `uvm_object_utils(io_hub_reg_hub_ctrl_alias)
+        rand uvm_reg_field enable;
+        rand uvm_reg_field loopback;
+        function new(string name = "HUB_CTRL_ALIAS");
+            super.new(name, 32, UVM_NO_COVERAGE);
+        endfunction
+        virtual function void build();
+            enable = uvm_reg_field::type_id::create("enable");
+            enable.configure(this, 1, 0, "RW", 0, 32'h1, 1, 1, 0);
+            loopback = uvm_reg_field::type_id::create("loopback");
+            loopback.configure(this, 1, 1, "RW", 0, 32'h0, 1, 1, 0);
+        endfunction
+    endclass
+
+    class io_hub_reg_aes_key_128_w0 extends uvm_reg;
+        `uvm_object_utils(io_hub_reg_aes_key_128_w0)
+        rand uvm_reg_field word0;
+        function new(string name = "AES_KEY_128_W0");
+            super.new(name, 32, UVM_NO_COVERAGE);
+        endfunction
+        virtual function void build();
+            word0 = uvm_reg_field::type_id::create("word0");
+            word0.configure(this, 32, 0, "RW", 0, 32'h0, 1, 1, 0);
+        endfunction
+    endclass
+
+    class io_hub_reg_aes_key_128_w1 extends uvm_reg;
+        `uvm_object_utils(io_hub_reg_aes_key_128_w1)
+        rand uvm_reg_field word1;
+        function new(string name = "AES_KEY_128_W1");
+            super.new(name, 32, UVM_NO_COVERAGE);
+        endfunction
+        virtual function void build();
+            word1 = uvm_reg_field::type_id::create("word1");
+            word1.configure(this, 32, 0, "RW", 0, 32'h0, 1, 1, 0);
+        endfunction
+    endclass
+
+    class io_hub_reg_aes_key_128_w2 extends uvm_reg;
+        `uvm_object_utils(io_hub_reg_aes_key_128_w2)
+        rand uvm_reg_field word2;
+        function new(string name = "AES_KEY_128_W2");
+            super.new(name, 32, UVM_NO_COVERAGE);
+        endfunction
+        virtual function void build();
+            word2 = uvm_reg_field::type_id::create("word2");
+            word2.configure(this, 32, 0, "RW", 0, 32'h0, 1, 1, 0);
+        endfunction
+    endclass
+
+    class io_hub_reg_aes_key_128_w3 extends uvm_reg;
+        `uvm_object_utils(io_hub_reg_aes_key_128_w3)
+        rand uvm_reg_field word3;
+        function new(string name = "AES_KEY_128_W3");
+            super.new(name, 32, UVM_NO_COVERAGE);
+        endfunction
+        virtual function void build();
+            word3 = uvm_reg_field::type_id::create("word3");
+            word3.configure(this, 32, 0, "RW", 0, 32'h0, 1, 1, 0);
+        endfunction
+    endclass
+
     class io_hub_reg_rf_magic_id extends uvm_reg;
         `uvm_object_utils(io_hub_reg_rf_magic_id)
         rand uvm_reg_field magic;
@@ -80,7 +155,7 @@ package io_hub_ral_pkg;
         endfunction
         virtual function void build();
             hash = uvm_reg_field::type_id::create("hash");
-            hash.configure(this, 32, 0, "RO", 0, 32'h39CF160, 1, 1, 0);
+            hash.configure(this, 32, 0, "RO", 0, 32'h63F717C3, 1, 1, 0);
         endfunction
     endclass
 
@@ -196,6 +271,12 @@ package io_hub_ral_pkg;
         rand io_hub_reg_resp_fifo resp_fifo;
         rand io_hub_reg_stream_fifo stream_fifo;
         rand uvm_mem wave_ram;
+        rand io_hub_reg_pkt_counter pkt_counter;
+        rand io_hub_reg_hub_ctrl_alias hub_ctrl_alias;
+        rand io_hub_reg_aes_key_128_w0 aes_key_128_w0;
+        rand io_hub_reg_aes_key_128_w1 aes_key_128_w1;
+        rand io_hub_reg_aes_key_128_w2 aes_key_128_w2;
+        rand io_hub_reg_aes_key_128_w3 aes_key_128_w3;
         rand io_hub_reg_rf_magic_id rf_magic_id;
         rand io_hub_reg_rf_schema_hash rf_schema_hash;
         rand io_hub_reg_rf_health_flags rf_health_flags;
@@ -229,6 +310,30 @@ package io_hub_ral_pkg;
             wave_ram = new("WAVE_RAM", 16, 32, "RW");
             wave_ram.configure(this);
             default_map.add_mem(wave_ram, 'h40, "RW");
+            pkt_counter = io_hub_reg_pkt_counter::type_id::create("pkt_counter");
+            pkt_counter.configure(this);
+            pkt_counter.build();
+            default_map.add_reg(pkt_counter, 'h80, "RW");
+            hub_ctrl_alias = io_hub_reg_hub_ctrl_alias::type_id::create("hub_ctrl_alias");
+            hub_ctrl_alias.configure(this);
+            hub_ctrl_alias.build();
+            default_map.add_reg(hub_ctrl_alias, 'h84, "RW");
+            aes_key_128_w0 = io_hub_reg_aes_key_128_w0::type_id::create("aes_key_128_w0");
+            aes_key_128_w0.configure(this);
+            aes_key_128_w0.build();
+            default_map.add_reg(aes_key_128_w0, 'h90, "RW");
+            aes_key_128_w1 = io_hub_reg_aes_key_128_w1::type_id::create("aes_key_128_w1");
+            aes_key_128_w1.configure(this);
+            aes_key_128_w1.build();
+            default_map.add_reg(aes_key_128_w1, 'h94, "RW");
+            aes_key_128_w2 = io_hub_reg_aes_key_128_w2::type_id::create("aes_key_128_w2");
+            aes_key_128_w2.configure(this);
+            aes_key_128_w2.build();
+            default_map.add_reg(aes_key_128_w2, 'h98, "RW");
+            aes_key_128_w3 = io_hub_reg_aes_key_128_w3::type_id::create("aes_key_128_w3");
+            aes_key_128_w3.configure(this);
+            aes_key_128_w3.build();
+            default_map.add_reg(aes_key_128_w3, 'h9C, "RW");
             rf_magic_id = io_hub_reg_rf_magic_id::type_id::create("rf_magic_id");
             rf_magic_id.configure(this);
             rf_magic_id.build();

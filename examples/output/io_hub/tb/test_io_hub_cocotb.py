@@ -37,4 +37,4 @@ async def test_io_hub_reset_and_fingerprint(dut):
     val, err = await bus_read(dut, 0x100)
     assert err == 0 and val == 0x52464731
     val, err = await bus_read(dut, 0x104)
-    assert err == 0 and val == 0x39CF160
+    assert err == 0 and val == 0x63F717C3

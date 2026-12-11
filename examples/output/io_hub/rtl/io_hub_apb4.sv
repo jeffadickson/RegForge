@@ -40,7 +40,15 @@ module io_hub_apb4 (
     output wire [31:0]           mem_wave_ram_wdata_o,
     output wire [3:0]           mem_wave_ram_wstrb_o,
     input  wire [31:0]           mem_wave_ram_rdata_i,
-    input  wire                  mem_wave_ram_err_i
+    input  wire                  mem_wave_ram_err_i,
+    input  wire                  cnt_pkt_counter_incr_i,
+    input  wire                  cnt_pkt_counter_decr_i,
+    output wire                  cnt_pkt_counter_overflow_o,
+    output wire [31:0]           cnt_pkt_counter_val_o,
+    output wire [31:0]        aes_key_128_w0_word0_o,
+    output wire [31:0]        aes_key_128_w1_word1_o,
+    output wire [31:0]        aes_key_128_w2_word2_o,
+    output wire [31:0]        aes_key_128_w3_word3_o
 );
     wire req_valid = psel & (~penable);
     wire req_ready;
@@ -84,6 +92,14 @@ module io_hub_apb4 (
         .mem_wave_ram_wdata_o(mem_wave_ram_wdata_o),
         .mem_wave_ram_wstrb_o(mem_wave_ram_wstrb_o),
         .mem_wave_ram_rdata_i(mem_wave_ram_rdata_i),
-        .mem_wave_ram_err_i(mem_wave_ram_err_i)
+        .mem_wave_ram_err_i(mem_wave_ram_err_i),
+        .cnt_pkt_counter_incr_i(cnt_pkt_counter_incr_i),
+        .cnt_pkt_counter_decr_i(cnt_pkt_counter_decr_i),
+        .cnt_pkt_counter_overflow_o(cnt_pkt_counter_overflow_o),
+        .cnt_pkt_counter_val_o(cnt_pkt_counter_val_o),
+        .aes_key_128_w0_word0_o(aes_key_128_w0_word0_o),
+        .aes_key_128_w1_word1_o(aes_key_128_w1_word1_o),
+        .aes_key_128_w2_word2_o(aes_key_128_w2_word2_o),
+        .aes_key_128_w3_word3_o(aes_key_128_w3_word3_o)
     );
 endmodule

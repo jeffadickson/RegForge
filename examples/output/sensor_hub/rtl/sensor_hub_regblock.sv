@@ -65,7 +65,7 @@ module sensor_hub_regblock (
     wire       scrub_force_w = 1'b0;
 
     // -------------------------------------------------------------------------
-    // Register: CTRL @ 0x0 (hardening=ParityEven, cdc=None)
+    // Register: CTRL @ 0x0 (kind=Standard, hardening=ParityEven, cdc=None)
     // -------------------------------------------------------------------------
     wire reg_ctrl_sel_wr = bus_wr && (req_addr == ADDR_CTRL) && 1'b1;
     wire reg_ctrl_sel_rd = bus_rd && (req_addr == ADDR_CTRL);
@@ -109,7 +109,7 @@ module sensor_hub_regblock (
     assign ctrl_trig_pulse_o = ctrl_trig_pulse_r;
 
     // -------------------------------------------------------------------------
-    // Register: CAL_COEFF @ 0x4 (hardening=SecdedHsiao, cdc=None)
+    // Register: CAL_COEFF @ 0x4 (kind=Standard, hardening=SecdedHsiao, cdc=None)
     // -------------------------------------------------------------------------
     wire reg_cal_coeff_sel_wr = bus_wr && (req_addr == ADDR_CAL_COEFF) && 1'b1;
     wire reg_cal_coeff_sel_rd = bus_rd && (req_addr == ADDR_CAL_COEFF);
@@ -141,7 +141,7 @@ module sensor_hub_regblock (
     assign cal_coeff_gain_o = reg_cal_coeff_q[31:0];
 
     // -------------------------------------------------------------------------
-    // Register: IRQ_STAT @ 0x8 (hardening=None, cdc=None)
+    // Register: IRQ_STAT @ 0x8 (kind=Standard, hardening=None, cdc=None)
     // -------------------------------------------------------------------------
     wire reg_irq_stat_sel_wr = bus_wr && (req_addr == ADDR_IRQ_STAT) && 1'b1;
     wire reg_irq_stat_sel_rd = bus_rd && (req_addr == ADDR_IRQ_STAT);

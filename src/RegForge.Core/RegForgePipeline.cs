@@ -12,7 +12,10 @@ public enum EmitTargets
 {
     None           = 0,
     Verilog        = 1 << 0,
+    Vhdl           = 1 << 29,
     Axi4Lite       = 1 << 1,
+    Axi4Full       = 1 << 30,
+    TileLinkUl     = 1 << 31,
     Apb4           = 1 << 2,
     Uart           = 1 << 3,
     Constraints    = 1 << 4,
@@ -41,7 +44,7 @@ public enum EmitTargets
     IpXact         = 1 << 18,
     Svg            = 1 << 19,
     AllDocs        = Html | Markdown | AsciiDoc | Rst | Latex | Csv | WaveDrom | IpXact | CmsisSvd | Svg,
-    All            = Verilog | Axi4Lite | Apb4 | Risc | Wishbone | Uart | SpiSlave | ExtChip | CdcBridge | Constraints | Testbench | Cocotb | SharpTestBench | Formal | UvmRal | Cpp | CHeader | Rust | RegMapJson | AllDocs
+    All            = Verilog | Vhdl | Axi4Lite | Axi4Full | TileLinkUl | Apb4 | Risc | Wishbone | Uart | SpiSlave | ExtChip | CdcBridge | Constraints | Testbench | Cocotb | SharpTestBench | Formal | UvmRal | Cpp | CHeader | Rust | RegMapJson | AllDocs
 }
 
 public sealed record GeneratedFile(string RelativePath, string Content, string Category);
@@ -103,8 +106,17 @@ public static class RegForgePipeline
         if (targets.HasFlag(EmitTargets.CdcBridge) && block.CdcBridge)
             files.Add(new GeneratedFile($"rtl/{pfx}_cdc_bridge.sv", VerilogGenerator.GenerateCdcBusBridgeWrapper(block), "rtl"));
 
+        if (targets.HasFlag(EmitTargets.Vhdl))
+            files.Add(new GeneratedFile($"rtl/vhdl/{pfx}_regblock.vhd", VhdlGenerator.GenerateRegBlock(block), "vhdl"));
+
         if (targets.HasFlag(EmitTargets.Axi4Lite) && block.Buses.Contains(BusProtocol.Axi4Lite))
             files.Add(new GeneratedFile($"rtl/{pfx}_axi4_lite.sv", VerilogGenerator.GenerateAxi4LiteWrapper(block), "rtl"));
+
+        if (targets.HasFlag(EmitTargets.Axi4Full) && block.Buses.Contains(BusProtocol.Axi4Full))
+            files.Add(new GeneratedFile($"rtl/{pfx}_axi4_full.sv", BusAdaptersGenerator.GenerateAxi4Full(block), "rtl"));
+
+        if (targets.HasFlag(EmitTargets.TileLinkUl) && block.Buses.Contains(BusProtocol.TileLinkUl))
+            files.Add(new GeneratedFile($"rtl/{pfx}_tlul.sv", BusAdaptersGenerator.GenerateTileLinkUl(block), "rtl"));
 
         if (targets.HasFlag(EmitTargets.Apb4) && block.Buses.Contains(BusProtocol.Apb4))
             files.Add(new GeneratedFile($"rtl/{pfx}_apb4.sv", VerilogGenerator.GenerateApb4Wrapper(block), "rtl"));
@@ -248,7 +260,10 @@ public static class RegForgePipeline
             {
                 "all" => EmitTargets.All,
                 "rtl" or "verilog" or "sv" => EmitTargets.Verilog,
+                "vhdl" or "vhd" => EmitTargets.Vhdl,
                 "axi" or "axi4_lite" or "axi4-lite" => EmitTargets.Axi4Lite,
+                "axi4" or "axi4_full" or "axi4-full" => EmitTargets.Axi4Full,
+                "tlul" or "tilelink" => EmitTargets.TileLinkUl,
                 "apb" or "apb4" => EmitTargets.Apb4,
                 "risc" or "obi" or "axi_to_risc" => EmitTargets.Risc,
                 "wishbone" or "wb" => EmitTargets.Wishbone,

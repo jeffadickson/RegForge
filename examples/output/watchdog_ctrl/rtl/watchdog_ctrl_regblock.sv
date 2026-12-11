@@ -173,7 +173,7 @@ module watchdog_ctrl_regblock #(
     wire [31:0] reg_wdt_prescale_lock_rd = {29'd0, lk_wdt_prescale_lock_step, lk_wdt_prescale_lock_unlocked};
 
     // -------------------------------------------------------------------------
-    // Register: WDT_CTRL @ 0x10 (hardening=Tmr, cdc=None)
+    // Register: WDT_CTRL @ 0x10 (kind=Standard, hardening=Tmr, cdc=None)
     // -------------------------------------------------------------------------
     wire reg_wdt_ctrl_sel_wr = bus_wr && (req_addr == ADDR_WDT_CTRL) && lk_wdt_lock_unlocked;
     wire reg_wdt_ctrl_sel_rd = bus_rd && (req_addr == ADDR_WDT_CTRL);
@@ -222,7 +222,7 @@ module watchdog_ctrl_regblock #(
     assign wdt_ctrl_freeze_dis_o = reg_wdt_ctrl_q[3:3];
 
     // -------------------------------------------------------------------------
-    // Register: WDT_KICK @ 0x14 (hardening=None, cdc=None)
+    // Register: WDT_KICK @ 0x14 (kind=Standard, hardening=None, cdc=None)
     // -------------------------------------------------------------------------
     wire reg_wdt_kick_sel_wr = bus_wr && (req_addr == ADDR_WDT_KICK) && 1'b1;
     wire reg_wdt_kick_sel_rd = bus_rd && (req_addr == ADDR_WDT_KICK);
@@ -251,7 +251,7 @@ module watchdog_ctrl_regblock #(
     assign wdt_kick_kick_pulse_o = wdt_kick_kick_pulse_r;
 
     // -------------------------------------------------------------------------
-    // Register: WDT_PERIOD @ 0x18 (hardening=SecdedHsiao, cdc=None)
+    // Register: WDT_PERIOD @ 0x18 (kind=Standard, hardening=SecdedHsiao, cdc=None)
     // -------------------------------------------------------------------------
     wire reg_wdt_period_sel_wr = bus_wr && (req_addr == ADDR_WDT_PERIOD) && lk_wdt_prescale_lock_unlocked;
     wire reg_wdt_period_sel_rd = bus_rd && (req_addr == ADDR_WDT_PERIOD);
@@ -283,7 +283,7 @@ module watchdog_ctrl_regblock #(
     assign wdt_period_ticks_o = reg_wdt_period_q[31:0];
 
     // -------------------------------------------------------------------------
-    // Register: WDT_STATUS @ 0x1C (hardening=None, cdc=None)
+    // Register: WDT_STATUS @ 0x1C (kind=Standard, hardening=None, cdc=None)
     // -------------------------------------------------------------------------
     wire reg_wdt_status_sel_wr = bus_wr && (req_addr == ADDR_WDT_STATUS) && 1'b1;
     wire reg_wdt_status_sel_rd = bus_rd && (req_addr == ADDR_WDT_STATUS);

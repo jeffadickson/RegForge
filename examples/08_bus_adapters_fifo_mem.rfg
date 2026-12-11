@@ -11,7 +11,7 @@
     version     = "1.0.0",
     addr_width  = 10,
     data_width  = 32,
-    bus         = "direct, axi4_lite, apb4, risc, wishbone",
+    bus         = "direct, axi4_lite, axi4_full, apb4, risc, wishbone, tlul",
     endian      = "little",
     bit_order   = "lsb0",
     bit_packing = "packed_views",
@@ -58,4 +58,23 @@ block io_hub {
     /// 16-Word (64-Byte) Contiguous Burst Memory Window at 0x040..0x07C
     @mem_window(offset = 0x040, depth = 16)
     mem_window WAVE_RAM;
+
+    /// Hardware Event Counter (saturating; increments via cnt_pkt_counter_incr_i)
+    @reg(offset = 0x080, kind = "counter", saturate = true)
+    reg PKT_COUNTER {
+        field COUNT [31:0] : rw = 0
+    }
+
+    /// Zero-Flop Register Alias sharing HUB_CTRL storage at offset 0x084
+    @reg(offset = 0x084, alias_of = "HUB_CTRL")
+    reg HUB_CTRL_ALIAS {
+        field ENABLE   : rw = 1
+        field LOOPBACK : rw = 0
+    }
+
+    /// Wide 128-Bit AES Key Auto-Split into 4 Consecutive 32-Bit Words (0x090..0x09C)
+    @reg(offset = 0x090, width = 128)
+    reg AES_KEY_128 {
+        field KEY [127:0] : rw = 0
+    }
 }

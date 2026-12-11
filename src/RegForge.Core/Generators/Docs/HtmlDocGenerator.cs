@@ -75,7 +75,10 @@ public static class HtmlDocGenerator
         sb.AppendLine("    <div class=\"brand\">RegForge Datasheet</div>");
         sb.AppendLine($"    <h2 style=\"margin:6px 0 4px;font-size:18px;\">{H(block.Name)}</h2>");
         sb.AppendLine($"    <div style=\"font-size:12px;color:#94a3b8;\">v{H(block.Version)} &bull; Hash <code>0x{block.SchemaHash:X8}</code></div>");
-        sb.AppendLine("    <button class=\"theme-btn\" onclick=\"document.body.classList.toggle('light')\">Toggle Light / Dark</button>");
+        sb.AppendLine("    <div style=\"display:flex;gap:6px;\">");
+        sb.AppendLine("      <button class=\"theme-btn\" onclick=\"document.body.classList.toggle('light')\">Light / Dark</button>");
+        sb.AppendLine("      <button class=\"theme-btn\" onclick=\"window.print()\">Print / PDF</button>");
+        sb.AppendLine("    </div>");
         sb.AppendLine("    <input id=\"regSearch\" class=\"search\" type=\"text\" placeholder=\"Filter registers / fields...\" oninput=\"filterRegs()\">");
         sb.AppendLine("    <div style=\"font-size:11px;color:#64748b;text-transform:uppercase;margin:8px 0 4px;\">Overview</div>");
         sb.AppendLine("    <a class=\"nav-item\" href=\"#summary\"><span>Architecture Summary</span></a>");
@@ -131,10 +134,20 @@ public static class HtmlDocGenerator
         {
             var code = HsiaoCode.Create(block.DataWidth);
             sb.AppendLine("      <div class=\"card\">");
-            sb.AppendLine($"        <h3>Hsiao ({code.TotalBits}, {code.DataBits}) SECDED Protection &amp; Scrubbing</h3>");
-            sb.AppendLine($"        <p style=\"color:#cbd5e1;font-size:13px;\">Protected registers store <code>{code.DataBits}</code> data bits + <code>{code.CheckBits}</code> minimum odd-weight-column check bits (Hamming distance &ge; 4). Single-bit upsets are corrected combinationally on read/output and healed in storage via auto/periodic scrubbing; all double-bit upsets assert <code>SECDED_DBE</code> and bus <code>SLVERR</code>.</p>");
+            sb.AppendLine($"        <h3>Hsiao ({code.TotalBits}, {code.DataBits}) SECDED Protection &amp; Check-Bit Matrix</h3>");
+            sb.AppendLine($"        <p style=\"color:#cbd5e1;font-size:13px;\">Protected registers store <code>{code.DataBits}</code> data bits + <code>{code.CheckBits}</code> minimum odd-weight-column check bits (Hamming distance &ge; 4). Single-bit upsets are corrected combinationally on read/output and healed via auto/periodic/on-demand scrubbing (<code>RF_SCRUB_CTRL</code>); all double-bit upsets assert <code>SECDED_DBE</code> and bus <code>SLVERR</code>.</p>");
+            sb.AppendLine("        <table><thead><tr><th>Check Bit</th><th>Row Fan-In</th><th>Data Bit Mask (Hex)</th></tr></thead><tbody>");
+            for (int r = 0; r < code.CheckBits; r++)
+                sb.AppendLine($"          <tr><td><code>cb[{r}]</code></td><td>{System.Numerics.BitOperations.PopCount(code.RowMasks[r])} XOR inputs</td><td><code>0x{code.RowMasks[r]:X}</code></td></tr>");
+            sb.AppendLine("        </tbody></table>");
             sb.AppendLine("      </div>");
         }
+        sb.AppendLine("      <div class=\"card\">");
+        sb.AppendLine("        <h3>Visual Address Space Map</h3>");
+        sb.AppendLine("        <div class=\"svg-wrap\">");
+        sb.AppendLine(SvgBitfieldRenderer.RenderMemoryMapSvg(block));
+        sb.AppendLine("        </div>");
+        sb.AppendLine("      </div>");
         sb.AppendLine("    </section>");
 
         // Memory Map Table
@@ -261,6 +274,13 @@ public static class HtmlDocGenerator
         const enumName = f.enums && f.enums[v.toString()] ? ' (' + f.enums[v.toString()] + ')' : '';
         return `  ${f.name.padEnd(18)} [${String(f.msb).padStart(2)}:${String(f.lsb).padStart(2)}] = 0x${v.toString(16).toUpperCase()} (${v.toString()})${enumName}`;
       });
+      const hex = '0x' + raw.toString(16).toUpperCase();
+      const regName = box.dataset.reg;
+      const rLo = regName.toLowerCase();
+      lines.push('');
+      lines.push(`  // C++20 : dev.write_${rLo}(${hex}U);`);
+      lines.push(`  // Python: dev.regs.${regName}.write(${hex})`);
+      lines.push(`  // C# HSE: client.WriteRegister("${regName}", ${hex}UL);`);
       out.textContent = lines.join('\n');
     }
     function filterRegs() {

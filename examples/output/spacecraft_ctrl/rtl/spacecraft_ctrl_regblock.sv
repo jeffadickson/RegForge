@@ -194,7 +194,7 @@ module spacecraft_ctrl_regblock #(
     wire              mbox_rf_packet_src_ready;
 
     // -------------------------------------------------------------------------
-    // Register: FLIGHT_CTRL @ 0x10 (hardening=Tmr, cdc=None)
+    // Register: FLIGHT_CTRL @ 0x10 (kind=Standard, hardening=Tmr, cdc=None)
     // -------------------------------------------------------------------------
     wire reg_flight_ctrl_sel_wr = bus_wr && (req_addr == ADDR_FLIGHT_CTRL) && lk_flight_lock_unlocked;
     wire reg_flight_ctrl_sel_rd = bus_rd && (req_addr == ADDR_FLIGHT_CTRL);
@@ -251,7 +251,7 @@ module spacecraft_ctrl_regblock #(
     assign flight_ctrl_pwm_lim_o = reg_flight_ctrl_q[15:8];
 
     // -------------------------------------------------------------------------
-    // Register: NAV_GAIN @ 0x14 (hardening=SecdedHsiao, cdc=None)
+    // Register: NAV_GAIN @ 0x14 (kind=Standard, hardening=SecdedHsiao, cdc=None)
     // -------------------------------------------------------------------------
     wire reg_nav_gain_sel_wr = bus_wr && (req_addr == ADDR_NAV_GAIN) && lk_flight_lock_unlocked;
     wire reg_nav_gain_sel_rd = bus_rd && (req_addr == ADDR_NAV_GAIN);
@@ -283,7 +283,7 @@ module spacecraft_ctrl_regblock #(
     assign nav_gain_kp_o = reg_nav_gain_q[31:0];
 
     // -------------------------------------------------------------------------
-    // Register: ATTITUDE_REF @ 0x18 (hardening=SecdedHsiao, cdc=None)
+    // Register: ATTITUDE_REF @ 0x18 (kind=Standard, hardening=SecdedHsiao, cdc=None)
     // -------------------------------------------------------------------------
     wire reg_attitude_ref_sel_wr = bus_wr && (req_addr == ADDR_ATTITUDE_REF) && 1'b1;
     wire reg_attitude_ref_sel_rd = bus_rd && (req_addr == ADDR_ATTITUDE_REF);
@@ -315,7 +315,7 @@ module spacecraft_ctrl_regblock #(
     assign attitude_ref_q0_o = reg_attitude_ref_q[31:0];
 
     // -------------------------------------------------------------------------
-    // Register: SENSOR_CFG @ 0x1C (hardening=ParityEven, cdc=None)
+    // Register: SENSOR_CFG @ 0x1C (kind=Standard, hardening=ParityEven, cdc=None)
     // -------------------------------------------------------------------------
     wire reg_sensor_cfg_sel_wr = bus_wr && (req_addr == ADDR_SENSOR_CFG) && lk_boot_cfg_lock_unlocked;
     wire reg_sensor_cfg_sel_rd = bus_rd && (req_addr == ADDR_SENSOR_CFG);
@@ -357,7 +357,7 @@ module spacecraft_ctrl_regblock #(
     assign sensor_cfg_gain_sel_o = reg_sensor_cfg_q[19:17];
 
     // -------------------------------------------------------------------------
-    // Register: PYRO_ARM @ 0x20 (hardening=Shadow, cdc=None)
+    // Register: PYRO_ARM @ 0x20 (kind=Standard, hardening=Shadow, cdc=None)
     // -------------------------------------------------------------------------
     wire reg_pyro_arm_sel_wr = bus_wr && (req_addr == ADDR_PYRO_ARM) && 1'b1;
     wire reg_pyro_arm_sel_rd = bus_rd && (req_addr == ADDR_PYRO_ARM);
@@ -394,7 +394,7 @@ module spacecraft_ctrl_regblock #(
     assign pyro_arm_arm_en_o = reg_pyro_arm_q[16:16];
 
     // -------------------------------------------------------------------------
-    // Register: GPIO_ATOMIC @ 0x24 (hardening=None, cdc=None)
+    // Register: GPIO_ATOMIC @ 0x24 (kind=Standard, hardening=None, cdc=None)
     // -------------------------------------------------------------------------
     wire reg_gpio_atomic_sel_wr = bus_wr && (req_addr == ADDR_GPIO_ATOMIC) && 1'b1;
     wire reg_gpio_atomic_sel_rd = bus_rd && (req_addr == ADDR_GPIO_ATOMIC);
@@ -438,7 +438,7 @@ module spacecraft_ctrl_regblock #(
     assign gpio_atomic_leds_o = reg_gpio_atomic_q[11:8];
 
     // -------------------------------------------------------------------------
-    // Register: ADC_CTRL @ 0x30 (hardening=None, cdc=McpHandshake)
+    // Register: ADC_CTRL @ 0x30 (kind=Standard, hardening=None, cdc=McpHandshake)
     // -------------------------------------------------------------------------
     wire reg_adc_ctrl_sel_wr = bus_wr && (req_addr == ADDR_ADC_CTRL) && 1'b1;
     wire reg_adc_ctrl_sel_rd = bus_rd && (req_addr == ADDR_ADC_CTRL);
@@ -488,7 +488,7 @@ module spacecraft_ctrl_regblock #(
     assign adc_ctrl_avg_log2_o = reg_adc_ctrl_dst_word[11:8];
 
     // -------------------------------------------------------------------------
-    // Register: ADC_SAMPLE_CNT @ 0x34 (hardening=None, cdc=Gray)
+    // Register: ADC_SAMPLE_CNT @ 0x34 (kind=Standard, hardening=None, cdc=Gray)
     // -------------------------------------------------------------------------
     wire reg_adc_sample_cnt_sel_wr = bus_wr && (req_addr == ADDR_ADC_SAMPLE_CNT) && 1'b1;
     wire reg_adc_sample_cnt_sel_rd = bus_rd && (req_addr == ADDR_ADC_SAMPLE_CNT);
@@ -504,7 +504,7 @@ module spacecraft_ctrl_regblock #(
     assign reg_adc_sample_cnt_rd = reg_adc_sample_cnt_sync_word;
 
     // -------------------------------------------------------------------------
-    // Register: RF_TRIGGER @ 0x38 (hardening=None, cdc=TogglePulse)
+    // Register: RF_TRIGGER @ 0x38 (kind=Standard, hardening=None, cdc=TogglePulse)
     // -------------------------------------------------------------------------
     wire reg_rf_trigger_sel_wr = bus_wr && (req_addr == ADDR_RF_TRIGGER) && 1'b1;
     wire reg_rf_trigger_sel_rd = bus_rd && (req_addr == ADDR_RF_TRIGGER);
@@ -536,7 +536,7 @@ module spacecraft_ctrl_regblock #(
     );
 
     // -------------------------------------------------------------------------
-    // Register: IRQ_STATUS @ 0x3C (hardening=None, cdc=None)
+    // Register: IRQ_STATUS @ 0x3C (kind=Standard, hardening=None, cdc=None)
     // -------------------------------------------------------------------------
     wire reg_irq_status_sel_wr = bus_wr && (req_addr == ADDR_IRQ_STATUS) && 1'b1;
     wire reg_irq_status_sel_rd = bus_rd && (req_addr == ADDR_IRQ_STATUS);
@@ -598,7 +598,7 @@ module spacecraft_ctrl_regblock #(
     assign reg_irq_status_rd = reg_irq_status_rd_comb;
 
     // -------------------------------------------------------------------------
-    // Register: CH_0_THRESHOLD @ 0x40 (hardening=None, cdc=None)
+    // Register: CH_0_THRESHOLD @ 0x40 (kind=Standard, hardening=None, cdc=None)
     // -------------------------------------------------------------------------
     wire reg_ch_0_threshold_sel_wr = bus_wr && (req_addr == ADDR_CH_0_THRESHOLD) && 1'b1;
     wire reg_ch_0_threshold_sel_rd = bus_rd && (req_addr == ADDR_CH_0_THRESHOLD);
@@ -636,7 +636,7 @@ module spacecraft_ctrl_regblock #(
     assign ch_0_threshold_high_lim_o = reg_ch_0_threshold_q[31:16];
 
     // -------------------------------------------------------------------------
-    // Register: CH_1_THRESHOLD @ 0x44 (hardening=None, cdc=None)
+    // Register: CH_1_THRESHOLD @ 0x44 (kind=Standard, hardening=None, cdc=None)
     // -------------------------------------------------------------------------
     wire reg_ch_1_threshold_sel_wr = bus_wr && (req_addr == ADDR_CH_1_THRESHOLD) && 1'b1;
     wire reg_ch_1_threshold_sel_rd = bus_rd && (req_addr == ADDR_CH_1_THRESHOLD);
@@ -674,7 +674,7 @@ module spacecraft_ctrl_regblock #(
     assign ch_1_threshold_high_lim_o = reg_ch_1_threshold_q[31:16];
 
     // -------------------------------------------------------------------------
-    // Register: CH_2_THRESHOLD @ 0x48 (hardening=None, cdc=None)
+    // Register: CH_2_THRESHOLD @ 0x48 (kind=Standard, hardening=None, cdc=None)
     // -------------------------------------------------------------------------
     wire reg_ch_2_threshold_sel_wr = bus_wr && (req_addr == ADDR_CH_2_THRESHOLD) && 1'b1;
     wire reg_ch_2_threshold_sel_rd = bus_rd && (req_addr == ADDR_CH_2_THRESHOLD);
@@ -712,7 +712,7 @@ module spacecraft_ctrl_regblock #(
     assign ch_2_threshold_high_lim_o = reg_ch_2_threshold_q[31:16];
 
     // -------------------------------------------------------------------------
-    // Register: CH_3_THRESHOLD @ 0x4C (hardening=None, cdc=None)
+    // Register: CH_3_THRESHOLD @ 0x4C (kind=Standard, hardening=None, cdc=None)
     // -------------------------------------------------------------------------
     wire reg_ch_3_threshold_sel_wr = bus_wr && (req_addr == ADDR_CH_3_THRESHOLD) && 1'b1;
     wire reg_ch_3_threshold_sel_rd = bus_rd && (req_addr == ADDR_CH_3_THRESHOLD);
@@ -750,7 +750,7 @@ module spacecraft_ctrl_regblock #(
     assign ch_3_threshold_high_lim_o = reg_ch_3_threshold_q[31:16];
 
     // -------------------------------------------------------------------------
-    // Register: TELEM_FIFO @ 0x50 (hardening=None, cdc=None, external)
+    // Register: TELEM_FIFO @ 0x50 (kind=Standard, hardening=None, cdc=None, external)
     // -------------------------------------------------------------------------
     wire reg_telem_fifo_sel_wr = bus_wr && (req_addr == ADDR_TELEM_FIFO) && 1'b1;
     wire reg_telem_fifo_sel_rd = bus_rd && (req_addr == ADDR_TELEM_FIFO);
@@ -761,7 +761,7 @@ module spacecraft_ctrl_regblock #(
     wire [31:0] reg_telem_fifo_rd = ext_telem_fifo_rdata_i;
 
     // -------------------------------------------------------------------------
-    // Register: RF_CMD_MBOX @ 0x54 (hardening=None, cdc=Mailbox)
+    // Register: RF_CMD_MBOX @ 0x54 (kind=Standard, hardening=None, cdc=Mailbox)
     // -------------------------------------------------------------------------
     wire reg_rf_cmd_mbox_mbox_src_ready;
     wire reg_rf_cmd_mbox_sel_wr = bus_wr && (req_addr == ADDR_RF_CMD_MBOX) && 1'b1 && reg_rf_cmd_mbox_mbox_src_ready;
@@ -806,7 +806,7 @@ module spacecraft_ctrl_regblock #(
     assign rf_cmd_mbox_arg_o = reg_rf_cmd_mbox_dst_word[23:8];
 
     // -------------------------------------------------------------------------
-    // Register: RF_PKT_HDR @ 0x60 (hardening=None, cdc=Mailbox, mbox_grp=RF_PACKET)
+    // Register: RF_PKT_HDR @ 0x60 (kind=Standard, hardening=None, cdc=Mailbox, mbox_grp=RF_PACKET)
     // -------------------------------------------------------------------------
     wire reg_rf_pkt_hdr_sel_wr = bus_wr && (req_addr == ADDR_RF_PKT_HDR) && 1'b1 && mbox_rf_packet_src_ready;
     wire reg_rf_pkt_hdr_sel_rd = bus_rd && (req_addr == ADDR_RF_PKT_HDR);
@@ -844,7 +844,7 @@ module spacecraft_ctrl_regblock #(
     assign rf_pkt_hdr_len_o = mbox_rf_packet_dst_word[15:8];
 
     // -------------------------------------------------------------------------
-    // Register: RF_PKT_DATA @ 0x64 (hardening=None, cdc=Mailbox, mbox_grp=RF_PACKET)
+    // Register: RF_PKT_DATA @ 0x64 (kind=Standard, hardening=None, cdc=Mailbox, mbox_grp=RF_PACKET)
     // -------------------------------------------------------------------------
     wire reg_rf_pkt_data_sel_wr = bus_wr && (req_addr == ADDR_RF_PKT_DATA) && 1'b1 && mbox_rf_packet_src_ready;
     wire reg_rf_pkt_data_sel_rd = bus_rd && (req_addr == ADDR_RF_PKT_DATA);
@@ -876,7 +876,7 @@ module spacecraft_ctrl_regblock #(
     assign rf_pkt_data_word_o = mbox_rf_packet_dst_word[63:32];
 
     // -------------------------------------------------------------------------
-    // Register: RF_PKT_COMMIT @ 0x68 (hardening=None, cdc=Mailbox, mbox_grp=RF_PACKET)
+    // Register: RF_PKT_COMMIT @ 0x68 (kind=Standard, hardening=None, cdc=Mailbox, mbox_grp=RF_PACKET)
     // -------------------------------------------------------------------------
     wire reg_rf_pkt_commit_sel_wr = bus_wr && (req_addr == ADDR_RF_PKT_COMMIT) && 1'b1 && mbox_rf_packet_src_ready;
     wire reg_rf_pkt_commit_sel_rd = bus_rd && (req_addr == ADDR_RF_PKT_COMMIT);

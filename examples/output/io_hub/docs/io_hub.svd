@@ -116,6 +116,109 @@
           </fields>
         </register>
         <register>
+          <name>PKT_COUNTER</name>
+          <description>Hardware Event Counter (saturating; increments via cnt_pkt_counter_incr_i)</description>
+          <addressOffset>0x80</addressOffset>
+          <size>32</size>
+          <resetValue>0x0</resetValue>
+          <fields>
+            <field>
+              <name>COUNT</name>
+              <description></description>
+              <bitOffset>0</bitOffset>
+              <bitWidth>32</bitWidth>
+              <access>read-write</access>
+            </field>
+          </fields>
+        </register>
+        <register>
+          <name>HUB_CTRL_ALIAS</name>
+          <description>Zero-Flop Register Alias sharing HUB_CTRL storage at offset 0x084</description>
+          <addressOffset>0x84</addressOffset>
+          <size>32</size>
+          <resetValue>0x1</resetValue>
+          <fields>
+            <field>
+              <name>ENABLE</name>
+              <description></description>
+              <bitOffset>0</bitOffset>
+              <bitWidth>1</bitWidth>
+              <access>read-write</access>
+            </field>
+            <field>
+              <name>LOOPBACK</name>
+              <description></description>
+              <bitOffset>1</bitOffset>
+              <bitWidth>1</bitWidth>
+              <access>read-write</access>
+            </field>
+          </fields>
+        </register>
+        <register>
+          <name>AES_KEY_128_W0</name>
+          <description>Wide 128-Bit AES Key Auto-Split into 4 Consecutive 32-Bit Words (0x090..0x09C) (Wide 128-bit word 0: bits [31:0])</description>
+          <addressOffset>0x90</addressOffset>
+          <size>32</size>
+          <resetValue>0x0</resetValue>
+          <fields>
+            <field>
+              <name>WORD0</name>
+              <description>Bits [31:0] of 128-bit register AES_KEY_128.</description>
+              <bitOffset>0</bitOffset>
+              <bitWidth>32</bitWidth>
+              <access>read-write</access>
+            </field>
+          </fields>
+        </register>
+        <register>
+          <name>AES_KEY_128_W1</name>
+          <description>Wide 128-Bit AES Key Auto-Split into 4 Consecutive 32-Bit Words (0x090..0x09C) (Wide 128-bit word 1: bits [63:32])</description>
+          <addressOffset>0x94</addressOffset>
+          <size>32</size>
+          <resetValue>0x0</resetValue>
+          <fields>
+            <field>
+              <name>WORD1</name>
+              <description>Bits [63:32] of 128-bit register AES_KEY_128.</description>
+              <bitOffset>0</bitOffset>
+              <bitWidth>32</bitWidth>
+              <access>read-write</access>
+            </field>
+          </fields>
+        </register>
+        <register>
+          <name>AES_KEY_128_W2</name>
+          <description>Wide 128-Bit AES Key Auto-Split into 4 Consecutive 32-Bit Words (0x090..0x09C) (Wide 128-bit word 2: bits [95:64])</description>
+          <addressOffset>0x98</addressOffset>
+          <size>32</size>
+          <resetValue>0x0</resetValue>
+          <fields>
+            <field>
+              <name>WORD2</name>
+              <description>Bits [95:64] of 128-bit register AES_KEY_128.</description>
+              <bitOffset>0</bitOffset>
+              <bitWidth>32</bitWidth>
+              <access>read-write</access>
+            </field>
+          </fields>
+        </register>
+        <register>
+          <name>AES_KEY_128_W3</name>
+          <description>Wide 128-Bit AES Key Auto-Split into 4 Consecutive 32-Bit Words (0x090..0x09C) (Wide 128-bit word 3: bits [127:96])</description>
+          <addressOffset>0x9C</addressOffset>
+          <size>32</size>
+          <resetValue>0x0</resetValue>
+          <fields>
+            <field>
+              <name>WORD3</name>
+              <description>Bits [127:96] of 128-bit register AES_KEY_128.</description>
+              <bitOffset>0</bitOffset>
+              <bitWidth>32</bitWidth>
+              <access>read-write</access>
+            </field>
+          </fields>
+        </register>
+        <register>
           <name>RF_MAGIC_ID</name>
           <description>RegForge constant identification word (&apos;RFG1&apos; = 0x52464731).</description>
           <addressOffset>0x100</addressOffset>
@@ -136,7 +239,7 @@
           <description>Deterministic CRC-32 schema hash matching .regmap.json and UART RFGP PING.</description>
           <addressOffset>0x104</addressOffset>
           <size>32</size>
-          <resetValue>0x39CF160</resetValue>
+          <resetValue>0x63F717C3</resetValue>
           <fields>
             <field>
               <name>HASH</name>

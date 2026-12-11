@@ -66,7 +66,7 @@ module minimal_gpio_regblock (
     wire       scrub_force_w = 1'b0;
 
     // -------------------------------------------------------------------------
-    // Register: GPIO_OUT @ 0x0 (hardening=None, cdc=None)
+    // Register: GPIO_OUT @ 0x0 (kind=Standard, hardening=None, cdc=None)
     // -------------------------------------------------------------------------
     wire reg_gpio_out_sel_wr = bus_wr && (req_addr == ADDR_GPIO_OUT) && 1'b1;
     wire reg_gpio_out_sel_rd = bus_rd && (req_addr == ADDR_GPIO_OUT);
@@ -98,7 +98,7 @@ module minimal_gpio_regblock (
     assign gpio_out_pins_o = reg_gpio_out_q[15:0];
 
     // -------------------------------------------------------------------------
-    // Register: GPIO_DIR @ 0x4 (hardening=None, cdc=None)
+    // Register: GPIO_DIR @ 0x4 (kind=Standard, hardening=None, cdc=None)
     // -------------------------------------------------------------------------
     wire reg_gpio_dir_sel_wr = bus_wr && (req_addr == ADDR_GPIO_DIR) && 1'b1;
     wire reg_gpio_dir_sel_rd = bus_rd && (req_addr == ADDR_GPIO_DIR);
@@ -130,7 +130,7 @@ module minimal_gpio_regblock (
     assign gpio_dir_dir_o = reg_gpio_dir_q[15:0];
 
     // -------------------------------------------------------------------------
-    // Register: GPIO_IN @ 0x8 (hardening=None, cdc=None)
+    // Register: GPIO_IN @ 0x8 (kind=Standard, hardening=None, cdc=None)
     // -------------------------------------------------------------------------
     wire reg_gpio_in_sel_wr = bus_wr && (req_addr == ADDR_GPIO_IN) && 1'b1;
     wire reg_gpio_in_sel_rd = bus_rd && (req_addr == ADDR_GPIO_IN);
@@ -145,7 +145,7 @@ module minimal_gpio_regblock (
     assign reg_gpio_in_rd = reg_gpio_in_rd_comb;
 
     // -------------------------------------------------------------------------
-    // Register: PWM_CFG @ 0xC (hardening=None, cdc=None)
+    // Register: PWM_CFG @ 0xC (kind=Standard, hardening=None, cdc=None)
     // -------------------------------------------------------------------------
     wire reg_pwm_cfg_sel_wr = bus_wr && (req_addr == ADDR_PWM_CFG) && 1'b1;
     wire reg_pwm_cfg_sel_rd = bus_rd && (req_addr == ADDR_PWM_CFG);

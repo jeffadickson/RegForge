@@ -1,3 +1,11 @@
+// -----------------------------------------------------------------------------
+// UNCLASSIFIED // FLIGHT INSTRUMENTATION
+// Copyright (c) 2026 RegForge Aerospace Systems. All Rights Reserved.
+// SPDX-License-Identifier: MIT
+// Author: Avionics FPGA & Embedded Team
+// 24-Bit Precision ADC Register Subsystem — Controlled Auto-Generated Output
+// File: sw/rust/adc24_ctrl_regs.rs | Block: adc24_ctrl v1.0.0 | Schema: 0x905DE9C1
+// -----------------------------------------------------------------------------
 //! Auto-generated `#![no_std]` Rust Register HAL for `adc24_ctrl`.
 //! Version: 1.0.0 | Schema Hash: 0x905DE9C1 | Width: 24-bit (Little)
 #![allow(dead_code, non_camel_case_types)]
@@ -167,3 +175,7 @@ impl Device {
     #[inline] pub fn read_raw(&self, offset: usize) -> u32 { unsafe { core::ptr::read_volatile((self.base + offset) as *const u32) } }
     #[inline] pub fn write_raw(&self, offset: usize, val: u32) { unsafe { core::ptr::write_volatile((self.base + offset) as *mut u32, val) } }
 }
+// -----------------------------------------------------------------------------
+// End of RegForge auto-generated artifact — Do not edit manually.
+// UNCLASSIFIED // FLIGHT INSTRUMENTATION
+// -----------------------------------------------------------------------------

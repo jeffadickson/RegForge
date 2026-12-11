@@ -1,6 +1,6 @@
 /**
  * @file io_hub_regs.h
- * @brief Auto-generated C99 Register Map Header for `io_hub` (Schema 0x039CF160).
+ * @brief Auto-generated C99 Register Map Header for `io_hub` (Schema 0x63F717C3).
  */
 #ifndef REGFORGE_IO_HUB_REGS_H
 #define REGFORGE_IO_HUB_REGS_H
@@ -8,7 +8,7 @@
 #include <stdint.h>
 
 #define IO_HUB_MAGIC_ID     0x52464731U
-#define IO_HUB_SCHEMA_HASH  0x039CF160U
+#define IO_HUB_SCHEMA_HASH  0x63F717C3U
 #define IO_HUB_DATA_WIDTH   32U
 #define IO_HUB_DATA_MASK    0xFFFFFFFFU
 #define IO_HUB_ADDR_WIDTH   10U
@@ -69,6 +69,65 @@
 #define IO_HUB_WAVE_RAM_DATA_GET(v) ((((uint32_t)(v)) >> IO_HUB_WAVE_RAM_DATA_LSB) & 0xFFFFFFFFU)
 #define IO_HUB_WAVE_RAM_DATA_SET(v) (((((uint32_t)(v)) & 0xFFFFFFFFU) << IO_HUB_WAVE_RAM_DATA_LSB))
 
+/* PKT_COUNTER @ 0x80 — Hardware Event Counter (saturating; increments via cnt_pkt_counter_incr_i) */
+#define IO_HUB_PKT_COUNTER_OFFSET  0x80U
+#define IO_HUB_PKT_COUNTER_RESET   0x0U
+#define IO_HUB_PKT_COUNTER_COUNT_LSB    0U
+#define IO_HUB_PKT_COUNTER_COUNT_WIDTH  32U
+#define IO_HUB_PKT_COUNTER_COUNT_MASK   0xFFFFFFFFU
+#define IO_HUB_PKT_COUNTER_COUNT_GET(v) ((((uint32_t)(v)) >> IO_HUB_PKT_COUNTER_COUNT_LSB) & 0xFFFFFFFFU)
+#define IO_HUB_PKT_COUNTER_COUNT_SET(v) (((((uint32_t)(v)) & 0xFFFFFFFFU) << IO_HUB_PKT_COUNTER_COUNT_LSB))
+
+/* HUB_CTRL_ALIAS @ 0x84 — Zero-Flop Register Alias sharing HUB_CTRL storage at offset 0x084 */
+#define IO_HUB_HUB_CTRL_ALIAS_OFFSET  0x84U
+#define IO_HUB_HUB_CTRL_ALIAS_RESET   0x1U
+#define IO_HUB_HUB_CTRL_ALIAS_ENABLE_LSB    0U
+#define IO_HUB_HUB_CTRL_ALIAS_ENABLE_WIDTH  1U
+#define IO_HUB_HUB_CTRL_ALIAS_ENABLE_MASK   0x1U
+#define IO_HUB_HUB_CTRL_ALIAS_ENABLE_GET(v) ((((uint32_t)(v)) >> IO_HUB_HUB_CTRL_ALIAS_ENABLE_LSB) & 0x1U)
+#define IO_HUB_HUB_CTRL_ALIAS_ENABLE_SET(v) (((((uint32_t)(v)) & 0x1U) << IO_HUB_HUB_CTRL_ALIAS_ENABLE_LSB))
+#define IO_HUB_HUB_CTRL_ALIAS_LOOPBACK_LSB    1U
+#define IO_HUB_HUB_CTRL_ALIAS_LOOPBACK_WIDTH  1U
+#define IO_HUB_HUB_CTRL_ALIAS_LOOPBACK_MASK   0x2U
+#define IO_HUB_HUB_CTRL_ALIAS_LOOPBACK_GET(v) ((((uint32_t)(v)) >> IO_HUB_HUB_CTRL_ALIAS_LOOPBACK_LSB) & 0x1U)
+#define IO_HUB_HUB_CTRL_ALIAS_LOOPBACK_SET(v) (((((uint32_t)(v)) & 0x1U) << IO_HUB_HUB_CTRL_ALIAS_LOOPBACK_LSB))
+
+/* AES_KEY_128_W0 @ 0x90 — Wide 128-Bit AES Key Auto-Split into 4 Consecutive 32-Bit Words (0x090..0x09C) (Wide 128-bit word 0: bits [31:0]) */
+#define IO_HUB_AES_KEY_128_W0_OFFSET  0x90U
+#define IO_HUB_AES_KEY_128_W0_RESET   0x0U
+#define IO_HUB_AES_KEY_128_W0_WORD0_LSB    0U
+#define IO_HUB_AES_KEY_128_W0_WORD0_WIDTH  32U
+#define IO_HUB_AES_KEY_128_W0_WORD0_MASK   0xFFFFFFFFU
+#define IO_HUB_AES_KEY_128_W0_WORD0_GET(v) ((((uint32_t)(v)) >> IO_HUB_AES_KEY_128_W0_WORD0_LSB) & 0xFFFFFFFFU)
+#define IO_HUB_AES_KEY_128_W0_WORD0_SET(v) (((((uint32_t)(v)) & 0xFFFFFFFFU) << IO_HUB_AES_KEY_128_W0_WORD0_LSB))
+
+/* AES_KEY_128_W1 @ 0x94 — Wide 128-Bit AES Key Auto-Split into 4 Consecutive 32-Bit Words (0x090..0x09C) (Wide 128-bit word 1: bits [63:32]) */
+#define IO_HUB_AES_KEY_128_W1_OFFSET  0x94U
+#define IO_HUB_AES_KEY_128_W1_RESET   0x0U
+#define IO_HUB_AES_KEY_128_W1_WORD1_LSB    0U
+#define IO_HUB_AES_KEY_128_W1_WORD1_WIDTH  32U
+#define IO_HUB_AES_KEY_128_W1_WORD1_MASK   0xFFFFFFFFU
+#define IO_HUB_AES_KEY_128_W1_WORD1_GET(v) ((((uint32_t)(v)) >> IO_HUB_AES_KEY_128_W1_WORD1_LSB) & 0xFFFFFFFFU)
+#define IO_HUB_AES_KEY_128_W1_WORD1_SET(v) (((((uint32_t)(v)) & 0xFFFFFFFFU) << IO_HUB_AES_KEY_128_W1_WORD1_LSB))
+
+/* AES_KEY_128_W2 @ 0x98 — Wide 128-Bit AES Key Auto-Split into 4 Consecutive 32-Bit Words (0x090..0x09C) (Wide 128-bit word 2: bits [95:64]) */
+#define IO_HUB_AES_KEY_128_W2_OFFSET  0x98U
+#define IO_HUB_AES_KEY_128_W2_RESET   0x0U
+#define IO_HUB_AES_KEY_128_W2_WORD2_LSB    0U
+#define IO_HUB_AES_KEY_128_W2_WORD2_WIDTH  32U
+#define IO_HUB_AES_KEY_128_W2_WORD2_MASK   0xFFFFFFFFU
+#define IO_HUB_AES_KEY_128_W2_WORD2_GET(v) ((((uint32_t)(v)) >> IO_HUB_AES_KEY_128_W2_WORD2_LSB) & 0xFFFFFFFFU)
+#define IO_HUB_AES_KEY_128_W2_WORD2_SET(v) (((((uint32_t)(v)) & 0xFFFFFFFFU) << IO_HUB_AES_KEY_128_W2_WORD2_LSB))
+
+/* AES_KEY_128_W3 @ 0x9C — Wide 128-Bit AES Key Auto-Split into 4 Consecutive 32-Bit Words (0x090..0x09C) (Wide 128-bit word 3: bits [127:96]) */
+#define IO_HUB_AES_KEY_128_W3_OFFSET  0x9CU
+#define IO_HUB_AES_KEY_128_W3_RESET   0x0U
+#define IO_HUB_AES_KEY_128_W3_WORD3_LSB    0U
+#define IO_HUB_AES_KEY_128_W3_WORD3_WIDTH  32U
+#define IO_HUB_AES_KEY_128_W3_WORD3_MASK   0xFFFFFFFFU
+#define IO_HUB_AES_KEY_128_W3_WORD3_GET(v) ((((uint32_t)(v)) >> IO_HUB_AES_KEY_128_W3_WORD3_LSB) & 0xFFFFFFFFU)
+#define IO_HUB_AES_KEY_128_W3_WORD3_SET(v) (((((uint32_t)(v)) & 0xFFFFFFFFU) << IO_HUB_AES_KEY_128_W3_WORD3_LSB))
+
 /* RF_MAGIC_ID @ 0x100 — RegForge constant identification word ('RFG1' = 0x52464731). */
 #define IO_HUB_RF_MAGIC_ID_OFFSET  0x100U
 #define IO_HUB_RF_MAGIC_ID_RESET   0x52464731U
@@ -80,7 +139,7 @@
 
 /* RF_SCHEMA_HASH @ 0x104 — Deterministic CRC-32 schema hash matching .regmap.json and UART RFGP PING. */
 #define IO_HUB_RF_SCHEMA_HASH_OFFSET  0x104U
-#define IO_HUB_RF_SCHEMA_HASH_RESET   0x39CF160U
+#define IO_HUB_RF_SCHEMA_HASH_RESET   0x63F717C3U
 #define IO_HUB_RF_SCHEMA_HASH_HASH_LSB    0U
 #define IO_HUB_RF_SCHEMA_HASH_HASH_WIDTH  32U
 #define IO_HUB_RF_SCHEMA_HASH_HASH_MASK   0xFFFFFFFFU

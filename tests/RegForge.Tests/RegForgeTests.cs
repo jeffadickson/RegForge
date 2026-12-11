@@ -402,12 +402,19 @@ block broken_ip {
 
             var rels = res.Files.Select(f => f.RelativePath).ToHashSet();
             Assert.Contains("rtl/io_hub_axi_to_risc.sv", rels);
+            Assert.Contains("rtl/io_hub_axi4_full.sv", rels);
+            Assert.Contains("rtl/io_hub_tlul.sv", rels);
+            Assert.Contains("rtl/vhdl/io_hub_regblock.vhd", rels);
             Assert.Contains("rtl/io_hub_wishbone.sv", rels);
             Assert.Contains("rtl/io_hub_spi_slave.sv", rels);
             Assert.Contains("rtl/io_hub_ext_chip_adapter.sv", rels);
             Assert.Contains("docs/io_hub.svd", rels);
             Assert.Contains("uvm/io_hub_uvm_ral.sv", rels);
             Assert.Contains("sw/rust/io_hub_regs.rs", rels);
+            Assert.Contains(res.Block.Registers, r => r.Name == "AES_KEY_128_W0" && r.WideTotalBits == 128);
+            Assert.Contains(res.Block.Registers, r => r.Name == "AES_KEY_128_W3");
+            Assert.Contains(res.Block.Registers, r => r.Name == "HUB_CTRL_ALIAS" && r.AliasOf == "HUB_CTRL");
+            Assert.Contains(res.Block.Registers, r => r.Name == "PKT_COUNTER" && r.Kind == RegisterKind.Counter);
         }
         finally
         {
@@ -418,5 +425,46 @@ block broken_ip {
         Assert.Contains("\"logger\":\"RegForge\"", ndjson);
         Assert.Contains("\"stage\":\"pipeline\"", ndjson);
         File.Delete(logPath);
+    }
+
+    [Fact]
+    public void InlineHdlAnnotations_SvAndVhdl_AndAdvancedSystemRdl_AllImportCleanly()
+    {
+        string svInline = """
+            // @regforge_block name="inline_pwm" data_width=32
+            logic [31:0] ctrl;   // @regforge RW hardening=tmr desc="PWM control"
+            logic [31:0] status; // @regforge RO desc="PWM status"
+            """;
+        var (svBlk, svDiags) = SpecImporters.ParseHdlAnnotations(svInline, "inline_pwm.sv");
+        Assert.Empty(svDiags);
+        Assert.Equal("inline_pwm", svBlk.Name);
+        Assert.Equal(2, svBlk.Registers.Count);
+        Assert.Equal(HardeningKind.Tmr, svBlk.Registers[0].Hardening);
+
+        string vhdInline = """
+            -- @regforge_block name="vhd_sensor" data_width=32
+            signal cfg  : std_logic_vector(31 downto 0); -- @regforge RW hardening=parity_even desc="Sensor cfg"
+            signal stat : std_logic_vector(31 downto 0); -- @regforge RO desc="Sensor stat"
+            """;
+        var (vhdBlk, vhdDiags) = SpecImporters.ParseHdlAnnotations(vhdInline, "vhd_sensor.vhd");
+        Assert.Empty(vhdDiags);
+        Assert.Equal("vhd_sensor", vhdBlk.Name);
+        Assert.Equal(2, vhdBlk.Registers.Count);
+
+        string advRdl = """
+            addrmap adv_rdl {
+                enum Mode { OFF = 0; ON = 1; };
+                regfile {
+                    reg { field { sw=rw; encode=Mode; } EN[0:0] = 0; } CTRL @ 0x00;
+                } CH @ 0x00;
+                reg { counter; field { sw=rw; } VAL[31:0] = 0; } EVENTS[2] @ 0x10 += 0x04;
+            };
+            """;
+        var (rdlBlk, rdlDiags) = SpecImporters.ParseSystemRdl(advRdl, "adv.rdl");
+        Assert.Empty(rdlDiags);
+        Assert.Contains(rdlBlk.Enums, e => e.Name == "Mode");
+        Assert.Contains(rdlBlk.Registers, r => r.Name == "CH_CTRL");
+        Assert.Contains(rdlBlk.Registers, r => r.Name == "EVENTS_0" && r.Kind == RegisterKind.Counter);
+        Assert.Contains(rdlBlk.Registers, r => r.Name == "EVENTS_1" && r.Offset == 0x14);
     }
 }

@@ -10,9 +10,9 @@ Multi-Bus Adapter, Hardware FIFO & Burst Memory Window Showcase Demonstrates: - 
 |===
 | Property | Value
 | Version | `1.0.0`
-| Schema Hash (CRC-32) | `0x039CF160`
+| Schema Hash (CRC-32) | `0x63F717C3`
 | Address / Data Width | `10`-bit / `32`-bit
-| Bus Interfaces | `Direct, Axi4Lite, Apb4, Risc, Wishbone`
+| Bus Interfaces | `Direct, Axi4Lite, Axi4Full, Apb4, Risc, Wishbone, TileLinkUl`
 | Endianness / Bit Order | `Little` (Bus `Little`), `Lsb0`
 | Bit Packing / Vendor | `PackedViews` / `Xilinx`
 | Debug UART (RFGP v1) | Enabled (`115200` baud)
@@ -27,8 +27,14 @@ Multi-Bus Adapter, Hardware FIFO & Burst Memory Window Showcase Demonstrates: - 
 | `0x8` | <<reg-resp_fifo,RESP_FIFO>> | `0x0` | — | `ByteStrobe` | — | RX-Only Hardware FIFO Register (SW reads pop; empty returns bus SLVERR!)
 | `0xC` | <<reg-stream_fifo,STREAM_FIFO>> | `0x0` | — | `ByteStrobe` | — | Bidirectional Hardware FIFO Data Port (writes push TX FIFO, reads pop RX FIFO)
 | `0x40` | <<reg-wave_ram,WAVE_RAM>> | `0x0` | — | `ByteStrobe` | — | 16-Word (64-Byte) Contiguous Burst Memory Window at 0x040..0x07C
+| `0x80` | <<reg-pkt_counter,PKT_COUNTER>> | `0x0` | — | `ByteStrobe` | — | Hardware Event Counter (saturating; increments via cnt_pkt_counter_incr_i)
+| `0x84` | <<reg-hub_ctrl_alias,HUB_CTRL_ALIAS>> | `0x1` | — | `ByteStrobe` | — | Zero-Flop Register Alias sharing HUB_CTRL storage at offset 0x084
+| `0x90` | <<reg-aes_key_128_w0,AES_KEY_128_W0>> | `0x0` | — | `ByteStrobe` | — | Wide 128-Bit AES Key Auto-Split into 4 Consecutive 32-Bit Words (0x090..0x09C) (Wide 128-bit word 0: bits [31:0])
+| `0x94` | <<reg-aes_key_128_w1,AES_KEY_128_W1>> | `0x0` | — | `ByteStrobe` | — | Wide 128-Bit AES Key Auto-Split into 4 Consecutive 32-Bit Words (0x090..0x09C) (Wide 128-bit word 1: bits [63:32])
+| `0x98` | <<reg-aes_key_128_w2,AES_KEY_128_W2>> | `0x0` | — | `ByteStrobe` | — | Wide 128-Bit AES Key Auto-Split into 4 Consecutive 32-Bit Words (0x090..0x09C) (Wide 128-bit word 2: bits [95:64])
+| `0x9C` | <<reg-aes_key_128_w3,AES_KEY_128_W3>> | `0x0` | — | `ByteStrobe` | — | Wide 128-Bit AES Key Auto-Split into 4 Consecutive 32-Bit Words (0x090..0x09C) (Wide 128-bit word 3: bits [127:96])
 | `0x100` | <<reg-rf_magic_id,RF_MAGIC_ID>> | `0x52464731` | — | `ByteStrobe` | — | RegForge constant identification word ('RFG1' = 0x52464731).
-| `0x104` | <<reg-rf_schema_hash,RF_SCHEMA_HASH>> | `0x39CF160` | — | `ByteStrobe` | — | Deterministic CRC-32 schema hash matching .regmap.json and UART RFGP PING.
+| `0x104` | <<reg-rf_schema_hash,RF_SCHEMA_HASH>> | `0x63F717C3` | — | `ByteStrobe` | — | Deterministic CRC-32 schema hash matching .regmap.json and UART RFGP PING.
 | `0x108` | <<reg-rf_health_flags,RF_HEALTH_FLAGS>> | `0x0` | — | `ByteStrobe` | — | Sticky hardware safety & security fault flags (write 1 to clear).
 | `0x10C` | <<reg-rf_fault_addr,RF_FAULT_ADDR>> | `0x0` | — | `ByteStrobe` | — | Address offset of the most recent detected hardening, lock, or decode fault.
 | `0x110` | <<reg-rf_err_counters,RF_ERR_COUNTERS>> | `0x0` | — | `ByteStrobe` | — | Saturating 8-bit SEU & hardening event counters (write any value to clear).
@@ -104,6 +110,85 @@ image::svg/wave_ram.svg[WAVE_RAM Bitfield Diagram]
 | `[31:0]` | `DATA` | `RW` | `READWRITE` | `0x0` | Word element [0..15] inside WAVE_RAM burst memory window.
 |===
 
+[[reg-pkt_counter]]
+=== PKT_COUNTER (`0x80`)
+
+Hardware Event Counter (saturating; increments via cnt_pkt_counter_incr_i)
+
+image::svg/pkt_counter.svg[PKT_COUNTER Bitfield Diagram]
+
+[cols="1,2,1,1,1,4", options="header"]
+|===
+| Bits | Field | SW | HW | Reset | Description
+| `[31:0]` | `COUNT` | `RW` | `READ` | `0x0` | 
+|===
+
+[[reg-hub_ctrl_alias]]
+=== HUB_CTRL_ALIAS (`0x84`)
+
+Zero-Flop Register Alias sharing HUB_CTRL storage at offset 0x084
+
+image::svg/hub_ctrl_alias.svg[HUB_CTRL_ALIAS Bitfield Diagram]
+
+[cols="1,2,1,1,1,4", options="header"]
+|===
+| Bits | Field | SW | HW | Reset | Description
+| `[1]` | `LOOPBACK` | `RW` | `READ` | `0x0` | 
+| `[0]` | `ENABLE` | `RW` | `READ` | `0x1` | 
+|===
+
+[[reg-aes_key_128_w0]]
+=== AES_KEY_128_W0 (`0x90`)
+
+Wide 128-Bit AES Key Auto-Split into 4 Consecutive 32-Bit Words (0x090..0x09C) (Wide 128-bit word 0: bits [31:0])
+
+image::svg/aes_key_128_w0.svg[AES_KEY_128_W0 Bitfield Diagram]
+
+[cols="1,2,1,1,1,4", options="header"]
+|===
+| Bits | Field | SW | HW | Reset | Description
+| `[31:0]` | `WORD0` | `RW` | `READ` | `0x0` | Bits [31:0] of 128-bit register AES_KEY_128.
+|===
+
+[[reg-aes_key_128_w1]]
+=== AES_KEY_128_W1 (`0x94`)
+
+Wide 128-Bit AES Key Auto-Split into 4 Consecutive 32-Bit Words (0x090..0x09C) (Wide 128-bit word 1: bits [63:32])
+
+image::svg/aes_key_128_w1.svg[AES_KEY_128_W1 Bitfield Diagram]
+
+[cols="1,2,1,1,1,4", options="header"]
+|===
+| Bits | Field | SW | HW | Reset | Description
+| `[31:0]` | `WORD1` | `RW` | `READ` | `0x0` | Bits [63:32] of 128-bit register AES_KEY_128.
+|===
+
+[[reg-aes_key_128_w2]]
+=== AES_KEY_128_W2 (`0x98`)
+
+Wide 128-Bit AES Key Auto-Split into 4 Consecutive 32-Bit Words (0x090..0x09C) (Wide 128-bit word 2: bits [95:64])
+
+image::svg/aes_key_128_w2.svg[AES_KEY_128_W2 Bitfield Diagram]
+
+[cols="1,2,1,1,1,4", options="header"]
+|===
+| Bits | Field | SW | HW | Reset | Description
+| `[31:0]` | `WORD2` | `RW` | `READ` | `0x0` | Bits [95:64] of 128-bit register AES_KEY_128.
+|===
+
+[[reg-aes_key_128_w3]]
+=== AES_KEY_128_W3 (`0x9C`)
+
+Wide 128-Bit AES Key Auto-Split into 4 Consecutive 32-Bit Words (0x090..0x09C) (Wide 128-bit word 3: bits [127:96])
+
+image::svg/aes_key_128_w3.svg[AES_KEY_128_W3 Bitfield Diagram]
+
+[cols="1,2,1,1,1,4", options="header"]
+|===
+| Bits | Field | SW | HW | Reset | Description
+| `[31:0]` | `WORD3` | `RW` | `READ` | `0x0` | Bits [127:96] of 128-bit register AES_KEY_128.
+|===
+
 [[reg-rf_magic_id]]
 === RF_MAGIC_ID (`0x100`)
 
@@ -127,7 +212,7 @@ image::svg/rf_schema_hash.svg[RF_SCHEMA_HASH Bitfield Diagram]
 [cols="1,2,1,1,1,4", options="header"]
 |===
 | Bits | Field | SW | HW | Reset | Description
-| `[31:0]` | `HASH` | `ROCONST` | `NONE` | `0x39CF160` | Compile-time register map fingerprint.
+| `[31:0]` | `HASH` | `ROCONST` | `NONE` | `0x63F717C3` | Compile-time register map fingerprint.
 |===
 
 [[reg-rf_health_flags]]

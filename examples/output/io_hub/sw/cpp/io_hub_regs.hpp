@@ -4,7 +4,7 @@
  *
  * @details
  * - Version       : 1.0.0
- * - Schema Hash   : 0x039CF160 (matches FPGA RF_SCHEMA_HASH & UART RFGP PING)
+ * - Schema Hash   : 0x63F717C3 (matches FPGA RF_SCHEMA_HASH & UART RFGP PING)
  * - Address Width : 10 bits | Data Width: 32 bits
  * - Endianness    : Logical=Little, Bus=Little, BitOrder=Lsb0
  * - Bit Packing   : PackedViews
@@ -36,7 +36,7 @@ struct BlockInfo {
     static constexpr const char* kName        = "io_hub";
     static constexpr const char* kVersion     = "1.0.0";
     static constexpr uint32_t    kMagicId     = 0x52464731U;
-    static constexpr uint32_t    kSchemaHash  = 0x039CF160U;
+    static constexpr uint32_t    kSchemaHash  = 0x63F717C3U;
     static constexpr unsigned    kAddrWidth   = 10U;
     static constexpr unsigned    kDataWidth   = 32U;
     static constexpr unsigned    kByteWidth   = 4U;
@@ -390,6 +390,328 @@ namespace reg_wave_ram {
 } // namespace reg_wave_ram
 
 /**
+ * @brief Register `PKT_COUNTER` at offset `0x80` (reset `0x0`).
+ * @details Hardware Event Counter (saturating; increments via cnt_pkt_counter_incr_i)
+ * Hardening: None | WriteMask: ByteStrobe | Lock: none | Domain: bus_clk (None)
+ */
+namespace reg_pkt_counter {
+    static constexpr uintptr_t kOffset       = 0x80U;
+    static constexpr unsigned  kRegNum       = 32U;
+    static constexpr Word      kResetValue   = 0x0U;
+    static constexpr bool      kUpperHalfMask= false;
+    static constexpr bool      kIsShadowed   = false;
+
+    /// Field `COUNT` [31:0] (Rw, reset=0x0)
+    struct COUNT {
+        static constexpr unsigned kLsb   = 0U;
+        static constexpr unsigned kMsb   = 31U;
+        static constexpr unsigned kWidth = 32U;
+        static constexpr Word     kRawMask = 0xFFFFFFFFU;
+        static constexpr Word     kMask  = 0xFFFFFFFFU;
+        static constexpr Word     kReset = 0x0U;
+        [[nodiscard]] static constexpr Word extract(Word reg_val) noexcept {
+            return static_cast<Word>((reg_val >> kLsb) & kRawMask);
+        }
+        [[nodiscard]] static constexpr Word encode(Word v) noexcept {
+            return (static_cast<Word>(v) & kRawMask) << kLsb;
+        }
+        [[nodiscard]] static constexpr Word insert(Word reg_val, Word v) noexcept {
+            return (reg_val & static_cast<Word>(~kMask)) | encode(v);
+        }
+    };
+
+    /**
+     * @brief Bit-packed value wrapper for `PKT_COUNTER` (mode=PackedViews).
+     * @details Provides zero-overhead, portable shift/mask field packing with fluent setters.
+     */
+    struct Packed {
+        Word value{kResetValue};
+
+        constexpr Packed() noexcept = default;
+        explicit constexpr Packed(Word raw) noexcept : value(raw) {}
+        [[nodiscard]] constexpr Word raw() const noexcept { return value; }
+
+        /// Get field `COUNT` [31:0].
+        [[nodiscard]] constexpr Word get_count() const noexcept { return COUNT::extract(value); }
+        /// Set field `COUNT` [31:0] and return *this for fluent chaining.
+        constexpr Packed& set_count(Word v) noexcept { value = COUNT::insert(value, v); return *this; }
+    };
+    static_assert(sizeof(Packed) == sizeof(Word), "Packed view must match register word size");
+} // namespace reg_pkt_counter
+
+/**
+ * @brief Register `HUB_CTRL_ALIAS` at offset `0x84` (reset `0x1`).
+ * @details Zero-Flop Register Alias sharing HUB_CTRL storage at offset 0x084
+ * Hardening: None | WriteMask: ByteStrobe | Lock: none | Domain: bus_clk (None)
+ */
+namespace reg_hub_ctrl_alias {
+    static constexpr uintptr_t kOffset       = 0x84U;
+    static constexpr unsigned  kRegNum       = 33U;
+    static constexpr Word      kResetValue   = 0x1U;
+    static constexpr bool      kUpperHalfMask= false;
+    static constexpr bool      kIsShadowed   = false;
+
+    /// Field `ENABLE` [0:0] (Rw, reset=0x1)
+    struct ENABLE {
+        static constexpr unsigned kLsb   = 0U;
+        static constexpr unsigned kMsb   = 0U;
+        static constexpr unsigned kWidth = 1U;
+        static constexpr Word     kRawMask = 0x1U;
+        static constexpr Word     kMask  = 0x1U;
+        static constexpr Word     kReset = 0x1U;
+        [[nodiscard]] static constexpr Word extract(Word reg_val) noexcept {
+            return static_cast<Word>((reg_val >> kLsb) & kRawMask);
+        }
+        [[nodiscard]] static constexpr Word encode(Word v) noexcept {
+            return (static_cast<Word>(v) & kRawMask) << kLsb;
+        }
+        [[nodiscard]] static constexpr Word insert(Word reg_val, Word v) noexcept {
+            return (reg_val & static_cast<Word>(~kMask)) | encode(v);
+        }
+    };
+    /// Field `LOOPBACK` [1:1] (Rw, reset=0x0)
+    struct LOOPBACK {
+        static constexpr unsigned kLsb   = 1U;
+        static constexpr unsigned kMsb   = 1U;
+        static constexpr unsigned kWidth = 1U;
+        static constexpr Word     kRawMask = 0x1U;
+        static constexpr Word     kMask  = 0x2U;
+        static constexpr Word     kReset = 0x0U;
+        [[nodiscard]] static constexpr Word extract(Word reg_val) noexcept {
+            return static_cast<Word>((reg_val >> kLsb) & kRawMask);
+        }
+        [[nodiscard]] static constexpr Word encode(Word v) noexcept {
+            return (static_cast<Word>(v) & kRawMask) << kLsb;
+        }
+        [[nodiscard]] static constexpr Word insert(Word reg_val, Word v) noexcept {
+            return (reg_val & static_cast<Word>(~kMask)) | encode(v);
+        }
+    };
+
+    /**
+     * @brief Bit-packed value wrapper for `HUB_CTRL_ALIAS` (mode=PackedViews).
+     * @details Provides zero-overhead, portable shift/mask field packing with fluent setters.
+     */
+    struct Packed {
+        Word value{kResetValue};
+
+        constexpr Packed() noexcept = default;
+        explicit constexpr Packed(Word raw) noexcept : value(raw) {}
+        [[nodiscard]] constexpr Word raw() const noexcept { return value; }
+
+        /// Get field `ENABLE` [0:0].
+        [[nodiscard]] constexpr Word get_enable() const noexcept { return ENABLE::extract(value); }
+        /// Set field `ENABLE` [0:0] and return *this for fluent chaining.
+        constexpr Packed& set_enable(Word v) noexcept { value = ENABLE::insert(value, v); return *this; }
+        /// Get field `LOOPBACK` [1:1].
+        [[nodiscard]] constexpr Word get_loopback() const noexcept { return LOOPBACK::extract(value); }
+        /// Set field `LOOPBACK` [1:1] and return *this for fluent chaining.
+        constexpr Packed& set_loopback(Word v) noexcept { value = LOOPBACK::insert(value, v); return *this; }
+    };
+    static_assert(sizeof(Packed) == sizeof(Word), "Packed view must match register word size");
+} // namespace reg_hub_ctrl_alias
+
+/**
+ * @brief Register `AES_KEY_128_W0` at offset `0x90` (reset `0x0`).
+ * @details Wide 128-Bit AES Key Auto-Split into 4 Consecutive 32-Bit Words (0x090..0x09C) (Wide 128-bit word 0: bits [31:0])
+ * Hardening: None | WriteMask: ByteStrobe | Lock: none | Domain: bus_clk (None)
+ */
+namespace reg_aes_key_128_w0 {
+    static constexpr uintptr_t kOffset       = 0x90U;
+    static constexpr unsigned  kRegNum       = 36U;
+    static constexpr Word      kResetValue   = 0x0U;
+    static constexpr bool      kUpperHalfMask= false;
+    static constexpr bool      kIsShadowed   = false;
+
+    /// Field `WORD0` [31:0] (Rw, reset=0x0) — Bits [31:0] of 128-bit register AES_KEY_128.
+    struct WORD0 {
+        static constexpr unsigned kLsb   = 0U;
+        static constexpr unsigned kMsb   = 31U;
+        static constexpr unsigned kWidth = 32U;
+        static constexpr Word     kRawMask = 0xFFFFFFFFU;
+        static constexpr Word     kMask  = 0xFFFFFFFFU;
+        static constexpr Word     kReset = 0x0U;
+        [[nodiscard]] static constexpr Word extract(Word reg_val) noexcept {
+            return static_cast<Word>((reg_val >> kLsb) & kRawMask);
+        }
+        [[nodiscard]] static constexpr Word encode(Word v) noexcept {
+            return (static_cast<Word>(v) & kRawMask) << kLsb;
+        }
+        [[nodiscard]] static constexpr Word insert(Word reg_val, Word v) noexcept {
+            return (reg_val & static_cast<Word>(~kMask)) | encode(v);
+        }
+    };
+
+    /**
+     * @brief Bit-packed value wrapper for `AES_KEY_128_W0` (mode=PackedViews).
+     * @details Provides zero-overhead, portable shift/mask field packing with fluent setters.
+     */
+    struct Packed {
+        Word value{kResetValue};
+
+        constexpr Packed() noexcept = default;
+        explicit constexpr Packed(Word raw) noexcept : value(raw) {}
+        [[nodiscard]] constexpr Word raw() const noexcept { return value; }
+
+        /// Get field `WORD0` [31:0].
+        [[nodiscard]] constexpr Word get_word0() const noexcept { return WORD0::extract(value); }
+        /// Set field `WORD0` [31:0] and return *this for fluent chaining.
+        constexpr Packed& set_word0(Word v) noexcept { value = WORD0::insert(value, v); return *this; }
+    };
+    static_assert(sizeof(Packed) == sizeof(Word), "Packed view must match register word size");
+} // namespace reg_aes_key_128_w0
+
+/**
+ * @brief Register `AES_KEY_128_W1` at offset `0x94` (reset `0x0`).
+ * @details Wide 128-Bit AES Key Auto-Split into 4 Consecutive 32-Bit Words (0x090..0x09C) (Wide 128-bit word 1: bits [63:32])
+ * Hardening: None | WriteMask: ByteStrobe | Lock: none | Domain: bus_clk (None)
+ */
+namespace reg_aes_key_128_w1 {
+    static constexpr uintptr_t kOffset       = 0x94U;
+    static constexpr unsigned  kRegNum       = 37U;
+    static constexpr Word      kResetValue   = 0x0U;
+    static constexpr bool      kUpperHalfMask= false;
+    static constexpr bool      kIsShadowed   = false;
+
+    /// Field `WORD1` [31:0] (Rw, reset=0x0) — Bits [63:32] of 128-bit register AES_KEY_128.
+    struct WORD1 {
+        static constexpr unsigned kLsb   = 0U;
+        static constexpr unsigned kMsb   = 31U;
+        static constexpr unsigned kWidth = 32U;
+        static constexpr Word     kRawMask = 0xFFFFFFFFU;
+        static constexpr Word     kMask  = 0xFFFFFFFFU;
+        static constexpr Word     kReset = 0x0U;
+        [[nodiscard]] static constexpr Word extract(Word reg_val) noexcept {
+            return static_cast<Word>((reg_val >> kLsb) & kRawMask);
+        }
+        [[nodiscard]] static constexpr Word encode(Word v) noexcept {
+            return (static_cast<Word>(v) & kRawMask) << kLsb;
+        }
+        [[nodiscard]] static constexpr Word insert(Word reg_val, Word v) noexcept {
+            return (reg_val & static_cast<Word>(~kMask)) | encode(v);
+        }
+    };
+
+    /**
+     * @brief Bit-packed value wrapper for `AES_KEY_128_W1` (mode=PackedViews).
+     * @details Provides zero-overhead, portable shift/mask field packing with fluent setters.
+     */
+    struct Packed {
+        Word value{kResetValue};
+
+        constexpr Packed() noexcept = default;
+        explicit constexpr Packed(Word raw) noexcept : value(raw) {}
+        [[nodiscard]] constexpr Word raw() const noexcept { return value; }
+
+        /// Get field `WORD1` [31:0].
+        [[nodiscard]] constexpr Word get_word1() const noexcept { return WORD1::extract(value); }
+        /// Set field `WORD1` [31:0] and return *this for fluent chaining.
+        constexpr Packed& set_word1(Word v) noexcept { value = WORD1::insert(value, v); return *this; }
+    };
+    static_assert(sizeof(Packed) == sizeof(Word), "Packed view must match register word size");
+} // namespace reg_aes_key_128_w1
+
+/**
+ * @brief Register `AES_KEY_128_W2` at offset `0x98` (reset `0x0`).
+ * @details Wide 128-Bit AES Key Auto-Split into 4 Consecutive 32-Bit Words (0x090..0x09C) (Wide 128-bit word 2: bits [95:64])
+ * Hardening: None | WriteMask: ByteStrobe | Lock: none | Domain: bus_clk (None)
+ */
+namespace reg_aes_key_128_w2 {
+    static constexpr uintptr_t kOffset       = 0x98U;
+    static constexpr unsigned  kRegNum       = 38U;
+    static constexpr Word      kResetValue   = 0x0U;
+    static constexpr bool      kUpperHalfMask= false;
+    static constexpr bool      kIsShadowed   = false;
+
+    /// Field `WORD2` [31:0] (Rw, reset=0x0) — Bits [95:64] of 128-bit register AES_KEY_128.
+    struct WORD2 {
+        static constexpr unsigned kLsb   = 0U;
+        static constexpr unsigned kMsb   = 31U;
+        static constexpr unsigned kWidth = 32U;
+        static constexpr Word     kRawMask = 0xFFFFFFFFU;
+        static constexpr Word     kMask  = 0xFFFFFFFFU;
+        static constexpr Word     kReset = 0x0U;
+        [[nodiscard]] static constexpr Word extract(Word reg_val) noexcept {
+            return static_cast<Word>((reg_val >> kLsb) & kRawMask);
+        }
+        [[nodiscard]] static constexpr Word encode(Word v) noexcept {
+            return (static_cast<Word>(v) & kRawMask) << kLsb;
+        }
+        [[nodiscard]] static constexpr Word insert(Word reg_val, Word v) noexcept {
+            return (reg_val & static_cast<Word>(~kMask)) | encode(v);
+        }
+    };
+
+    /**
+     * @brief Bit-packed value wrapper for `AES_KEY_128_W2` (mode=PackedViews).
+     * @details Provides zero-overhead, portable shift/mask field packing with fluent setters.
+     */
+    struct Packed {
+        Word value{kResetValue};
+
+        constexpr Packed() noexcept = default;
+        explicit constexpr Packed(Word raw) noexcept : value(raw) {}
+        [[nodiscard]] constexpr Word raw() const noexcept { return value; }
+
+        /// Get field `WORD2` [31:0].
+        [[nodiscard]] constexpr Word get_word2() const noexcept { return WORD2::extract(value); }
+        /// Set field `WORD2` [31:0] and return *this for fluent chaining.
+        constexpr Packed& set_word2(Word v) noexcept { value = WORD2::insert(value, v); return *this; }
+    };
+    static_assert(sizeof(Packed) == sizeof(Word), "Packed view must match register word size");
+} // namespace reg_aes_key_128_w2
+
+/**
+ * @brief Register `AES_KEY_128_W3` at offset `0x9C` (reset `0x0`).
+ * @details Wide 128-Bit AES Key Auto-Split into 4 Consecutive 32-Bit Words (0x090..0x09C) (Wide 128-bit word 3: bits [127:96])
+ * Hardening: None | WriteMask: ByteStrobe | Lock: none | Domain: bus_clk (None)
+ */
+namespace reg_aes_key_128_w3 {
+    static constexpr uintptr_t kOffset       = 0x9CU;
+    static constexpr unsigned  kRegNum       = 39U;
+    static constexpr Word      kResetValue   = 0x0U;
+    static constexpr bool      kUpperHalfMask= false;
+    static constexpr bool      kIsShadowed   = false;
+
+    /// Field `WORD3` [31:0] (Rw, reset=0x0) — Bits [127:96] of 128-bit register AES_KEY_128.
+    struct WORD3 {
+        static constexpr unsigned kLsb   = 0U;
+        static constexpr unsigned kMsb   = 31U;
+        static constexpr unsigned kWidth = 32U;
+        static constexpr Word     kRawMask = 0xFFFFFFFFU;
+        static constexpr Word     kMask  = 0xFFFFFFFFU;
+        static constexpr Word     kReset = 0x0U;
+        [[nodiscard]] static constexpr Word extract(Word reg_val) noexcept {
+            return static_cast<Word>((reg_val >> kLsb) & kRawMask);
+        }
+        [[nodiscard]] static constexpr Word encode(Word v) noexcept {
+            return (static_cast<Word>(v) & kRawMask) << kLsb;
+        }
+        [[nodiscard]] static constexpr Word insert(Word reg_val, Word v) noexcept {
+            return (reg_val & static_cast<Word>(~kMask)) | encode(v);
+        }
+    };
+
+    /**
+     * @brief Bit-packed value wrapper for `AES_KEY_128_W3` (mode=PackedViews).
+     * @details Provides zero-overhead, portable shift/mask field packing with fluent setters.
+     */
+    struct Packed {
+        Word value{kResetValue};
+
+        constexpr Packed() noexcept = default;
+        explicit constexpr Packed(Word raw) noexcept : value(raw) {}
+        [[nodiscard]] constexpr Word raw() const noexcept { return value; }
+
+        /// Get field `WORD3` [31:0].
+        [[nodiscard]] constexpr Word get_word3() const noexcept { return WORD3::extract(value); }
+        /// Set field `WORD3` [31:0] and return *this for fluent chaining.
+        constexpr Packed& set_word3(Word v) noexcept { value = WORD3::insert(value, v); return *this; }
+    };
+    static_assert(sizeof(Packed) == sizeof(Word), "Packed view must match register word size");
+} // namespace reg_aes_key_128_w3
+
+/**
  * @brief Register `RF_MAGIC_ID` at offset `0x100` (reset `0x52464731`).
  * @details RegForge constant identification word ('RFG1' = 0x52464731).
  * Hardening: None | WriteMask: ByteStrobe | Lock: none | Domain: bus_clk (None)
@@ -440,25 +762,25 @@ namespace reg_rf_magic_id {
 } // namespace reg_rf_magic_id
 
 /**
- * @brief Register `RF_SCHEMA_HASH` at offset `0x104` (reset `0x39CF160`).
+ * @brief Register `RF_SCHEMA_HASH` at offset `0x104` (reset `0x63F717C3`).
  * @details Deterministic CRC-32 schema hash matching .regmap.json and UART RFGP PING.
  * Hardening: None | WriteMask: ByteStrobe | Lock: none | Domain: bus_clk (None)
  */
 namespace reg_rf_schema_hash {
     static constexpr uintptr_t kOffset       = 0x104U;
     static constexpr unsigned  kRegNum       = 65U;
-    static constexpr Word      kResetValue   = 0x39CF160U;
+    static constexpr Word      kResetValue   = 0x63F717C3U;
     static constexpr bool      kUpperHalfMask= false;
     static constexpr bool      kIsShadowed   = false;
 
-    /// Field `HASH` [31:0] (RoConst, reset=0x39CF160) — Compile-time register map fingerprint.
+    /// Field `HASH` [31:0] (RoConst, reset=0x63F717C3) — Compile-time register map fingerprint.
     struct HASH {
         static constexpr unsigned kLsb   = 0U;
         static constexpr unsigned kMsb   = 31U;
         static constexpr unsigned kWidth = 32U;
         static constexpr Word     kRawMask = 0xFFFFFFFFU;
         static constexpr Word     kMask  = 0xFFFFFFFFU;
-        static constexpr Word     kReset = 0x39CF160U;
+        static constexpr Word     kReset = 0x63F717C3U;
         [[nodiscard]] static constexpr Word extract(Word reg_val) noexcept {
             return static_cast<Word>((reg_val >> kLsb) & kRawMask);
         }
@@ -1205,6 +1527,84 @@ public:
         write_masked_rmw(reg_wave_ram::kOffset, mask, value);
     }
 
+    /// Read `PKT_COUNTER` (offset 0x80).
+    [[nodiscard]] Word read_pkt_counter() const noexcept { return bus_.read(reg_pkt_counter::kOffset); }
+    /// Read `PKT_COUNTER` as a bit-packed `reg_pkt_counter::Packed` view.
+    [[nodiscard]] reg_pkt_counter::Packed read_pkt_counter_packed() const noexcept { return reg_pkt_counter::Packed{bus_.read(reg_pkt_counter::kOffset)}; }
+    /// Write `PKT_COUNTER` (offset 0x80).
+    void write_pkt_counter(Word v) const noexcept { bus_.write(reg_pkt_counter::kOffset, v); }
+    /// Write `PKT_COUNTER` from a bit-packed `reg_pkt_counter::Packed` view.
+    void write_pkt_counter(const reg_pkt_counter::Packed& p) const noexcept { write_pkt_counter(p.raw()); }
+    /// Masked bit-level update of `PKT_COUNTER` (only bits set in `mask` are modified).
+    void write_pkt_counter_masked(Word mask, Word value) const noexcept {
+        write_masked_rmw(reg_pkt_counter::kOffset, mask, value);
+    }
+
+    /// Read `HUB_CTRL_ALIAS` (offset 0x84).
+    [[nodiscard]] Word read_hub_ctrl_alias() const noexcept { return bus_.read(reg_hub_ctrl_alias::kOffset); }
+    /// Read `HUB_CTRL_ALIAS` as a bit-packed `reg_hub_ctrl_alias::Packed` view.
+    [[nodiscard]] reg_hub_ctrl_alias::Packed read_hub_ctrl_alias_packed() const noexcept { return reg_hub_ctrl_alias::Packed{bus_.read(reg_hub_ctrl_alias::kOffset)}; }
+    /// Write `HUB_CTRL_ALIAS` (offset 0x84).
+    void write_hub_ctrl_alias(Word v) const noexcept { bus_.write(reg_hub_ctrl_alias::kOffset, v); }
+    /// Write `HUB_CTRL_ALIAS` from a bit-packed `reg_hub_ctrl_alias::Packed` view.
+    void write_hub_ctrl_alias(const reg_hub_ctrl_alias::Packed& p) const noexcept { write_hub_ctrl_alias(p.raw()); }
+    /// Masked bit-level update of `HUB_CTRL_ALIAS` (only bits set in `mask` are modified).
+    void write_hub_ctrl_alias_masked(Word mask, Word value) const noexcept {
+        write_masked_rmw(reg_hub_ctrl_alias::kOffset, mask, value);
+    }
+
+    /// Read `AES_KEY_128_W0` (offset 0x90).
+    [[nodiscard]] Word read_aes_key_128_w0() const noexcept { return bus_.read(reg_aes_key_128_w0::kOffset); }
+    /// Read `AES_KEY_128_W0` as a bit-packed `reg_aes_key_128_w0::Packed` view.
+    [[nodiscard]] reg_aes_key_128_w0::Packed read_aes_key_128_w0_packed() const noexcept { return reg_aes_key_128_w0::Packed{bus_.read(reg_aes_key_128_w0::kOffset)}; }
+    /// Write `AES_KEY_128_W0` (offset 0x90).
+    void write_aes_key_128_w0(Word v) const noexcept { bus_.write(reg_aes_key_128_w0::kOffset, v); }
+    /// Write `AES_KEY_128_W0` from a bit-packed `reg_aes_key_128_w0::Packed` view.
+    void write_aes_key_128_w0(const reg_aes_key_128_w0::Packed& p) const noexcept { write_aes_key_128_w0(p.raw()); }
+    /// Masked bit-level update of `AES_KEY_128_W0` (only bits set in `mask` are modified).
+    void write_aes_key_128_w0_masked(Word mask, Word value) const noexcept {
+        write_masked_rmw(reg_aes_key_128_w0::kOffset, mask, value);
+    }
+
+    /// Read `AES_KEY_128_W1` (offset 0x94).
+    [[nodiscard]] Word read_aes_key_128_w1() const noexcept { return bus_.read(reg_aes_key_128_w1::kOffset); }
+    /// Read `AES_KEY_128_W1` as a bit-packed `reg_aes_key_128_w1::Packed` view.
+    [[nodiscard]] reg_aes_key_128_w1::Packed read_aes_key_128_w1_packed() const noexcept { return reg_aes_key_128_w1::Packed{bus_.read(reg_aes_key_128_w1::kOffset)}; }
+    /// Write `AES_KEY_128_W1` (offset 0x94).
+    void write_aes_key_128_w1(Word v) const noexcept { bus_.write(reg_aes_key_128_w1::kOffset, v); }
+    /// Write `AES_KEY_128_W1` from a bit-packed `reg_aes_key_128_w1::Packed` view.
+    void write_aes_key_128_w1(const reg_aes_key_128_w1::Packed& p) const noexcept { write_aes_key_128_w1(p.raw()); }
+    /// Masked bit-level update of `AES_KEY_128_W1` (only bits set in `mask` are modified).
+    void write_aes_key_128_w1_masked(Word mask, Word value) const noexcept {
+        write_masked_rmw(reg_aes_key_128_w1::kOffset, mask, value);
+    }
+
+    /// Read `AES_KEY_128_W2` (offset 0x98).
+    [[nodiscard]] Word read_aes_key_128_w2() const noexcept { return bus_.read(reg_aes_key_128_w2::kOffset); }
+    /// Read `AES_KEY_128_W2` as a bit-packed `reg_aes_key_128_w2::Packed` view.
+    [[nodiscard]] reg_aes_key_128_w2::Packed read_aes_key_128_w2_packed() const noexcept { return reg_aes_key_128_w2::Packed{bus_.read(reg_aes_key_128_w2::kOffset)}; }
+    /// Write `AES_KEY_128_W2` (offset 0x98).
+    void write_aes_key_128_w2(Word v) const noexcept { bus_.write(reg_aes_key_128_w2::kOffset, v); }
+    /// Write `AES_KEY_128_W2` from a bit-packed `reg_aes_key_128_w2::Packed` view.
+    void write_aes_key_128_w2(const reg_aes_key_128_w2::Packed& p) const noexcept { write_aes_key_128_w2(p.raw()); }
+    /// Masked bit-level update of `AES_KEY_128_W2` (only bits set in `mask` are modified).
+    void write_aes_key_128_w2_masked(Word mask, Word value) const noexcept {
+        write_masked_rmw(reg_aes_key_128_w2::kOffset, mask, value);
+    }
+
+    /// Read `AES_KEY_128_W3` (offset 0x9C).
+    [[nodiscard]] Word read_aes_key_128_w3() const noexcept { return bus_.read(reg_aes_key_128_w3::kOffset); }
+    /// Read `AES_KEY_128_W3` as a bit-packed `reg_aes_key_128_w3::Packed` view.
+    [[nodiscard]] reg_aes_key_128_w3::Packed read_aes_key_128_w3_packed() const noexcept { return reg_aes_key_128_w3::Packed{bus_.read(reg_aes_key_128_w3::kOffset)}; }
+    /// Write `AES_KEY_128_W3` (offset 0x9C).
+    void write_aes_key_128_w3(Word v) const noexcept { bus_.write(reg_aes_key_128_w3::kOffset, v); }
+    /// Write `AES_KEY_128_W3` from a bit-packed `reg_aes_key_128_w3::Packed` view.
+    void write_aes_key_128_w3(const reg_aes_key_128_w3::Packed& p) const noexcept { write_aes_key_128_w3(p.raw()); }
+    /// Masked bit-level update of `AES_KEY_128_W3` (only bits set in `mask` are modified).
+    void write_aes_key_128_w3_masked(Word mask, Word value) const noexcept {
+        write_masked_rmw(reg_aes_key_128_w3::kOffset, mask, value);
+    }
+
     /// Read `RF_MAGIC_ID` (offset 0x100).
     [[nodiscard]] Word read_rf_magic_id() const noexcept { return bus_.read(reg_rf_magic_id::kOffset); }
     /// Read `RF_MAGIC_ID` as a bit-packed `reg_rf_magic_id::Packed` view.
@@ -1290,15 +1690,21 @@ public:
         bool        is_writable;
         bool        is_hardened;
     };
-    static constexpr size_t kRegisterCount = 12U;
+    static constexpr size_t kRegisterCount = 18U;
     static constexpr RegisterMeta kRegisterTable[kRegisterCount] = {
         {"HUB_CTRL", 0x0U, 0x1U, true, true},
         {"CMD_FIFO", 0x4U, 0x0U, true, false},
         {"RESP_FIFO", 0x8U, 0x0U, false, false},
         {"STREAM_FIFO", 0xCU, 0x0U, true, false},
         {"WAVE_RAM", 0x40U, 0x0U, true, false},
+        {"PKT_COUNTER", 0x80U, 0x0U, true, false},
+        {"HUB_CTRL_ALIAS", 0x84U, 0x1U, true, false},
+        {"AES_KEY_128_W0", 0x90U, 0x0U, true, false},
+        {"AES_KEY_128_W1", 0x94U, 0x0U, true, false},
+        {"AES_KEY_128_W2", 0x98U, 0x0U, true, false},
+        {"AES_KEY_128_W3", 0x9CU, 0x0U, true, false},
         {"RF_MAGIC_ID", 0x100U, 0x52464731U, false, false},
-        {"RF_SCHEMA_HASH", 0x104U, 0x39CF160U, false, false},
+        {"RF_SCHEMA_HASH", 0x104U, 0x63F717C3U, false, false},
         {"RF_HEALTH_FLAGS", 0x108U, 0x0U, true, false},
         {"RF_FAULT_ADDR", 0x10CU, 0x0U, false, false},
         {"RF_ERR_COUNTERS", 0x110U, 0x0U, false, false},

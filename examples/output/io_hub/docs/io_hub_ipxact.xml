@@ -107,6 +107,109 @@
           </ipxact:field>
         </ipxact:register>
         <ipxact:register>
+          <ipxact:name>PKT_COUNTER</ipxact:name>
+          <ipxact:description>Hardware Event Counter (saturating; increments via cnt_pkt_counter_incr_i)</ipxact:description>
+          <ipxact:addressOffset>0x80</ipxact:addressOffset>
+          <ipxact:size>32</ipxact:size>
+          <ipxact:reset>
+            <ipxact:value>0x0</ipxact:value>
+          </ipxact:reset>
+          <ipxact:field>
+            <ipxact:name>COUNT</ipxact:name>
+            <ipxact:description></ipxact:description>
+            <ipxact:bitOffset>0</ipxact:bitOffset>
+            <ipxact:bitWidth>32</ipxact:bitWidth>
+            <ipxact:access>read-write</ipxact:access>
+          </ipxact:field>
+        </ipxact:register>
+        <ipxact:register>
+          <ipxact:name>HUB_CTRL_ALIAS</ipxact:name>
+          <ipxact:description>Zero-Flop Register Alias sharing HUB_CTRL storage at offset 0x084</ipxact:description>
+          <ipxact:addressOffset>0x84</ipxact:addressOffset>
+          <ipxact:size>32</ipxact:size>
+          <ipxact:reset>
+            <ipxact:value>0x1</ipxact:value>
+          </ipxact:reset>
+          <ipxact:field>
+            <ipxact:name>ENABLE</ipxact:name>
+            <ipxact:description></ipxact:description>
+            <ipxact:bitOffset>0</ipxact:bitOffset>
+            <ipxact:bitWidth>1</ipxact:bitWidth>
+            <ipxact:access>read-write</ipxact:access>
+          </ipxact:field>
+          <ipxact:field>
+            <ipxact:name>LOOPBACK</ipxact:name>
+            <ipxact:description></ipxact:description>
+            <ipxact:bitOffset>1</ipxact:bitOffset>
+            <ipxact:bitWidth>1</ipxact:bitWidth>
+            <ipxact:access>read-write</ipxact:access>
+          </ipxact:field>
+        </ipxact:register>
+        <ipxact:register>
+          <ipxact:name>AES_KEY_128_W0</ipxact:name>
+          <ipxact:description>Wide 128-Bit AES Key Auto-Split into 4 Consecutive 32-Bit Words (0x090..0x09C) (Wide 128-bit word 0: bits [31:0])</ipxact:description>
+          <ipxact:addressOffset>0x90</ipxact:addressOffset>
+          <ipxact:size>32</ipxact:size>
+          <ipxact:reset>
+            <ipxact:value>0x0</ipxact:value>
+          </ipxact:reset>
+          <ipxact:field>
+            <ipxact:name>WORD0</ipxact:name>
+            <ipxact:description>Bits [31:0] of 128-bit register AES_KEY_128.</ipxact:description>
+            <ipxact:bitOffset>0</ipxact:bitOffset>
+            <ipxact:bitWidth>32</ipxact:bitWidth>
+            <ipxact:access>read-write</ipxact:access>
+          </ipxact:field>
+        </ipxact:register>
+        <ipxact:register>
+          <ipxact:name>AES_KEY_128_W1</ipxact:name>
+          <ipxact:description>Wide 128-Bit AES Key Auto-Split into 4 Consecutive 32-Bit Words (0x090..0x09C) (Wide 128-bit word 1: bits [63:32])</ipxact:description>
+          <ipxact:addressOffset>0x94</ipxact:addressOffset>
+          <ipxact:size>32</ipxact:size>
+          <ipxact:reset>
+            <ipxact:value>0x0</ipxact:value>
+          </ipxact:reset>
+          <ipxact:field>
+            <ipxact:name>WORD1</ipxact:name>
+            <ipxact:description>Bits [63:32] of 128-bit register AES_KEY_128.</ipxact:description>
+            <ipxact:bitOffset>0</ipxact:bitOffset>
+            <ipxact:bitWidth>32</ipxact:bitWidth>
+            <ipxact:access>read-write</ipxact:access>
+          </ipxact:field>
+        </ipxact:register>
+        <ipxact:register>
+          <ipxact:name>AES_KEY_128_W2</ipxact:name>
+          <ipxact:description>Wide 128-Bit AES Key Auto-Split into 4 Consecutive 32-Bit Words (0x090..0x09C) (Wide 128-bit word 2: bits [95:64])</ipxact:description>
+          <ipxact:addressOffset>0x98</ipxact:addressOffset>
+          <ipxact:size>32</ipxact:size>
+          <ipxact:reset>
+            <ipxact:value>0x0</ipxact:value>
+          </ipxact:reset>
+          <ipxact:field>
+            <ipxact:name>WORD2</ipxact:name>
+            <ipxact:description>Bits [95:64] of 128-bit register AES_KEY_128.</ipxact:description>
+            <ipxact:bitOffset>0</ipxact:bitOffset>
+            <ipxact:bitWidth>32</ipxact:bitWidth>
+            <ipxact:access>read-write</ipxact:access>
+          </ipxact:field>
+        </ipxact:register>
+        <ipxact:register>
+          <ipxact:name>AES_KEY_128_W3</ipxact:name>
+          <ipxact:description>Wide 128-Bit AES Key Auto-Split into 4 Consecutive 32-Bit Words (0x090..0x09C) (Wide 128-bit word 3: bits [127:96])</ipxact:description>
+          <ipxact:addressOffset>0x9C</ipxact:addressOffset>
+          <ipxact:size>32</ipxact:size>
+          <ipxact:reset>
+            <ipxact:value>0x0</ipxact:value>
+          </ipxact:reset>
+          <ipxact:field>
+            <ipxact:name>WORD3</ipxact:name>
+            <ipxact:description>Bits [127:96] of 128-bit register AES_KEY_128.</ipxact:description>
+            <ipxact:bitOffset>0</ipxact:bitOffset>
+            <ipxact:bitWidth>32</ipxact:bitWidth>
+            <ipxact:access>read-write</ipxact:access>
+          </ipxact:field>
+        </ipxact:register>
+        <ipxact:register>
           <ipxact:name>RF_MAGIC_ID</ipxact:name>
           <ipxact:description>RegForge constant identification word (&apos;RFG1&apos; = 0x52464731).</ipxact:description>
           <ipxact:addressOffset>0x100</ipxact:addressOffset>
@@ -128,7 +231,7 @@
           <ipxact:addressOffset>0x104</ipxact:addressOffset>
           <ipxact:size>32</ipxact:size>
           <ipxact:reset>
-            <ipxact:value>0x39CF160</ipxact:value>
+            <ipxact:value>0x63F717C3</ipxact:value>
           </ipxact:reset>
           <ipxact:field>
             <ipxact:name>HASH</ipxact:name>

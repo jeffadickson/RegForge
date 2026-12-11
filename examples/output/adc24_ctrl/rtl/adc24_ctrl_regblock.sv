@@ -129,7 +129,7 @@ module adc24_ctrl_regblock #(
     wire [23:0] reg_cal_lock_rd = {21'd0, lk_cal_lock_step, lk_cal_lock_unlocked};
 
     // -------------------------------------------------------------------------
-    // Register: ADC_CTRL @ 0x4 (hardening=Tmr, cdc=None)
+    // Register: ADC_CTRL @ 0x4 (kind=Standard, hardening=Tmr, cdc=None)
     // -------------------------------------------------------------------------
     wire reg_adc_ctrl_sel_wr = bus_wr && (req_addr == ADDR_ADC_CTRL) && lk_cal_lock_unlocked;
     wire reg_adc_ctrl_sel_rd = bus_rd && (req_addr == ADDR_ADC_CTRL);
@@ -178,7 +178,7 @@ module adc24_ctrl_regblock #(
     assign adc_ctrl_gain_o = reg_adc_ctrl_q[8:6];
 
     // -------------------------------------------------------------------------
-    // Register: CAL_OFFSET_24 @ 0x8 (hardening=SecdedHsiao, cdc=None)
+    // Register: CAL_OFFSET_24 @ 0x8 (kind=Standard, hardening=SecdedHsiao, cdc=None)
     // -------------------------------------------------------------------------
     wire reg_cal_offset_24_sel_wr = bus_wr && (req_addr == ADDR_CAL_OFFSET_24) && 1'b1;
     wire reg_cal_offset_24_sel_rd = bus_rd && (req_addr == ADDR_CAL_OFFSET_24);
@@ -210,7 +210,7 @@ module adc24_ctrl_regblock #(
     assign cal_offset_24_trim_o = reg_cal_offset_24_q[23:0];
 
     // -------------------------------------------------------------------------
-    // Register: CAL_SCALE_24 @ 0xC (hardening=ParityEven, cdc=None)
+    // Register: CAL_SCALE_24 @ 0xC (kind=Standard, hardening=ParityEven, cdc=None)
     // -------------------------------------------------------------------------
     wire reg_cal_scale_24_sel_wr = bus_wr && (req_addr == ADDR_CAL_SCALE_24) && 1'b1;
     wire reg_cal_scale_24_sel_rd = bus_rd && (req_addr == ADDR_CAL_SCALE_24);
@@ -240,7 +240,7 @@ module adc24_ctrl_regblock #(
     assign cal_scale_24_scale_o = reg_cal_scale_24_q[23:0];
 
     // -------------------------------------------------------------------------
-    // Register: SAMPLE_DATA @ 0x10 (hardening=None, cdc=None)
+    // Register: SAMPLE_DATA @ 0x10 (kind=Standard, hardening=None, cdc=None)
     // -------------------------------------------------------------------------
     wire reg_sample_data_sel_wr = bus_wr && (req_addr == ADDR_SAMPLE_DATA) && 1'b1;
     wire reg_sample_data_sel_rd = bus_rd && (req_addr == ADDR_SAMPLE_DATA);

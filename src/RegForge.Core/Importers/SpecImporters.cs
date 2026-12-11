@@ -22,8 +22,84 @@ public static partial class SpecImporters
             ".rdl" => ParseSystemRdl(src, filePath),
             ".toml" => Translators.UtilityTranslators.ParseHdlRegistersToml(src, Path.GetFileNameWithoutExtension(filePath), filePath),
             ".hjson" => Translators.UtilityTranslators.ParseOpenTitanHjson(src, filePath),
+            ".sv" or ".v" or ".vhd" or ".vhdl" => ParseHdlAnnotations(src, filePath),
             _ => Dsl.CameoRegParser.Parse(src, filePath)
         };
+    }
+
+    /// <summary>
+    /// Inline HDL comment annotation importer (Axion-HDL superset) supporting both SystemVerilog/Verilog
+    /// (<c>// @regforge ...</c>) and VHDL (<c>-- @regforge ...</c>) source files!
+    /// </summary>
+    public static (RegisterBlock Block, List<Diagnostic> Diagnostics) ParseHdlAnnotations(string src, string file = "<hdl>")
+    {
+        var diags = new List<Diagnostic>();
+        var block = new RegisterBlock { Name = Path.GetFileNameWithoutExtension(file), AutoHealth = false };
+        ulong autoOff = 0;
+        var lines = src.Replace("\r\n", "\n").Split('\n');
+
+        for (int i = 0; i < lines.Length; i++)
+        {
+            string line = lines[i];
+            var blkM = Regex.Match(line, @"(?://|--)\s*@regforge_block\b(.*)$", RegexOptions.IgnoreCase);
+            if (blkM.Success)
+            {
+                string rest = blkM.Groups[1].Value;
+                var nm = Regex.Match(rest, @"\bname\s*=\s*""?(\w+)""?", RegexOptions.IgnoreCase);
+                if (nm.Success) block.Name = nm.Groups[1].Value;
+                var dwm = Regex.Match(rest, @"\bdata_width\s*=\s*(\d+)", RegexOptions.IgnoreCase);
+                if (dwm.Success) block.DataWidth = int.Parse(dwm.Groups[1].Value, CultureInfo.InvariantCulture);
+                continue;
+            }
+
+            var regM = Regex.Match(line, @"(?://|--)\s*@regforge\s+(\w+)(.*)$", RegexOptions.IgnoreCase);
+            if (!regM.Success) continue;
+
+            // Extract signal name from VHDL (`signal foo : ...`) or SV (`logic [31:0] foo;`)
+            string declPart = line[..regM.Index];
+            var svSig = Regex.Match(declPart, @"(?:logic|reg|wire)\s*(?:\[\s*(\d+)\s*:\s*(\d+)\s*\])?\s*(\w+)\s*;");
+            var vhdSig = Regex.Match(declPart, @"\bsignal\s+(\w+)\s*:\s*std_logic(?:_vector\s*\(\s*(\d+)\s+downto\s+(\d+)\s*\))?", RegexOptions.IgnoreCase);
+            string sigName;
+            int msb = block.DataWidth - 1, lsb = 0;
+            if (svSig.Success)
+            {
+                sigName = svSig.Groups[3].Value;
+                if (svSig.Groups[1].Success) { msb = int.Parse(svSig.Groups[1].Value, CultureInfo.InvariantCulture); lsb = int.Parse(svSig.Groups[2].Value, CultureInfo.InvariantCulture); }
+                else { msb = 0; lsb = 0; }
+            }
+            else if (vhdSig.Success)
+            {
+                sigName = vhdSig.Groups[1].Value;
+                if (vhdSig.Groups[2].Success) { msb = int.Parse(vhdSig.Groups[2].Value, CultureInfo.InvariantCulture); lsb = int.Parse(vhdSig.Groups[3].Value, CultureInfo.InvariantCulture); }
+                else { msb = 0; lsb = 0; }
+            }
+            else continue;
+
+            var acc = ParseAccess(regM.Groups[1].Value);
+            string opts = regM.Groups[2].Value;
+            ulong off = Regex.Match(opts, @"\boffset\s*=\s*(0x[0-9A-Fa-f_]+|\d+)", RegexOptions.IgnoreCase) is { Success: true } om
+                ? ParseNum(om.Groups[1].Value) : autoOff;
+            string desc = Regex.Match(opts, @"\bdesc\s*=\s*""([^""]*)""", RegexOptions.IgnoreCase) is { Success: true } dm
+                ? dm.Groups[1].Value : $"Inline-annotated register {sigName}";
+            var hard = Regex.Match(opts, @"\bhardening\s*=\s*""?(\w+)""?", RegexOptions.IgnoreCase) is { Success: true } hm
+                ? ParseHardening(hm.Groups[1].Value) : HardeningKind.None;
+
+            var reg = new RegisterDef { Name = sigName.ToUpperInvariant(), Offset = off, Width = block.DataWidth, Hardening = hard, Scrub = hard is HardeningKind.Tmr or HardeningKind.SecdedHsiao, Description = desc };
+            reg.Fields.Add(new FieldDef
+            {
+                Name = sigName.ToUpperInvariant(),
+                Lsb = lsb,
+                Msb = msb,
+                DeclaredLow = lsb,
+                DeclaredHigh = msb,
+                Access = acc,
+                HwAccess = acc == FieldAccess.Ro ? HwAccess.Write : HwAccess.Read,
+                Description = desc
+            });
+            block.Registers.Add(reg);
+            autoOff = off + block.AddrStride;
+        }
+        return (block, diags);
     }
 
     public static (RegisterBlock Block, List<Diagnostic> Diagnostics) ParseJson(string json, string file = "<json>")
@@ -288,73 +364,124 @@ public static partial class SpecImporters
         if (Regex.IsMatch(body, @"\bmsb0\s*;")) block.BitOrder = BitOrder.Msb0;
         if (Regex.IsMatch(body, @"\blsb0\s*;")) block.BitOrder = BitOrder.Lsb0;
 
+        // Parse SystemRDL enum definitions
+        foreach (Match em in Regex.Matches(body, @"\benum\s+(\w+)\s*\{([^{}]*)\}\s*;"))
+        {
+            var ed = new EnumDef { Name = em.Groups[1].Value, Width = 1 };
+            foreach (Match ent in Regex.Matches(em.Groups[2].Value, @"(\w+)\s*=\s*(0x[0-9A-Fa-f_]+|\d+)\s*(?:\{([^{}]*)\})?\s*;"))
+            {
+                ulong ev = ParseNum(ent.Groups[2].Value);
+                ed.Entries.Add(new EnumEntry { Name = ent.Groups[1].Value, Value = ev, Description = ExtractRdlStringProp(ent.Groups[3].Value, "desc") ?? "" });
+                ed.Width = Math.Max(ed.Width, Math.Max(1, (int)Math.Ceiling(Math.Log2(ev + 2))));
+            }
+            block.Enums.Add(ed);
+        }
+
+        // Flatten regfile blocks using balanced braces so nested reg/field braces never truncate
+        while (true)
+        {
+            var rfStart = Regex.Match(body, @"\bregfile\s*\{");
+            if (!rfStart.Success) break;
+            int openIdx = rfStart.Index + rfStart.Length - 1;
+            int depth = 0, closeIdx = -1;
+            for (int ci = openIdx; ci < body.Length; ci++)
+            {
+                if (body[ci] == '{') depth++;
+                else if (body[ci] == '}') { depth--; if (depth == 0) { closeIdx = ci; break; } }
+            }
+            if (closeIdx < 0) break;
+            var tailM = Regex.Match(body[(closeIdx + 1)..], @"^\s*(\w+)\s*(?:@\s*(0x[0-9A-Fa-f_]+|\d+))?\s*;");
+            if (!tailM.Success) break;
+            string rfBody = body[(openIdx + 1)..closeIdx];
+            string rfName = tailM.Groups[1].Value;
+            ulong rfBase = tailM.Groups[2].Success ? ParseNum(tailM.Groups[2].Value) : 0;
+            string flattened = Regex.Replace(rfBody, @"(\breg\s*(?:\w+\s*)?\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\}\s*)(\w+)(\s*(?:\[\s*\d+\s*\])?\s*)(?:@\s*(0x[0-9A-Fa-f_]+|\d+))?", rm =>
+            {
+                ulong subOff = rm.Groups[4].Success ? ParseNum(rm.Groups[4].Value) : 0;
+                return $"{rm.Groups[1].Value}{rfName}_{rm.Groups[2].Value}{rm.Groups[3].Value} @ 0x{rfBase + subOff:X}";
+            });
+            body = body[..rfStart.Index] + flattened + body[(closeIdx + 1 + tailM.Length)..];
+        }
+
         ulong autoOff = 0;
-        // Match reg { ... } NAME [@ OFFSET];
-        var regMatches = Regex.Matches(body, @"\breg\s*(?:\w+\s*)?\{([^{}]*(?:\{[^{}]*\}[^{}]*)*)\}\s*(\w+)\s*(?:@\s*(0x[0-9A-Fa-f_]+|\d+))?\s*;");
+        // Match reg { ... } [alias TARGET] NAME [[COUNT]] [@ OFFSET] [+= STRIDE];
+        var regMatches = Regex.Matches(body, @"\breg\s*(?:\w+\s*)?\{([^{}]*(?:\{[^{}]*\}[^{}]*)*)\}\s*(?:alias\s+(\w+)\s+)?(\w+)\s*(?:\[\s*(\d+)\s*\])?\s*(?:@\s*(0x[0-9A-Fa-f_]+|\d+))?\s*(?:\+=\s*(0x[0-9A-Fa-f_]+|\d+))?\s*;");
         foreach (Match rm in regMatches)
         {
             string rBody = rm.Groups[1].Value;
-            string rName = rm.Groups[2].Value;
-            ulong rOff = rm.Groups[3].Success ? ParseNum(rm.Groups[3].Value) : autoOff;
+            string? aliasTarget = rm.Groups[2].Success ? rm.Groups[2].Value : null;
+            string rName = rm.Groups[3].Value;
+            int arrCount = rm.Groups[4].Success ? int.Parse(rm.Groups[4].Value, CultureInfo.InvariantCulture) : 1;
+            ulong rOff = rm.Groups[5].Success ? ParseNum(rm.Groups[5].Value) : autoOff;
+            ulong rStride = rm.Groups[6].Success ? ParseNum(rm.Groups[6].Value) : block.AddrStride;
 
-            var reg = new RegisterDef
+            for (int ai = 0; ai < arrCount; ai++)
             {
-                Name = rName,
-                Offset = rOff,
-                Width = block.DataWidth,
-                Description = ExtractRdlStringProp(rBody, "desc") ?? ExtractRdlStringProp(rBody, "name") ?? ""
-            };
-
-            if (Regex.IsMatch(rBody, @"\bparitycheck\s*(?:=\s*true)?\s*;"))
-                reg.Hardening = HardeningKind.ParityEven;
-            var hardUdp = ExtractRdlStringProp(rBody, "rf_hardening");
-            if (hardUdp is not null) reg.Hardening = ParseHardening(hardUdp);
-            var domUdp = ExtractRdlStringProp(rBody, "rf_domain");
-            if (domUdp is not null) { reg.ClockDomain = domUdp; reg.CdcKind = CdcKind.McpHandshake; }
-            var cdcUdp = ExtractRdlStringProp(rBody, "rf_cdc");
-            if (cdcUdp is not null) reg.CdcKind = ParseCdc(cdcUdp);
-
-            var fieldMatches = Regex.Matches(rBody, @"\bfield\s*\{([^{}]*)\}\s*(\w+)\s*\[\s*(\d+)(?:\s*:\s*(\d+))?\s*\](?:\s*=\s*(0x[0-9A-Fa-f_]+|\d+))?\s*;");
-            foreach (Match fm in fieldMatches)
-            {
-                string fBody = fm.Groups[1].Value;
-                string fName = fm.Groups[2].Value;
-                int a = int.Parse(fm.Groups[3].Value, CultureInfo.InvariantCulture);
-                int b = fm.Groups[4].Success ? int.Parse(fm.Groups[4].Value, CultureInfo.InvariantCulture) : a;
-
-                int msb = Math.Max(a, b);
-                int lsb = Math.Min(a, b);
-                if (block.BitOrder == BitOrder.Msb0)
+                string instName = arrCount > 1 ? $"{rName}_{ai}" : rName;
+                ulong instOff = rOff + (ulong)ai * rStride;
+                var reg = new RegisterDef
                 {
-                    int first = Math.Min(a, b);
-                    int last = Math.Max(a, b);
-                    msb = reg.Width - 1 - first;
-                    lsb = reg.Width - 1 - last;
+                    Name = instName,
+                    Offset = instOff,
+                    Width = block.DataWidth,
+                    AliasOf = aliasTarget,
+                    Kind = Regex.IsMatch(rBody, @"\bcounter\s*(?:=\s*true)?\s*;") ? RegisterKind.Counter : RegisterKind.Standard,
+                    Description = ExtractRdlStringProp(rBody, "desc") ?? ExtractRdlStringProp(rBody, "name") ?? ""
+                };
+
+                if (Regex.IsMatch(rBody, @"\bparitycheck\s*(?:=\s*true)?\s*;"))
+                    reg.Hardening = HardeningKind.ParityEven;
+                var hardUdp = ExtractRdlStringProp(rBody, "rf_hardening");
+                if (hardUdp is not null) reg.Hardening = ParseHardening(hardUdp);
+                var domUdp = ExtractRdlStringProp(rBody, "rf_domain");
+                if (domUdp is not null) { reg.ClockDomain = domUdp; reg.CdcKind = CdcKind.McpHandshake; }
+                var cdcUdp = ExtractRdlStringProp(rBody, "rf_cdc");
+                if (cdcUdp is not null) reg.CdcKind = ParseCdc(cdcUdp);
+
+                var fieldMatches = Regex.Matches(rBody, @"\bfield\s*\{([^{}]*)\}\s*(\w+)\s*\[\s*(\d+)(?:\s*:\s*(\d+))?\s*\](?:\s*=\s*(0x[0-9A-Fa-f_]+|\d+))?\s*;");
+                foreach (Match fm in fieldMatches)
+                {
+                    string fBody = fm.Groups[1].Value;
+                    string fName = fm.Groups[2].Value;
+                    int a = int.Parse(fm.Groups[3].Value, CultureInfo.InvariantCulture);
+                    int b = fm.Groups[4].Success ? int.Parse(fm.Groups[4].Value, CultureInfo.InvariantCulture) : a;
+
+                    int msb = Math.Max(a, b);
+                    int lsb = Math.Min(a, b);
+                    if (block.BitOrder == BitOrder.Msb0)
+                    {
+                        int first = Math.Min(a, b);
+                        int last = Math.Max(a, b);
+                        msb = reg.Width - 1 - first;
+                        lsb = reg.Width - 1 - last;
+                    }
+
+                    ulong resetVal = fm.Groups[5].Success ? ParseNum(fm.Groups[5].Value) : 0;
+                    var resetProp = Regex.Match(fBody, @"\breset\s*=\s*(0x[0-9A-Fa-f_]+|\d+)\s*;");
+                    if (resetProp.Success) resetVal = ParseNum(resetProp.Groups[1].Value);
+
+                    var acc = ParseRdlAccess(fBody);
+                    var hw = ParseRdlHwAccess(fBody, acc);
+                    var encM = Regex.Match(fBody, @"\bencode\s*=\s*(\w+)\s*;");
+
+                    reg.Fields.Add(new FieldDef
+                    {
+                        Name = fName,
+                        Msb = msb,
+                        Lsb = lsb,
+                        DeclaredHigh = Math.Max(a, b),
+                        DeclaredLow = Math.Min(a, b),
+                        Access = acc,
+                        HwAccess = hw,
+                        ResetValue = resetVal,
+                        EnumType = encM.Success ? encM.Groups[1].Value : null,
+                        Description = ExtractRdlStringProp(fBody, "desc") ?? ExtractRdlStringProp(fBody, "name") ?? ""
+                    });
                 }
 
-                ulong resetVal = fm.Groups[5].Success ? ParseNum(fm.Groups[5].Value) : 0;
-                var resetProp = Regex.Match(fBody, @"\breset\s*=\s*(0x[0-9A-Fa-f_]+|\d+)\s*;");
-                if (resetProp.Success) resetVal = ParseNum(resetProp.Groups[1].Value);
-
-                var acc = ParseRdlAccess(fBody);
-                var hw = ParseRdlHwAccess(fBody, acc);
-
-                reg.Fields.Add(new FieldDef
-                {
-                    Name = fName,
-                    Msb = msb,
-                    Lsb = lsb,
-                    DeclaredHigh = Math.Max(a, b),
-                    DeclaredLow = Math.Min(a, b),
-                    Access = acc,
-                    HwAccess = hw,
-                    ResetValue = resetVal,
-                    Description = ExtractRdlStringProp(fBody, "desc") ?? ExtractRdlStringProp(fBody, "name") ?? ""
-                });
+                block.Registers.Add(reg);
+                autoOff = instOff + rStride;
             }
-
-            block.Registers.Add(reg);
-            autoOff = rOff + (ulong)block.ByteWidth;
         }
 
         return (block, diags);

@@ -39,6 +39,11 @@ module io_hub_tb;
     reg  [31:0] tb_mem_wave_ram_arr [0:15];
     always @(posedge clk) if (tb_mem_wave_ram_we) tb_mem_wave_ram_arr[tb_mem_wave_ram_addr] <= tb_mem_wave_ram_wdata;
     wire [31:0] tb_mem_wave_ram_rdata = tb_mem_wave_ram_arr[tb_mem_wave_ram_addr];
+    reg tb_cnt_pkt_counter_incr = 1'b0, tb_cnt_pkt_counter_decr = 1'b0; wire tb_cnt_pkt_counter_ovf; wire [31:0] tb_cnt_pkt_counter_val;
+    wire [31:0] tb_aes_key_128_w0_word0_o;
+    wire [31:0] tb_aes_key_128_w1_word1_o;
+    wire [31:0] tb_aes_key_128_w2_word2_o;
+    wire [31:0] tb_aes_key_128_w3_word3_o;
 
     io_hub_top #(.UART_CLKS_PER_BIT(8), .UART_TIMEOUT_CYCLES(400)) u_top (
         .clk(clk),
@@ -70,7 +75,15 @@ module io_hub_tb;
         .mem_wave_ram_wdata_o(tb_mem_wave_ram_wdata),
         .mem_wave_ram_wstrb_o(tb_mem_wave_ram_wstrb),
         .mem_wave_ram_rdata_i(tb_mem_wave_ram_rdata),
-        .mem_wave_ram_err_i(1'b0)
+        .mem_wave_ram_err_i(1'b0),
+        .cnt_pkt_counter_incr_i(tb_cnt_pkt_counter_incr),
+        .cnt_pkt_counter_decr_i(tb_cnt_pkt_counter_decr),
+        .cnt_pkt_counter_overflow_o(tb_cnt_pkt_counter_ovf),
+        .cnt_pkt_counter_val_o(tb_cnt_pkt_counter_val),
+        .aes_key_128_w0_word0_o(tb_aes_key_128_w0_word0_o),
+        .aes_key_128_w1_word1_o(tb_aes_key_128_w1_word1_o),
+        .aes_key_128_w2_word2_o(tb_aes_key_128_w2_word2_o),
+        .aes_key_128_w3_word3_o(tb_aes_key_128_w3_word3_o)
     );
 
     reg  [9:0] axil_awaddr = 10'd0; reg axil_awvalid = 1'b0; wire axil_awready;
@@ -92,6 +105,7 @@ module io_hub_tb;
         ,.fifo_stream_fifo_full_i(1'b0)
         ,.fifo_stream_fifo_rdata_i(32'd0), .fifo_stream_fifo_empty_i(1'b1)
         ,.mem_wave_ram_rdata_i(32'd0), .mem_wave_ram_err_i(1'b0)
+        ,.cnt_pkt_counter_incr_i(1'b0), .cnt_pkt_counter_decr_i(1'b0)
     );
 
     reg apb_psel = 1'b0, apb_penable = 1'b0, apb_pwrite = 1'b0;
@@ -107,6 +121,7 @@ module io_hub_tb;
         ,.fifo_stream_fifo_full_i(1'b0)
         ,.fifo_stream_fifo_rdata_i(32'd0), .fifo_stream_fifo_empty_i(1'b1)
         ,.mem_wave_ram_rdata_i(32'd0), .mem_wave_ram_err_i(1'b0)
+        ,.cnt_pkt_counter_incr_i(1'b0), .cnt_pkt_counter_decr_i(1'b0)
     );
 
     function automatic [31:0] maybe_bswap(input [31:0] val);
@@ -221,14 +236,14 @@ module io_hub_tb;
     reg [7:0]  ub [0:31]; integer ui; reg [15:0] ucrc;
 
     initial begin
-        $display("=== RegForge Self-Checking TB: io_hub (Schema 0x039CF160) ===");
+        $display("=== RegForge Self-Checking TB: io_hub (Schema 0x63F717C3) ===");
         repeat (6) @(posedge clk);
         rst_n = 1'b1;
         repeat (6) @(posedge clk);
         bus_read(10'h100, rd_val, err_flag);
         check_eq("RF_MAGIC_ID", rd_val, 32'h52464731);
         bus_read(10'h104, rd_val, err_flag);
-        check_eq("RF_SCHEMA_HASH", rd_val, 32'h39CF160);
+        check_eq("RF_SCHEMA_HASH", rd_val, 32'h63F717C3);
         bus_read(10'h3FC, rd_val, err_flag);
         check_eq("UNMAPPED_ERR", {31'd0, err_flag}, 32'd1);
         bus_write(10'h0, 32'h3, {4{1'b1}}, err_flag);
@@ -242,9 +257,17 @@ module io_hub_tb;
         bus_write(10'h7C, 32'h55667788, {4{1'b1}}, err_flag);
         bus_read(10'h40, rd_val, err_flag); check_eq("MEM_WIN_0_WAVE_RAM", rd_val, 32'h11223344);
         bus_read(10'h7C, rd_val, err_flag); check_eq("MEM_WIN_N_WAVE_RAM", rd_val, 32'h55667788);
+        // Hardware Counter increment test on PKT_COUNTER
+        tb_cnt_pkt_counter_incr = 1'b1; repeat (3) @(posedge clk); @(negedge clk); tb_cnt_pkt_counter_incr = 1'b0;
+        bus_read(10'h80, rd_val, err_flag);
+        check_eq("CNT_INCR_PKT_COUNTER", rd_val, 32'h3);
         axil_read_stalled(10'h100, rd_val, axi_resp);
         check_eq("AXIL_STALL_MAGIC", rd_val, 32'h52464731);
         check_eq("AXIL_STALL_OKAY", {30'd0, axi_resp}, 32'd0);
+        axil_write_stalled(10'h84, 32'h3, axi_resp);
+        check_eq("AXIL_WR_STALL_OK", {30'd0, axi_resp}, 32'd0);
+        axil_read_stalled(10'h84, rd_val, axi_resp);
+        check_eq("AXIL_WR_STALL_RD", rd_val, 32'h3);
         apb_read(10'h100, rd_val, err_flag);
         check_eq("APB4_MAGIC", rd_val, 32'h52464731);
         check_eq("APB4_OKAY", {31'd0, err_flag}, 32'd0);
@@ -256,7 +279,7 @@ module io_hub_tb;
             begin for (ui = 0; ui < 17; ui = ui + 1) uart_recv_byte(ub[ui]); end
         join
         check_eq("UART_PING_ST", {24'd0, ub[7]}, 32'h00);
-        check_eq("UART_PING_HASH", {ub[14], ub[13], ub[12], ub[11]}, 32'h039CF160);
+        check_eq("UART_PING_HASH", {ub[14], ub[13], ub[12], ub[11]}, 32'h63F717C3);
         ucrc = 16'hFFFF;
         ucrc = tb_crc16(ucrc, 8'h01); ucrc = tb_crc16(ucrc, 8'h43); ucrc = tb_crc16(ucrc, 8'h07); ucrc = tb_crc16(ucrc, 8'h00); ucrc = tb_crc16(ucrc, 8'h00);
         fork

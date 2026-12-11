@@ -81,7 +81,9 @@ module tb_directed_adapters_fifo_mem;
         .fifo_stream_fifo_pop_o(st_pop), .fifo_stream_fifo_rdata_i(st_reg), .fifo_stream_fifo_empty_i(~st_has),
         .mem_wave_ram_en_o(mem_en), .mem_wave_ram_we_o(mem_we), .mem_wave_ram_addr_o(mem_addr),
         .mem_wave_ram_wdata_o(mem_wdata), .mem_wave_ram_wstrb_o(mem_wstrb),
-        .mem_wave_ram_rdata_i(wave_rdata), .mem_wave_ram_err_i(1'b0)
+        .mem_wave_ram_rdata_i(wave_rdata), .mem_wave_ram_err_i(1'b0),
+        .cnt_pkt_counter_incr_i(1'b0), .cnt_pkt_counter_decr_i(1'b0), .cnt_pkt_counter_overflow_o(), .cnt_pkt_counter_val_o(),
+        .aes_key_128_w0_word0_o(), .aes_key_128_w1_word1_o(), .aes_key_128_w2_word2_o(), .aes_key_128_w3_word3_o()
     );
 
     // -------------------------------------------------------------------------
@@ -99,7 +101,9 @@ module tb_directed_adapters_fifo_mem;
         .fifo_stream_fifo_push_o(), .fifo_stream_fifo_wdata_o(), .fifo_stream_fifo_full_i(1'b0),
         .fifo_stream_fifo_pop_o(), .fifo_stream_fifo_rdata_i(32'd0), .fifo_stream_fifo_empty_i(1'b1),
         .mem_wave_ram_en_o(), .mem_wave_ram_we_o(), .mem_wave_ram_addr_o(), .mem_wave_ram_wdata_o(),
-        .mem_wave_ram_wstrb_o(), .mem_wave_ram_rdata_i(32'd0), .mem_wave_ram_err_i(1'b0)
+        .mem_wave_ram_wstrb_o(), .mem_wave_ram_rdata_i(32'd0), .mem_wave_ram_err_i(1'b0),
+        .cnt_pkt_counter_incr_i(1'b0), .cnt_pkt_counter_decr_i(1'b0), .cnt_pkt_counter_overflow_o(), .cnt_pkt_counter_val_o(),
+        .aes_key_128_w0_word0_o(), .aes_key_128_w1_word1_o(), .aes_key_128_w2_word2_o(), .aes_key_128_w3_word3_o()
     );
 
     // -------------------------------------------------------------------------
@@ -123,7 +127,9 @@ module tb_directed_adapters_fifo_mem;
         .fifo_stream_fifo_push_o(), .fifo_stream_fifo_wdata_o(), .fifo_stream_fifo_full_i(1'b0),
         .fifo_stream_fifo_pop_o(), .fifo_stream_fifo_rdata_i(32'd0), .fifo_stream_fifo_empty_i(1'b1),
         .mem_wave_ram_en_o(), .mem_wave_ram_we_o(), .mem_wave_ram_addr_o(), .mem_wave_ram_wdata_o(),
-        .mem_wave_ram_wstrb_o(), .mem_wave_ram_rdata_i(32'd0), .mem_wave_ram_err_i(1'b0)
+        .mem_wave_ram_wstrb_o(), .mem_wave_ram_rdata_i(32'd0), .mem_wave_ram_err_i(1'b0),
+        .cnt_pkt_counter_incr_i(1'b0), .cnt_pkt_counter_decr_i(1'b0), .cnt_pkt_counter_overflow_o(), .cnt_pkt_counter_val_o(),
+        .aes_key_128_w0_word0_o(), .aes_key_128_w1_word1_o(), .aes_key_128_w2_word2_o(), .aes_key_128_w3_word3_o()
     );
 
     // -------------------------------------------------------------------------
@@ -210,7 +216,7 @@ module tb_directed_adapters_fifo_mem;
         axi_wr(10'h00C, 32'h55AA_9966, resp); check(resp == 2'b00, "FIFO_BI_PUSH");
         axi_rd(10'h00C, rd, resp); check(resp == 2'b00 && rd == 32'h55AA_9966, "FIFO_BI_POP");
 
-        // Burst Memory Window WAVE_RAM (16 words @ 0x040..0x07C) + out-of-range 0x080 SLVERR!
+        // Burst Memory Window WAVE_RAM (16 words @ 0x040..0x07C) + Alias (0x084 -> HUB_CTRL) + 128-bit Wide AES Key (0x090..0x09C)!
         for (i = 0; i < 16; i = i + 1) begin
             axi_wr(10'h040 + (i * 4), 32'hBEEF_0000 + i, resp);
             check(resp == 2'b00, "MEM_WIN_WR");
@@ -219,7 +225,18 @@ module tb_directed_adapters_fifo_mem;
             axi_rd(10'h040 + (i * 4), rd, resp);
             check(resp == 2'b00 && rd == (32'hBEEF_0000 + i), "MEM_WIN_RD");
         end
-        axi_rd(10'h080, rd, resp); check(resp == 2'b10, "MEM_WIN_OOB_SLVERR");
+        axi_rd(10'h088, rd, resp); check(resp == 2'b10, "MEM_WIN_OOB_SLVERR");
+
+        // Zero-Flop Register Alias: write via HUB_CTRL_ALIAS (0x084), read via HUB_CTRL (0x000)!
+        axi_wr(10'h084, 32'h0000_0003, resp); check(resp == 2'b00, "ALIAS_WRITE_OK");
+        axi_rd(10'h000, rd, resp); check(resp == 2'b00 && rd == 32'h0000_0003, "ALIAS_SHARED_STORAGE");
+
+        // 128-bit Wide Register (4 words @ 0x090..0x09C)
+        for (i = 0; i < 4; i = i + 1) begin
+            axi_wr(10'h090 + (i * 4), 32'hCAFE_0000 + i, resp);
+            check(resp == 2'b00, "WIDE128_WR");
+        end
+        axi_rd(10'h09C, rd, resp); check(resp == 2'b00 && rd == 32'hCAFE_0003, "WIDE128_RD_W3");
 
         // 2. Wishbone B4 Slave Read Magic ID
         @(negedge clk); wb_cyc = 1; wb_stb = 1; wb_we = 0; wb_adr = 10'h100;

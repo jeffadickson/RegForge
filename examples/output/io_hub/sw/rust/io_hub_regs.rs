@@ -1,9 +1,9 @@
 //! Auto-generated `#![no_std]` Rust Register HAL for `io_hub`.
-//! Version: 1.0.0 | Schema Hash: 0x039CF160 | Width: 32-bit (Little)
+//! Version: 1.0.0 | Schema Hash: 0x63F717C3 | Width: 32-bit (Little)
 #![allow(dead_code, non_camel_case_types)]
 
 pub const MAGIC_ID: u32 = 0x52464731;
-pub const SCHEMA_HASH: u32 = 0x039CF160;
+pub const SCHEMA_HASH: u32 = 0x63F717C3;
 pub const DATA_WIDTH: usize = 32;
 pub const DATA_MASK: u32 = 0xFFFFFFFF;
 pub const ADDR_STRIDE: usize = 4;
@@ -67,6 +67,70 @@ pub mod reg_wave_ram {
     #[inline] pub const fn set_data(reg: u32, v: u32) -> u32 { (reg & !0xFFFFFFFF) | ((v & 0xFFFFFFFF) << 0) }
 }
 
+/// Register `PKT_COUNTER` @ `0x80` — Hardware Event Counter (saturating; increments via cnt_pkt_counter_incr_i)
+pub mod reg_pkt_counter {
+    pub const OFFSET: usize = 0x80;
+    pub const RESET: u32 = 0x0;
+    pub const COUNT_LSB: u32 = 0;
+    pub const COUNT_MASK: u32 = 0xFFFFFFFF;
+    #[inline] pub const fn get_count(v: u32) -> u32 { (v >> 0) & 0xFFFFFFFF }
+    #[inline] pub const fn set_count(reg: u32, v: u32) -> u32 { (reg & !0xFFFFFFFF) | ((v & 0xFFFFFFFF) << 0) }
+}
+
+/// Register `HUB_CTRL_ALIAS` @ `0x84` — Zero-Flop Register Alias sharing HUB_CTRL storage at offset 0x084
+pub mod reg_hub_ctrl_alias {
+    pub const OFFSET: usize = 0x84;
+    pub const RESET: u32 = 0x1;
+    pub const ENABLE_LSB: u32 = 0;
+    pub const ENABLE_MASK: u32 = 0x1;
+    #[inline] pub const fn get_enable(v: u32) -> u32 { (v >> 0) & 0x1 }
+    #[inline] pub const fn set_enable(reg: u32, v: u32) -> u32 { (reg & !0x1) | ((v & 0x1) << 0) }
+    pub const LOOPBACK_LSB: u32 = 1;
+    pub const LOOPBACK_MASK: u32 = 0x2;
+    #[inline] pub const fn get_loopback(v: u32) -> u32 { (v >> 1) & 0x1 }
+    #[inline] pub const fn set_loopback(reg: u32, v: u32) -> u32 { (reg & !0x2) | ((v & 0x1) << 1) }
+}
+
+/// Register `AES_KEY_128_W0` @ `0x90` — Wide 128-Bit AES Key Auto-Split into 4 Consecutive 32-Bit Words (0x090..0x09C) (Wide 128-bit word 0: bits [31:0])
+pub mod reg_aes_key_128_w0 {
+    pub const OFFSET: usize = 0x90;
+    pub const RESET: u32 = 0x0;
+    pub const WORD0_LSB: u32 = 0;
+    pub const WORD0_MASK: u32 = 0xFFFFFFFF;
+    #[inline] pub const fn get_word0(v: u32) -> u32 { (v >> 0) & 0xFFFFFFFF }
+    #[inline] pub const fn set_word0(reg: u32, v: u32) -> u32 { (reg & !0xFFFFFFFF) | ((v & 0xFFFFFFFF) << 0) }
+}
+
+/// Register `AES_KEY_128_W1` @ `0x94` — Wide 128-Bit AES Key Auto-Split into 4 Consecutive 32-Bit Words (0x090..0x09C) (Wide 128-bit word 1: bits [63:32])
+pub mod reg_aes_key_128_w1 {
+    pub const OFFSET: usize = 0x94;
+    pub const RESET: u32 = 0x0;
+    pub const WORD1_LSB: u32 = 0;
+    pub const WORD1_MASK: u32 = 0xFFFFFFFF;
+    #[inline] pub const fn get_word1(v: u32) -> u32 { (v >> 0) & 0xFFFFFFFF }
+    #[inline] pub const fn set_word1(reg: u32, v: u32) -> u32 { (reg & !0xFFFFFFFF) | ((v & 0xFFFFFFFF) << 0) }
+}
+
+/// Register `AES_KEY_128_W2` @ `0x98` — Wide 128-Bit AES Key Auto-Split into 4 Consecutive 32-Bit Words (0x090..0x09C) (Wide 128-bit word 2: bits [95:64])
+pub mod reg_aes_key_128_w2 {
+    pub const OFFSET: usize = 0x98;
+    pub const RESET: u32 = 0x0;
+    pub const WORD2_LSB: u32 = 0;
+    pub const WORD2_MASK: u32 = 0xFFFFFFFF;
+    #[inline] pub const fn get_word2(v: u32) -> u32 { (v >> 0) & 0xFFFFFFFF }
+    #[inline] pub const fn set_word2(reg: u32, v: u32) -> u32 { (reg & !0xFFFFFFFF) | ((v & 0xFFFFFFFF) << 0) }
+}
+
+/// Register `AES_KEY_128_W3` @ `0x9C` — Wide 128-Bit AES Key Auto-Split into 4 Consecutive 32-Bit Words (0x090..0x09C) (Wide 128-bit word 3: bits [127:96])
+pub mod reg_aes_key_128_w3 {
+    pub const OFFSET: usize = 0x9C;
+    pub const RESET: u32 = 0x0;
+    pub const WORD3_LSB: u32 = 0;
+    pub const WORD3_MASK: u32 = 0xFFFFFFFF;
+    #[inline] pub const fn get_word3(v: u32) -> u32 { (v >> 0) & 0xFFFFFFFF }
+    #[inline] pub const fn set_word3(reg: u32, v: u32) -> u32 { (reg & !0xFFFFFFFF) | ((v & 0xFFFFFFFF) << 0) }
+}
+
 /// Register `RF_MAGIC_ID` @ `0x100` — RegForge constant identification word ('RFG1' = 0x52464731).
 pub mod reg_rf_magic_id {
     pub const OFFSET: usize = 0x100;
@@ -80,7 +144,7 @@ pub mod reg_rf_magic_id {
 /// Register `RF_SCHEMA_HASH` @ `0x104` — Deterministic CRC-32 schema hash matching .regmap.json and UART RFGP PING.
 pub mod reg_rf_schema_hash {
     pub const OFFSET: usize = 0x104;
-    pub const RESET: u32 = 0x39CF160;
+    pub const RESET: u32 = 0x63F717C3;
     pub const HASH_LSB: u32 = 0;
     pub const HASH_MASK: u32 = 0xFFFFFFFF;
     #[inline] pub const fn get_hash(v: u32) -> u32 { (v >> 0) & 0xFFFFFFFF }

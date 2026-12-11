@@ -1,7 +1,7 @@
 // =============================================================================
 // RegForge Synthesizable Debug UART Bridge (RFGP v1): io_hub_uart_bridge
 // Clock: 50000000 Hz | Baud: 115200 (CLKS_PER_BIT=434)
-// Schema Hash: 0x039CF160 | CRC-16/CCITT-FALSE (poly=0x1021, init=0xFFFF)
+// Schema Hash: 0x63F717C3 | CRC-16/CCITT-FALSE (poly=0x1021, init=0xFFFF)
 // Frame: [0xA5][0x5A][VER_FLAGS][SEQ][CMD][LEN_LO][LEN_HI][PAYLOAD...][CRC_HI][CRC_LO]
 // =============================================================================
 `timescale 1ns/1ps
@@ -33,7 +33,7 @@ module io_hub_uart_bridge #(
     localparam [7:0]  PROTO_VER    = 8'h01;
     localparam [7:0]  DATA_BYTES   = 8'd4;
     localparam [7:0]  CFG_FLAGS    = 8'h00;
-    localparam [31:0] SCHEMA_HASH  = 32'h039CF160;
+    localparam [31:0] SCHEMA_HASH  = 32'h63F717C3;
     localparam [7:0]  CMD_PING     = 8'h01;
     localparam [7:0]  CMD_READ     = 8'h02;
     localparam [7:0]  CMD_WRITE    = 8'h03;

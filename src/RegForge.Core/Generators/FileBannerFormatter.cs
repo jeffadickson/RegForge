@@ -28,8 +28,10 @@ public static class FileBannerFormatter
 
         return ext switch
         {
-            ".sv" or ".v" or ".hpp" or ".h" or ".cs" or ".vfc" or ".cameo" =>
+            ".sv" or ".v" or ".hpp" or ".h" or ".cs" or ".vfc" or ".cameo" or ".rs" =>
                 WrapLineComment(content, "//", headerLines, footerLines),
+            ".vhd" or ".vhdl" =>
+                WrapLineComment(content, "--", headerLines, footerLines),
             ".py" or ".xdc" or ".sdc" or ".ldc" or ".sby" or ".toml" or ".yaml" or ".yml" =>
                 WrapLineComment(content, "#", headerLines, footerLines),
             ".tex" =>

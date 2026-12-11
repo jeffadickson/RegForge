@@ -530,4 +530,278 @@ public static class BusAdaptersGenerator
         sb.AppendLine("endmodule");
         return sb.ToString();
     }
+
+    /// <summary>
+    /// Generates a full AMBA AXI4-Burst Slave Wrapper ({name}_axi4_full.sv) supporting
+    /// AWID/ARID echoing, AWLEN/ARLEN bursts up to 256 beats (INCR &amp; FIXED), WLAST/RLAST,
+    /// and per-beat error accumulation into BRESP/RRESP.
+    /// </summary>
+    public static string GenerateAxi4Full(RegisterBlock block)
+    {
+        var sb = new StringBuilder();
+        string pfx = block.Name;
+        int aw = block.AddrWidth;
+        int dw = block.DataWidth;
+        int bw = block.ByteWidth;
+        string rstPort = HardeningPrimitives.ResetPortName(block.Reset);
+        string regRstExpr = block.Reset is ResetStyle.AsyncHigh or ResetStyle.SyncHigh ? "~s_axi_aresetn" : "s_axi_aresetn";
+        var lockParams = VerilogGenerator.BuildLockParamList(block);
+
+        var ports = new List<string>
+        {
+            "input  wire                  s_axi_aclk",
+            "input  wire                  s_axi_aresetn",
+            "input  wire [ID_W-1:0]       s_axi_awid",
+            $"input  wire [{aw - 1}:0]           s_axi_awaddr",
+            "input  wire [7:0]            s_axi_awlen",
+            "input  wire [2:0]            s_axi_awsize",
+            "input  wire [1:0]            s_axi_awburst",
+            "input  wire                  s_axi_awvalid",
+            "output wire                  s_axi_awready",
+            $"input  wire [{dw - 1}:0]           s_axi_wdata",
+            $"input  wire [{bw - 1}:0]           s_axi_wstrb",
+            "input  wire                  s_axi_wlast",
+            "input  wire                  s_axi_wvalid",
+            "output wire                  s_axi_wready",
+            "output reg  [ID_W-1:0]       s_axi_bid",
+            "output reg  [1:0]            s_axi_bresp",
+            "output reg                   s_axi_bvalid",
+            "input  wire                  s_axi_bready",
+            "input  wire [ID_W-1:0]       s_axi_arid",
+            $"input  wire [{aw - 1}:0]           s_axi_araddr",
+            "input  wire [7:0]            s_axi_arlen",
+            "input  wire [2:0]            s_axi_arsize",
+            "input  wire [1:0]            s_axi_arburst",
+            "input  wire                  s_axi_arvalid",
+            "output wire                  s_axi_arready",
+            "output reg  [ID_W-1:0]       s_axi_rid",
+            $"output reg  [{dw - 1}:0]           s_axi_rdata",
+            "output reg  [1:0]            s_axi_rresp",
+            "output reg                   s_axi_rlast",
+            "output reg                   s_axi_rvalid",
+            "input  wire                  s_axi_rready"
+        };
+        var conns = new List<string>();
+        foreach (var cd in block.ClockDomains)
+        {
+            ports.Add($"input  wire                  {cd.Name}");
+            ports.Add($"input  wire                  {cd.ResetName}");
+            conns.Add($".{cd.Name}({cd.Name})");
+            conns.Add($".{cd.ResetName}({cd.ResetName})");
+        }
+        ports.Add("output wire                  irq_fault_o");
+        ports.Add("output wire                  irq_o");
+        ports.Add("output wire                  ecc_scrub_pulse_o");
+        ports.Add("output wire [63:0]           health_summary_o");
+        conns.Add(".irq_fault_o(irq_fault_o)");
+        conns.Add(".irq_o(irq_o)");
+        conns.Add(".ecc_scrub_pulse_o(ecc_scrub_pulse_o)");
+        conns.Add(".health_summary_o(health_summary_o)");
+        VerilogGenerator.AddHwPassthroughPorts(block, ports, conns);
+
+        sb.AppendLine("// =============================================================================");
+        sb.AppendLine($"// RegForge AMBA AXI4-Full Burst Slave Wrapper: {pfx}_axi4_full");
+        sb.AppendLine("// Supports INCR & FIXED bursts up to 256 beats, AWID/ARID echoing, WLAST/RLAST.");
+        sb.AppendLine("// =============================================================================");
+        sb.AppendLine("`timescale 1ns/1ps");
+        sb.AppendLine();
+        sb.AppendLine($"module {pfx}_axi4_full #(");
+        sb.AppendLine($"    parameter integer ID_W = 4{(lockParams.Count > 0 ? "," : "")}");
+        for (int i = 0; i < lockParams.Count; i++)
+            sb.AppendLine($"    {lockParams[i].Decl}{(i + 1 < lockParams.Count ? "," : "")}");
+        sb.AppendLine(") (");
+        for (int i = 0; i < ports.Count; i++)
+            sb.AppendLine($"    {ports[i]}{(i + 1 < ports.Count ? "," : "")}");
+        sb.AppendLine(");");
+        sb.AppendLine("    wire _unused = &{1'b0, s_axi_awsize, s_axi_arsize, s_axi_wlast};");
+        sb.AppendLine("    localparam [2:0] ST_IDLE = 3'd0, ST_WR_DATA = 3'd1, ST_WR_WAIT = 3'd2, ST_WR_RESP = 3'd3, ST_RD_ISSUE = 3'd4, ST_RD_WAIT = 3'd5, ST_RD_HOLD = 3'd6;");
+        sb.AppendLine("    reg [2:0]        st;");
+        sb.AppendLine($"    reg [{aw - 1}:0] cur_addr;");
+        sb.AppendLine("    reg [7:0]        beats_rem;");
+        sb.AppendLine("    reg [1:0]        cur_burst;");
+        sb.AppendLine("    reg              wr_err_acc;");
+        sb.AppendLine("    reg              req_valid, req_write;");
+        sb.AppendLine($"    reg [{aw - 1}:0] req_addr;");
+        sb.AppendLine($"    reg [{dw - 1}:0] req_wdata;");
+        sb.AppendLine($"    reg [{bw - 1}:0] req_wstrb;");
+        sb.AppendLine("    wire             req_ready, resp_valid, resp_err;");
+        sb.AppendLine($"    wire [{dw - 1}:0] resp_rdata;");
+        sb.AppendLine();
+        sb.AppendLine("    assign s_axi_awready = (st == ST_IDLE);");
+        sb.AppendLine("    assign s_axi_arready = (st == ST_IDLE) & (~s_axi_awvalid);");
+        sb.AppendLine("    assign s_axi_wready  = (st == ST_WR_DATA);");
+        sb.AppendLine();
+        sb.AppendLine("    always @(posedge s_axi_aclk or negedge s_axi_aresetn) begin");
+        sb.AppendLine("        if (!s_axi_aresetn) begin");
+        sb.AppendLine($"            st <= ST_IDLE; cur_addr <= {aw}'d0; beats_rem <= 8'd0; cur_burst <= 2'b01; wr_err_acc <= 1'b0;");
+        sb.AppendLine($"            req_valid <= 1'b0; req_write <= 1'b0; req_addr <= {aw}'d0; req_wdata <= {dw}'d0; req_wstrb <= {bw}'d0;");
+        sb.AppendLine($"            s_axi_bid <= {{ID_W{{1'b0}}}}; s_axi_bresp <= 2'b00; s_axi_bvalid <= 1'b0;");
+        sb.AppendLine($"            s_axi_rid <= {{ID_W{{1'b0}}}}; s_axi_rdata <= {dw}'d0; s_axi_rresp <= 2'b00; s_axi_rlast <= 1'b0; s_axi_rvalid <= 1'b0;");
+        sb.AppendLine("        end else begin");
+        sb.AppendLine("            req_valid <= 1'b0;");
+        sb.AppendLine("            case (st)");
+        sb.AppendLine("                ST_IDLE: begin");
+        sb.AppendLine("                    if (s_axi_awvalid) begin");
+        sb.AppendLine("                        s_axi_bid <= s_axi_awid; cur_addr <= s_axi_awaddr; beats_rem <= s_axi_awlen; cur_burst <= s_axi_awburst; wr_err_acc <= 1'b0; st <= ST_WR_DATA;");
+        sb.AppendLine("                    end else if (s_axi_arvalid) begin");
+        sb.AppendLine("                        s_axi_rid <= s_axi_arid; cur_addr <= s_axi_araddr; beats_rem <= s_axi_arlen; cur_burst <= s_axi_arburst; st <= ST_RD_ISSUE;");
+        sb.AppendLine("                    end");
+        sb.AppendLine("                end");
+        sb.AppendLine("                ST_WR_DATA: if (s_axi_wvalid) begin");
+        sb.AppendLine("                    req_valid <= 1'b1; req_write <= 1'b1; req_addr <= cur_addr; req_wdata <= s_axi_wdata; req_wstrb <= s_axi_wstrb; st <= ST_WR_WAIT;");
+        sb.AppendLine("                end");
+        sb.AppendLine("                ST_WR_WAIT: if (resp_valid) begin");
+        sb.AppendLine("                    wr_err_acc <= wr_err_acc | resp_err;");
+        sb.AppendLine("                    if (beats_rem == 8'd0) begin");
+        sb.AppendLine("                        s_axi_bvalid <= 1'b1; s_axi_bresp <= (wr_err_acc | resp_err) ? 2'b10 : 2'b00; st <= ST_WR_RESP;");
+        sb.AppendLine("                    end else begin");
+        sb.AppendLine($"                        beats_rem <= beats_rem - 8'd1; if (cur_burst == 2'b01) cur_addr <= cur_addr + {aw}'d{block.AddrStride}; st <= ST_WR_DATA;");
+        sb.AppendLine("                    end");
+        sb.AppendLine("                end");
+        sb.AppendLine("                ST_WR_RESP: if (s_axi_bready) begin s_axi_bvalid <= 1'b0; st <= ST_IDLE; end");
+        sb.AppendLine("                ST_RD_ISSUE: begin");
+        sb.AppendLine($"                    req_valid <= 1'b1; req_write <= 1'b0; req_addr <= cur_addr; req_wstrb <= {{{bw}{{1'b1}}}}; st <= ST_RD_WAIT;");
+        sb.AppendLine("                end");
+        sb.AppendLine("                ST_RD_WAIT: if (resp_valid) begin");
+        sb.AppendLine("                    s_axi_rvalid <= 1'b1; s_axi_rdata <= resp_rdata; s_axi_rresp <= resp_err ? 2'b10 : 2'b00; s_axi_rlast <= (beats_rem == 8'd0); st <= ST_RD_HOLD;");
+        sb.AppendLine("                end");
+        sb.AppendLine("                ST_RD_HOLD: if (s_axi_rready) begin");
+        sb.AppendLine("                    s_axi_rvalid <= 1'b0;");
+        sb.AppendLine("                    if (beats_rem == 8'd0) st <= ST_IDLE;");
+        sb.AppendLine($"                    else begin beats_rem <= beats_rem - 8'd1; if (cur_burst == 2'b01) cur_addr <= cur_addr + {aw}'d{block.AddrStride}; st <= ST_RD_ISSUE; end");
+        sb.AppendLine("                end");
+        sb.AppendLine("                default: st <= ST_IDLE;");
+        sb.AppendLine("            endcase");
+        sb.AppendLine("        end");
+        sb.AppendLine("    end");
+        sb.AppendLine();
+        if (lockParams.Count > 0)
+        {
+            sb.AppendLine($"    {pfx}_regblock #(");
+            for (int i = 0; i < lockParams.Count; i++)
+                sb.AppendLine($"        .{lockParams[i].Name}({lockParams[i].Name}){(i + 1 < lockParams.Count ? "," : "")}");
+            sb.AppendLine("    ) u_regblock (");
+        }
+        else sb.AppendLine($"    {pfx}_regblock u_regblock (");
+        sb.AppendLine($"        .clk(s_axi_aclk), .{rstPort}({regRstExpr}),");
+        sb.AppendLine("        .req_valid(req_valid), .req_ready(req_ready), .req_write(req_write), .req_addr(req_addr), .req_wdata(req_wdata), .req_wstrb(req_wstrb),");
+        sb.AppendLine("        .resp_valid(resp_valid), .resp_rdata(resp_rdata), .resp_err(resp_err),");
+        for (int i = 0; i < conns.Count; i++)
+            sb.AppendLine($"        {conns[i]}{(i + 1 < conns.Count ? "," : "")}");
+        sb.AppendLine("    );");
+        sb.AppendLine("endmodule");
+        return sb.ToString();
+    }
+
+    /// <summary>
+    /// Generates an OpenTitan-compatible TileLink-UL Slave Wrapper ({name}_tlul.sv)
+    /// supporting PutFullData(0), PutPartialData(1), Get(4) -> AccessAck(0) / AccessAckData(1).
+    /// </summary>
+    public static string GenerateTileLinkUl(RegisterBlock block)
+    {
+        var sb = new StringBuilder();
+        string pfx = block.Name;
+        int aw = block.AddrWidth;
+        int dw = block.DataWidth;
+        int bw = block.ByteWidth;
+        string rstPort = HardeningPrimitives.ResetPortName(block.Reset);
+        string regRstExpr = block.Reset is ResetStyle.AsyncHigh or ResetStyle.SyncHigh ? "~rst_ni" : "rst_ni";
+        var lockParams = VerilogGenerator.BuildLockParamList(block);
+
+        var ports = new List<string>
+        {
+            "input  wire                  clk_i",
+            "input  wire                  rst_ni",
+            "input  wire                  tl_a_valid",
+            "output wire                  tl_a_ready",
+            "input  wire [2:0]            tl_a_opcode",
+            $"input  wire [{aw - 1}:0]           tl_a_address",
+            $"input  wire [{bw - 1}:0]           tl_a_mask",
+            $"input  wire [{dw - 1}:0]           tl_a_data",
+            "input  wire [SRC_W-1:0]      tl_a_source",
+            "output reg                   tl_d_valid",
+            "input  wire                  tl_d_ready",
+            "output reg  [2:0]            tl_d_opcode",
+            $"output reg  [{dw - 1}:0]           tl_d_data",
+            "output reg  [SRC_W-1:0]      tl_d_source",
+            "output reg                   tl_d_error"
+        };
+        var conns = new List<string>();
+        foreach (var cd in block.ClockDomains)
+        {
+            ports.Add($"input  wire                  {cd.Name}");
+            ports.Add($"input  wire                  {cd.ResetName}");
+            conns.Add($".{cd.Name}({cd.Name})");
+            conns.Add($".{cd.ResetName}({cd.ResetName})");
+        }
+        ports.Add("output wire                  irq_fault_o");
+        ports.Add("output wire                  irq_o");
+        ports.Add("output wire                  ecc_scrub_pulse_o");
+        ports.Add("output wire [63:0]           health_summary_o");
+        conns.Add(".irq_fault_o(irq_fault_o)");
+        conns.Add(".irq_o(irq_o)");
+        conns.Add(".ecc_scrub_pulse_o(ecc_scrub_pulse_o)");
+        conns.Add(".health_summary_o(health_summary_o)");
+        VerilogGenerator.AddHwPassthroughPorts(block, ports, conns);
+
+        sb.AppendLine("// =============================================================================");
+        sb.AppendLine($"// RegForge OpenTitan TileLink-UL Slave Wrapper: {pfx}_tlul");
+        sb.AppendLine("// Opcodes: A-ch PutFullData=0, PutPartialData=1, Get=4 | D-ch AccessAck=0, AccessAckData=1");
+        sb.AppendLine("// =============================================================================");
+        sb.AppendLine("`timescale 1ns/1ps");
+        sb.AppendLine();
+        sb.AppendLine($"module {pfx}_tlul #(");
+        sb.AppendLine($"    parameter integer SRC_W = 4{(lockParams.Count > 0 ? "," : "")}");
+        for (int i = 0; i < lockParams.Count; i++)
+            sb.AppendLine($"    {lockParams[i].Decl}{(i + 1 < lockParams.Count ? "," : "")}");
+        sb.AppendLine(") (");
+        for (int i = 0; i < ports.Count; i++)
+            sb.AppendLine($"    {ports[i]}{(i + 1 < ports.Count ? "," : "")}");
+        sb.AppendLine(");");
+        sb.AppendLine("    wire req_ready, resp_valid, resp_err;");
+        sb.AppendLine($"    wire [{dw - 1}:0] resp_rdata;");
+        sb.AppendLine("    reg  inflight, was_read;");
+        sb.AppendLine("    reg  [SRC_W-1:0] src_lat;");
+        sb.AppendLine("    wire is_wr = (tl_a_opcode == 3'd0) || (tl_a_opcode == 3'd1);");
+        sb.AppendLine("    wire is_rd = (tl_a_opcode == 3'd4);");
+        sb.AppendLine("    assign tl_a_ready = (~inflight) & (~tl_d_valid) & req_ready;");
+        sb.AppendLine("    wire req_valid = tl_a_valid & tl_a_ready & (is_wr | is_rd);");
+        sb.AppendLine();
+        sb.AppendLine("    always @(posedge clk_i or negedge rst_ni) begin");
+        sb.AppendLine("        if (!rst_ni) begin");
+        sb.AppendLine($"            inflight <= 1'b0; was_read <= 1'b0; src_lat <= {{SRC_W{{1'b0}}}};");
+        sb.AppendLine($"            tl_d_valid <= 1'b0; tl_d_opcode <= 3'd0; tl_d_data <= {dw}'d0; tl_d_source <= {{SRC_W{{1'b0}}}}; tl_d_error <= 1'b0;");
+        sb.AppendLine("        end else begin");
+        sb.AppendLine("            if (tl_d_valid && tl_d_ready) tl_d_valid <= 1'b0;");
+        sb.AppendLine("            if (tl_a_valid && tl_a_ready) begin");
+        sb.AppendLine("                if (is_wr || is_rd) begin");
+        sb.AppendLine("                    inflight <= 1'b1; was_read <= is_rd; src_lat <= tl_a_source;");
+        sb.AppendLine("                end else begin");
+        sb.AppendLine($"                    tl_d_valid <= 1'b1; tl_d_opcode <= 3'd0; tl_d_data <= {dw}'d0; tl_d_source <= tl_a_source; tl_d_error <= 1'b1;");
+        sb.AppendLine("                end");
+        sb.AppendLine("            end");
+        sb.AppendLine("            if (resp_valid && inflight) begin");
+        sb.AppendLine("                inflight <= 1'b0; tl_d_valid <= 1'b1; tl_d_opcode <= was_read ? 3'd1 : 3'd0;");
+        sb.AppendLine("                tl_d_data <= resp_rdata; tl_d_source <= src_lat; tl_d_error <= resp_err;");
+        sb.AppendLine("            end");
+        sb.AppendLine("        end");
+        sb.AppendLine("    end");
+        sb.AppendLine();
+        if (lockParams.Count > 0)
+        {
+            sb.AppendLine($"    {pfx}_regblock #(");
+            for (int i = 0; i < lockParams.Count; i++)
+                sb.AppendLine($"        .{lockParams[i].Name}({lockParams[i].Name}){(i + 1 < lockParams.Count ? "," : "")}");
+            sb.AppendLine("    ) u_regblock (");
+        }
+        else sb.AppendLine($"    {pfx}_regblock u_regblock (");
+        sb.AppendLine($"        .clk(clk_i), .{rstPort}({regRstExpr}),");
+        sb.AppendLine("        .req_valid(req_valid), .req_ready(req_ready), .req_write(is_wr), .req_addr(tl_a_address), .req_wdata(tl_a_data), .req_wstrb(tl_a_mask),");
+        sb.AppendLine("        .resp_valid(resp_valid), .resp_rdata(resp_rdata), .resp_err(resp_err),");
+        for (int i = 0; i < conns.Count; i++)
+            sb.AppendLine($"        {conns[i]}{(i + 1 < conns.Count ? "," : "")}");
+        sb.AppendLine("    );");
+        sb.AppendLine("endmodule");
+        return sb.ToString();
+    }
 }

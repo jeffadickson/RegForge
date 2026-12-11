@@ -5,7 +5,7 @@ io_hub Register Reference Manual
 Multi-Bus Adapter, Hardware FIFO & Burst Memory Window Showcase Demonstrates: - AXI4-Lite -> RISC / OBI Native Bus Adapter + RISC Slave + Wishbone B4 Slave - 4-Wire SPI Mode 0 Slave Register Bridge (@spi_slave) - Off-Chip External SPI Master Device Adapter (@ext_chip) - First-class Hardware FIFO registers (fifo_tx, fifo_rx, fifo_bi) with full/empty SLVERR - Contiguous 16-word Burst Memory Window (WAVE_RAM @ 0x040..0x07C) - CMSIS-SVD, UVM RAL, and Rust #![no_std] ecosystem exports!
 
 - **Version**: ``1.0.0``
-- **Schema Hash**: ``0x039CF160``
+- **Schema Hash**: ``0x63F717C3``
 - **Geometry**: ``10``-bit addr / ``32``-bit data, ``Little`` endian, ``Lsb0``
 
 Memory Map
@@ -50,6 +50,42 @@ Memory Map
      - None
      - -
      - 16-Word (64-Byte) Contiguous Burst Memory Window at 0x040..0x07C
+   * - ``0x80``
+     - ``PKT_COUNTER``
+     - ``0x0``
+     - None
+     - -
+     - Hardware Event Counter (saturating; increments via cnt_pkt_counter_incr_i)
+   * - ``0x84``
+     - ``HUB_CTRL_ALIAS``
+     - ``0x1``
+     - None
+     - -
+     - Zero-Flop Register Alias sharing HUB_CTRL storage at offset 0x084
+   * - ``0x90``
+     - ``AES_KEY_128_W0``
+     - ``0x0``
+     - None
+     - -
+     - Wide 128-Bit AES Key Auto-Split into 4 Consecutive 32-Bit Words (0x090..0x09C) (Wide 128-bit word 0: bits [31:0])
+   * - ``0x94``
+     - ``AES_KEY_128_W1``
+     - ``0x0``
+     - None
+     - -
+     - Wide 128-Bit AES Key Auto-Split into 4 Consecutive 32-Bit Words (0x090..0x09C) (Wide 128-bit word 1: bits [63:32])
+   * - ``0x98``
+     - ``AES_KEY_128_W2``
+     - ``0x0``
+     - None
+     - -
+     - Wide 128-Bit AES Key Auto-Split into 4 Consecutive 32-Bit Words (0x090..0x09C) (Wide 128-bit word 2: bits [95:64])
+   * - ``0x9C``
+     - ``AES_KEY_128_W3``
+     - ``0x0``
+     - None
+     - -
+     - Wide 128-Bit AES Key Auto-Split into 4 Consecutive 32-Bit Words (0x090..0x09C) (Wide 128-bit word 3: bits [127:96])
    * - ``0x100``
      - ``RF_MAGIC_ID``
      - ``0x52464731``
@@ -58,7 +94,7 @@ Memory Map
      - RegForge constant identification word ('RFG1' = 0x52464731).
    * - ``0x104``
      - ``RF_SCHEMA_HASH``
-     - ``0x39CF160``
+     - ``0x63F717C3``
      - None
      - -
      - Deterministic CRC-32 schema hash matching .regmap.json and UART RFGP PING.
@@ -203,6 +239,131 @@ WAVE_RAM (0x40)
      - ``0x0``
      - Word element [0..15] inside WAVE_RAM burst memory window.
 
+PKT_COUNTER (0x80)
+^^^^^^^^^^^^^^^^^^
+
+.. image:: svg/pkt_counter.svg
+   :alt: PKT_COUNTER bitfield layout
+
+.. list-table::
+   :header-rows: 1
+
+   * - Bits
+     - Field
+     - SW
+     - Reset
+     - Description
+   * - ``[31:0]``
+     - ``COUNT``
+     - ``RW``
+     - ``0x0``
+     - 
+
+HUB_CTRL_ALIAS (0x84)
+^^^^^^^^^^^^^^^^^^^^^
+
+.. image:: svg/hub_ctrl_alias.svg
+   :alt: HUB_CTRL_ALIAS bitfield layout
+
+.. list-table::
+   :header-rows: 1
+
+   * - Bits
+     - Field
+     - SW
+     - Reset
+     - Description
+   * - ``[1]``
+     - ``LOOPBACK``
+     - ``RW``
+     - ``0x0``
+     - 
+   * - ``[0]``
+     - ``ENABLE``
+     - ``RW``
+     - ``0x1``
+     - 
+
+AES_KEY_128_W0 (0x90)
+^^^^^^^^^^^^^^^^^^^^^
+
+.. image:: svg/aes_key_128_w0.svg
+   :alt: AES_KEY_128_W0 bitfield layout
+
+.. list-table::
+   :header-rows: 1
+
+   * - Bits
+     - Field
+     - SW
+     - Reset
+     - Description
+   * - ``[31:0]``
+     - ``WORD0``
+     - ``RW``
+     - ``0x0``
+     - Bits [31:0] of 128-bit register AES_KEY_128.
+
+AES_KEY_128_W1 (0x94)
+^^^^^^^^^^^^^^^^^^^^^
+
+.. image:: svg/aes_key_128_w1.svg
+   :alt: AES_KEY_128_W1 bitfield layout
+
+.. list-table::
+   :header-rows: 1
+
+   * - Bits
+     - Field
+     - SW
+     - Reset
+     - Description
+   * - ``[31:0]``
+     - ``WORD1``
+     - ``RW``
+     - ``0x0``
+     - Bits [63:32] of 128-bit register AES_KEY_128.
+
+AES_KEY_128_W2 (0x98)
+^^^^^^^^^^^^^^^^^^^^^
+
+.. image:: svg/aes_key_128_w2.svg
+   :alt: AES_KEY_128_W2 bitfield layout
+
+.. list-table::
+   :header-rows: 1
+
+   * - Bits
+     - Field
+     - SW
+     - Reset
+     - Description
+   * - ``[31:0]``
+     - ``WORD2``
+     - ``RW``
+     - ``0x0``
+     - Bits [95:64] of 128-bit register AES_KEY_128.
+
+AES_KEY_128_W3 (0x9C)
+^^^^^^^^^^^^^^^^^^^^^
+
+.. image:: svg/aes_key_128_w3.svg
+   :alt: AES_KEY_128_W3 bitfield layout
+
+.. list-table::
+   :header-rows: 1
+
+   * - Bits
+     - Field
+     - SW
+     - Reset
+     - Description
+   * - ``[31:0]``
+     - ``WORD3``
+     - ``RW``
+     - ``0x0``
+     - Bits [127:96] of 128-bit register AES_KEY_128.
+
 RF_MAGIC_ID (0x100)
 ^^^^^^^^^^^^^^^^^^^
 
@@ -240,7 +401,7 @@ RF_SCHEMA_HASH (0x104)
    * - ``[31:0]``
      - ``HASH``
      - ``ROCONST``
-     - ``0x39CF160``
+     - ``0x63F717C3``
      - Compile-time register map fingerprint.
 
 RF_HEALTH_FLAGS (0x108)

@@ -104,7 +104,7 @@ module spacewire_dsp_regblock (
     wire [31:0] reg_link_lock_rd = {29'd0, lk_link_lock_step, lk_link_lock_unlocked};
 
     // -------------------------------------------------------------------------
-    // Register: LINK_CTRL @ 0x4 (hardening=ParityOdd, cdc=None)
+    // Register: LINK_CTRL @ 0x4 (kind=Standard, hardening=ParityOdd, cdc=None)
     // -------------------------------------------------------------------------
     wire reg_link_ctrl_sel_wr = bus_wr && (req_addr == ADDR_LINK_CTRL) && lk_link_lock_unlocked;
     wire reg_link_ctrl_sel_rd = bus_rd && (req_addr == ADDR_LINK_CTRL);
@@ -158,7 +158,7 @@ module spacewire_dsp_regblock (
     assign link_ctrl_link_start_o = reg_link_ctrl_q[31:31];
 
     // -------------------------------------------------------------------------
-    // Register: ROUTE_KEY @ 0x8 (hardening=SecdedHsiao, cdc=None)
+    // Register: ROUTE_KEY @ 0x8 (kind=Standard, hardening=SecdedHsiao, cdc=None)
     // -------------------------------------------------------------------------
     wire reg_route_key_sel_wr = bus_wr && (req_addr == ADDR_ROUTE_KEY) && 1'b1;
     wire reg_route_key_sel_rd = bus_rd && (req_addr == ADDR_ROUTE_KEY);
@@ -190,7 +190,7 @@ module spacewire_dsp_regblock (
     assign route_key_key_word_o = reg_route_key_q[31:0];
 
     // -------------------------------------------------------------------------
-    // Register: LINK_STATUS @ 0xC (hardening=None, cdc=None)
+    // Register: LINK_STATUS @ 0xC (kind=Standard, hardening=None, cdc=None)
     // -------------------------------------------------------------------------
     wire reg_link_status_sel_wr = bus_wr && (req_addr == ADDR_LINK_STATUS) && 1'b1;
     wire reg_link_status_sel_rd = bus_rd && (req_addr == ADDR_LINK_STATUS);

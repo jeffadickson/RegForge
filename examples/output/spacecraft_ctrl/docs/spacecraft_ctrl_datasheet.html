@@ -51,7 +51,10 @@
     <div class="brand">RegForge Datasheet</div>
     <h2 style="margin:6px 0 4px;font-size:18px;">spacecraft_ctrl</h2>
     <div style="font-size:12px;color:#94a3b8;">v1.2.0 &bull; Hash <code>0x70267F44</code></div>
-    <button class="theme-btn" onclick="document.body.classList.toggle('light')">Toggle Light / Dark</button>
+    <div style="display:flex;gap:6px;">
+      <button class="theme-btn" onclick="document.body.classList.toggle('light')">Light / Dark</button>
+      <button class="theme-btn" onclick="window.print()">Print / PDF</button>
+    </div>
     <input id="regSearch" class="search" type="text" placeholder="Filter registers / fields..." oninput="filterRegs()">
     <div style="font-size:11px;color:#64748b;text-transform:uppercase;margin:8px 0 4px;">Overview</div>
     <a class="nav-item" href="#summary"><span>Architecture Summary</span></a>
@@ -151,8 +154,167 @@
         </div>
       </div>
       <div class="card">
-        <h3>Hsiao (39, 32) SECDED Protection &amp; Scrubbing</h3>
-        <p style="color:#cbd5e1;font-size:13px;">Protected registers store <code>32</code> data bits + <code>7</code> minimum odd-weight-column check bits (Hamming distance &ge; 4). Single-bit upsets are corrected combinationally on read/output and healed in storage via auto/periodic scrubbing; all double-bit upsets assert <code>SECDED_DBE</code> and bus <code>SLVERR</code>.</p>
+        <h3>Hsiao (39, 32) SECDED Protection &amp; Check-Bit Matrix</h3>
+        <p style="color:#cbd5e1;font-size:13px;">Protected registers store <code>32</code> data bits + <code>7</code> minimum odd-weight-column check bits (Hamming distance &ge; 4). Single-bit upsets are corrected combinationally on read/output and healed via auto/periodic/on-demand scrubbing (<code>RF_SCRUB_CTRL</code>); all double-bit upsets assert <code>SECDED_DBE</code> and bus <code>SLVERR</code>.</p>
+        <table><thead><tr><th>Check Bit</th><th>Row Fan-In</th><th>Data Bit Mask (Hex)</th></tr></thead><tbody>
+          <tr><td><code>cb[0]</code></td><td>14 XOR inputs</td><td><code>0x8CA53295</code></td></tr>
+          <tr><td><code>cb[1]</code></td><td>14 XOR inputs</td><td><code>0x53294CA5</code></td></tr>
+          <tr><td><code>cb[2]</code></td><td>14 XOR inputs</td><td><code>0x64CA5329</code></td></tr>
+          <tr><td><code>cb[3]</code></td><td>14 XOR inputs</td><td><code>0x995294AA</code></td></tr>
+          <tr><td><code>cb[4]</code></td><td>14 XOR inputs</td><td><code>0xA62CA54A</code></td></tr>
+          <tr><td><code>cb[5]</code></td><td>13 XOR inputs</td><td><code>0x49932952</code></td></tr>
+          <tr><td><code>cb[6]</code></td><td>13 XOR inputs</td><td><code>0x3254CA54</code></td></tr>
+        </tbody></table>
+      </div>
+      <div class="card">
+        <h3>Visual Address Space Map</h3>
+        <div class="svg-wrap">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 790" width="860" height="790" font-family="'Segoe UI', Inter, system-ui, sans-serif">
+  <rect x="0" y="0" width="860" height="790" rx="8" fill="#0f172a" stroke="#334155"/>
+  <text x="16" y="24" fill="#f8fafc" font-size="13" font-weight="700">spacecraft_ctrl — Address Space Memory Map (Stride 4B, 32-bit)</text>
+  <text x="16" y="57" fill="#38bdf8" font-size="10.5" font-family="monospace">0x0000</text>
+  <rect x="150" y="42" width="692" height="22" rx="4" fill="#9f1239" stroke="#475569" stroke-width="0.9"/>
+  <text x="162" y="57" fill="#f8fafc" font-size="11" font-weight="700">FLIGHT_LOCK</text>
+  <text x="410" y="57" fill="#e2e8f0" font-size="10" font-family="monospace">RST=0x0</text>
+  <text x="830" y="57" fill="#cbd5e1" font-size="10" text-anchor="end" font-weight="600">LOCK</text>
+  <text x="16" y="83" fill="#38bdf8" font-size="10.5" font-family="monospace">0x0004</text>
+  <rect x="150" y="68" width="692" height="22" rx="4" fill="#9f1239" stroke="#475569" stroke-width="0.9"/>
+  <text x="162" y="83" fill="#f8fafc" font-size="11" font-weight="700">BOOT_CFG_LOCK</text>
+  <text x="410" y="83" fill="#e2e8f0" font-size="10" font-family="monospace">RST=0x1</text>
+  <text x="830" y="83" fill="#cbd5e1" font-size="10" text-anchor="end" font-weight="600">LOCK</text>
+  <text x="16" y="109" fill="#38bdf8" font-size="10.5" font-family="monospace">0x0010</text>
+  <rect x="150" y="94" width="692" height="22" rx="4" fill="#065f46" stroke="#475569" stroke-width="0.9"/>
+  <text x="162" y="109" fill="#f8fafc" font-size="11" font-weight="700">FLIGHT_CTRL</text>
+  <text x="410" y="109" fill="#e2e8f0" font-size="10" font-family="monospace">RST=0x8000</text>
+  <text x="830" y="109" fill="#cbd5e1" font-size="10" text-anchor="end" font-weight="600">TMR</text>
+  <text x="16" y="135" fill="#38bdf8" font-size="10.5" font-family="monospace">0x0014</text>
+  <rect x="150" y="120" width="692" height="22" rx="4" fill="#065f46" stroke="#475569" stroke-width="0.9"/>
+  <text x="162" y="135" fill="#f8fafc" font-size="11" font-weight="700">NAV_GAIN</text>
+  <text x="410" y="135" fill="#e2e8f0" font-size="10" font-family="monospace">RST=0x10000</text>
+  <text x="830" y="135" fill="#cbd5e1" font-size="10" text-anchor="end" font-weight="600">SECDEDHSIAO</text>
+  <text x="16" y="161" fill="#38bdf8" font-size="10.5" font-family="monospace">0x0018</text>
+  <rect x="150" y="146" width="692" height="22" rx="4" fill="#065f46" stroke="#475569" stroke-width="0.9"/>
+  <text x="162" y="161" fill="#f8fafc" font-size="11" font-weight="700">ATTITUDE_REF</text>
+  <text x="410" y="161" fill="#e2e8f0" font-size="10" font-family="monospace">RST=0x40000000</text>
+  <text x="830" y="161" fill="#cbd5e1" font-size="10" text-anchor="end" font-weight="600">SECDEDHSIAO</text>
+  <text x="16" y="187" fill="#38bdf8" font-size="10.5" font-family="monospace">0x001C</text>
+  <rect x="150" y="172" width="692" height="22" rx="4" fill="#065f46" stroke="#475569" stroke-width="0.9"/>
+  <text x="162" y="187" fill="#f8fafc" font-size="11" font-weight="700">SENSOR_CFG</text>
+  <text x="410" y="187" fill="#e2e8f0" font-size="10" font-family="monospace">RST=0x50064</text>
+  <text x="830" y="187" fill="#cbd5e1" font-size="10" text-anchor="end" font-weight="600">PARITYEVEN</text>
+  <text x="16" y="213" fill="#38bdf8" font-size="10.5" font-family="monospace">0x0020</text>
+  <rect x="150" y="198" width="692" height="22" rx="4" fill="#065f46" stroke="#475569" stroke-width="0.9"/>
+  <text x="162" y="213" fill="#f8fafc" font-size="11" font-weight="700">PYRO_ARM</text>
+  <text x="410" y="213" fill="#e2e8f0" font-size="10" font-family="monospace">RST=0x0</text>
+  <text x="830" y="213" fill="#cbd5e1" font-size="10" text-anchor="end" font-weight="600">SHADOW</text>
+  <text x="16" y="239" fill="#38bdf8" font-size="10.5" font-family="monospace">0x0024</text>
+  <rect x="150" y="224" width="692" height="22" rx="4" fill="#1e3a8a" stroke="#475569" stroke-width="0.9"/>
+  <text x="162" y="239" fill="#f8fafc" font-size="11" font-weight="700">GPIO_ATOMIC</text>
+  <text x="410" y="239" fill="#e2e8f0" font-size="10" font-family="monospace">RST=0x530</text>
+  <text x="830" y="239" fill="#cbd5e1" font-size="10" text-anchor="end" font-weight="600">STD</text>
+  <text x="16" y="265" fill="#38bdf8" font-size="10.5" font-family="monospace">0x0030</text>
+  <rect x="150" y="250" width="692" height="22" rx="4" fill="#1d4ed8" stroke="#475569" stroke-width="0.9"/>
+  <text x="162" y="265" fill="#f8fafc" font-size="11" font-weight="700">ADC_CTRL</text>
+  <text x="410" y="265" fill="#e2e8f0" font-size="10" font-family="monospace">RST=0x2F0</text>
+  <text x="830" y="265" fill="#cbd5e1" font-size="10" text-anchor="end" font-weight="600">CDC:adc_clk</text>
+  <text x="16" y="291" fill="#38bdf8" font-size="10.5" font-family="monospace">0x0034</text>
+  <rect x="150" y="276" width="692" height="22" rx="4" fill="#1d4ed8" stroke="#475569" stroke-width="0.9"/>
+  <text x="162" y="291" fill="#f8fafc" font-size="11" font-weight="700">ADC_SAMPLE_CNT</text>
+  <text x="410" y="291" fill="#e2e8f0" font-size="10" font-family="monospace">RST=0x0</text>
+  <text x="830" y="291" fill="#cbd5e1" font-size="10" text-anchor="end" font-weight="600">CDC:adc_clk</text>
+  <text x="16" y="317" fill="#38bdf8" font-size="10.5" font-family="monospace">0x0038</text>
+  <rect x="150" y="302" width="692" height="22" rx="4" fill="#1d4ed8" stroke="#475569" stroke-width="0.9"/>
+  <text x="162" y="317" fill="#f8fafc" font-size="11" font-weight="700">RF_TRIGGER</text>
+  <text x="410" y="317" fill="#e2e8f0" font-size="10" font-family="monospace">RST=0x0</text>
+  <text x="830" y="317" fill="#cbd5e1" font-size="10" text-anchor="end" font-weight="600">CDC:rf_clk</text>
+  <text x="16" y="343" fill="#38bdf8" font-size="10.5" font-family="monospace">0x003C</text>
+  <rect x="150" y="328" width="692" height="22" rx="4" fill="#1e3a8a" stroke="#475569" stroke-width="0.9"/>
+  <text x="162" y="343" fill="#f8fafc" font-size="11" font-weight="700">IRQ_STATUS</text>
+  <text x="410" y="343" fill="#e2e8f0" font-size="10" font-family="monospace">RST=0x0</text>
+  <text x="830" y="343" fill="#cbd5e1" font-size="10" text-anchor="end" font-weight="600">STD</text>
+  <text x="16" y="369" fill="#38bdf8" font-size="10.5" font-family="monospace">0x0040</text>
+  <rect x="150" y="354" width="692" height="22" rx="4" fill="#1e3a8a" stroke="#475569" stroke-width="0.9"/>
+  <text x="162" y="369" fill="#f8fafc" font-size="11" font-weight="700">CH_0_THRESHOLD</text>
+  <text x="410" y="369" fill="#e2e8f0" font-size="10" font-family="monospace">RST=0xFE000100</text>
+  <text x="830" y="369" fill="#cbd5e1" font-size="10" text-anchor="end" font-weight="600">STD</text>
+  <text x="16" y="395" fill="#38bdf8" font-size="10.5" font-family="monospace">0x0044</text>
+  <rect x="150" y="380" width="692" height="22" rx="4" fill="#1e3a8a" stroke="#475569" stroke-width="0.9"/>
+  <text x="162" y="395" fill="#f8fafc" font-size="11" font-weight="700">CH_1_THRESHOLD</text>
+  <text x="410" y="395" fill="#e2e8f0" font-size="10" font-family="monospace">RST=0xFE000100</text>
+  <text x="830" y="395" fill="#cbd5e1" font-size="10" text-anchor="end" font-weight="600">STD</text>
+  <text x="16" y="421" fill="#38bdf8" font-size="10.5" font-family="monospace">0x0048</text>
+  <rect x="150" y="406" width="692" height="22" rx="4" fill="#1e3a8a" stroke="#475569" stroke-width="0.9"/>
+  <text x="162" y="421" fill="#f8fafc" font-size="11" font-weight="700">CH_2_THRESHOLD</text>
+  <text x="410" y="421" fill="#e2e8f0" font-size="10" font-family="monospace">RST=0xFE000100</text>
+  <text x="830" y="421" fill="#cbd5e1" font-size="10" text-anchor="end" font-weight="600">STD</text>
+  <text x="16" y="447" fill="#38bdf8" font-size="10.5" font-family="monospace">0x004C</text>
+  <rect x="150" y="432" width="692" height="22" rx="4" fill="#1e3a8a" stroke="#475569" stroke-width="0.9"/>
+  <text x="162" y="447" fill="#f8fafc" font-size="11" font-weight="700">CH_3_THRESHOLD</text>
+  <text x="410" y="447" fill="#e2e8f0" font-size="10" font-family="monospace">RST=0xFE000100</text>
+  <text x="830" y="447" fill="#cbd5e1" font-size="10" text-anchor="end" font-weight="600">STD</text>
+  <text x="16" y="473" fill="#38bdf8" font-size="10.5" font-family="monospace">0x0050</text>
+  <rect x="150" y="458" width="692" height="22" rx="4" fill="#1e3a8a" stroke="#475569" stroke-width="0.9"/>
+  <text x="162" y="473" fill="#f8fafc" font-size="11" font-weight="700">TELEM_FIFO</text>
+  <text x="410" y="473" fill="#e2e8f0" font-size="10" font-family="monospace">RST=0x0</text>
+  <text x="830" y="473" fill="#cbd5e1" font-size="10" text-anchor="end" font-weight="600">STD</text>
+  <text x="16" y="499" fill="#38bdf8" font-size="10.5" font-family="monospace">0x0054</text>
+  <rect x="150" y="484" width="692" height="22" rx="4" fill="#1d4ed8" stroke="#475569" stroke-width="0.9"/>
+  <text x="162" y="499" fill="#f8fafc" font-size="11" font-weight="700">RF_CMD_MBOX</text>
+  <text x="410" y="499" fill="#e2e8f0" font-size="10" font-family="monospace">RST=0x0</text>
+  <text x="830" y="499" fill="#cbd5e1" font-size="10" text-anchor="end" font-weight="600">CDC:rf_clk</text>
+  <text x="16" y="525" fill="#38bdf8" font-size="10.5" font-family="monospace">0x0060</text>
+  <rect x="150" y="510" width="692" height="22" rx="4" fill="#1d4ed8" stroke="#475569" stroke-width="0.9"/>
+  <text x="162" y="525" fill="#f8fafc" font-size="11" font-weight="700">RF_PKT_HDR</text>
+  <text x="410" y="525" fill="#e2e8f0" font-size="10" font-family="monospace">RST=0x0</text>
+  <text x="830" y="525" fill="#cbd5e1" font-size="10" text-anchor="end" font-weight="600">CDC:rf_clk</text>
+  <text x="16" y="551" fill="#38bdf8" font-size="10.5" font-family="monospace">0x0064</text>
+  <rect x="150" y="536" width="692" height="22" rx="4" fill="#1d4ed8" stroke="#475569" stroke-width="0.9"/>
+  <text x="162" y="551" fill="#f8fafc" font-size="11" font-weight="700">RF_PKT_DATA</text>
+  <text x="410" y="551" fill="#e2e8f0" font-size="10" font-family="monospace">RST=0x0</text>
+  <text x="830" y="551" fill="#cbd5e1" font-size="10" text-anchor="end" font-weight="600">CDC:rf_clk</text>
+  <text x="16" y="577" fill="#38bdf8" font-size="10.5" font-family="monospace">0x0068</text>
+  <rect x="150" y="562" width="692" height="22" rx="4" fill="#1d4ed8" stroke="#475569" stroke-width="0.9"/>
+  <text x="162" y="577" fill="#f8fafc" font-size="11" font-weight="700">RF_PKT_COMMIT</text>
+  <text x="410" y="577" fill="#e2e8f0" font-size="10" font-family="monospace">RST=0x0</text>
+  <text x="830" y="577" fill="#cbd5e1" font-size="10" text-anchor="end" font-weight="600">CDC:rf_clk</text>
+  <text x="16" y="603" fill="#38bdf8" font-size="10.5" font-family="monospace">0x0100</text>
+  <rect x="150" y="588" width="692" height="22" rx="4" fill="#334155" stroke="#475569" stroke-width="0.9"/>
+  <text x="162" y="603" fill="#f8fafc" font-size="11" font-weight="700">RF_MAGIC_ID</text>
+  <text x="410" y="603" fill="#e2e8f0" font-size="10" font-family="monospace">RST=0x52464731</text>
+  <text x="830" y="603" fill="#cbd5e1" font-size="10" text-anchor="end" font-weight="600">STD</text>
+  <text x="16" y="629" fill="#38bdf8" font-size="10.5" font-family="monospace">0x0104</text>
+  <rect x="150" y="614" width="692" height="22" rx="4" fill="#334155" stroke="#475569" stroke-width="0.9"/>
+  <text x="162" y="629" fill="#f8fafc" font-size="11" font-weight="700">RF_SCHEMA_HASH</text>
+  <text x="410" y="629" fill="#e2e8f0" font-size="10" font-family="monospace">RST=0x70267F44</text>
+  <text x="830" y="629" fill="#cbd5e1" font-size="10" text-anchor="end" font-weight="600">STD</text>
+  <text x="16" y="655" fill="#38bdf8" font-size="10.5" font-family="monospace">0x0108</text>
+  <rect x="150" y="640" width="692" height="22" rx="4" fill="#334155" stroke="#475569" stroke-width="0.9"/>
+  <text x="162" y="655" fill="#f8fafc" font-size="11" font-weight="700">RF_HEALTH_FLAGS</text>
+  <text x="410" y="655" fill="#e2e8f0" font-size="10" font-family="monospace">RST=0x0</text>
+  <text x="830" y="655" fill="#cbd5e1" font-size="10" text-anchor="end" font-weight="600">STD</text>
+  <text x="16" y="681" fill="#38bdf8" font-size="10.5" font-family="monospace">0x010C</text>
+  <rect x="150" y="666" width="692" height="22" rx="4" fill="#334155" stroke="#475569" stroke-width="0.9"/>
+  <text x="162" y="681" fill="#f8fafc" font-size="11" font-weight="700">RF_FAULT_ADDR</text>
+  <text x="410" y="681" fill="#e2e8f0" font-size="10" font-family="monospace">RST=0x0</text>
+  <text x="830" y="681" fill="#cbd5e1" font-size="10" text-anchor="end" font-weight="600">STD</text>
+  <text x="16" y="707" fill="#38bdf8" font-size="10.5" font-family="monospace">0x0110</text>
+  <rect x="150" y="692" width="692" height="22" rx="4" fill="#334155" stroke="#475569" stroke-width="0.9"/>
+  <text x="162" y="707" fill="#f8fafc" font-size="11" font-weight="700">RF_ERR_COUNTERS</text>
+  <text x="410" y="707" fill="#e2e8f0" font-size="10" font-family="monospace">RST=0x0</text>
+  <text x="830" y="707" fill="#cbd5e1" font-size="10" text-anchor="end" font-weight="600">STD</text>
+  <text x="16" y="733" fill="#38bdf8" font-size="10.5" font-family="monospace">0x0114</text>
+  <rect x="150" y="718" width="692" height="22" rx="4" fill="#334155" stroke="#475569" stroke-width="0.9"/>
+  <text x="162" y="733" fill="#f8fafc" font-size="11" font-weight="700">RF_SEC_COUNTERS</text>
+  <text x="410" y="733" fill="#e2e8f0" font-size="10" font-family="monospace">RST=0x0</text>
+  <text x="830" y="733" fill="#cbd5e1" font-size="10" text-anchor="end" font-weight="600">STD</text>
+  <text x="16" y="759" fill="#38bdf8" font-size="10.5" font-family="monospace">0x0118</text>
+  <rect x="150" y="744" width="692" height="22" rx="4" fill="#334155" stroke="#475569" stroke-width="0.9"/>
+  <text x="162" y="759" fill="#f8fafc" font-size="11" font-weight="700">RF_SCRUB_CTRL</text>
+  <text x="410" y="759" fill="#e2e8f0" font-size="10" font-family="monospace">RST=0x1</text>
+  <text x="830" y="759" fill="#cbd5e1" font-size="10" text-anchor="end" font-weight="600">STD</text>
+</svg>
+
+        </div>
       </div>
     </section>
     <section id="memmap" class="card">
@@ -5396,6 +5558,13 @@
         const enumName = f.enums && f.enums[v.toString()] ? ' (' + f.enums[v.toString()] + ')' : '';
         return `  ${f.name.padEnd(18)} [${String(f.msb).padStart(2)}:${String(f.lsb).padStart(2)}] = 0x${v.toString(16).toUpperCase()} (${v.toString()})${enumName}`;
       });
+      const hex = '0x' + raw.toString(16).toUpperCase();
+      const regName = box.dataset.reg;
+      const rLo = regName.toLowerCase();
+      lines.push('');
+      lines.push(`  // C++20 : dev.write_${rLo}(${hex}U);`);
+      lines.push(`  // Python: dev.regs.${regName}.write(${hex})`);
+      lines.push(`  // C# HSE: client.WriteRegister("${regName}", ${hex}UL);`);
       out.textContent = lines.join('\n');
     }
     function filterRegs() {

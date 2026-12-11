@@ -4,9 +4,11 @@ public enum BusProtocol
 {
     Direct,
     Axi4Lite,
+    Axi4Full,
     Apb4,
     Risc,
-    Wishbone
+    Wishbone,
+    TileLinkUl
 }
 
 public enum RegisterKind
@@ -15,7 +17,8 @@ public enum RegisterKind
     FifoTx,
     FifoRx,
     FifoBi,
-    MemWindow
+    MemWindow,
+    Counter
 }
 
 public enum Endianness
@@ -269,6 +272,14 @@ public sealed class RegisterDef
     public RegisterKind Kind { get; set; } = RegisterKind.Standard;
     /// <summary>Number of word locations for a burst-accessible MemWindow register (1 for scalar registers).</summary>
     public int MemDepth { get; set; } = 1;
+    /// <summary>For Counter registers: true = saturate at max/0, false = wrap modulo 2^W.</summary>
+    public bool Saturate { get; set; }
+    /// <summary>Optional alias target register name (shares storage without duplicating flip-flops).</summary>
+    public string? AliasOf { get; set; }
+    /// <summary>Logical wide-register group name when auto-split from a >data_width register (e.g. 128-bit AES key).</summary>
+    public string? WideGroup { get; set; }
+    public int WideWordIndex { get; set; }
+    public int WideTotalBits { get; set; }
     public string? BankName { get; set; }
     public int? BankIndex { get; set; }
     public List<FieldDef> Fields { get; } = [];

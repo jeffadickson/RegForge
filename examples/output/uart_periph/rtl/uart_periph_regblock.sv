@@ -73,7 +73,7 @@ module uart_periph_regblock (
     wire       scrub_force_w = bus_wr && (req_addr == ADDR_RF_SCRUB_CTRL) && wmask[1] && wdata_int[1];
 
     // -------------------------------------------------------------------------
-    // Register: CTRL @ 0x0 (hardening=Tmr, cdc=None)
+    // Register: CTRL @ 0x0 (kind=Standard, hardening=Tmr, cdc=None)
     // -------------------------------------------------------------------------
     wire reg_ctrl_sel_wr = bus_wr && (req_addr == ADDR_CTRL) && 1'b1;
     wire reg_ctrl_sel_rd = bus_rd && (req_addr == ADDR_CTRL);
@@ -116,7 +116,7 @@ module uart_periph_regblock (
     assign ctrl_parity_mode_o = reg_ctrl_q[3:2];
 
     // -------------------------------------------------------------------------
-    // Register: BAUD_DIV @ 0x4 (hardening=ParityEven, cdc=None)
+    // Register: BAUD_DIV @ 0x4 (kind=Standard, hardening=ParityEven, cdc=None)
     // -------------------------------------------------------------------------
     wire reg_baud_div_sel_wr = bus_wr && (req_addr == ADDR_BAUD_DIV) && 1'b1;
     wire reg_baud_div_sel_rd = bus_rd && (req_addr == ADDR_BAUD_DIV);
@@ -146,7 +146,7 @@ module uart_periph_regblock (
     assign baud_div_div_o = reg_baud_div_q[15:0];
 
     // -------------------------------------------------------------------------
-    // Register: STATUS @ 0x8 (hardening=None, cdc=None)
+    // Register: STATUS @ 0x8 (kind=Standard, hardening=None, cdc=None)
     // -------------------------------------------------------------------------
     wire reg_status_sel_wr = bus_wr && (req_addr == ADDR_STATUS) && 1'b1;
     wire reg_status_sel_rd = bus_rd && (req_addr == ADDR_STATUS);

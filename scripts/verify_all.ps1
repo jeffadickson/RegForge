@@ -83,6 +83,15 @@ verilator_bin --lint-only --top-module io_hub_spi_slave "$ioRtlDir\io_hub_spi_sl
 if ($LASTEXITCODE -ne 0) { throw "Verilator io_hub_spi_slave lint failed" }
 verilator_bin --lint-only --top-module io_hub_ext_chip_adapter "$ioRtlDir\io_hub_ext_chip_adapter.sv"
 if ($LASTEXITCODE -ne 0) { throw "Verilator io_hub_ext_chip_adapter lint failed" }
+verilator_bin --lint-only --top-module io_hub_axi4_full "$ioRtlDir\io_hub_axi4_full.sv" "$ioRtlDir\io_hub_hardening_prims.sv" "$ioRtlDir\io_hub_regblock.sv"
+if ($LASTEXITCODE -ne 0) { throw "Verilator io_hub_axi4_full lint failed" }
+verilator_bin --lint-only --top-module io_hub_tlul "$ioRtlDir\io_hub_tlul.sv" "$ioRtlDir\io_hub_hardening_prims.sv" "$ioRtlDir\io_hub_regblock.sv"
+if ($LASTEXITCODE -ne 0) { throw "Verilator io_hub_tlul lint failed" }
+if (Get-Command wsl -ErrorAction SilentlyContinue) {
+    Write-Host "=== [4b/8] GHDL IEEE 1076-2008 VHDL-2008 Compilation Verification ===" -ForegroundColor Cyan
+    wsl -d Ubuntu-24.04 -- bash -c "mkdir -p /tmp/rf_ghdl && cd /tmp/rf_ghdl && ghdl -a --std=08 /mnt/j/dev/RegForge/examples/output/spacecraft_ctrl/rtl/vhdl/spacecraft_ctrl_regblock.vhd /mnt/j/dev/RegForge/examples/output/watchdog_ctrl/rtl/vhdl/watchdog_ctrl_regblock.vhd /mnt/j/dev/RegForge/examples/output/io_hub/rtl/vhdl/io_hub_regblock.vhd /mnt/j/dev/RegForge/examples/output/adc24_ctrl/rtl/vhdl/adc24_ctrl_regblock.vhd && echo 'GHDL VHDL-2008 analysis PASSED for all 4 flagship blocks!'"
+    if ($LASTEXITCODE -ne 0) { throw "GHDL VHDL-2008 analysis failed" }
+}
 yosys -q -p "read_verilog -sv $scRtl/spacecraft_ctrl_hardening_prims.sv $scRtl/spacecraft_ctrl_cdc_prims.sv $scRtl/spacecraft_ctrl_regblock.sv $scRtl/spacecraft_ctrl_axi4_lite.sv; hierarchy -check -top spacecraft_ctrl_axi4_lite; proc; opt; check -assert"
 if ($LASTEXITCODE -ne 0) { throw "Yosys synthesis check failed" }
 

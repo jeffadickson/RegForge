@@ -435,6 +435,52 @@ public sealed class CameoRegParser
                         autoOffset = Math.Max(autoOffset, clone.Offset + block.AddrStride);
                     }
                 }
+                else if (regTemplate.Width > block.DataWidth)
+                {
+                    // Auto-split wide (>data_width, e.g. 128-bit / 256-bit) register across consecutive aligned words!
+                    int words = (regTemplate.Width + block.DataWidth - 1) / block.DataWidth;
+                    for (int wIdx = 0; wIdx < words; wIdx++)
+                    {
+                        int logicalWord = block.Endian == Endianness.Big ? (words - 1 - wIdx) : wIdx;
+                        int sliceLo = logicalWord * block.DataWidth;
+                        int sliceHi = Math.Min(regTemplate.Width - 1, sliceLo + block.DataWidth - 1);
+                        int sliceW = sliceHi - sliceLo + 1;
+                        var part = new RegisterDef
+                        {
+                            Name = $"{regTemplate.Name}_W{wIdx}",
+                            Offset = regTemplate.Offset + (ulong)wIdx * block.AddrStride,
+                            Width = block.DataWidth,
+                            Description = $"{regTemplate.Description} (Wide {regTemplate.Width}-bit word {wIdx}: bits [{sliceHi}:{sliceLo}])".Trim(),
+                            Hardening = regTemplate.Hardening,
+                            Scrub = regTemplate.Scrub,
+                            ScrubMode = regTemplate.ScrubMode,
+                            ScrubPeriod = regTemplate.ScrubPeriod,
+                            LockName = regTemplate.LockName,
+                            ClockDomain = regTemplate.ClockDomain,
+                            CdcKind = regTemplate.CdcKind,
+                            CdcStages = regTemplate.CdcStages,
+                            WideGroup = regTemplate.Name,
+                            WideWordIndex = wIdx,
+                            WideTotalBits = regTemplate.Width,
+                            Span = regTemplate.Span
+                        };
+                        var acc = regTemplate.Fields.Count > 0 ? regTemplate.Fields[0].Access : FieldAccess.Rw;
+                        var hw = regTemplate.Fields.Count > 0 ? regTemplate.Fields[0].HwAccess : HwAccess.Read;
+                        part.Fields.Add(new FieldDef
+                        {
+                            Name = $"WORD{wIdx}",
+                            Lsb = 0,
+                            Msb = sliceW - 1,
+                            DeclaredLow = 0,
+                            DeclaredHigh = sliceW - 1,
+                            Access = acc,
+                            HwAccess = hw,
+                            Description = $"Bits [{sliceHi}:{sliceLo}] of {regTemplate.Width}-bit register {regTemplate.Name}."
+                        });
+                        block.Registers.Add(part);
+                        autoOffset = Math.Max(autoOffset, part.Offset + block.AddrStride);
+                    }
+                }
                 else
                 {
                     block.Registers.Add(regTemplate);
@@ -606,6 +652,8 @@ public sealed class CameoRegParser
             if (regAttr.Args.TryGetValue("external", out var ext) && ext.BoolVal is { } extv) reg.IsExternal = extv;
             if (regAttr.Args.TryGetValue("irq", out var irq) && irq.BoolVal is { } irqv) reg.IsIrqRegister = irqv;
             if (regAttr.Args.TryGetValue("depth", out var dep) && dep.IntVal is { } depv) reg.MemDepth = Math.Max(1, (int)depv);
+            if (regAttr.Args.TryGetValue("saturate", out var sat) && sat.BoolVal is { } satv) reg.Saturate = satv;
+            if (regAttr.Args.TryGetValue("alias_of", out var al) && al.StrVal is not null) reg.AliasOf = al.StrVal;
             if (regAttr.Args.TryGetValue("kind", out var knd) && knd.StrVal is not null)
             {
                 reg.Kind = knd.StrVal.ToLowerInvariant() switch
@@ -614,6 +662,7 @@ public sealed class CameoRegParser
                     "fifo_rx" or "rx_fifo" => RegisterKind.FifoRx,
                     "fifo" or "fifo_bi" or "bi_fifo" => RegisterKind.FifoBi,
                     "mem" or "mem_window" or "ram" or "burst" => RegisterKind.MemWindow,
+                    "counter" or "cnt" => RegisterKind.Counter,
                     _ => RegisterKind.Standard
                 };
             }
@@ -937,9 +986,11 @@ public sealed class CameoRegParser
     {
         "direct" or "native" or "simple" => BusProtocol.Direct,
         "axi" or "axil" or "axi4_lite" or "axi4-lite" or "axi_lite" => BusProtocol.Axi4Lite,
+        "axi4" or "axi4_full" or "axi4-full" or "axi_burst" => BusProtocol.Axi4Full,
         "apb" or "apb3" or "apb4" => BusProtocol.Apb4,
         "risc" or "obi" or "axi_to_risc" => BusProtocol.Risc,
         "wishbone" or "wb" or "wb4" => BusProtocol.Wishbone,
+        "tlul" or "tl-ul" or "tilelink" => BusProtocol.TileLinkUl,
         _ => ReportDefault(BusProtocol.Direct, $"Unknown bus protocol '{s}'", span)
     };
 
