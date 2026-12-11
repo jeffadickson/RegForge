@@ -26,17 +26,17 @@ contract RegForgeSafety for uart_periph_regblock {
     }
 
     // Magic ID and Schema Hash are immutable read-only constants
-    operation read_magic when (req_valid && !req_write && req_addr == 8'h20) {
+    operation read_magic when (req_valid && !req_write && req_addr == 8'hC) {
         ensure magic_ok after 1 cycles:
             resp_valid && !resp_err;
     }
 
-    operation write_magic_rejected when (req_valid && req_write && req_addr == 8'h20) {
+    operation write_magic_rejected when (req_valid && req_write && req_addr == 8'hC) {
         ensure magic_ro_err after 1 cycles:
             resp_valid && resp_err;
     }
 
-    operation read_schema_hash when (req_valid && !req_write && req_addr == 8'h24) {
+    operation read_schema_hash when (req_valid && !req_write && req_addr == 8'h10) {
         ensure schema_hash_ok after 1 cycles:
             resp_valid && !resp_err;
     }

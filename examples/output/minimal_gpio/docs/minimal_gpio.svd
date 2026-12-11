@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="utf-8"?>
+<device schemaVersion="1.3" xmlns:xs="http://www.w3.org/2001/XMLSchema-instance">
+  <name>minimal_gpio</name>
+  <version>1.0.0</version>
+  <description>Minimal Direct-Bus GPIO &amp; PWM Peripheral with Atomic Write-Mask</description>
+  <addressUnitBits>8</addressUnitBits>
+  <width>32</width>
+  <size>32</size>
+  <resetValue>0x00000000</resetValue>
+  <resetMask>0xFFFFFFFF</resetMask>
+  <peripherals>
+    <peripheral>
+      <name>MINIMAL_GPIO</name>
+      <description>Minimal Direct-Bus GPIO &amp; PWM Peripheral with Atomic Write-Mask</description>
+      <baseAddress>0x40000000</baseAddress>
+      <addressBlock>
+        <offset>0x0</offset>
+        <size>0x100</size>
+        <usage>registers</usage>
+      </addressBlock>
+      <registers>
+        <register>
+          <name>GPIO_OUT</name>
+          <description>Atomic GPIO Output Register (upper 16 bits = write enable mask for lower 16 bits)</description>
+          <addressOffset>0x0</addressOffset>
+          <size>32</size>
+          <resetValue>0x0</resetValue>
+          <fields>
+            <field>
+              <name>PINS</name>
+              <description></description>
+              <bitOffset>0</bitOffset>
+              <bitWidth>16</bitWidth>
+              <access>read-write</access>
+            </field>
+          </fields>
+        </register>
+        <register>
+          <name>GPIO_DIR</name>
+          <description>GPIO Direction Control (1 = output, 0 = input)</description>
+          <addressOffset>0x4</addressOffset>
+          <size>32</size>
+          <resetValue>0xFF</resetValue>
+          <fields>
+            <field>
+              <name>DIR</name>
+              <description></description>
+              <bitOffset>0</bitOffset>
+              <bitWidth>16</bitWidth>
+              <access>read-write</access>
+            </field>
+          </fields>
+        </register>
+        <register>
+          <name>GPIO_IN</name>
+          <description>Live GPIO Input Pin State</description>
+          <addressOffset>0x8</addressOffset>
+          <size>32</size>
+          <resetValue>0x0</resetValue>
+          <fields>
+            <field>
+              <name>PINS</name>
+              <description></description>
+              <bitOffset>0</bitOffset>
+              <bitWidth>16</bitWidth>
+              <access>read-only</access>
+            </field>
+          </fields>
+        </register>
+        <register>
+          <name>PWM_CFG</name>
+          <description>PWM Period &amp; Duty Cycle</description>
+          <addressOffset>0xC</addressOffset>
+          <size>32</size>
+          <resetValue>0x3FF8000</resetValue>
+          <fields>
+            <field>
+              <name>ENABLE</name>
+              <description></description>
+              <bitOffset>0</bitOffset>
+              <bitWidth>1</bitWidth>
+              <access>read-write</access>
+            </field>
+            <field>
+              <name>DUTY</name>
+              <description></description>
+              <bitOffset>8</bitOffset>
+              <bitWidth>8</bitWidth>
+              <access>read-write</access>
+            </field>
+            <field>
+              <name>PERIOD</name>
+              <description></description>
+              <bitOffset>16</bitOffset>
+              <bitWidth>16</bitWidth>
+              <access>read-write</access>
+            </field>
+          </fields>
+        </register>
+      </registers>
+    </peripheral>
+  </peripherals>
+</device>

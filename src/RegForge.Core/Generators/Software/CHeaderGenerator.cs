@@ -14,8 +14,9 @@ public static class CHeaderGenerator
         var sb = new StringBuilder();
         string pfx = block.Name.ToUpperInvariant();
         string guard = $"REGFORGE_{pfx}_REGS_H";
-        string wordT = block.DataWidth switch { 8 => "uint8_t", 16 => "uint16_t", 64 => "uint64_t", _ => "uint32_t" };
-        string suf = block.DataWidth == 64 ? "ULL" : "U";
+        string wordT = block.DataWidth <= 8 ? "uint8_t" : block.DataWidth <= 16 ? "uint16_t" : block.DataWidth <= 32 ? "uint32_t" : "uint64_t";
+        string suf = block.DataWidth > 32 ? "ULL" : "U";
+        ulong dataMask = block.DataWidth >= 64 ? ulong.MaxValue : (1UL << block.DataWidth) - 1UL;
 
         sb.AppendLine("/**");
         sb.AppendLine($" * @file {block.Name}_regs.h");
@@ -29,7 +30,9 @@ public static class CHeaderGenerator
         sb.AppendLine($"#define {pfx}_MAGIC_ID     0x{Validation.DesignRuleChecker.MagicId:X8}U");
         sb.AppendLine($"#define {pfx}_SCHEMA_HASH  0x{block.SchemaHash:X8}U");
         sb.AppendLine($"#define {pfx}_DATA_WIDTH   {block.DataWidth}U");
+        sb.AppendLine($"#define {pfx}_DATA_MASK    0x{dataMask:X}{suf}");
         sb.AppendLine($"#define {pfx}_ADDR_WIDTH   {block.AddrWidth}U");
+        sb.AppendLine($"#define {pfx}_ADDR_STRIDE  {block.AddrStride}U");
         sb.AppendLine();
 
         foreach (var lk in block.Locks)

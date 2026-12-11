@@ -40,6 +40,8 @@ struct BlockInfo {
     static constexpr unsigned    kAddrWidth   = 8U;
     static constexpr unsigned    kDataWidth   = 32U;
     static constexpr unsigned    kByteWidth   = 4U;
+    static constexpr uintptr_t   kAddrStride  = 4U;
+    static constexpr Word        kDataMask    = 0xFFFFFFFFU;
     static constexpr bool        kBigEndian   = false;
     static constexpr bool        kBusBigEndian= false;
     static constexpr bool        kMsb0Order   = false;
@@ -51,7 +53,7 @@ struct BlockInfo {
  * @return Byte-reversed word.
  */
 [[nodiscard]] constexpr Word bswap_word(Word v) noexcept {
-    return ((v & 0x000000FFU) << 24U) | ((v & 0x0000FF00U) << 8U) | ((v & 0x00FF0000U) >> 8U) | ((v & 0xFF000000U) >> 24U);
+    return static_cast<Word>((((v & 0x000000FFU) << 24U) | ((v & 0x0000FF00U) << 8U) | ((v & 0x00FF0000U) >> 8U) | ((v & 0xFF000000U) >> 24U)) & BlockInfo::kDataMask);
 }
 
 /// Convert a host-order logical word to wire/bus byte order when Endian != BusEndian.
@@ -100,6 +102,7 @@ private:
  */
 namespace reg_gpio_out {
     static constexpr uintptr_t kOffset       = 0x0U;
+    static constexpr unsigned  kRegNum       = 0U;
     static constexpr Word      kResetValue   = 0x0U;
     static constexpr bool      kUpperHalfMask= true;
     static constexpr bool      kIsShadowed   = false;
@@ -155,6 +158,7 @@ namespace reg_gpio_out {
  */
 namespace reg_gpio_dir {
     static constexpr uintptr_t kOffset       = 0x4U;
+    static constexpr unsigned  kRegNum       = 1U;
     static constexpr Word      kResetValue   = 0xFFU;
     static constexpr bool      kUpperHalfMask= true;
     static constexpr bool      kIsShadowed   = false;
@@ -210,6 +214,7 @@ namespace reg_gpio_dir {
  */
 namespace reg_gpio_in {
     static constexpr uintptr_t kOffset       = 0x8U;
+    static constexpr unsigned  kRegNum       = 2U;
     static constexpr Word      kResetValue   = 0x0U;
     static constexpr bool      kUpperHalfMask= false;
     static constexpr bool      kIsShadowed   = false;
@@ -259,6 +264,7 @@ namespace reg_gpio_in {
  */
 namespace reg_pwm_cfg {
     static constexpr uintptr_t kOffset       = 0xCU;
+    static constexpr unsigned  kRegNum       = 3U;
     static constexpr Word      kResetValue   = 0x3FF8000U;
     static constexpr bool      kUpperHalfMask= false;
     static constexpr bool      kIsShadowed   = false;

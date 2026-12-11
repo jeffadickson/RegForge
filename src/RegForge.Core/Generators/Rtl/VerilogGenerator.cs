@@ -103,6 +103,34 @@ public static class VerilogGenerator
                 ports.Add($"input  wire                  ext_{rn}_err_i");
                 continue;
             }
+            if (reg.Kind is RegisterKind.FifoTx or RegisterKind.FifoRx or RegisterKind.FifoBi)
+            {
+                if (reg.Kind is RegisterKind.FifoTx or RegisterKind.FifoBi)
+                {
+                    ports.Add($"output wire                  fifo_{rn}_push_o");
+                    ports.Add($"output wire [{dw - 1}:0]           fifo_{rn}_wdata_o");
+                    ports.Add($"input  wire                  fifo_{rn}_full_i");
+                }
+                if (reg.Kind is RegisterKind.FifoRx or RegisterKind.FifoBi)
+                {
+                    ports.Add($"output wire                  fifo_{rn}_pop_o");
+                    ports.Add($"input  wire [{dw - 1}:0]           fifo_{rn}_rdata_i");
+                    ports.Add($"input  wire                  fifo_{rn}_empty_i");
+                }
+                continue;
+            }
+            if (reg.Kind == RegisterKind.MemWindow)
+            {
+                int idxW = Math.Max(1, (int)Math.Ceiling(Math.Log2(Math.Max(2, reg.MemDepth))));
+                ports.Add($"output wire                  mem_{rn}_en_o");
+                ports.Add($"output wire                  mem_{rn}_we_o");
+                ports.Add($"output wire [{idxW - 1}:0]           mem_{rn}_addr_o");
+                ports.Add($"output wire [{dw - 1}:0]           mem_{rn}_wdata_o");
+                ports.Add($"output wire [{bw - 1}:0]           mem_{rn}_wstrb_o");
+                ports.Add($"input  wire [{dw - 1}:0]           mem_{rn}_rdata_i");
+                ports.Add($"input  wire                  mem_{rn}_err_i");
+                continue;
+            }
 
             if (reg.UsesCdc && reg.CdcKind == CdcKind.McpHandshake && !reg.HasSwWritableFields)
             {
@@ -204,7 +232,10 @@ public static class VerilogGenerator
             for (int b = 0; b < bw; b++)
             {
                 int src = bw - 1 - b;
-                sb.AppendLine($"    assign wdata_int[{b * 8 + 7}:{b * 8}] = req_wdata[{src * 8 + 7}:{src * 8}];");
+                int dstLo = b * 8, dstHi = Math.Min(dw - 1, dstLo + 7);
+                int srcLo = src * 8, srcHi = Math.Min(dw - 1, srcLo + 7);
+                int laneW = Math.Min(dstHi - dstLo + 1, srcHi - srcLo + 1);
+                sb.AppendLine($"    assign wdata_int[{dstLo + laneW - 1}:{dstLo}] = req_wdata[{srcLo + laneW - 1}:{srcLo}];");
                 sb.AppendLine($"    assign wstrb_int[{b}] = req_wstrb[{src}];");
             }
         }
@@ -216,7 +247,12 @@ public static class VerilogGenerator
 
         sb.AppendLine($"    wire [{dw - 1}:0] wmask;");
         for (int b = 0; b < bw; b++)
-            sb.AppendLine($"    assign wmask[{b * 8 + 7}:{b * 8}] = {{8{{wstrb_int[{b}]}}}};");
+        {
+            int lo = b * 8;
+            int hi = Math.Min(dw - 1, lo + 7);
+            int w = hi - lo + 1;
+            sb.AppendLine($"    assign wmask[{hi}:{lo}] = {{{w}{{wstrb_int[{b}]}}}};");
+        }
         sb.AppendLine();
 
         sb.AppendLine("    wire bus_wr = req_valid & req_write;");
@@ -427,6 +463,41 @@ public static class VerilogGenerator
                 sb.AppendLine($"    assign ext_{rn}_wdata_o = wdata_int;");
                 sb.AppendLine($"    assign ext_{rn}_wstrb_o = wstrb_int;");
                 sb.AppendLine($"    wire [{dw - 1}:0] reg_{rn}_rd = ext_{rn}_rdata_i;");
+                sb.AppendLine();
+                continue;
+            }
+            if (reg.Kind is RegisterKind.FifoTx or RegisterKind.FifoRx or RegisterKind.FifoBi)
+            {
+                if (reg.Kind is RegisterKind.FifoTx or RegisterKind.FifoBi)
+                {
+                    sb.AppendLine($"    assign fifo_{rn}_push_o  = reg_{rn}_sel_wr & (~fifo_{rn}_full_i);");
+                    sb.AppendLine($"    assign fifo_{rn}_wdata_o = wdata_int;");
+                }
+                if (reg.Kind is RegisterKind.FifoRx or RegisterKind.FifoBi)
+                {
+                    sb.AppendLine($"    assign fifo_{rn}_pop_o   = reg_{rn}_sel_rd & (~fifo_{rn}_empty_i);");
+                    sb.AppendLine($"    wire [{dw - 1}:0] reg_{rn}_rd = fifo_{rn}_empty_i ? {dw}'d0 : fifo_{rn}_rdata_i;");
+                }
+                else
+                {
+                    sb.AppendLine($"    wire [{dw - 1}:0] reg_{rn}_rd = {dw}'d0;");
+                }
+                sb.AppendLine();
+                continue;
+            }
+            if (reg.Kind == RegisterKind.MemWindow)
+            {
+                ulong endByte = reg.Offset + (ulong)reg.MemDepth * block.AddrStride;
+                int shift = (int)Math.Log2(Math.Max(1, block.AddrStride));
+                int idxW = Math.Max(1, (int)Math.Ceiling(Math.Log2(Math.Max(2, reg.MemDepth))));
+                sb.AppendLine($"    wire mem_{rn}_hit = req_valid && (req_addr >= {aw}'h{reg.Offset:X}) && (req_addr < {aw}'h{endByte:X});");
+                sb.AppendLine($"    wire [{aw - 1}:0] mem_{rn}_rel = req_addr - {aw}'h{reg.Offset:X};");
+                sb.AppendLine($"    assign mem_{rn}_en_o    = mem_{rn}_hit && (!req_write || {lockGate});");
+                sb.AppendLine($"    assign mem_{rn}_we_o    = mem_{rn}_hit && req_write && {lockGate};");
+                sb.AppendLine($"    assign mem_{rn}_addr_o  = mem_{rn}_rel[{shift + idxW - 1}:{shift}];");
+                sb.AppendLine($"    assign mem_{rn}_wdata_o = wdata_int;");
+                sb.AppendLine($"    assign mem_{rn}_wstrb_o = wstrb_int;");
+                sb.AppendLine($"    wire [{dw - 1}:0] reg_{rn}_rd = mem_{rn}_rdata_i;");
                 sb.AppendLine();
                 continue;
             }
@@ -924,7 +995,10 @@ public static class VerilogGenerator
             }
             else if (reg.Name == "RF_HEALTH_FLAGS")
             {
-                sb.AppendLine($"            {rAddr}: rdata_int = {{{Math.Max(0, dw - 8)}'d0, health_flags_r}};");
+                int hPad = Math.Max(0, dw - 8);
+                sb.AppendLine(hPad > 0
+                    ? $"            {rAddr}: rdata_int = {{{hPad}'d0, health_flags_r}};"
+                    : $"            {rAddr}: rdata_int = health_flags_r[{dw - 1}:0];");
             }
             else if (reg.Name == "RF_FAULT_ADDR")
             {
@@ -938,11 +1012,17 @@ public static class VerilogGenerator
             }
             else if (reg.Name == "RF_ERR_COUNTERS")
             {
-                sb.AppendLine($"            {rAddr}: rdata_int = {{cnt_tmr_r, cnt_dbe_r, cnt_sbe_r, cnt_parity_r}};");
+                int ePad = Math.Max(0, dw - 32);
+                sb.AppendLine(ePad > 0
+                    ? $"            {rAddr}: rdata_int = {{{ePad}'d0, cnt_tmr_r, cnt_dbe_r, cnt_sbe_r, cnt_parity_r}};"
+                    : $"            {rAddr}: rdata_int = {{cnt_tmr_r, cnt_dbe_r, cnt_sbe_r, cnt_parity_r}};");
             }
             else if (reg.Name == "RF_SEC_COUNTERS")
             {
-                sb.AppendLine($"            {rAddr}: rdata_int = {{8'd0, cnt_bus_r, cnt_shadow_r, cnt_lock_r}};");
+                int sPad = Math.Max(0, dw - 24);
+                sb.AppendLine(sPad > 0
+                    ? $"            {rAddr}: rdata_int = {{{sPad}'d0, cnt_bus_r, cnt_shadow_r, cnt_lock_r}};"
+                    : $"            {rAddr}: rdata_int = {{cnt_bus_r, cnt_shadow_r, cnt_lock_r}};");
             }
             else if (reg.Name == "RF_SCRUB_CTRL")
             {
@@ -954,6 +1034,28 @@ public static class VerilogGenerator
             else if (reg.IsLockRegister)
             {
                 sb.AppendLine($"            {rAddr}: rdata_int = reg_{rn}_rd;");
+            }
+            else if (reg.Kind == RegisterKind.MemWindow)
+            {
+                // Range-matched in default branch below for arbitrary burst depths
+            }
+            else if (reg.Kind is RegisterKind.FifoTx or RegisterKind.FifoRx or RegisterKind.FifoBi)
+            {
+                sb.AppendLine($"            {rAddr}: begin");
+                sb.AppendLine($"                rdata_int = reg_{rn}_rd;");
+                if (reg.Kind == RegisterKind.FifoTx)
+                    sb.AppendLine($"                if (bus_wr && fifo_{rn}_full_i) wr_ro_err = 1'b1;");
+                else if (reg.Kind == RegisterKind.FifoRx)
+                {
+                    sb.AppendLine("                if (bus_wr) wr_ro_err = 1'b1;");
+                    sb.AppendLine($"                if (bus_rd && fifo_{rn}_empty_i) rd_fault_err = 1'b1;");
+                }
+                else
+                {
+                    sb.AppendLine($"                if (bus_wr && fifo_{rn}_full_i) wr_ro_err = 1'b1;");
+                    sb.AppendLine($"                if (bus_rd && fifo_{rn}_empty_i) rd_fault_err = 1'b1;");
+                }
+                sb.AppendLine("            end");
             }
             else
             {
@@ -978,8 +1080,28 @@ public static class VerilogGenerator
             }
         }
         sb.AppendLine("            default: begin");
-        sb.AppendLine($"                rdata_int  = {dw}'d0;");
-        sb.AppendLine("                decode_err = req_valid;");
+        var memWindows = block.Registers.Where(r => r.Kind == RegisterKind.MemWindow).ToList();
+        if (memWindows.Count > 0)
+        {
+            for (int mi = 0; mi < memWindows.Count; mi++)
+            {
+                string mrn = memWindows[mi].Name.ToLowerInvariant();
+                string kw = mi == 0 ? "if" : "else if";
+                sb.AppendLine($"                {kw} (mem_{mrn}_hit) begin");
+                sb.AppendLine($"                    rdata_int    = reg_{mrn}_rd;");
+                sb.AppendLine($"                    rd_fault_err = mem_{mrn}_err_i;");
+                sb.AppendLine("                end");
+            }
+            sb.AppendLine("                else begin");
+            sb.AppendLine($"                    rdata_int  = {dw}'d0;");
+            sb.AppendLine("                    decode_err = req_valid;");
+            sb.AppendLine("                end");
+        }
+        else
+        {
+            sb.AppendLine($"                rdata_int  = {dw}'d0;");
+            sb.AppendLine("                decode_err = req_valid;");
+        }
         sb.AppendLine("            end");
         sb.AppendLine("        endcase");
         sb.AppendLine("    end");
@@ -1041,8 +1163,10 @@ public static class VerilogGenerator
         // W1C clear on RF_HEALTH_FLAGS
         if (hasHealthFlags)
         {
+            int hfHi = Math.Min(7, dw - 1);
+            string wMaskHf = hfHi < 7 ? $"{{{7 - hfHi}'d0, (wdata_int[{hfHi}:0] & wmask[{hfHi}:0])}}" : "(wdata_int[7:0] & wmask[7:0])";
             sb.AppendLine("            if (bus_wr && (req_addr == ADDR_RF_HEALTH_FLAGS))");
-            sb.AppendLine("                health_flags_r <= (health_flags_r & ~(wdata_int[7:0] & wmask[7:0])) | {decode_err, any_shd_stg_err, any_shd_upd_err, any_lock_err, any_tmr_err, any_dbe_err, any_sbe_err, any_parity_err};");
+            sb.AppendLine($"                health_flags_r <= (health_flags_r & ~{wMaskHf}) | {{decode_err, any_shd_stg_err, any_shd_upd_err, any_lock_err, any_tmr_err, any_dbe_err, any_sbe_err, any_parity_err}};");
             sb.AppendLine("            else");
             sb.AppendLine("                health_flags_r <= health_flags_r | {decode_err, any_shd_stg_err, any_shd_upd_err, any_lock_err, any_tmr_err, any_dbe_err, any_sbe_err, any_parity_err};");
         }
@@ -1738,6 +1862,47 @@ public static class VerilogGenerator
                 conns.Add($".ext_{rn}_wstrb_o(ext_{rn}_wstrb_o)");
                 conns.Add($".ext_{rn}_rdata_i(ext_{rn}_rdata_i)");
                 conns.Add($".ext_{rn}_err_i(ext_{rn}_err_i)");
+                continue;
+            }
+            if (reg.Kind is RegisterKind.FifoTx or RegisterKind.FifoRx or RegisterKind.FifoBi)
+            {
+                if (reg.Kind is RegisterKind.FifoTx or RegisterKind.FifoBi)
+                {
+                    ports.Add($"output wire                  fifo_{rn}_push_o");
+                    ports.Add($"output wire [{dw - 1}:0]           fifo_{rn}_wdata_o");
+                    ports.Add($"input  wire                  fifo_{rn}_full_i");
+                    conns.Add($".fifo_{rn}_push_o(fifo_{rn}_push_o)");
+                    conns.Add($".fifo_{rn}_wdata_o(fifo_{rn}_wdata_o)");
+                    conns.Add($".fifo_{rn}_full_i(fifo_{rn}_full_i)");
+                }
+                if (reg.Kind is RegisterKind.FifoRx or RegisterKind.FifoBi)
+                {
+                    ports.Add($"output wire                  fifo_{rn}_pop_o");
+                    ports.Add($"input  wire [{dw - 1}:0]           fifo_{rn}_rdata_i");
+                    ports.Add($"input  wire                  fifo_{rn}_empty_i");
+                    conns.Add($".fifo_{rn}_pop_o(fifo_{rn}_pop_o)");
+                    conns.Add($".fifo_{rn}_rdata_i(fifo_{rn}_rdata_i)");
+                    conns.Add($".fifo_{rn}_empty_i(fifo_{rn}_empty_i)");
+                }
+                continue;
+            }
+            if (reg.Kind == RegisterKind.MemWindow)
+            {
+                int idxW = Math.Max(1, (int)Math.Ceiling(Math.Log2(Math.Max(2, reg.MemDepth))));
+                ports.Add($"output wire                  mem_{rn}_en_o");
+                ports.Add($"output wire                  mem_{rn}_we_o");
+                ports.Add($"output wire [{idxW - 1}:0]           mem_{rn}_addr_o");
+                ports.Add($"output wire [{dw - 1}:0]           mem_{rn}_wdata_o");
+                ports.Add($"output wire [{bw - 1}:0]           mem_{rn}_wstrb_o");
+                ports.Add($"input  wire [{dw - 1}:0]           mem_{rn}_rdata_i");
+                ports.Add($"input  wire                  mem_{rn}_err_i");
+                conns.Add($".mem_{rn}_en_o(mem_{rn}_en_o)");
+                conns.Add($".mem_{rn}_we_o(mem_{rn}_we_o)");
+                conns.Add($".mem_{rn}_addr_o(mem_{rn}_addr_o)");
+                conns.Add($".mem_{rn}_wdata_o(mem_{rn}_wdata_o)");
+                conns.Add($".mem_{rn}_wstrb_o(mem_{rn}_wstrb_o)");
+                conns.Add($".mem_{rn}_rdata_i(mem_{rn}_rdata_i)");
+                conns.Add($".mem_{rn}_err_i(mem_{rn}_err_i)");
                 continue;
             }
             if (reg.UsesCdc && reg.CdcKind == CdcKind.McpHandshake && !reg.HasSwWritableFields)

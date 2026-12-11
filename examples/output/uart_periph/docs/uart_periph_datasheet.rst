@@ -5,7 +5,7 @@ uart_periph Register Reference Manual
 Simple UART controller register map defined in YAML
 
 - **Version**: ``1.0.0``
-- **Schema Hash**: ``0xA45B368B``
+- **Schema Hash**: ``0xACA6297F``
 - **Geometry**: ``8``-bit addr / ``32``-bit data, ``Little`` endian, ``Lsb0``
 
 Memory Map
@@ -38,43 +38,43 @@ Memory Map
      - None
      - -
      - Live UART status flags
-   * - ``0x20``
+   * - ``0xC``
      - ``RF_MAGIC_ID``
      - ``0x52464731``
      - None
      - -
      - RegForge constant identification word ('RFG1' = 0x52464731).
-   * - ``0x24``
+   * - ``0x10``
      - ``RF_SCHEMA_HASH``
-     - ``0xA45B368B``
+     - ``0xACA6297F``
      - None
      - -
      - Deterministic CRC-32 schema hash matching .regmap.json and UART RFGP PING.
-   * - ``0x28``
+   * - ``0x14``
      - ``RF_HEALTH_FLAGS``
      - ``0x0``
      - None
      - -
      - Sticky hardware safety & security fault flags (write 1 to clear).
-   * - ``0x2C``
+   * - ``0x18``
      - ``RF_FAULT_ADDR``
      - ``0x0``
      - None
      - -
      - Address offset of the most recent detected hardening, lock, or decode fault.
-   * - ``0x30``
+   * - ``0x1C``
      - ``RF_ERR_COUNTERS``
      - ``0x0``
      - None
      - -
      - Saturating 8-bit SEU & hardening event counters (write any value to clear).
-   * - ``0x34``
+   * - ``0x20``
      - ``RF_SEC_COUNTERS``
      - ``0x0``
      - None
      - -
      - Saturating 8-bit security & bus integrity counters.
-   * - ``0x38``
+   * - ``0x24``
      - ``RF_SCRUB_CTRL``
      - ``0x1``
      - None
@@ -161,8 +161,8 @@ STATUS (0x8)
      - ``0x0``
      - TX FIFO full
 
-RF_MAGIC_ID (0x20)
-^^^^^^^^^^^^^^^^^^
+RF_MAGIC_ID (0xC)
+^^^^^^^^^^^^^^^^^
 
 .. image:: svg/rf_magic_id.svg
    :alt: RF_MAGIC_ID bitfield layout
@@ -181,7 +181,7 @@ RF_MAGIC_ID (0x20)
      - ``0x52464731``
      - ASCII 'RFG1' magic identifier.
 
-RF_SCHEMA_HASH (0x24)
+RF_SCHEMA_HASH (0x10)
 ^^^^^^^^^^^^^^^^^^^^^
 
 .. image:: svg/rf_schema_hash.svg
@@ -198,10 +198,10 @@ RF_SCHEMA_HASH (0x24)
    * - ``[31:0]``
      - ``HASH``
      - ``ROCONST``
-     - ``0xA45B368B``
+     - ``0xACA6297F``
      - Compile-time register map fingerprint.
 
-RF_HEALTH_FLAGS (0x28)
+RF_HEALTH_FLAGS (0x14)
 ^^^^^^^^^^^^^^^^^^^^^^
 
 .. image:: svg/rf_health_flags.svg
@@ -256,7 +256,7 @@ RF_HEALTH_FLAGS (0x28)
      - ``0x0``
      - Sticky parity check mismatch detected on a protected register.
 
-RF_FAULT_ADDR (0x2C)
+RF_FAULT_ADDR (0x18)
 ^^^^^^^^^^^^^^^^^^^^
 
 .. image:: svg/rf_fault_addr.svg
@@ -276,7 +276,7 @@ RF_FAULT_ADDR (0x2C)
      - ``0x0``
      - Latched fault register byte offset.
 
-RF_ERR_COUNTERS (0x30)
+RF_ERR_COUNTERS (0x1C)
 ^^^^^^^^^^^^^^^^^^^^^^
 
 .. image:: svg/rf_err_counters.svg
@@ -311,7 +311,7 @@ RF_ERR_COUNTERS (0x30)
      - ``0x0``
      - Parity error count (saturates at 255).
 
-RF_SEC_COUNTERS (0x34)
+RF_SEC_COUNTERS (0x20)
 ^^^^^^^^^^^^^^^^^^^^^^
 
 .. image:: svg/rf_sec_counters.svg
@@ -341,7 +341,7 @@ RF_SEC_COUNTERS (0x34)
      - ``0x0``
      - Lock sequence & write-while-locked violation count.
 
-RF_SCRUB_CTRL (0x38)
+RF_SCRUB_CTRL (0x24)
 ^^^^^^^^^^^^^^^^^^^^
 
 .. image:: svg/rf_scrub_ctrl.svg

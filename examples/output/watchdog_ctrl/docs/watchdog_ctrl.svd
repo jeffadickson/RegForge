@@ -1,0 +1,373 @@
+<?xml version="1.0" encoding="utf-8"?>
+<device schemaVersion="1.3" xmlns:xs="http://www.w3.org/2001/XMLSchema-instance">
+  <name>watchdog_ctrl</name>
+  <version>1.0.0</version>
+  <description>Safety-Critical Watchdog Timer Controller with 3-Byte Timed Sequence Lock Demonstrates: - 3-byte configurable unlock sequence (key_bytes = [0xA5, 0x5A, 0xC3]) - Configurable sequence-completion window (seq_timeout_cycles / seq_timeout_ms) - Configurable unlocked window (unlock_timeout_cycles / unlock_timeout_s, up to 60s+) - Immediate auto-relock after writing the protected WDT register - Every-cycle self-refreshing TMR on WDT_CTRL + Hsiao SECDED + Scrub on WDT_PERIOD</description>
+  <addressUnitBits>8</addressUnitBits>
+  <width>32</width>
+  <size>32</size>
+  <resetValue>0x00000000</resetValue>
+  <resetMask>0xFFFFFFFF</resetMask>
+  <peripherals>
+    <peripheral>
+      <name>WATCHDOG_CTRL</name>
+      <description>Safety-Critical Watchdog Timer Controller with 3-Byte Timed Sequence Lock Demonstrates: - 3-byte configurable unlock sequence (key_bytes = [0xA5, 0x5A, 0xC3]) - Configurable sequence-completion window (seq_timeout_cycles / seq_timeout_ms) - Configurable unlocked window (unlock_timeout_cycles / unlock_timeout_s, up to 60s+) - Immediate auto-relock after writing the protected WDT register - Every-cycle self-refreshing TMR on WDT_CTRL + Hsiao SECDED + Scrub on WDT_PERIOD</description>
+      <baseAddress>0x40000000</baseAddress>
+      <addressBlock>
+        <offset>0x0</offset>
+        <size>0x400</size>
+        <usage>registers</usage>
+      </addressBlock>
+      <registers>
+        <register>
+          <name>WDT_LOCK</name>
+          <description>3-Byte Timed Sequence Lock protecting Watchdog Control: Write 0xA5 -&gt; 0x5A -&gt; 0xC3 within seq_timeout_cycles to unlock; auto-relocks immediately after writing WDT_CTRL OR if unlock_timeout_cycles expires! (Use seq_timeout_ms / unlock_timeout_s = 60.0 for real 1-minute hardware windows, or override LK_WDT_LOCK_SEQ_TIMEOUT / LK_WDT_LOCK_UNLOCK_TIMEOUT Verilog parameters.)</description>
+          <addressOffset>0x0</addressOffset>
+          <size>32</size>
+          <resetValue>0x0</resetValue>
+          <fields>
+            <field>
+              <name>KEY_OR_STATUS</name>
+              <description>Write unlock key sequence (3 step(s)). Reads return {step[7:1], unlocked[0]} (keys are never readable).</description>
+              <bitOffset>0</bitOffset>
+              <bitWidth>32</bitWidth>
+              <access>read-write</access>
+            </field>
+          </fields>
+        </register>
+        <register>
+          <name>WDT_PRESCALE_LOCK</name>
+          <description>Production-Scale 60-Second (1-Minute) 3-Byte Timed Lock for Watchdog Prescaler</description>
+          <addressOffset>0x4</addressOffset>
+          <size>32</size>
+          <resetValue>0x0</resetValue>
+          <fields>
+            <field>
+              <name>KEY_OR_STATUS</name>
+              <description>Write unlock key sequence (3 step(s)). Reads return {step[7:1], unlocked[0]} (keys are never readable).</description>
+              <bitOffset>0</bitOffset>
+              <bitWidth>32</bitWidth>
+              <access>read-write</access>
+            </field>
+          </fields>
+        </register>
+        <register>
+          <name>WDT_CTRL</name>
+          <description>Every-Cycle Self-Refreshing TMR Watchdog Control Register (3-byte timed sequence protected!)</description>
+          <addressOffset>0x10</addressOffset>
+          <size>32</size>
+          <resetValue>0xB</resetValue>
+          <fields>
+            <field>
+              <name>ENABLE</name>
+              <description>Watchdog master enable (1 = armed)</description>
+              <bitOffset>0</bitOffset>
+              <bitWidth>1</bitWidth>
+              <access>read-write</access>
+            </field>
+            <field>
+              <name>RESET_EN</name>
+              <description>Reset system on timeout (1 = hard reset, 0 = IRQ only)</description>
+              <bitOffset>1</bitOffset>
+              <bitWidth>1</bitWidth>
+              <access>read-write</access>
+            </field>
+            <field>
+              <name>WINDOW_EN</name>
+              <description>Windowed watchdog mode enable</description>
+              <bitOffset>2</bitOffset>
+              <bitWidth>1</bitWidth>
+              <access>read-write</access>
+            </field>
+            <field>
+              <name>FREEZE_DIS</name>
+              <description>Debug halt freeze inhibit</description>
+              <bitOffset>3</bitOffset>
+              <bitWidth>1</bitWidth>
+              <access>read-write</access>
+            </field>
+          </fields>
+        </register>
+        <register>
+          <name>WDT_KICK</name>
+          <description>Watchdog Kick / Pet Register (single-cycle pulse; no lock required for routine kicks)</description>
+          <addressOffset>0x14</addressOffset>
+          <size>32</size>
+          <resetValue>0x0</resetValue>
+          <fields>
+            <field>
+              <name>KICK</name>
+              <description>Write 1 to pet/refresh the watchdog timer</description>
+              <bitOffset>0</bitOffset>
+              <bitWidth>1</bitWidth>
+              <access>write-only</access>
+            </field>
+          </fields>
+        </register>
+        <register>
+          <name>WDT_PERIOD</name>
+          <description>Hsiao SECDED + Auto-Scrub Watchdog Timeout Reload Value (60s-window 3-byte lock protected)</description>
+          <addressOffset>0x18</addressOffset>
+          <size>32</size>
+          <resetValue>0x2FAF080</resetValue>
+          <fields>
+            <field>
+              <name>TICKS</name>
+              <description>Watchdog expiration count in bus_clk ticks</description>
+              <bitOffset>0</bitOffset>
+              <bitWidth>32</bitWidth>
+              <access>read-write</access>
+            </field>
+          </fields>
+        </register>
+        <register>
+          <name>WDT_STATUS</name>
+          <description>Watchdog Status &amp; Early-Warning Interrupt Register</description>
+          <addressOffset>0x1C</addressOffset>
+          <size>32</size>
+          <resetValue>0x4</resetValue>
+          <fields>
+            <field>
+              <name>WARN_IRQ</name>
+              <description>Watchdog early-warning interrupt flag (W1C)</description>
+              <bitOffset>0</bitOffset>
+              <bitWidth>1</bitWidth>
+              <access>read-write</access>
+            </field>
+            <field>
+              <name>RESET_FLAG</name>
+              <description>Last reset was caused by watchdog timeout (W1C)</description>
+              <bitOffset>1</bitOffset>
+              <bitWidth>1</bitWidth>
+              <access>read-write</access>
+            </field>
+            <field>
+              <name>ACTIVE</name>
+              <description>Watchdog currently active</description>
+              <bitOffset>2</bitOffset>
+              <bitWidth>1</bitWidth>
+              <access>read-only</access>
+            </field>
+          </fields>
+        </register>
+        <register>
+          <name>RF_MAGIC_ID</name>
+          <description>RegForge constant identification word (&apos;RFG1&apos; = 0x52464731).</description>
+          <addressOffset>0x100</addressOffset>
+          <size>32</size>
+          <resetValue>0x52464731</resetValue>
+          <fields>
+            <field>
+              <name>MAGIC</name>
+              <description>ASCII &apos;RFG1&apos; magic identifier.</description>
+              <bitOffset>0</bitOffset>
+              <bitWidth>32</bitWidth>
+              <access>read-only</access>
+            </field>
+          </fields>
+        </register>
+        <register>
+          <name>RF_SCHEMA_HASH</name>
+          <description>Deterministic CRC-32 schema hash matching .regmap.json and UART RFGP PING.</description>
+          <addressOffset>0x104</addressOffset>
+          <size>32</size>
+          <resetValue>0x8C864F37</resetValue>
+          <fields>
+            <field>
+              <name>HASH</name>
+              <description>Compile-time register map fingerprint.</description>
+              <bitOffset>0</bitOffset>
+              <bitWidth>32</bitWidth>
+              <access>read-only</access>
+            </field>
+          </fields>
+        </register>
+        <register>
+          <name>RF_HEALTH_FLAGS</name>
+          <description>Sticky hardware safety &amp; security fault flags (write 1 to clear).</description>
+          <addressOffset>0x108</addressOffset>
+          <size>32</size>
+          <resetValue>0x0</resetValue>
+          <fields>
+            <field>
+              <name>PARITY_ERR</name>
+              <description>Sticky parity check mismatch detected on a protected register.</description>
+              <bitOffset>0</bitOffset>
+              <bitWidth>1</bitWidth>
+              <access>read-write</access>
+            </field>
+            <field>
+              <name>SECDED_SBE</name>
+              <description>Sticky SECDED single-bit error corrected (and scrubbed if enabled).</description>
+              <bitOffset>1</bitOffset>
+              <bitWidth>1</bitWidth>
+              <access>read-write</access>
+            </field>
+            <field>
+              <name>SECDED_DBE</name>
+              <description>Sticky SECDED uncorrectable double-bit error detected.</description>
+              <bitOffset>2</bitOffset>
+              <bitWidth>1</bitWidth>
+              <access>read-write</access>
+            </field>
+            <field>
+              <name>TMR_MISMATCH</name>
+              <description>Sticky TMR replica voter disagreement detected.</description>
+              <bitOffset>3</bitOffset>
+              <bitWidth>1</bitWidth>
+              <access>read-write</access>
+            </field>
+            <field>
+              <name>LOCK_VIOLATION</name>
+              <description>Sticky lock sequence wrong-key or write-while-locked violation.</description>
+              <bitOffset>4</bitOffset>
+              <bitWidth>1</bitWidth>
+              <access>read-write</access>
+            </field>
+            <field>
+              <name>SHADOW_UPD_ERR</name>
+              <description>Sticky shadowed register dual-write mismatch error.</description>
+              <bitOffset>5</bitOffset>
+              <bitWidth>1</bitWidth>
+              <access>read-write</access>
+            </field>
+            <field>
+              <name>SHADOW_STG_ERR</name>
+              <description>Sticky shadowed register storage replica mismatch error.</description>
+              <bitOffset>6</bitOffset>
+              <bitWidth>1</bitWidth>
+              <access>read-write</access>
+            </field>
+            <field>
+              <name>BUS_DECODE_ERR</name>
+              <description>Sticky bus unmapped-address decode error.</description>
+              <bitOffset>7</bitOffset>
+              <bitWidth>1</bitWidth>
+              <access>read-write</access>
+            </field>
+          </fields>
+        </register>
+        <register>
+          <name>RF_FAULT_ADDR</name>
+          <description>Address offset of the most recent detected hardening, lock, or decode fault.</description>
+          <addressOffset>0x10C</addressOffset>
+          <size>32</size>
+          <resetValue>0x0</resetValue>
+          <fields>
+            <field>
+              <name>ADDR</name>
+              <description>Latched fault register byte offset.</description>
+              <bitOffset>0</bitOffset>
+              <bitWidth>10</bitWidth>
+              <access>read-only</access>
+            </field>
+          </fields>
+        </register>
+        <register>
+          <name>RF_ERR_COUNTERS</name>
+          <description>Saturating 8-bit SEU &amp; hardening event counters (write any value to clear).</description>
+          <addressOffset>0x110</addressOffset>
+          <size>32</size>
+          <resetValue>0x0</resetValue>
+          <fields>
+            <field>
+              <name>PARITY_CNT</name>
+              <description>Parity error count (saturates at 255).</description>
+              <bitOffset>0</bitOffset>
+              <bitWidth>8</bitWidth>
+              <access>read-only</access>
+            </field>
+            <field>
+              <name>SECDED_SBE_CNT</name>
+              <description>SECDED single-bit error correction count.</description>
+              <bitOffset>8</bitOffset>
+              <bitWidth>8</bitWidth>
+              <access>read-only</access>
+            </field>
+            <field>
+              <name>SECDED_DBE_CNT</name>
+              <description>SECDED double-bit error detection count.</description>
+              <bitOffset>16</bitOffset>
+              <bitWidth>8</bitWidth>
+              <access>read-only</access>
+            </field>
+            <field>
+              <name>TMR_CNT</name>
+              <description>TMR voter disagreement count.</description>
+              <bitOffset>24</bitOffset>
+              <bitWidth>8</bitWidth>
+              <access>read-only</access>
+            </field>
+          </fields>
+        </register>
+        <register>
+          <name>RF_SEC_COUNTERS</name>
+          <description>Saturating 8-bit security &amp; bus integrity counters.</description>
+          <addressOffset>0x114</addressOffset>
+          <size>32</size>
+          <resetValue>0x0</resetValue>
+          <fields>
+            <field>
+              <name>LOCK_ERR_CNT</name>
+              <description>Lock sequence &amp; write-while-locked violation count.</description>
+              <bitOffset>0</bitOffset>
+              <bitWidth>8</bitWidth>
+              <access>read-only</access>
+            </field>
+            <field>
+              <name>SHADOW_ERR_CNT</name>
+              <description>Shadow register update/storage error count.</description>
+              <bitOffset>8</bitOffset>
+              <bitWidth>8</bitWidth>
+              <access>read-only</access>
+            </field>
+            <field>
+              <name>BUS_ERR_CNT</name>
+              <description>Unmapped bus address error count.</description>
+              <bitOffset>16</bitOffset>
+              <bitWidth>8</bitWidth>
+              <access>read-only</access>
+            </field>
+          </fields>
+        </register>
+        <register>
+          <name>RF_SCRUB_CTRL</name>
+          <description>ECC (SECDED) &amp; TMR hardware scrubber control and healed-upset counter.</description>
+          <addressOffset>0x118</addressOffset>
+          <size>32</size>
+          <resetValue>0x1</resetValue>
+          <fields>
+            <field>
+              <name>SCRUB_EN</name>
+              <description>Master enable for automatic/periodic ECC &amp; TMR scrubbing.</description>
+              <bitOffset>0</bitOffset>
+              <bitWidth>1</bitWidth>
+              <access>read-write</access>
+            </field>
+            <field>
+              <name>SCRUB_FORCE</name>
+              <description>Write 1 to trigger an immediate 1-cycle scrub sweep across all SECDED &amp; TMR registers.</description>
+              <bitOffset>1</bitOffset>
+              <bitWidth>1</bitWidth>
+              <access>write-only</access>
+            </field>
+            <field>
+              <name>SCRUB_CNT_CLR</name>
+              <description>Write 1 to clear SCRUB_CNT.</description>
+              <bitOffset>2</bitOffset>
+              <bitWidth>1</bitWidth>
+              <access>write-only</access>
+            </field>
+            <field>
+              <name>SCRUB_CNT</name>
+              <description>Saturating count of SEU upsets healed by hardware ECC/TMR scrubbing.</description>
+              <bitOffset>8</bitOffset>
+              <bitWidth>8</bitWidth>
+              <access>read-only</access>
+            </field>
+          </fields>
+        </register>
+      </registers>
+    </peripheral>
+  </peripherals>
+</device>

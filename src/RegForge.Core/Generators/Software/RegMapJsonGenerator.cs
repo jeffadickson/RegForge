@@ -15,6 +15,15 @@ public static class RegMapJsonGenerator
         var payload = new
         {
             schema = "regforge.regmap.v1",
+            _banner = block.Banner.HasAnyContent ? new
+            {
+                copyright = block.Banner.Copyright,
+                license = block.Banner.License,
+                author = block.Banner.Author,
+                classification = block.Banner.Classification,
+                header = block.Banner.Header,
+                footer = block.Banner.Footer
+            } : null,
             name = block.Name,
             version = block.Version,
             description = block.Description,
@@ -24,6 +33,7 @@ public static class RegMapJsonGenerator
             addr_width = block.AddrWidth,
             data_width = block.DataWidth,
             byte_width = block.ByteWidth,
+            addr_stride = block.AddrStride,
             endian = block.Endian.ToString().ToLowerInvariant(),
             bus_endian = block.BusEndian.ToString().ToLowerInvariant(),
             bit_order = block.BitOrder.ToString().ToLowerInvariant(),
@@ -78,6 +88,7 @@ public static class RegMapJsonGenerator
             registers = block.Registers.Select(r => new
             {
                 name = r.Name,
+                reg_num = r.RegNum ?? (r.Offset / Math.Max(1UL, block.AddrStride)),
                 offset = r.Offset,
                 offset_hex = $"0x{r.Offset:X}",
                 width = r.Width,

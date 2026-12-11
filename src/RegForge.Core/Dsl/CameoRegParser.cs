@@ -54,7 +54,24 @@ public sealed class CameoRegParser
         if (Cur.Kind == kind) return Next();
         _diagnostics.Add(new Diagnostic(DiagnosticSeverity.Error, "RF100",
             $"Expected {expectedDesc}, found '{Cur.Text}' ({Cur.Kind})", Cur.Span));
+        // Advance past stray punctuation/tokens only when not at a structural recovery boundary
+        if (Cur.Kind is not (TokenKind.Eof or TokenKind.RBrace or TokenKind.At or TokenKind.LBrace))
+            _idx++;
         return Cur;
+    }
+
+    /// <summary>
+    /// Panic-mode error recovery: skips tokens until the next safe declaration boundary
+    /// so every remaining syntax error in the input file is reported in a single pass.
+    /// </summary>
+    private void SynchronizeToFieldOrRegBoundary()
+    {
+        while (!Check(TokenKind.Eof) && !Check(TokenKind.RBrace) && !Check(TokenKind.At)
+               && !CheckIdent("field") && !CheckIdent("reg") && !CheckIdent("enum")
+               && !CheckIdent("const") && !CheckIdent("mailbox") && !CheckIdent("mem_window"))
+        {
+            Next();
+        }
     }
 
     private string ConsumeDocComments()
@@ -177,6 +194,7 @@ public sealed class CameoRegParser
                 if (attr.Args.TryGetValue("desc", out var d) && d.StrVal is not null) block.Description = d.StrVal;
                 if (attr.Args.TryGetValue("addr_width", out var aw) && aw.IntVal is { } awv) block.AddrWidth = (int)awv;
                 if (attr.Args.TryGetValue("data_width", out var dw) && dw.IntVal is { } dwv) block.DataWidth = (int)dwv;
+                if (attr.Args.TryGetValue("addr_stride", out var astr) && astr.IntVal is { } astrv) block.ExplicitAddrStride = astrv;
                 if (attr.Args.TryGetValue("auto_health", out var ah) && ah.BoolVal is { } ahv) block.AutoHealth = ahv;
                 if (attr.Args.TryGetValue("health_base", out var hb) && hb.IntVal is { } hbv) block.HealthBaseOffset = hbv;
 
@@ -227,6 +245,39 @@ public sealed class CameoRegParser
                 if (attr.Args.TryGetValue("baud", out var bd) && bd.IntVal is { } bdv) block.UartDebug.BaudRate = (int)bdv;
                 if (attr.Args.TryGetValue("timeout_ms", out var tm) && tm.IntVal is { } tmv) block.UartDebug.TimeoutMs = (int)tmv;
             }
+            else if (attr.Name.Equals("spi_slave", StringComparison.OrdinalIgnoreCase))
+            {
+                block.SpiSlaveEnabled = !attr.Args.TryGetValue("enable", out var en) || en.BoolVal != false;
+            }
+            else if (attr.Name.Equals("ext_chip", StringComparison.OrdinalIgnoreCase))
+            {
+                block.ExtChipAdapterEnabled = !attr.Args.TryGetValue("enable", out var en) || en.BoolVal != false;
+                if (attr.Args.TryGetValue("clk_div", out var cd) && cd.IntVal is { } cdv)
+                    block.ExtChipClkDiv = (int)cdv;
+            }
+            else if (attr.Name.Equals("banner", StringComparison.OrdinalIgnoreCase))
+            {
+                foreach (var (k, v) in attr.Args)
+                {
+                    if (v.StrVal is null) continue;
+                    string kl = k.ToLowerInvariant();
+                    switch (kl)
+                    {
+                        case "copyright": block.Banner.Copyright = v.StrVal; break;
+                        case "license": block.Banner.License = v.StrVal; break;
+                        case "author": block.Banner.Author = v.StrVal; break;
+                        case "classification": block.Banner.Classification = v.StrVal; break;
+                        case "header": block.Banner.Header = v.StrVal; break;
+                        case "footer": block.Banner.Footer = v.StrVal; break;
+                        default:
+                            if (kl.EndsWith("_header", StringComparison.Ordinal))
+                                block.Banner.TargetHeaders[kl[..^7]] = v.StrVal;
+                            else if (kl.EndsWith("_footer", StringComparison.Ordinal))
+                                block.Banner.TargetFooters[kl[..^7]] = v.StrVal;
+                            break;
+                    }
+                }
+            }
         }
     }
 
@@ -265,7 +316,7 @@ public sealed class CameoRegParser
                 {
                     var lockDef = ParseLockAttr(block, attr, doc, autoOffset);
                     block.Locks.Add(lockDef);
-                    autoOffset = Math.Max(autoOffset, lockDef.Offset + (ulong)block.ByteWidth);
+                    autoOffset = Math.Max(autoOffset, lockDef.Offset + block.AddrStride);
                     consumedStandalone = true;
                 }
                 else
@@ -320,11 +371,45 @@ public sealed class CameoRegParser
                     if (rAttr is null || !rAttr.Args.ContainsKey("cdc_stages")) mr.CdcStages = mStages;
                     members.Add(mr);
                     block.Registers.Add(mr);
-                    autoOffset = Math.Max(autoOffset, mr.Offset + (ulong)block.ByteWidth);
+                    autoOffset = Math.Max(autoOffset, mr.Offset + block.AddrStride);
                 }
                 Expect(TokenKind.RBrace, "'}'");
                 if (members.Count > 0 && !members.Any(x => x.MailboxCommit))
                     members[^1].MailboxCommit = true;
+            }
+            else if (CheckIdent("mem_window"))
+            {
+                var mwAttr = remainingAttrs.FirstOrDefault(a => a.Name.Equals("mem_window", StringComparison.OrdinalIgnoreCase) || a.Name.Equals("reg", StringComparison.OrdinalIgnoreCase));
+                Next(); // 'mem_window'
+                var mTok = Expect(TokenKind.Ident, "memory window name");
+                int depth = mwAttr is not null && mwAttr.Args.TryGetValue("depth", out var dp) && dp.IntVal is { } dpv ? (int)dpv : 16;
+                ulong mOff = mwAttr is not null && mwAttr.Args.TryGetValue("offset", out var mo) && mo.IntVal is { } mov ? mov
+                    : mwAttr is not null && mwAttr.Args.TryGetValue("reg_num", out var mrn) && mrn.IntVal is { } mrnv ? mrnv * block.AddrStride
+                    : autoOffset;
+                Match(TokenKind.Semi);
+                var mw = new RegisterDef
+                {
+                    Name = mTok.Text,
+                    Offset = mOff,
+                    Width = block.DataWidth,
+                    Kind = RegisterKind.MemWindow,
+                    MemDepth = Math.Max(1, depth),
+                    Description = string.IsNullOrEmpty(doc) ? $"Burst-accessible {depth}-word memory window ({depth * (int)block.AddrStride} bytes)" : doc,
+                    Span = mTok.Span
+                };
+                mw.Fields.Add(new FieldDef
+                {
+                    Name = "DATA",
+                    Lsb = 0,
+                    Msb = block.DataWidth - 1,
+                    DeclaredLow = 0,
+                    DeclaredHigh = block.DataWidth - 1,
+                    Access = FieldAccess.Rw,
+                    HwAccess = HwAccess.ReadWrite,
+                    Description = $"Word element [0..{depth - 1}] inside {mTok.Text} burst memory window."
+                });
+                block.Registers.Add(mw);
+                autoOffset = Math.Max(autoOffset, mOff + (ulong)mw.MemDepth * block.AddrStride);
             }
             else if (CheckIdent("reg"))
             {
@@ -337,20 +422,24 @@ public sealed class CameoRegParser
                     string bankName = bankAttr.Args.TryGetValue("name", out var bn) && bn.StrVal is not null
                         ? bn.StrVal : regTemplate.Name;
                     int count = bankAttr.Args.TryGetValue("count", out var bc) && bc.IntVal is { } bcv ? (int)bcv : 1;
-                    ulong baseOff = bankAttr.Args.TryGetValue("offset", out var bo) && bo.IntVal is { } bov ? bov : regTemplate.Offset;
-                    ulong stride = bankAttr.Args.TryGetValue("stride", out var bs) && bs.IntVal is { } bsv ? bsv : (ulong)block.ByteWidth;
+                    ulong baseOff = bankAttr.Args.TryGetValue("offset", out var bo) && bo.IntVal is { } bov ? bov
+                        : bankAttr.Args.TryGetValue("reg_num", out var brn) && brn.IntVal is { } brnv ? brnv * block.AddrStride
+                        : bankAttr.Args.TryGetValue("index", out var bix) && bix.IntVal is { } bixv ? bixv * block.AddrStride
+                        : regTemplate.Offset;
+                    ulong stride = bankAttr.Args.TryGetValue("stride", out var bs) && bs.IntVal is { } bsv ? bsv : block.AddrStride;
 
                     for (int i = 0; i < count; i++)
                     {
                         var clone = CloneRegister(regTemplate, $"{bankName}_{i}_{regTemplate.Name}", baseOff + (ulong)i * stride, bankName, i);
                         block.Registers.Add(clone);
-                        autoOffset = Math.Max(autoOffset, clone.Offset + (ulong)block.ByteWidth);
+                        autoOffset = Math.Max(autoOffset, clone.Offset + block.AddrStride);
                     }
                 }
                 else
                 {
                     block.Registers.Add(regTemplate);
-                    autoOffset = Math.Max(autoOffset, regTemplate.Offset + (ulong)block.ByteWidth);
+                    ulong span = regTemplate.Kind == RegisterKind.MemWindow ? (ulong)regTemplate.MemDepth * block.AddrStride : block.AddrStride;
+                    autoOffset = Math.Max(autoOffset, regTemplate.Offset + span);
                 }
             }
             else
@@ -381,10 +470,17 @@ public sealed class CameoRegParser
 
         int keyWidth = attr.Args.TryGetValue("key_width", out var kw) && kw.IntVal is { } kwv ? (int)kwv : 0;
 
+        ulong resolvedOff = defaultOffset;
+        ulong? regNum = null;
+        if (attr.Args.TryGetValue("offset", out var o) && o.IntVal is { } ov) resolvedOff = ov;
+        else if (attr.Args.TryGetValue("reg_num", out var rn) && rn.IntVal is { } rnv) { regNum = rnv; resolvedOff = rnv * block.AddrStride; }
+        else if (attr.Args.TryGetValue("index", out var ix) && ix.IntVal is { } ixv) { regNum = ixv; resolvedOff = ixv * block.AddrStride; }
+
         var l = new LockDef
         {
             Name = attr.Args.TryGetValue("name", out var n) ? n.StrVal ?? "LOCK" : "LOCK",
-            Offset = attr.Args.TryGetValue("offset", out var o) && o.IntVal is { } ov ? ov : defaultOffset,
+            Offset = resolvedOff,
+            RegNum = regNum,
             KeyWidth = keyWidth,
             SeqTimeoutCycles = seqCycles,
             TimeoutCycles = unlockCycles,
@@ -399,7 +495,7 @@ public sealed class CameoRegParser
                 "sticky" or "key_sequence" => LockMode.Sticky,
                 "auto_relock" or "auto_relock_after_write" or "oneshot" => LockMode.AutoRelockAfterWrite,
                 "lock_until_reset" or "regwen" or "write_once" => LockMode.LockUntilReset,
-                _ => throw new InvalidOperationException($"Unknown lock mode '{m.StrVal}'")
+                _ => ReportDefault(LockMode.Sticky, $"Unknown lock mode '{m.StrVal}' (valid: sticky, auto_relock_after_write, lock_until_reset).", attr.Span)
             };
         }
 
@@ -469,6 +565,8 @@ public sealed class CameoRegParser
         if (regAttr is not null)
         {
             if (regAttr.Args.TryGetValue("offset", out var off) && off.IntVal is { } offv) reg.Offset = offv;
+            else if (regAttr.Args.TryGetValue("reg_num", out var rn) && rn.IntVal is { } rnv) { reg.RegNum = rnv; reg.Offset = rnv * block.AddrStride; }
+            else if (regAttr.Args.TryGetValue("index", out var ix) && ix.IntVal is { } ixv) { reg.RegNum = ixv; reg.Offset = ixv * block.AddrStride; }
             if (regAttr.Args.TryGetValue("width", out var w) && w.IntVal is { } wv) reg.Width = (int)wv;
             if (regAttr.Args.TryGetValue("desc", out var d) && d.StrVal is not null) reg.Description = d.StrVal;
             if (regAttr.Args.TryGetValue("hardening", out var h) && h.StrVal is not null)
@@ -507,6 +605,18 @@ public sealed class CameoRegParser
             if (regAttr.Args.TryGetValue("mailbox_commit", out var mc) && mc.BoolVal is { } mcv) reg.MailboxCommit = mcv;
             if (regAttr.Args.TryGetValue("external", out var ext) && ext.BoolVal is { } extv) reg.IsExternal = extv;
             if (regAttr.Args.TryGetValue("irq", out var irq) && irq.BoolVal is { } irqv) reg.IsIrqRegister = irqv;
+            if (regAttr.Args.TryGetValue("depth", out var dep) && dep.IntVal is { } depv) reg.MemDepth = Math.Max(1, (int)depv);
+            if (regAttr.Args.TryGetValue("kind", out var knd) && knd.StrVal is not null)
+            {
+                reg.Kind = knd.StrVal.ToLowerInvariant() switch
+                {
+                    "fifo_tx" or "tx_fifo" => RegisterKind.FifoTx,
+                    "fifo_rx" or "rx_fifo" => RegisterKind.FifoRx,
+                    "fifo" or "fifo_bi" or "bi_fifo" => RegisterKind.FifoBi,
+                    "mem" or "mem_window" or "ram" or "burst" => RegisterKind.MemWindow,
+                    _ => RegisterKind.Standard
+                };
+            }
         }
 
         // Default CDC kind if clock domain is specified
@@ -514,6 +624,7 @@ public sealed class CameoRegParser
             reg.CdcKind = CdcKind.McpHandshake;
 
         Expect(TokenKind.LBrace, "'{'");
+        int nextAutoBit = 0;
         while (!Check(TokenKind.RBrace) && !Check(TokenKind.Eof))
         {
             string fieldDoc = ConsumeDocComments();
@@ -523,28 +634,51 @@ public sealed class CameoRegParser
             if (Check(TokenKind.RBrace)) break;
 
             if (CheckIdent("field"))
-                reg.Fields.Add(ParseField(block, reg, fieldDoc, fieldAttrs));
+            {
+                int before = _idx;
+                var fld = ParseField(block, reg, fieldDoc, fieldAttrs, nextAutoBit);
+                reg.Fields.Add(fld);
+                nextAutoBit = Math.Max(nextAutoBit, fld.Msb + 1);
+                if (_idx == before) SynchronizeToFieldOrRegBoundary();
+            }
             else
             {
                 _diagnostics.Add(new Diagnostic(DiagnosticSeverity.Error, "RF105",
                     $"Expected 'field' inside register '{reg.Name}', found '{Cur.Text}'", Cur.Span));
                 Next();
+                SynchronizeToFieldOrRegBoundary();
             }
         }
         Expect(TokenKind.RBrace, "'}'");
         return reg;
     }
 
-    private FieldDef ParseField(RegisterBlock block, RegisterDef reg, string doc, List<Attr> attrs)
+    private FieldDef ParseField(RegisterBlock block, RegisterDef reg, string doc, List<Attr> attrs, int nextAutoBit)
     {
         Next(); // 'field'
         var nameTok = Expect(TokenKind.Ident, "field name");
-        Expect(TokenKind.LBracket, "'['");
-        int bitA = (int)ParseExpr(block);
-        int bitB = bitA;
-        if (Match(TokenKind.Colon))
-            bitB = (int)ParseExpr(block);
-        Expect(TokenKind.RBracket, "']'");
+        int bitA, bitB;
+        if (Match(TokenKind.LBracket))
+        {
+            bitA = (int)ParseExpr(block);
+            bitB = bitA;
+            if (Match(TokenKind.Colon))
+                bitB = (int)ParseExpr(block);
+            Expect(TokenKind.RBracket, "']'");
+        }
+        else if (Match(TokenKind.LParen))
+        {
+            // Auto-bit-pack with explicit width: field MODE (3) : rw = 0
+            int w = Math.Max(1, (int)ParseExpr(block));
+            Expect(TokenKind.RParen, "')'");
+            bitB = nextAutoBit;
+            bitA = nextAutoBit + w - 1;
+        }
+        else
+        {
+            // Auto-bit-pack 1-bit flag: field ENABLE : rw = 0
+            bitA = bitB = nextAutoBit;
+        }
 
         int physMsb, physLsb, declHi, declLo;
         if (block.BitOrder == BitOrder.Msb0)
@@ -804,6 +938,8 @@ public sealed class CameoRegParser
         "direct" or "native" or "simple" => BusProtocol.Direct,
         "axi" or "axil" or "axi4_lite" or "axi4-lite" or "axi_lite" => BusProtocol.Axi4Lite,
         "apb" or "apb3" or "apb4" => BusProtocol.Apb4,
+        "risc" or "obi" or "axi_to_risc" => BusProtocol.Risc,
+        "wishbone" or "wb" or "wb4" => BusProtocol.Wishbone,
         _ => ReportDefault(BusProtocol.Direct, $"Unknown bus protocol '{s}'", span)
     };
 

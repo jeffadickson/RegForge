@@ -434,14 +434,14 @@ module spacecraft_ctrl_tb;
         tb_mbox_rf_packet_ready = 1'b1; repeat (20) @(posedge clk); tb_mbox_rf_packet_ready = 1'b0;
         check_eq("MBOX_GRP_RELEASED_RF_PACKET", {31'd0, tb_mbox_rf_packet_tx_ready}, 32'd1);
         // Verify RF_SCRUB_CTRL on-demand SCRUB_FORCE heals an upset when auto-scrub is disabled
-        bus_write(12'h118, 32'h0000_0004, {4{1'b1}}, err_flag); // disable auto-scrub + clear SCRUB_CNT
+        bus_write(12'h118, 32'h4, {4{1'b1}}, err_flag); // disable auto-scrub + clear SCRUB_CNT
         u_top.u_regblock.u_secded_nav_gain.data_q = u_top.u_regblock.u_secded_nav_gain.data_q ^ 32'h4;
         repeat (2) @(posedge clk);
-        bus_write(12'h118, 32'h0000_0002, {4{1'b1}}, err_flag); // trigger SCRUB_FORCE!
+        bus_write(12'h118, 32'h2, {4{1'b1}}, err_flag); // trigger SCRUB_FORCE!
         repeat (2) @(posedge clk);
         bus_read(12'h118, rd_val, err_flag);
         check_eq("SCRUB_FORCE_CNT", (rd_val >> 8) & 32'hFF, 32'd1);
-        bus_write(12'h118, 32'h0000_0001, {4{1'b1}}, err_flag); // re-enable auto-scrub
+        bus_write(12'h118, 32'h1, {4{1'b1}}, err_flag); // re-enable auto-scrub
         bus_write(12'h4, 32'd0, {4{1'b1}}, err_flag);
         bus_write(12'h1C, 32'h11223344, {4{1'b1}}, err_flag);
         check_eq("LOCK_RST_BLK_SENSOR_CFG", {31'd0, err_flag}, 32'd1);

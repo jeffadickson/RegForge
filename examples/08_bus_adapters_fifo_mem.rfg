@@ -1,0 +1,61 @@
+/// Multi-Bus Adapter, Hardware FIFO & Burst Memory Window Showcase
+/// Demonstrates:
+/// - AXI4-Lite -> RISC / OBI Native Bus Adapter + RISC Slave + Wishbone B4 Slave
+/// - 4-Wire SPI Mode 0 Slave Register Bridge (@spi_slave)
+/// - Off-Chip External SPI Master Device Adapter (@ext_chip)
+/// - First-class Hardware FIFO registers (fifo_tx, fifo_rx, fifo_bi) with full/empty SLVERR
+/// - Contiguous 16-word Burst Memory Window (WAVE_RAM @ 0x040..0x07C)
+/// - CMSIS-SVD, UVM RAL, and Rust #![no_std] ecosystem exports!
+@regblock(
+    name        = "io_hub",
+    version     = "1.0.0",
+    addr_width  = 10,
+    data_width  = 32,
+    bus         = "direct, axi4_lite, apb4, risc, wishbone",
+    endian      = "little",
+    bit_order   = "lsb0",
+    bit_packing = "packed_views",
+    vendor      = "XILINX",
+    reset       = "async_low",
+    auto_health = true
+)
+@spi_slave(enable = true)
+@ext_chip(enable = true, clk_div = 2)
+@uart_debug(enable = true, clk_hz = 50_000_000, baud = 115_200)
+block io_hub {
+    /// Control Register (Reg #0 -> 0x00)
+    @reg(reg_num = 0, hardening = "tmr", scrub = true)
+    reg HUB_CTRL {
+        /// Master enable
+        field ENABLE  : rw = 1
+        /// Loopback diagnostic mode
+        field LOOPBACK: rw = 0
+        /// Trigger waveform DMA burst
+        field GO      : w1p = 0
+    }
+
+    /// TX-Only Hardware FIFO Register (SW writes push; full returns bus SLVERR!)
+    @reg(reg_num = 1, kind = "fifo_tx")
+    reg CMD_FIFO {
+        /// 32-bit command word pushed into TX FIFO
+        field DATA [31:0] : wo = 0
+    }
+
+    /// RX-Only Hardware FIFO Register (SW reads pop; empty returns bus SLVERR!)
+    @reg(reg_num = 2, kind = "fifo_rx")
+    reg RESP_FIFO {
+        /// 32-bit response word popped from RX FIFO
+        field DATA [31:0] : ro = 0, hw = w
+    }
+
+    /// Bidirectional Hardware FIFO Data Port (writes push TX FIFO, reads pop RX FIFO)
+    @reg(reg_num = 3, kind = "fifo_bi")
+    reg STREAM_FIFO {
+        /// Bidirectional FIFO data word
+        field DATA [31:0] : rw = 0
+    }
+
+    /// 16-Word (64-Byte) Contiguous Burst Memory Window at 0x040..0x07C
+    @mem_window(offset = 0x040, depth = 16)
+    mem_window WAVE_RAM;
+}

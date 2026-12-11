@@ -1,5 +1,6 @@
 {
   "schema": "regforge.regmap.v1",
+  "_banner": null,
   "name": "sensor_hub",
   "version": "1.0.0",
   "description": "",
@@ -9,6 +10,7 @@
   "addr_width": 12,
   "data_width": 32,
   "byte_width": 4,
+  "addr_stride": 4,
   "endian": "little",
   "bus_endian": "little",
   "bit_order": "lsb0",
@@ -44,6 +46,7 @@
   "registers": [
     {
       "name": "CTRL",
+      "reg_num": 0,
       "offset": 0,
       "offset_hex": "0x0",
       "width": 32,
@@ -124,6 +127,7 @@
     },
     {
       "name": "CAL_COEFF",
+      "reg_num": 1,
       "offset": 4,
       "offset_hex": "0x4",
       "width": 32,
@@ -168,6 +172,7 @@
     },
     {
       "name": "IRQ_STAT",
+      "reg_num": 2,
       "offset": 8,
       "offset_hex": "0x8",
       "width": 32,

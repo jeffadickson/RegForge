@@ -264,29 +264,43 @@ public static class UartDebugGenerator
         sb.AppendLine("    reg [7:0]  resp_body [0:MAX_PAYLOAD-1];");
         sb.AppendLine();
 
-        // Helper functions to pack/unpack DATA_WIDTH words according to block.Endian (wire endianness in RFGP payload)
+        // Helper functions to pack/unpack arbitrary-width DATA_WIDTH (4..64 bits) according to block.Endian
         sb.AppendLine($"    function automatic [{dw - 1}:0] unpack_word(input [7:0] b0, input [7:0] b1, input [7:0] b2, input [7:0] b3, input [7:0] b4, input [7:0] b5, input [7:0] b6, input [7:0] b7);");
+        sb.AppendLine("        reg [63:0] tmp;");
         sb.AppendLine("        begin");
-        if (dw == 8)
-            sb.AppendLine("            unpack_word = b0;");
-        else if (dw == 16)
-            sb.AppendLine(block.Endian == Endianness.Big ? "            unpack_word = {b0, b1};" : "            unpack_word = {b1, b0};");
-        else if (dw == 32)
-            sb.AppendLine(block.Endian == Endianness.Big ? "            unpack_word = {b0, b1, b2, b3};" : "            unpack_word = {b3, b2, b1, b0};");
+        if (block.Endian == Endianness.Big)
+        {
+            var bytes = Enumerable.Range(0, bw).Select(i => $"b{i}").ToList();
+            int padBytes = 8 - bw;
+            string concat = padBytes > 0
+                ? $"{{{padBytes * 8}'d0, {string.Join(", ", bytes)}}}"
+                : $"{{{string.Join(", ", bytes)}}}";
+            sb.AppendLine($"            tmp = {concat};");
+        }
         else
-            sb.AppendLine(block.Endian == Endianness.Big ? "            unpack_word = {b0, b1, b2, b3, b4, b5, b6, b7};" : "            unpack_word = {b7, b6, b5, b4, b3, b2, b1, b0};");
+        {
+            var bytes = Enumerable.Range(0, bw).Reverse().Select(i => $"b{i}").ToList();
+            int padBytes = 8 - bw;
+            string concat = padBytes > 0
+                ? $"{{{padBytes * 8}'d0, {string.Join(", ", bytes)}}}"
+                : $"{{{string.Join(", ", bytes)}}}";
+            sb.AppendLine($"            tmp = {concat};");
+        }
+        sb.AppendLine($"            unpack_word = tmp[{dw - 1}:0];");
         sb.AppendLine("        end");
         sb.AppendLine("    endfunction");
         sb.AppendLine();
 
         sb.AppendLine($"    function automatic [7:0] word_byte(input [{dw - 1}:0] w, input integer bi);");
+        sb.AppendLine("        reg [63:0] ext;");
         sb.AppendLine("        integer idx;");
         sb.AppendLine("        begin");
+        sb.AppendLine(dw < 64 ? $"            ext = {{{64 - dw}'d0, w}};" : "            ext = w;");
         if (block.Endian == Endianness.Big)
             sb.AppendLine($"            idx = ({bw - 1} - bi) * 8;");
         else
             sb.AppendLine("            idx = bi * 8;");
-        sb.AppendLine("            word_byte = w[idx +: 8];");
+        sb.AppendLine("            word_byte = ext[idx +: 8];");
         sb.AppendLine("        end");
         sb.AppendLine("    endfunction");
         sb.AppendLine();
@@ -590,10 +604,10 @@ public static class UartDebugGenerator
         sb.AppendLine("                            p_state <= P_TX_SEND;");
         sb.AppendLine("                        end else begin");
         sb.AppendLine("                            burst_idx <= burst_idx + 8'd1;");
-        sb.AppendLine($"                            cur_addr  <= burst_incr ? (cur_addr + {aw}'d{bw}) : cur_addr;");
+        sb.AppendLine($"                            cur_addr  <= burst_incr ? (cur_addr + {aw}'d{block.AddrStride}) : cur_addr;");
         sb.AppendLine("                            req_valid <= 1'b1;");
         sb.AppendLine("                            req_write <= 1'b0;");
-        sb.AppendLine($"                            req_addr  <= burst_incr ? (cur_addr + {aw}'d{bw}) : cur_addr;");
+        sb.AppendLine($"                            req_addr  <= burst_incr ? (cur_addr + {aw}'d{block.AddrStride}) : cur_addr;");
         sb.AppendLine("                        end");
         sb.AppendLine("                    end else begin // CMD_WRITE or CMD_BWRITE");
         sb.AppendLine("                        if (resp_err) resp_status <= ST_ERR_BUS;");
@@ -603,10 +617,10 @@ public static class UartDebugGenerator
         sb.AppendLine("                            p_state <= P_TX_SEND;");
         sb.AppendLine("                        end else begin");
         sb.AppendLine("                            burst_idx <= burst_idx + 8'd1;");
-        sb.AppendLine($"                            cur_addr  <= burst_incr ? (cur_addr + {aw}'d{bw}) : cur_addr;");
+        sb.AppendLine($"                            cur_addr  <= burst_incr ? (cur_addr + {aw}'d{block.AddrStride}) : cur_addr;");
         sb.AppendLine("                            req_valid <= 1'b1;");
         sb.AppendLine("                            req_write <= 1'b1;");
-        sb.AppendLine($"                            req_addr  <= burst_incr ? (cur_addr + {aw}'d{bw}) : cur_addr;");
+        sb.AppendLine($"                            req_addr  <= burst_incr ? (cur_addr + {aw}'d{block.AddrStride}) : cur_addr;");
         sb.AppendLine($"                            req_wstrb <= {{{bw}{{1'b1}}}};");
         sb.AppendLine($"                            req_wdata <= unpack_word(rx_buf[6 + (burst_idx + 1)*{bw}], rx_buf[7 + (burst_idx + 1)*{bw}], rx_buf[8 + (burst_idx + 1)*{bw}], rx_buf[9 + (burst_idx + 1)*{bw}], rx_buf[10 + (burst_idx + 1)*{bw}], rx_buf[11 + (burst_idx + 1)*{bw}], rx_buf[12 + (burst_idx + 1)*{bw}], rx_buf[13 + (burst_idx + 1)*{bw}]);");
         sb.AppendLine("                        end");

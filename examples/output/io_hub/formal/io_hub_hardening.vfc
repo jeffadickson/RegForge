@@ -1,0 +1,15 @@
+// RegForge Auto-Generated Hardening Primitive Formal Contracts (io_hub)
+
+contract TmrMajoritySafety for io_hub_tmr_reg {
+    clock posedge clk;
+    reset when !rst_n;
+
+    // After any write, all 3 replicas agree and q equals written data
+    operation write_coherent when we {
+        ensure coherent_next_cycle after 1 cycles:
+            (q == at_trigger(d)) && !tmr_err;
+    }
+
+    cover can_write: we;
+}
+

@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RegForge — Flagship FPGA Register Generator &amp; HSE Documentation Hub</title>
+  <style>
+    :root { --bg:#0b1120; --panel:#111827; --card:#0f172a; --border:#1f2937; --text:#e2e8f0; --muted:#94a3b8; --accent:#38bdf8; --ok:#34d399; --warn:#fbbf24; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:'Segoe UI',Inter,system-ui,sans-serif; background:var(--bg); color:var(--text); line-height:1.6; }
+    header { background:linear-gradient(135deg,#0f172a,#1e293b); border-bottom:1px solid #334155; padding:34px 40px; }
+    main { max-width:1160px; margin:0 auto; padding:28px 32px 60px; }
+    h1,h2,h3 { color:#f8fafc; margin-top:0; }
+    .tag { display:inline-block; padding:3px 10px; border-radius:999px; font-size:11.5px; font-weight:700; background:#1e3a8a; color:#bfdbfe; margin-right:6px; margin-bottom:6px; }
+    .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:16px; margin:18px 0 28px; }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:10px; padding:18px 20px; }
+    a { color:var(--accent); text-decoration:none; }
+    a:hover { text-decoration:underline; }
+    pre { background:#020617; border:1px solid #1e293b; border-radius:8px; padding:14px; overflow-x:auto; font-size:12.5px; color:#7dd3fc; }
+    code { font-family:'Cascadia Code',Consolas,monospace; color:#7dd3fc; }
+    table { width:100%; border-collapse:collapse; margin-top:10px; font-size:13.5px; }
+    th,td { text-align:left; padding:9px 11px; border-bottom:1px solid #1e293b; }
+    th { color:var(--muted); text-transform:uppercase; font-size:11.5px; background:#0b1222; }
+  </style>
+</head>
+<body>
+  <header>
+    <div style="font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:#38bdf8;font-weight:700;">RegForge Documentation Portal</div>
+    <h1 style="margin:6px 0 10px;font-size:30px;">RegForge — Aerospace-Grade Register Compiler &amp; HSE Toolchain</h1>
+    <div>
+      <span class="tag">Cameo-Reg DSL + RDL + TOML + Hjson</span>
+      <span class="tag">4..64-Bit Arbitrary Widths</span>
+      <span class="tag">Every-Cycle TMR + Hsiao SECDED Scrub</span>
+      <span class="tag">3-Byte Timed Sequence Locks</span>
+      <span class="tag">Two-Tier CDC + Watchdog Bridge</span>
+      <span class="tag">RFGP v1 Debug UART</span>
+      <span class="tag">VeloFormal &amp; Cameo.Formal Proved</span>
+    </div>
+  </header>
+  <main>
+    <section class="card" style="margin-bottom:24px;">
+      <h2>Generated Interactive Example Datasheets</h2>
+      <p style="color:var(--muted);">Click any generated datasheet below to explore interactive SVG bitfield diagrams, live hex-to-field decoders, memory maps, and controlled document banners:</p>
+      <table>
+        <thead><tr><th>Example</th><th>Width / Endian</th><th>Highlights</th><th>Interactive HTML</th><th>Markdown</th></tr></thead>
+        <tbody>
+          <tr><td><code>spacecraft_ctrl</code></td><td>32-bit LE / LSB0</td><td>TMR+Scrub, Hsiao SECDED Auto+Periodic Scrub, Parity, Shadow, 2 Locks, Upper-Half Write-Mask, 3-Clock CDC + 96-bit Atomic Mailbox, External FIFO, IRQ, AXI4-Lite/APB4/UART</td><td><a href="../examples/output/spacecraft_ctrl/docs/spacecraft_ctrl_datasheet.html">Open HTML</a></td><td><a href="../examples/output/spacecraft_ctrl/docs/spacecraft_ctrl_datasheet.md">Markdown</a></td></tr>
+          <tr><td><code>spacewire_dsp</code></td><td>32-bit BE / MSB0</td><td>Independent Big/Little Endian Byte-Lane Swap, MSB0 Bit Order, RTG4 Vendor Pragmas, Odd Parity, SECDED</td><td><a href="../examples/output/spacewire_dsp/docs/spacewire_dsp_datasheet.html">Open HTML</a></td><td><a href="../examples/output/spacewire_dsp/docs/spacewire_dsp_datasheet.md">Markdown</a></td></tr>
+          <tr><td><code>minimal_gpio</code></td><td>32-bit LE / LSB0</td><td>Compact Direct Bus + Atomic Upper-Half Write-Masks</td><td><a href="../examples/output/minimal_gpio/docs/minimal_gpio_datasheet.html">Open HTML</a></td><td><a href="../examples/output/minimal_gpio/docs/minimal_gpio_datasheet.md">Markdown</a></td></tr>
+          <tr><td><code>sensor_hub</code></td><td>32-bit LE (SystemRDL)</td><td>Imported from SystemRDL 2.0 (<code>.rdl</code>) with Parity &amp; SECDED</td><td><a href="../examples/output/sensor_hub/docs/sensor_hub_datasheet.html">Open HTML</a></td><td><a href="../examples/output/sensor_hub/docs/sensor_hub_datasheet.md">Markdown</a></td></tr>
+          <tr><td><code>uart_periph</code></td><td>32-bit LE (YAML)</td><td>Imported from YAML with TMR &amp; Even Parity</td><td><a href="../examples/output/uart_periph/docs/uart_periph_datasheet.html">Open HTML</a></td><td><a href="../examples/output/uart_periph/docs/uart_periph_datasheet.md">Markdown</a></td></tr>
+          <tr><td><code>watchdog_ctrl</code></td><td>32-bit LE / CDC Bridge</td><td>3-Byte Timed Sequence Lock (seq_timeout + 60s unlock_timeout + auto-relock) + Universal Whole-Block CDC Bus Bridge w/ Stopped-Clock Watchdog</td><td><a href="../examples/output/watchdog_ctrl/docs/watchdog_ctrl_datasheet.html">Open HTML</a></td><td><a href="../examples/output/watchdog_ctrl/docs/watchdog_ctrl_datasheet.md">Markdown</a></td></tr>
+          <tr><td><code>adc24_ctrl</code></td><td><strong>24-bit</strong> Arbitrary Width</td><td>24-bit Hsiao (30,24) SECDED, Register Numbers (<code>reg_num</code>), Auto-Offset, Auto-Bit-Packing, Per-File-Type <code>@banner</code> Headers &amp; Footers</td><td><a href="../examples/output/adc24_ctrl/docs/adc24_ctrl_datasheet.html">Open HTML</a></td><td><a href="../examples/output/adc24_ctrl/docs/adc24_ctrl_datasheet.md">Markdown</a></td></tr>
+          <tr><td><code>io_hub</code></td><td>32-bit Multi-Bus + FIFO + Mem</td><td>AXI-to-RISC, RISC Slave, Wishbone B4, 4-Wire SPI Slave, Off-Chip SPI Master Adapter, TX/RX/BI Hardware FIFOs, 16-Word Burst Memory Window, CMSIS-SVD, UVM RAL &amp; Rust</td><td><a href="../examples/output/io_hub/docs/io_hub_datasheet.html">Open HTML</a></td><td><a href="../examples/output/io_hub/docs/io_hub_datasheet.md">Markdown</a></td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <div class="grid">
+      <div class="card">
+        <h3>1. CLI Multi-Output Generation</h3>
+        <pre>regforge generate examples/07_custom_24bit_adc.rfg \
+  -o out/adc24 --emit all \
+  --out-rtl fpga/rtl --out-cpp fw/inc \
+  --copyright "Copyright 2026 MyCorp"</pre>
+      </div>
+      <div class="card">
+        <h3>2. Top-3 Utility Translators (C# &amp; Python)</h3>
+        <pre>regforge translate spi.rdl -o spi.rfg
+regforge translate dma.toml -o dma.rfg
+regforge translate aes.hjson -o aes.rfg
+regforge-translate aes.hjson -o aes.rfg</pre>
+      </div>
+      <div class="card">
+        <h3>3. Formal &amp; Directed Verification</h3>
+        <pre>.\scripts\verify_all.ps1
+# Runs: .NET 11 + xUnit + 7 Icarus TBs
+# + 5 Directed Testers (1,123 checks)
+# + Verilator + Yosys + VeloFormal (.cameo/.vfc)
+# + Python HSE + C++20 + C99 + SharpTestBench</pre>
+      </div>
+    </div>
+
+    <section class="card">
+      <h2>Engineering References</h2>
+      <ul>
+        <li><a href="CAMEO_REG_SPEC.md">Cameo-Reg DSL Specification</a></li>
+        <li><a href="ARCHITECTURE.md">Hardware Hardening, ECC Scrubbing, Locks &amp; Two-Tier CDC Architecture</a></li>
+        <li><a href="PROTOCOL_RFGP.md">RFGP v1 Checked Debug UART Packet Protocol</a></li>
+        <li><a href="LLM_AUTHORING_GUIDE.md">LLM &amp; AI Coding Agent Authoring Guide</a></li>
+        <li><a href="RESEARCH_COMPARISON.md">10-Tool Register Generator Landscape Comparison</a></li>
+        <li><a href="EXPERT_PANEL_REVIEW.md">5-Iteration Expert Panel Review</a> &amp; <a href="FPGA_EMBEDDED_3ROUND_REVIEW.md">3-Round FPGA + Embedded Review</a> &amp; <a href="TEAM_5ITERATION_REVIEW.md">5-Iteration Combined Team Review</a></li>
+      </ul>
+    </section>
+  </main>
+</body>
+</html>

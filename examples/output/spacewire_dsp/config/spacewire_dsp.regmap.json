@@ -1,5 +1,6 @@
 {
   "schema": "regforge.regmap.v1",
+  "_banner": null,
   "name": "spacewire_dsp",
   "version": "2.0.0",
   "description": "Big-Endian \u002B MSB0 Bit-Order SpaceWire / PowerPC DSP Interface Demonstrates independent endianness control: - Logical register endian = big, physical AXI/Direct bus endian = little -\u003E automatic wire byte-lane swapping \u0026 WSTRB reversal! - MSB0 bit numbering (bit 0 = MSB, bit 31 = LSB) matching aerospace SpaceWire/MIL-STD ICDs!",
@@ -9,6 +10,7 @@
   "addr_width": 10,
   "data_width": 32,
   "byte_width": 4,
+  "addr_stride": 4,
   "endian": "big",
   "bus_endian": "little",
   "bit_order": "msb0",
@@ -61,6 +63,7 @@
   "registers": [
     {
       "name": "LINK_LOCK",
+      "reg_num": 0,
       "offset": 0,
       "offset_hex": "0x0",
       "width": 32,
@@ -105,6 +108,7 @@
     },
     {
       "name": "LINK_CTRL",
+      "reg_num": 1,
       "offset": 4,
       "offset_hex": "0x4",
       "width": 32,
@@ -221,6 +225,7 @@
     },
     {
       "name": "ROUTE_KEY",
+      "reg_num": 2,
       "offset": 8,
       "offset_hex": "0x8",
       "width": 32,
@@ -265,6 +270,7 @@
     },
     {
       "name": "LINK_STATUS",
+      "reg_num": 3,
       "offset": 12,
       "offset_hex": "0xC",
       "width": 32,
@@ -345,6 +351,7 @@
     },
     {
       "name": "RF_MAGIC_ID",
+      "reg_num": 64,
       "offset": 256,
       "offset_hex": "0x100",
       "width": 32,
@@ -389,6 +396,7 @@
     },
     {
       "name": "RF_SCHEMA_HASH",
+      "reg_num": 65,
       "offset": 260,
       "offset_hex": "0x104",
       "width": 32,
@@ -433,6 +441,7 @@
     },
     {
       "name": "RF_HEALTH_FLAGS",
+      "reg_num": 66,
       "offset": 264,
       "offset_hex": "0x108",
       "width": 32,
@@ -603,6 +612,7 @@
     },
     {
       "name": "RF_FAULT_ADDR",
+      "reg_num": 67,
       "offset": 268,
       "offset_hex": "0x10C",
       "width": 32,
@@ -647,6 +657,7 @@
     },
     {
       "name": "RF_ERR_COUNTERS",
+      "reg_num": 68,
       "offset": 272,
       "offset_hex": "0x110",
       "width": 32,
@@ -745,6 +756,7 @@
     },
     {
       "name": "RF_SEC_COUNTERS",
+      "reg_num": 69,
       "offset": 276,
       "offset_hex": "0x114",
       "width": 32,
@@ -825,6 +837,7 @@
     },
     {
       "name": "RF_SCRUB_CTRL",
+      "reg_num": 70,
       "offset": 280,
       "offset_hex": "0x118",
       "width": 32,

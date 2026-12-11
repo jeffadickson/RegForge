@@ -295,4 +295,128 @@ block bad_blk {
         Assert.Contains("mode =", RegForge.Core.Translators.UtilityTranslators.Export("hdl-registers", pipe.Block));
         Assert.Contains("registers:", RegForge.Core.Translators.UtilityTranslators.Export("opentitan", pipe.Block));
     }
+
+    [Fact]
+    public void Arbitrary24BitWidth_RegNumAutoPackAndPerFileTypeBanners_AllWorkCleanly()
+    {
+        // Exhaustively verify Hsiao (30, 24) SECDED math too!
+        var code24 = HsiaoCode.Create(24);
+        Assert.Equal(6, code24.CheckBits);
+        ulong sample = 0xA5_C35AUL;
+        uint cb = code24.EncodeCheckBits(sample);
+        for (int b = 0; b < 30; b++)
+        {
+            ulong cd = b < 24 ? sample ^ (1UL << b) : sample;
+            uint cc = b >= 24 ? cb ^ (1u << (b - 24)) : cb;
+            var (dec, _, _, sbe, dbe) = code24.Decode(cd, cc);
+            Assert.True(sbe && !dbe && dec == sample);
+        }
+
+        string path = Path.Combine(RepoRoot, "examples", "07_custom_24bit_adc.rfg");
+        var res = RegForgePipeline.RunFromFile(path, EmitTargets.All);
+        Assert.False(res.HasErrors, string.Join('\n', res.Diagnostics));
+        Assert.Equal(24, res.Block.DataWidth);
+        Assert.Equal(3, res.Block.ByteWidth);
+        Assert.Equal(4UL, res.Block.AddrStride);
+
+        // Verify reg_num & auto-assigned offsets + auto-bit-packing
+        var ctrl = res.Block.Registers.First(r => r.Name == "ADC_CTRL");
+        Assert.Equal(4UL, ctrl.Offset);
+        Assert.Equal(1UL, ctrl.RegNum);
+        Assert.Equal(0, ctrl.Fields.First(f => f.Name == "ENABLE").Lsb);
+        Assert.Equal(1, ctrl.Fields.First(f => f.Name == "CONT").Lsb);
+        var osr = ctrl.Fields.First(f => f.Name == "OSR");
+        Assert.Equal(2, osr.Lsb); Assert.Equal(5, osr.Msb);
+        var gain = ctrl.Fields.First(f => f.Name == "GAIN");
+        Assert.Equal(6, gain.Lsb); Assert.Equal(8, gain.Msb);
+
+        var calOff = res.Block.Registers.First(r => r.Name == "CAL_OFFSET_24");
+        Assert.Equal(8UL, calOff.Offset);
+        Assert.Equal(2UL, calOff.RegNum);
+
+        // Verify per-file-type @banner headers & footers in native comment syntax!
+        string sv = res.Files.First(f => f.RelativePath == "rtl/adc24_ctrl_regblock.sv").Content;
+        Assert.Contains("// RTL Standard: IEEE 1800-2012", sv);
+        Assert.Contains("// End of Synthesizable Verilog RTL", sv);
+
+        string hpp = res.Files.First(f => f.RelativePath == "sw/cpp/adc24_ctrl_regs.hpp").Content;
+        Assert.Contains("// MISRA-C++:2023 Zero-Heap Embedded HAL", hpp);
+        Assert.Contains("// End of C++20 Embedded HAL", hpp);
+        Assert.Contains("kDataMask    = 0xFFFFFFU", hpp);
+
+        string py = res.Files.First(f => f.RelativePath == "tb/test_adc24_ctrl_cocotb.py").Content;
+        Assert.Contains("# Ground Support Equipment (GSE) Python Verification Script", py);
+
+        string html = res.Files.First(f => f.RelativePath == "docs/adc24_ctrl_datasheet.html").Content;
+        Assert.StartsWith("<!DOCTYPE html>", html);
+        Assert.Contains("Controlled Interface Control Document (ICD)", html);
+        Assert.Contains("Controlled ICD Footer", html);
+
+        string tex = res.Files.First(f => f.RelativePath == "docs/adc24_ctrl_datasheet.tex").Content;
+        Assert.Contains("% Copyright (c) 2026 RegForge Aerospace Systems", tex);
+
+        string json = res.Files.First(f => f.RelativePath == "config/adc24_ctrl.regmap.json").Content;
+        Assert.Contains("\"_banner\"", json);
+    }
+
+    [Fact]
+    public void MultiSyntaxErrorInput_NeverCrashesAndReportsAllErrorsAtOnce()
+    {
+        // Deliberately broken file with 6+ simultaneous syntax & semantic errors!
+        string broken = """
+@regblock(name = "broken_ip", data_width = 32, addr_width = 8, bus = "bogus_bus")
+block broken_ip {
+    @lock(name = "BAD_LOCK", offset = 0x00, mode = "bogus_mode")
+    @reg(offset = 0x03, hardening = "bogus_hardening", lock = "MISSING_LOCK")
+    reg BROKEN_A {
+        field F1 [3:0] : bogus_access = 0
+        not_a_field ???
+        field F2 [5:2] : rw = 0
+    }
+    @reg(offset = 0x04)
+    reg BROKEN_B {
+        field OK [0] : rw = 0xFF
+    }
+    "unterminated string
+}
+""";
+        var res = RegForgePipeline.RunFromSource(broken, "broken.rfg");
+        Assert.True(res.HasErrors);
+        // Must collect MULTIPLE errors in a single pass without crashing!
+        int errCount = res.Diagnostics.Count(d => d.Severity == DiagnosticSeverity.Error);
+        Assert.True(errCount >= 6, $"Expected >= 6 collected errors in one pass, got {errCount}:\n{string.Join('\n', res.Diagnostics)}");
+    }
+
+    [Fact]
+    public void IoHubAdaptersFifoMemAndEcosystemExporters_AllGenerateCleanly()
+    {
+        string logPath = Path.Combine(Path.GetTempPath(), $"regforge_log_{Guid.NewGuid():N}.ndjson");
+        try
+        {
+            RegForge.Core.Diagnostics.RegForgeLog.Configure(RegForge.Core.Diagnostics.LogForgeLevel.Debug, consolePretty: false, ndjsonFilePath: logPath);
+            string path = Path.Combine(RepoRoot, "examples", "08_bus_adapters_fifo_mem.rfg");
+            var res = RegForgePipeline.RunFromFile(path, EmitTargets.All);
+            Assert.False(res.HasErrors, string.Join('\n', res.Diagnostics));
+            Assert.True(res.Block.HasAnyFifo);
+            Assert.True(res.Block.HasAnyMemWindow);
+
+            var rels = res.Files.Select(f => f.RelativePath).ToHashSet();
+            Assert.Contains("rtl/io_hub_axi_to_risc.sv", rels);
+            Assert.Contains("rtl/io_hub_wishbone.sv", rels);
+            Assert.Contains("rtl/io_hub_spi_slave.sv", rels);
+            Assert.Contains("rtl/io_hub_ext_chip_adapter.sv", rels);
+            Assert.Contains("docs/io_hub.svd", rels);
+            Assert.Contains("uvm/io_hub_uvm_ral.sv", rels);
+            Assert.Contains("sw/rust/io_hub_regs.rs", rels);
+        }
+        finally
+        {
+            RegForge.Core.Diagnostics.RegForgeLog.Shutdown();
+        }
+
+        string ndjson = File.ReadAllText(logPath);
+        Assert.Contains("\"logger\":\"RegForge\"", ndjson);
+        Assert.Contains("\"stage\":\"pipeline\"", ndjson);
+        File.Delete(logPath);
+    }
 }

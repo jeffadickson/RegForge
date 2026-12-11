@@ -1,0 +1,31 @@
+// -----------------------------------------------------------------------------
+// UNCLASSIFIED // FLIGHT INSTRUMENTATION
+// Copyright (c) 2026 RegForge Aerospace Systems. All Rights Reserved.
+// SPDX-License-Identifier: MIT
+// Author: Avionics FPGA & Embedded Team
+// 24-Bit Precision ADC Register Subsystem — Controlled Auto-Generated Output
+// VeloFormal / Cameo.Formal Formal Proof Obligation
+// File: formal/adc24_ctrl_secded_reg.cameo | Block: adc24_ctrl v1.0.0 | Schema: 0x905DE9C1
+// -----------------------------------------------------------------------------
+// Cameo.Formal contract for Hsiao SECDED register `adc24_ctrl_secded_reg`
+@contract(module = "adc24_ctrl_secded_reg", clock = "posedge clk", reset = "!rst_n")
+fn SecdedIntegrity() {
+    @operation(when = "we")
+    fn write_encodes_clean() {
+        @ensure(after = 1)
+        let encoded_clean = (q == at_trigger(d)) && !sbe_err && !dbe_err
+    }
+
+    @operation(when = "!we && !sbe_err && !dbe_err")
+    fn idle_preserves_codeword() {
+        @ensure(after = 1)
+        let stays_clean = !sbe_err && !dbe_err && (q == at_trigger(q))
+    }
+
+    @cover
+    let can_write = we
+}
+// -----------------------------------------------------------------------------
+// End of RegForge auto-generated artifact — Do not edit manually.
+// UNCLASSIFIED // FLIGHT INSTRUMENTATION
+// -----------------------------------------------------------------------------

@@ -1,0 +1,401 @@
+{
+  "HUB_CTRL": {
+    "reg": [
+      {
+        "name": "ENABLE",
+        "bits": 1,
+        "attr": [
+          "RW",
+          "0x1"
+        ],
+        "type": 7
+      },
+      {
+        "name": "LOOPBACK",
+        "bits": 1,
+        "attr": [
+          "RW",
+          "0x0"
+        ],
+        "type": 7
+      },
+      {
+        "name": "GO",
+        "bits": 1,
+        "attr": [
+          "W1P",
+          "0x0"
+        ],
+        "type": 4
+      },
+      {
+        "bits": 29
+      }
+    ],
+    "config": {
+      "bits": 32,
+      "lanes": 1,
+      "hspace": 900,
+      "vflip": false
+    }
+  },
+  "CMD_FIFO": {
+    "reg": [
+      {
+        "name": "DATA",
+        "bits": 32,
+        "attr": [
+          "WO",
+          "0x0"
+        ],
+        "type": 4
+      }
+    ],
+    "config": {
+      "bits": 32,
+      "lanes": 1,
+      "hspace": 900,
+      "vflip": false
+    }
+  },
+  "RESP_FIFO": {
+    "reg": [
+      {
+        "name": "DATA",
+        "bits": 32,
+        "attr": [
+          "RO",
+          "0x0"
+        ],
+        "type": 6
+      }
+    ],
+    "config": {
+      "bits": 32,
+      "lanes": 1,
+      "hspace": 900,
+      "vflip": false
+    }
+  },
+  "STREAM_FIFO": {
+    "reg": [
+      {
+        "name": "DATA",
+        "bits": 32,
+        "attr": [
+          "RW",
+          "0x0"
+        ],
+        "type": 7
+      }
+    ],
+    "config": {
+      "bits": 32,
+      "lanes": 1,
+      "hspace": 900,
+      "vflip": false
+    }
+  },
+  "WAVE_RAM": {
+    "reg": [
+      {
+        "name": "DATA",
+        "bits": 32,
+        "attr": [
+          "RW",
+          "0x0"
+        ],
+        "type": 7
+      }
+    ],
+    "config": {
+      "bits": 32,
+      "lanes": 1,
+      "hspace": 900,
+      "vflip": false
+    }
+  },
+  "RF_MAGIC_ID": {
+    "reg": [
+      {
+        "name": "MAGIC",
+        "bits": 32,
+        "attr": [
+          "ROCONST",
+          "0x52464731"
+        ],
+        "type": 6
+      }
+    ],
+    "config": {
+      "bits": 32,
+      "lanes": 1,
+      "hspace": 900,
+      "vflip": false
+    }
+  },
+  "RF_SCHEMA_HASH": {
+    "reg": [
+      {
+        "name": "HASH",
+        "bits": 32,
+        "attr": [
+          "ROCONST",
+          "0x39CF160"
+        ],
+        "type": 6
+      }
+    ],
+    "config": {
+      "bits": 32,
+      "lanes": 1,
+      "hspace": 900,
+      "vflip": false
+    }
+  },
+  "RF_HEALTH_FLAGS": {
+    "reg": [
+      {
+        "name": "PARITY_ERR",
+        "bits": 1,
+        "attr": [
+          "W1C",
+          "0x0"
+        ],
+        "type": 5
+      },
+      {
+        "name": "SECDED_SBE",
+        "bits": 1,
+        "attr": [
+          "W1C",
+          "0x0"
+        ],
+        "type": 5
+      },
+      {
+        "name": "SECDED_DBE",
+        "bits": 1,
+        "attr": [
+          "W1C",
+          "0x0"
+        ],
+        "type": 5
+      },
+      {
+        "name": "TMR_MISMATCH",
+        "bits": 1,
+        "attr": [
+          "W1C",
+          "0x0"
+        ],
+        "type": 5
+      },
+      {
+        "name": "LOCK_VIOLATION",
+        "bits": 1,
+        "attr": [
+          "W1C",
+          "0x0"
+        ],
+        "type": 5
+      },
+      {
+        "name": "SHADOW_UPD_ERR",
+        "bits": 1,
+        "attr": [
+          "W1C",
+          "0x0"
+        ],
+        "type": 5
+      },
+      {
+        "name": "SHADOW_STG_ERR",
+        "bits": 1,
+        "attr": [
+          "W1C",
+          "0x0"
+        ],
+        "type": 5
+      },
+      {
+        "name": "BUS_DECODE_ERR",
+        "bits": 1,
+        "attr": [
+          "W1C",
+          "0x0"
+        ],
+        "type": 5
+      },
+      {
+        "bits": 24
+      }
+    ],
+    "config": {
+      "bits": 32,
+      "lanes": 1,
+      "hspace": 900,
+      "vflip": false
+    }
+  },
+  "RF_FAULT_ADDR": {
+    "reg": [
+      {
+        "name": "ADDR",
+        "bits": 10,
+        "attr": [
+          "RO",
+          "0x0"
+        ],
+        "type": 6
+      },
+      {
+        "bits": 22
+      }
+    ],
+    "config": {
+      "bits": 32,
+      "lanes": 1,
+      "hspace": 900,
+      "vflip": false
+    }
+  },
+  "RF_ERR_COUNTERS": {
+    "reg": [
+      {
+        "name": "PARITY_CNT",
+        "bits": 8,
+        "attr": [
+          "RO",
+          "0x0"
+        ],
+        "type": 6
+      },
+      {
+        "name": "SECDED_SBE_CNT",
+        "bits": 8,
+        "attr": [
+          "RO",
+          "0x0"
+        ],
+        "type": 6
+      },
+      {
+        "name": "SECDED_DBE_CNT",
+        "bits": 8,
+        "attr": [
+          "RO",
+          "0x0"
+        ],
+        "type": 6
+      },
+      {
+        "name": "TMR_CNT",
+        "bits": 8,
+        "attr": [
+          "RO",
+          "0x0"
+        ],
+        "type": 6
+      }
+    ],
+    "config": {
+      "bits": 32,
+      "lanes": 1,
+      "hspace": 900,
+      "vflip": false
+    }
+  },
+  "RF_SEC_COUNTERS": {
+    "reg": [
+      {
+        "name": "LOCK_ERR_CNT",
+        "bits": 8,
+        "attr": [
+          "RO",
+          "0x0"
+        ],
+        "type": 6
+      },
+      {
+        "name": "SHADOW_ERR_CNT",
+        "bits": 8,
+        "attr": [
+          "RO",
+          "0x0"
+        ],
+        "type": 6
+      },
+      {
+        "name": "BUS_ERR_CNT",
+        "bits": 8,
+        "attr": [
+          "RO",
+          "0x0"
+        ],
+        "type": 6
+      },
+      {
+        "bits": 8
+      }
+    ],
+    "config": {
+      "bits": 32,
+      "lanes": 1,
+      "hspace": 900,
+      "vflip": false
+    }
+  },
+  "RF_SCRUB_CTRL": {
+    "reg": [
+      {
+        "name": "SCRUB_EN",
+        "bits": 1,
+        "attr": [
+          "RW",
+          "0x1"
+        ],
+        "type": 7
+      },
+      {
+        "name": "SCRUB_FORCE",
+        "bits": 1,
+        "attr": [
+          "W1P",
+          "0x0"
+        ],
+        "type": 4
+      },
+      {
+        "name": "SCRUB_CNT_CLR",
+        "bits": 1,
+        "attr": [
+          "W1P",
+          "0x0"
+        ],
+        "type": 4
+      },
+      {
+        "bits": 5
+      },
+      {
+        "name": "SCRUB_CNT",
+        "bits": 8,
+        "attr": [
+          "RO",
+          "0x0"
+        ],
+        "type": 6
+      },
+      {
+        "bits": 16
+      }
+    ],
+    "config": {
+      "bits": 32,
+      "lanes": 1,
+      "hspace": 900,
+      "vflip": false
+    }
+  }
+}

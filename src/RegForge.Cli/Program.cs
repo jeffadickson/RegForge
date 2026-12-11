@@ -18,6 +18,7 @@ public static class Program
 
         try
         {
+            ConfigureLogForgeFromArgs(args);
             return args[0].ToLowerInvariant() switch
             {
                 "generate" or "gen" => RunGenerate(args[1..]),
@@ -32,9 +33,43 @@ public static class Program
         }
         catch (Exception ex)
         {
+            RegForge.Core.Diagnostics.RegForgeLog.Error("cli", $"Unhandled error: {ex.Message}");
             Console.Error.WriteLine($"Error: {ex.Message}");
             return 1;
         }
+        finally
+        {
+            RegForge.Core.Diagnostics.RegForgeLog.Shutdown();
+        }
+    }
+
+    private static void ConfigureLogForgeFromArgs(string[] args)
+    {
+        var level = RegForge.Core.Diagnostics.LogForgeLevel.Off;
+        bool console = false;
+        string? logFile = null;
+        string? logUrl = null;
+        for (int i = 0; i < args.Length; i++)
+        {
+            switch (args[i])
+            {
+                case "--trace": level = RegForge.Core.Diagnostics.LogForgeLevel.Trace; console = true; break;
+                case "--debug" or "--verbose" or "-v":
+                    if (level > RegForge.Core.Diagnostics.LogForgeLevel.Debug) level = RegForge.Core.Diagnostics.LogForgeLevel.Debug;
+                    console = true;
+                    break;
+                case "--log-file" when i + 1 < args.Length:
+                    logFile = args[++i];
+                    if (level == RegForge.Core.Diagnostics.LogForgeLevel.Off) level = RegForge.Core.Diagnostics.LogForgeLevel.Debug;
+                    break;
+                case "--logforge-url" when i + 1 < args.Length:
+                    logUrl = args[++i];
+                    if (level == RegForge.Core.Diagnostics.LogForgeLevel.Off) level = RegForge.Core.Diagnostics.LogForgeLevel.Debug;
+                    break;
+            }
+        }
+        if (level != RegForge.Core.Diagnostics.LogForgeLevel.Off)
+            RegForge.Core.Diagnostics.RegForgeLog.Configure(level, console, logFile, logUrl);
     }
 
     private static int RunGenerate(string[] args)
@@ -44,17 +79,30 @@ public static class Program
         string outDir = "generated";
         string emitSpec = "all";
         BitPackingMode? bitPacking = null;
+        var catDirs = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        string? cliHeader = null, cliFooter = null, cliCopy = null, cliLic = null, cliAuth = null, cliClass = null;
 
         for (int i = 1; i < args.Length; i++)
         {
             switch (args[i])
             {
-                case "-o" or "--out" or "--output":
-                    outDir = args[++i];
-                    break;
-                case "--emit" or "-e":
-                    emitSpec = args[++i];
-                    break;
+                case "-o" or "--out" or "--output": outDir = args[++i]; break;
+                case "--out-rtl": catDirs["rtl"] = args[++i]; break;
+                case "--out-cpp": catDirs["cpp"] = args[++i]; break;
+                case "--out-c": catDirs["c"] = args[++i]; break;
+                case "--out-docs": catDirs["docs"] = args[++i]; break;
+                case "--out-config": catDirs["config"] = args[++i]; break;
+                case "--out-tb": catDirs["testbench"] = args[++i]; break;
+                case "--out-formal": catDirs["formal"] = args[++i]; break;
+                case "--header-file": cliHeader = File.ReadAllText(args[++i]).TrimEnd(); break;
+                case "--footer-file": cliFooter = File.ReadAllText(args[++i]).TrimEnd(); break;
+                case "--header": cliHeader = args[++i]; break;
+                case "--footer": cliFooter = args[++i]; break;
+                case "--copyright": cliCopy = args[++i]; break;
+                case "--license": cliLic = args[++i]; break;
+                case "--author": cliAuth = args[++i]; break;
+                case "--classification": cliClass = args[++i]; break;
+                case "--emit" or "-e": emitSpec = args[++i]; break;
                 case "--bit-packing":
                     bitPacking = args[++i].ToLowerInvariant() switch
                     {
@@ -68,11 +116,19 @@ public static class Program
         }
 
         var targets = RegForgePipeline.ParseTargets(emitSpec);
-        var result = RegForgePipeline.RunFromFile(input, targets, bitPacking);
+        var result = RegForgePipeline.RunFromFile(input, targets, bitPacking, b =>
+        {
+            if (cliHeader is not null) b.Header = cliHeader;
+            if (cliFooter is not null) b.Footer = cliFooter;
+            if (cliCopy is not null) b.Copyright = cliCopy;
+            if (cliLic is not null) b.License = cliLic;
+            if (cliAuth is not null) b.Author = cliAuth;
+            if (cliClass is not null) b.Classification = cliClass;
+        });
         PrintDiagnostics(result.Diagnostics);
         if (result.HasErrors) return 2;
 
-        RegForgePipeline.WriteFiles(outDir, result.Files);
+        RegForgePipeline.WriteFiles(outDir, result.Files, catDirs.Count > 0 ? catDirs : null);
         Console.WriteLine($"RegForge generated {result.Files.Count} file(s) for '{result.Block.Name}' (Schema 0x{result.Block.SchemaHash:X8}) -> {Path.GetFullPath(outDir)}");
         foreach (var f in result.Files)
             Console.WriteLine($"  [{f.Category,-11}] {f.RelativePath}");

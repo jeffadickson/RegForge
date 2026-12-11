@@ -26,8 +26,8 @@ module uart_periph_sva_checker (
     a_resp_next:   assert property (@(posedge clk) disable iff (!rst_n) req_valid |=> resp_valid);
     a_no_spurious: assert property (@(posedge clk) disable iff (!rst_n) !req_valid |=> !resp_valid);
 
-    a_magic_rd_ok:  assert property (@(posedge clk) disable iff (!rst_n) (req_valid && !req_write && req_addr == 8'h20) |=> (resp_valid && !resp_err));
-    a_magic_wr_err: assert property (@(posedge clk) disable iff (!rst_n) (req_valid &&  req_write && req_addr == 8'h20) |=> (resp_valid &&  resp_err));
+    a_magic_rd_ok:  assert property (@(posedge clk) disable iff (!rst_n) (req_valid && !req_write && req_addr == 8'hC) |=> (resp_valid && !resp_err));
+    a_magic_wr_err: assert property (@(posedge clk) disable iff (!rst_n) (req_valid &&  req_write && req_addr == 8'hC) |=> (resp_valid &&  resp_err));
 
     c_read:  cover property (@(posedge clk) disable iff (!rst_n) req_valid && !req_write);
     c_write: cover property (@(posedge clk) disable iff (!rst_n) req_valid &&  req_write);

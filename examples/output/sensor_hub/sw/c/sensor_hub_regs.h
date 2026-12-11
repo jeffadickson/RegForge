@@ -10,7 +10,9 @@
 #define SENSOR_HUB_MAGIC_ID     0x52464731U
 #define SENSOR_HUB_SCHEMA_HASH  0x3943EEB6U
 #define SENSOR_HUB_DATA_WIDTH   32U
+#define SENSOR_HUB_DATA_MASK    0xFFFFFFFFU
 #define SENSOR_HUB_ADDR_WIDTH   12U
+#define SENSOR_HUB_ADDR_STRIDE  4U
 
 /* CTRL @ 0x0 — Main sensor hub control with parity check enabled */
 #define SENSOR_HUB_CTRL_OFFSET  0x0U

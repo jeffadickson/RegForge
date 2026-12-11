@@ -1,5 +1,6 @@
 {
   "schema": "regforge.regmap.v1",
+  "_banner": null,
   "name": "minimal_gpio",
   "version": "1.0.0",
   "description": "Minimal Direct-Bus GPIO \u0026 PWM Peripheral with Atomic Write-Mask",
@@ -9,6 +10,7 @@
   "addr_width": 8,
   "data_width": 32,
   "byte_width": 4,
+  "addr_stride": 4,
   "endian": "little",
   "bus_endian": "little",
   "bit_order": "lsb0",
@@ -38,6 +40,7 @@
   "registers": [
     {
       "name": "GPIO_OUT",
+      "reg_num": 0,
       "offset": 0,
       "offset_hex": "0x0",
       "width": 32,
@@ -82,6 +85,7 @@
     },
     {
       "name": "GPIO_DIR",
+      "reg_num": 1,
       "offset": 4,
       "offset_hex": "0x4",
       "width": 32,
@@ -126,6 +130,7 @@
     },
     {
       "name": "GPIO_IN",
+      "reg_num": 2,
       "offset": 8,
       "offset_hex": "0x8",
       "width": 32,
@@ -170,6 +175,7 @@
     },
     {
       "name": "PWM_CFG",
+      "reg_num": 3,
       "offset": 12,
       "offset_hex": "0xC",
       "width": 32,

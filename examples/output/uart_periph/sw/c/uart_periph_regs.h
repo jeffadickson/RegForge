@@ -1,6 +1,6 @@
 /**
  * @file uart_periph_regs.h
- * @brief Auto-generated C99 Register Map Header for `uart_periph` (Schema 0xA45B368B).
+ * @brief Auto-generated C99 Register Map Header for `uart_periph` (Schema 0xACA6297F).
  */
 #ifndef REGFORGE_UART_PERIPH_REGS_H
 #define REGFORGE_UART_PERIPH_REGS_H
@@ -8,9 +8,11 @@
 #include <stdint.h>
 
 #define UART_PERIPH_MAGIC_ID     0x52464731U
-#define UART_PERIPH_SCHEMA_HASH  0xA45B368BU
+#define UART_PERIPH_SCHEMA_HASH  0xACA6297FU
 #define UART_PERIPH_DATA_WIDTH   32U
+#define UART_PERIPH_DATA_MASK    0xFFFFFFFFU
 #define UART_PERIPH_ADDR_WIDTH   8U
+#define UART_PERIPH_ADDR_STRIDE  4U
 
 /* CTRL @ 0x0 — UART control register (TMR hardened) */
 #define UART_PERIPH_CTRL_OFFSET  0x0U
@@ -59,8 +61,8 @@
 #define UART_PERIPH_STATUS_FRAME_ERR_GET(v) ((((uint32_t)(v)) >> UART_PERIPH_STATUS_FRAME_ERR_LSB) & 0x1U)
 #define UART_PERIPH_STATUS_FRAME_ERR_SET(v) (((((uint32_t)(v)) & 0x1U) << UART_PERIPH_STATUS_FRAME_ERR_LSB))
 
-/* RF_MAGIC_ID @ 0x20 — RegForge constant identification word ('RFG1' = 0x52464731). */
-#define UART_PERIPH_RF_MAGIC_ID_OFFSET  0x20U
+/* RF_MAGIC_ID @ 0xC — RegForge constant identification word ('RFG1' = 0x52464731). */
+#define UART_PERIPH_RF_MAGIC_ID_OFFSET  0xCU
 #define UART_PERIPH_RF_MAGIC_ID_RESET   0x52464731U
 #define UART_PERIPH_RF_MAGIC_ID_MAGIC_LSB    0U
 #define UART_PERIPH_RF_MAGIC_ID_MAGIC_WIDTH  32U
@@ -68,17 +70,17 @@
 #define UART_PERIPH_RF_MAGIC_ID_MAGIC_GET(v) ((((uint32_t)(v)) >> UART_PERIPH_RF_MAGIC_ID_MAGIC_LSB) & 0xFFFFFFFFU)
 #define UART_PERIPH_RF_MAGIC_ID_MAGIC_SET(v) (((((uint32_t)(v)) & 0xFFFFFFFFU) << UART_PERIPH_RF_MAGIC_ID_MAGIC_LSB))
 
-/* RF_SCHEMA_HASH @ 0x24 — Deterministic CRC-32 schema hash matching .regmap.json and UART RFGP PING. */
-#define UART_PERIPH_RF_SCHEMA_HASH_OFFSET  0x24U
-#define UART_PERIPH_RF_SCHEMA_HASH_RESET   0xA45B368BU
+/* RF_SCHEMA_HASH @ 0x10 — Deterministic CRC-32 schema hash matching .regmap.json and UART RFGP PING. */
+#define UART_PERIPH_RF_SCHEMA_HASH_OFFSET  0x10U
+#define UART_PERIPH_RF_SCHEMA_HASH_RESET   0xACA6297FU
 #define UART_PERIPH_RF_SCHEMA_HASH_HASH_LSB    0U
 #define UART_PERIPH_RF_SCHEMA_HASH_HASH_WIDTH  32U
 #define UART_PERIPH_RF_SCHEMA_HASH_HASH_MASK   0xFFFFFFFFU
 #define UART_PERIPH_RF_SCHEMA_HASH_HASH_GET(v) ((((uint32_t)(v)) >> UART_PERIPH_RF_SCHEMA_HASH_HASH_LSB) & 0xFFFFFFFFU)
 #define UART_PERIPH_RF_SCHEMA_HASH_HASH_SET(v) (((((uint32_t)(v)) & 0xFFFFFFFFU) << UART_PERIPH_RF_SCHEMA_HASH_HASH_LSB))
 
-/* RF_HEALTH_FLAGS @ 0x28 — Sticky hardware safety & security fault flags (write 1 to clear). */
-#define UART_PERIPH_RF_HEALTH_FLAGS_OFFSET  0x28U
+/* RF_HEALTH_FLAGS @ 0x14 — Sticky hardware safety & security fault flags (write 1 to clear). */
+#define UART_PERIPH_RF_HEALTH_FLAGS_OFFSET  0x14U
 #define UART_PERIPH_RF_HEALTH_FLAGS_RESET   0x0U
 #define UART_PERIPH_RF_HEALTH_FLAGS_PARITY_ERR_LSB    0U
 #define UART_PERIPH_RF_HEALTH_FLAGS_PARITY_ERR_WIDTH  1U
@@ -121,8 +123,8 @@
 #define UART_PERIPH_RF_HEALTH_FLAGS_BUS_DECODE_ERR_GET(v) ((((uint32_t)(v)) >> UART_PERIPH_RF_HEALTH_FLAGS_BUS_DECODE_ERR_LSB) & 0x1U)
 #define UART_PERIPH_RF_HEALTH_FLAGS_BUS_DECODE_ERR_SET(v) (((((uint32_t)(v)) & 0x1U) << UART_PERIPH_RF_HEALTH_FLAGS_BUS_DECODE_ERR_LSB))
 
-/* RF_FAULT_ADDR @ 0x2C — Address offset of the most recent detected hardening, lock, or decode fault. */
-#define UART_PERIPH_RF_FAULT_ADDR_OFFSET  0x2CU
+/* RF_FAULT_ADDR @ 0x18 — Address offset of the most recent detected hardening, lock, or decode fault. */
+#define UART_PERIPH_RF_FAULT_ADDR_OFFSET  0x18U
 #define UART_PERIPH_RF_FAULT_ADDR_RESET   0x0U
 #define UART_PERIPH_RF_FAULT_ADDR_ADDR_LSB    0U
 #define UART_PERIPH_RF_FAULT_ADDR_ADDR_WIDTH  8U
@@ -130,8 +132,8 @@
 #define UART_PERIPH_RF_FAULT_ADDR_ADDR_GET(v) ((((uint32_t)(v)) >> UART_PERIPH_RF_FAULT_ADDR_ADDR_LSB) & 0xFFU)
 #define UART_PERIPH_RF_FAULT_ADDR_ADDR_SET(v) (((((uint32_t)(v)) & 0xFFU) << UART_PERIPH_RF_FAULT_ADDR_ADDR_LSB))
 
-/* RF_ERR_COUNTERS @ 0x30 — Saturating 8-bit SEU & hardening event counters (write any value to clear). */
-#define UART_PERIPH_RF_ERR_COUNTERS_OFFSET  0x30U
+/* RF_ERR_COUNTERS @ 0x1C — Saturating 8-bit SEU & hardening event counters (write any value to clear). */
+#define UART_PERIPH_RF_ERR_COUNTERS_OFFSET  0x1CU
 #define UART_PERIPH_RF_ERR_COUNTERS_RESET   0x0U
 #define UART_PERIPH_RF_ERR_COUNTERS_PARITY_CNT_LSB    0U
 #define UART_PERIPH_RF_ERR_COUNTERS_PARITY_CNT_WIDTH  8U
@@ -154,8 +156,8 @@
 #define UART_PERIPH_RF_ERR_COUNTERS_TMR_CNT_GET(v) ((((uint32_t)(v)) >> UART_PERIPH_RF_ERR_COUNTERS_TMR_CNT_LSB) & 0xFFU)
 #define UART_PERIPH_RF_ERR_COUNTERS_TMR_CNT_SET(v) (((((uint32_t)(v)) & 0xFFU) << UART_PERIPH_RF_ERR_COUNTERS_TMR_CNT_LSB))
 
-/* RF_SEC_COUNTERS @ 0x34 — Saturating 8-bit security & bus integrity counters. */
-#define UART_PERIPH_RF_SEC_COUNTERS_OFFSET  0x34U
+/* RF_SEC_COUNTERS @ 0x20 — Saturating 8-bit security & bus integrity counters. */
+#define UART_PERIPH_RF_SEC_COUNTERS_OFFSET  0x20U
 #define UART_PERIPH_RF_SEC_COUNTERS_RESET   0x0U
 #define UART_PERIPH_RF_SEC_COUNTERS_LOCK_ERR_CNT_LSB    0U
 #define UART_PERIPH_RF_SEC_COUNTERS_LOCK_ERR_CNT_WIDTH  8U
@@ -173,8 +175,8 @@
 #define UART_PERIPH_RF_SEC_COUNTERS_BUS_ERR_CNT_GET(v) ((((uint32_t)(v)) >> UART_PERIPH_RF_SEC_COUNTERS_BUS_ERR_CNT_LSB) & 0xFFU)
 #define UART_PERIPH_RF_SEC_COUNTERS_BUS_ERR_CNT_SET(v) (((((uint32_t)(v)) & 0xFFU) << UART_PERIPH_RF_SEC_COUNTERS_BUS_ERR_CNT_LSB))
 
-/* RF_SCRUB_CTRL @ 0x38 — ECC (SECDED) & TMR hardware scrubber control and healed-upset counter. */
-#define UART_PERIPH_RF_SCRUB_CTRL_OFFSET  0x38U
+/* RF_SCRUB_CTRL @ 0x24 — ECC (SECDED) & TMR hardware scrubber control and healed-upset counter. */
+#define UART_PERIPH_RF_SCRUB_CTRL_OFFSET  0x24U
 #define UART_PERIPH_RF_SCRUB_CTRL_RESET   0x1U
 #define UART_PERIPH_RF_SCRUB_CTRL_SCRUB_EN_LSB    0U
 #define UART_PERIPH_RF_SCRUB_CTRL_SCRUB_EN_WIDTH  1U

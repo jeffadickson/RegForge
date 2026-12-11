@@ -15,10 +15,10 @@ public static class DesignRuleChecker
     {
         var diags = new List<Diagnostic>();
 
-        // 1. Validate global widths & config
-        if (block.DataWidth is not (8 or 16 or 32 or 64))
+        // 1. Validate global widths & config (arbitrary register widths 4..64 bits supported!)
+        if (block.DataWidth < 4 || block.DataWidth > 64)
             diags.Add(new Diagnostic(DiagnosticSeverity.Error, "DRC001",
-                $"Unsupported data_width={block.DataWidth}; must be 8, 16, 32, or 64.", block.Span));
+                $"Unsupported data_width={block.DataWidth}; must be between 4 and 64 bits.", block.Span));
 
         if (block.AddrWidth < 4 || block.AddrWidth > 32)
             diags.Add(new Diagnostic(DiagnosticSeverity.Error, "DRC002",
@@ -84,12 +84,16 @@ public static class DesignRuleChecker
         // 3. Auto-Health & Identification CSRs (before sorting and address checks)
         if (block.AutoHealth && !block.Registers.Any(r => r.Name.Equals("RF_MAGIC_ID", StringComparison.OrdinalIgnoreCase)))
         {
-            ulong stride = (ulong)Math.Max(1, block.ByteWidth);
-            ulong maxOff = block.Registers.Count > 0 ? block.Registers.Max(r => r.Offset) + stride : 0;
-            // Align health block cleanly to 0x100 or next 0x20 boundary if space permits
+            ulong stride = Math.Max(1UL, block.AddrStride);
+            ulong maxOff = block.Registers.Count > 0
+                ? block.Registers.Max(r => r.Offset + (r.Kind == RegisterKind.MemWindow ? (ulong)r.MemDepth * stride : stride))
+                : 0;
+            // Align health block cleanly to 0x100 or next aligned boundary if space permits
             ulong addrLimit = 1UL << block.AddrWidth;
             ulong healthBase = block.HealthBaseOffset
-                ?? (maxOff <= 0x100 && 0x100 + 6 * stride <= addrLimit ? 0x100UL : ((maxOff + 0x1FUL) & ~0x1FUL));
+                ?? (maxOff <= 0x100 && 0x100 + 8 * stride <= addrLimit && (0x100UL % stride == 0)
+                    ? 0x100UL
+                    : (((maxOff + stride - 1) / stride) * stride));
 
             AddAutoHealthRegisters(block, healthBase, stride);
         }
@@ -113,22 +117,31 @@ public static class DesignRuleChecker
 
         foreach (var reg in block.Registers)
         {
+            reg.RegNum ??= reg.Offset / Math.Max(1UL, block.AddrStride);
+
             if (!seenRegNames.Add(reg.Name))
                 diags.Add(new Diagnostic(DiagnosticSeverity.Error, "DRC020", $"Duplicate register name '{reg.Name}'.", reg.Span));
 
-            if (reg.Offset % (ulong)block.ByteWidth != 0)
+            if (reg.Offset % block.AddrStride != 0)
+            {
+                ulong suggested = ((reg.Offset + block.AddrStride - 1) / block.AddrStride) * block.AddrStride;
                 diags.Add(new Diagnostic(DiagnosticSeverity.Error, "DRC021",
-                    $"Register '{reg.Name}' offset 0x{reg.Offset:X} is not aligned to {block.ByteWidth}-byte word boundary.", reg.Span));
+                    $"Register '{reg.Name}' offset 0x{reg.Offset:X} is not aligned to {block.AddrStride}-byte stride (try 0x{suggested:X} or use reg_num = {suggested / block.AddrStride}).", reg.Span));
+            }
 
-            if (reg.Offset + (ulong)block.ByteWidth - 1 > addrMax)
+            ulong regSpan = reg.Kind == RegisterKind.MemWindow ? (ulong)reg.MemDepth * block.AddrStride : block.AddrStride;
+            if (reg.Offset + regSpan - 1 > addrMax)
                 diags.Add(new Diagnostic(DiagnosticSeverity.Error, "DRC022",
-                    $"Register '{reg.Name}' offset 0x{reg.Offset:X} exceeds addr_width={block.AddrWidth} (max 0x{addrMax:X}).", reg.Span));
+                    $"Register '{reg.Name}' range [0x{reg.Offset:X}..0x{reg.Offset + regSpan - 1:X}] exceeds addr_width={block.AddrWidth} (max 0x{addrMax:X}).", reg.Span));
 
-            if (seenOffsets.TryGetValue(reg.Offset, out var existing))
-                diags.Add(new Diagnostic(DiagnosticSeverity.Error, "DRC023",
-                    $"Address collision at 0x{reg.Offset:X} between '{existing}' and '{reg.Name}'.", reg.Span));
-            else
-                seenOffsets[reg.Offset] = reg.Name;
+            for (ulong off = reg.Offset; off < reg.Offset + regSpan; off += block.AddrStride)
+            {
+                if (seenOffsets.TryGetValue(off, out var existing))
+                    diags.Add(new Diagnostic(DiagnosticSeverity.Error, "DRC023",
+                        $"Address collision at 0x{off:X} between '{existing}' and '{reg.Name}'.", reg.Span));
+                else
+                    seenOffsets[off] = reg.Name;
+            }
 
             if (reg.Width != block.DataWidth)
                 diags.Add(new Diagnostic(DiagnosticSeverity.Error, "DRC024",

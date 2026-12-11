@@ -10,7 +10,7 @@ Simple UART controller register map defined in YAML
 |===
 | Property | Value
 | Version | `1.0.0`
-| Schema Hash (CRC-32) | `0xA45B368B`
+| Schema Hash (CRC-32) | `0xACA6297F`
 | Address / Data Width | `8`-bit / `32`-bit
 | Bus Interfaces | `Direct, Axi4Lite`
 | Endianness / Bit Order | `Little` (Bus `Little`), `Lsb0`
@@ -25,13 +25,13 @@ Simple UART controller register map defined in YAML
 | `0x0` | <<reg-ctrl,CTRL>> | `0x3` | Tmr+Scrub | `ByteStrobe` | — | UART control register (TMR hardened)
 | `0x4` | <<reg-baud_div,BAUD_DIV>> | `0x1B2` | ParityEven | `ByteStrobe` | — | Baud rate clock divisor
 | `0x8` | <<reg-status,STATUS>> | `0x0` | — | `ByteStrobe` | — | Live UART status flags
-| `0x20` | <<reg-rf_magic_id,RF_MAGIC_ID>> | `0x52464731` | — | `ByteStrobe` | — | RegForge constant identification word ('RFG1' = 0x52464731).
-| `0x24` | <<reg-rf_schema_hash,RF_SCHEMA_HASH>> | `0xA45B368B` | — | `ByteStrobe` | — | Deterministic CRC-32 schema hash matching .regmap.json and UART RFGP PING.
-| `0x28` | <<reg-rf_health_flags,RF_HEALTH_FLAGS>> | `0x0` | — | `ByteStrobe` | — | Sticky hardware safety & security fault flags (write 1 to clear).
-| `0x2C` | <<reg-rf_fault_addr,RF_FAULT_ADDR>> | `0x0` | — | `ByteStrobe` | — | Address offset of the most recent detected hardening, lock, or decode fault.
-| `0x30` | <<reg-rf_err_counters,RF_ERR_COUNTERS>> | `0x0` | — | `ByteStrobe` | — | Saturating 8-bit SEU & hardening event counters (write any value to clear).
-| `0x34` | <<reg-rf_sec_counters,RF_SEC_COUNTERS>> | `0x0` | — | `ByteStrobe` | — | Saturating 8-bit security & bus integrity counters.
-| `0x38` | <<reg-rf_scrub_ctrl,RF_SCRUB_CTRL>> | `0x1` | — | `ByteStrobe` | — | ECC (SECDED) & TMR hardware scrubber control and healed-upset counter.
+| `0xC` | <<reg-rf_magic_id,RF_MAGIC_ID>> | `0x52464731` | — | `ByteStrobe` | — | RegForge constant identification word ('RFG1' = 0x52464731).
+| `0x10` | <<reg-rf_schema_hash,RF_SCHEMA_HASH>> | `0xACA6297F` | — | `ByteStrobe` | — | Deterministic CRC-32 schema hash matching .regmap.json and UART RFGP PING.
+| `0x14` | <<reg-rf_health_flags,RF_HEALTH_FLAGS>> | `0x0` | — | `ByteStrobe` | — | Sticky hardware safety & security fault flags (write 1 to clear).
+| `0x18` | <<reg-rf_fault_addr,RF_FAULT_ADDR>> | `0x0` | — | `ByteStrobe` | — | Address offset of the most recent detected hardening, lock, or decode fault.
+| `0x1C` | <<reg-rf_err_counters,RF_ERR_COUNTERS>> | `0x0` | — | `ByteStrobe` | — | Saturating 8-bit SEU & hardening event counters (write any value to clear).
+| `0x20` | <<reg-rf_sec_counters,RF_SEC_COUNTERS>> | `0x0` | — | `ByteStrobe` | — | Saturating 8-bit security & bus integrity counters.
+| `0x24` | <<reg-rf_scrub_ctrl,RF_SCRUB_CTRL>> | `0x1` | — | `ByteStrobe` | — | ECC (SECDED) & TMR hardware scrubber control and healed-upset counter.
 |===
 
 == Register Reference
@@ -79,7 +79,7 @@ image::svg/status.svg[STATUS Bitfield Diagram]
 |===
 
 [[reg-rf_magic_id]]
-=== RF_MAGIC_ID (`0x20`)
+=== RF_MAGIC_ID (`0xC`)
 
 RegForge constant identification word ('RFG1' = 0x52464731).
 
@@ -92,7 +92,7 @@ image::svg/rf_magic_id.svg[RF_MAGIC_ID Bitfield Diagram]
 |===
 
 [[reg-rf_schema_hash]]
-=== RF_SCHEMA_HASH (`0x24`)
+=== RF_SCHEMA_HASH (`0x10`)
 
 Deterministic CRC-32 schema hash matching .regmap.json and UART RFGP PING.
 
@@ -101,11 +101,11 @@ image::svg/rf_schema_hash.svg[RF_SCHEMA_HASH Bitfield Diagram]
 [cols="1,2,1,1,1,4", options="header"]
 |===
 | Bits | Field | SW | HW | Reset | Description
-| `[31:0]` | `HASH` | `ROCONST` | `NONE` | `0xA45B368B` | Compile-time register map fingerprint.
+| `[31:0]` | `HASH` | `ROCONST` | `NONE` | `0xACA6297F` | Compile-time register map fingerprint.
 |===
 
 [[reg-rf_health_flags]]
-=== RF_HEALTH_FLAGS (`0x28`)
+=== RF_HEALTH_FLAGS (`0x14`)
 
 Sticky hardware safety & security fault flags (write 1 to clear).
 
@@ -125,7 +125,7 @@ image::svg/rf_health_flags.svg[RF_HEALTH_FLAGS Bitfield Diagram]
 |===
 
 [[reg-rf_fault_addr]]
-=== RF_FAULT_ADDR (`0x2C`)
+=== RF_FAULT_ADDR (`0x18`)
 
 Address offset of the most recent detected hardening, lock, or decode fault.
 
@@ -138,7 +138,7 @@ image::svg/rf_fault_addr.svg[RF_FAULT_ADDR Bitfield Diagram]
 |===
 
 [[reg-rf_err_counters]]
-=== RF_ERR_COUNTERS (`0x30`)
+=== RF_ERR_COUNTERS (`0x1C`)
 
 Saturating 8-bit SEU & hardening event counters (write any value to clear).
 
@@ -154,7 +154,7 @@ image::svg/rf_err_counters.svg[RF_ERR_COUNTERS Bitfield Diagram]
 |===
 
 [[reg-rf_sec_counters]]
-=== RF_SEC_COUNTERS (`0x34`)
+=== RF_SEC_COUNTERS (`0x20`)
 
 Saturating 8-bit security & bus integrity counters.
 
@@ -169,7 +169,7 @@ image::svg/rf_sec_counters.svg[RF_SEC_COUNTERS Bitfield Diagram]
 |===
 
 [[reg-rf_scrub_ctrl]]
-=== RF_SCRUB_CTRL (`0x38`)
+=== RF_SCRUB_CTRL (`0x24`)
 
 ECC (SECDED) & TMR hardware scrubber control and healed-upset counter.
 

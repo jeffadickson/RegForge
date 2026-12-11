@@ -4,7 +4,18 @@ public enum BusProtocol
 {
     Direct,
     Axi4Lite,
-    Apb4
+    Apb4,
+    Risc,
+    Wishbone
+}
+
+public enum RegisterKind
+{
+    Standard,
+    FifoTx,
+    FifoRx,
+    FifoBi,
+    MemWindow
 }
 
 public enum Endianness
@@ -162,10 +173,36 @@ public sealed class EnumDef
     public SourceSpan? Span { get; set; }
 }
 
+public sealed class BannerConfig
+{
+    public string? Copyright { get; set; }
+    public string? License { get; set; }
+    public string? Author { get; set; }
+    public string? Classification { get; set; }
+    public string? Header { get; set; }
+    public string? Footer { get; set; }
+    /// <summary>Per-target or per-extension header overrides (keys: rtl, tb, formal, cpp, c, py, cs, constraints, docs, sv, hpp, html, etc.).</summary>
+    public Dictionary<string, string> TargetHeaders { get; } = new(StringComparer.OrdinalIgnoreCase);
+    /// <summary>Per-target or per-extension footer overrides.</summary>
+    public Dictionary<string, string> TargetFooters { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+    public bool HasAnyContent =>
+        !string.IsNullOrWhiteSpace(Copyright) ||
+        !string.IsNullOrWhiteSpace(License) ||
+        !string.IsNullOrWhiteSpace(Author) ||
+        !string.IsNullOrWhiteSpace(Classification) ||
+        !string.IsNullOrWhiteSpace(Header) ||
+        !string.IsNullOrWhiteSpace(Footer) ||
+        TargetHeaders.Count > 0 ||
+        TargetFooters.Count > 0;
+}
+
 public sealed class LockDef
 {
     public string Name { get; set; } = "";
     public ulong Offset { get; set; }
+    public ulong? RegNum { get; set; }
+    public bool HasExplicitOffset { get; set; }
     public List<ulong> Keys { get; } = [];
     /// <summary>Key comparison width in bits (8 for byte-sequence locks like 3-byte WDT unlock, or 0/DataWidth for full word).</summary>
     public int KeyWidth { get; set; }
@@ -211,6 +248,7 @@ public sealed class RegisterDef
 {
     public string Name { get; set; } = "";
     public ulong Offset { get; set; }
+    public ulong? RegNum { get; set; }
     public int Width { get; set; } = 32;
     public string Description { get; set; } = "";
     public HardeningKind Hardening { get; set; } = HardeningKind.None;
@@ -228,6 +266,9 @@ public sealed class RegisterDef
     public bool IsLockRegister { get; set; }
     public bool IsExternal { get; set; }
     public bool IsIrqRegister { get; set; }
+    public RegisterKind Kind { get; set; } = RegisterKind.Standard;
+    /// <summary>Number of word locations for a burst-accessible MemWindow register (1 for scalar registers).</summary>
+    public int MemDepth { get; set; } = 1;
     public string? BankName { get; set; }
     public int? BankIndex { get; set; }
     public List<FieldDef> Fields { get; } = [];
@@ -269,7 +310,12 @@ public sealed class RegisterBlock
     public string Description { get; set; } = "";
     public int AddrWidth { get; set; } = 12;
     public int DataWidth { get; set; } = 32;
-    public int ByteWidth => DataWidth / 8;
+    /// <summary>Number of byte lanes / write-strobe bits required to hold DataWidth (ceil(DataWidth / 8)).</summary>
+    public int ByteWidth => Math.Max(1, (DataWidth + 7) / 8);
+    /// <summary>Address byte stride between consecutive register numbers (defaults to power-of-2 aligned >= ByteWidth, or explicit override).</summary>
+    public ulong AddrStride => ExplicitAddrStride ?? NextPow2((ulong)ByteWidth);
+    public ulong? ExplicitAddrStride { get; set; }
+    public BannerConfig Banner { get; } = new();
     public List<BusProtocol> Buses { get; } = [BusProtocol.Direct, BusProtocol.Axi4Lite];
     public Endianness Endian { get; set; } = Endianness.Little;
     public Endianness BusEndian { get; set; } = Endianness.Little;
@@ -282,6 +328,9 @@ public sealed class RegisterBlock
     public bool CdcBridge { get; set; }
     public int CdcBridgeStages { get; set; } = 2;
     public int CdcBridgeTimeoutW { get; set; } = 10;
+    public bool SpiSlaveEnabled { get; set; }
+    public bool ExtChipAdapterEnabled { get; set; }
+    public int ExtChipClkDiv { get; set; } = 4;
     public bool AutoHealth { get; set; } = true;
     public ulong? HealthBaseOffset { get; set; }
     public UartDebugConfig UartDebug { get; set; } = new();
@@ -312,4 +361,16 @@ public sealed class RegisterBlock
 
     public ClockDomainDef? FindDomain(string name) =>
         ClockDomains.FirstOrDefault(d => d.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+
+    private static ulong NextPow2(ulong v)
+    {
+        if (v <= 1) return 1;
+        v--;
+        v |= v >> 1;
+        v |= v >> 2;
+        v |= v >> 4;
+        v |= v >> 8;
+        v |= v >> 16;
+        return v + 1;
+    }
 }

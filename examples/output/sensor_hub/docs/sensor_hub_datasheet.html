@@ -114,10 +114,10 @@
     </section>
     <section id="memmap" class="card">
       <h2>Memory Map Overview</h2>
-      <table><thead><tr><th>Offset</th><th>Register</th><th>Reset</th><th>Hardening</th><th>Write Mask</th><th>Lock</th><th>Clock Domain / CDC</th><th>Description</th></tr></thead><tbody>
-        <tr><td><code>0x0</code></td><td><a style="color:#38bdf8;text-decoration:none;font-weight:600;" href="#reg-CTRL">CTRL</a></td><td><code>0x4</code></td><td>ParityEven</td><td>ByteStrobe</td><td>—</td><td>bus_clk</td><td style="color:#94a3b8;">Main sensor hub control with parity check enabled</td></tr>
-        <tr><td><code>0x4</code></td><td><a style="color:#38bdf8;text-decoration:none;font-weight:600;" href="#reg-CAL_COEFF">CAL_COEFF</a></td><td><code>0x10000</code></td><td>SecdedHsiao</td><td>ByteStrobe</td><td>—</td><td>bus_clk</td><td style="color:#94a3b8;">SECDED protected calibration factor</td></tr>
-        <tr><td><code>0x8</code></td><td><a style="color:#38bdf8;text-decoration:none;font-weight:600;" href="#reg-IRQ_STAT">IRQ_STAT</a></td><td><code>0x0</code></td><td>—</td><td>ByteStrobe</td><td>—</td><td>bus_clk</td><td style="color:#94a3b8;">Write-1-to-clear interrupt flags</td></tr>
+      <table><thead><tr><th>Reg #</th><th>Offset</th><th>Register</th><th>Reset</th><th>Hardening</th><th>Write Mask</th><th>Lock</th><th>Clock Domain / CDC</th><th>Description</th></tr></thead><tbody>
+        <tr><td><code>#0</code></td><td><code>0x0</code></td><td><a style="color:#38bdf8;text-decoration:none;font-weight:600;" href="#reg-CTRL">CTRL</a></td><td><code>0x4</code></td><td>ParityEven</td><td>ByteStrobe</td><td>—</td><td>bus_clk</td><td style="color:#94a3b8;">Main sensor hub control with parity check enabled</td></tr>
+        <tr><td><code>#1</code></td><td><code>0x4</code></td><td><a style="color:#38bdf8;text-decoration:none;font-weight:600;" href="#reg-CAL_COEFF">CAL_COEFF</a></td><td><code>0x10000</code></td><td>SecdedHsiao</td><td>ByteStrobe</td><td>—</td><td>bus_clk</td><td style="color:#94a3b8;">SECDED protected calibration factor</td></tr>
+        <tr><td><code>#2</code></td><td><code>0x8</code></td><td><a style="color:#38bdf8;text-decoration:none;font-weight:600;" href="#reg-IRQ_STAT">IRQ_STAT</a></td><td><code>0x0</code></td><td>—</td><td>ByteStrobe</td><td>—</td><td>bus_clk</td><td style="color:#94a3b8;">Write-1-to-clear interrupt flags</td></tr>
       </tbody></table>
     </section>
     <section id="reg-CTRL" class="card reg-card" data-search="ctrl main sensor hub control with parity check enabled enable osr trig">

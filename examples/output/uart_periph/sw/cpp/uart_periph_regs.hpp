@@ -4,7 +4,7 @@
  *
  * @details
  * - Version       : 1.0.0
- * - Schema Hash   : 0xA45B368B (matches FPGA RF_SCHEMA_HASH & UART RFGP PING)
+ * - Schema Hash   : 0xACA6297F (matches FPGA RF_SCHEMA_HASH & UART RFGP PING)
  * - Address Width : 8 bits | Data Width: 32 bits
  * - Endianness    : Logical=Little, Bus=Little, BitOrder=Lsb0
  * - Bit Packing   : PackedViews
@@ -36,10 +36,12 @@ struct BlockInfo {
     static constexpr const char* kName        = "uart_periph";
     static constexpr const char* kVersion     = "1.0.0";
     static constexpr uint32_t    kMagicId     = 0x52464731U;
-    static constexpr uint32_t    kSchemaHash  = 0xA45B368BU;
+    static constexpr uint32_t    kSchemaHash  = 0xACA6297FU;
     static constexpr unsigned    kAddrWidth   = 8U;
     static constexpr unsigned    kDataWidth   = 32U;
     static constexpr unsigned    kByteWidth   = 4U;
+    static constexpr uintptr_t   kAddrStride  = 4U;
+    static constexpr Word        kDataMask    = 0xFFFFFFFFU;
     static constexpr bool        kBigEndian   = false;
     static constexpr bool        kBusBigEndian= false;
     static constexpr bool        kMsb0Order   = false;
@@ -51,7 +53,7 @@ struct BlockInfo {
  * @return Byte-reversed word.
  */
 [[nodiscard]] constexpr Word bswap_word(Word v) noexcept {
-    return ((v & 0x000000FFU) << 24U) | ((v & 0x0000FF00U) << 8U) | ((v & 0x00FF0000U) >> 8U) | ((v & 0xFF000000U) >> 24U);
+    return static_cast<Word>((((v & 0x000000FFU) << 24U) | ((v & 0x0000FF00U) << 8U) | ((v & 0x00FF0000U) >> 8U) | ((v & 0xFF000000U) >> 24U)) & BlockInfo::kDataMask);
 }
 
 /// Convert a host-order logical word to wire/bus byte order when Endian != BusEndian.
@@ -100,6 +102,7 @@ private:
  */
 namespace reg_ctrl {
     static constexpr uintptr_t kOffset       = 0x0U;
+    static constexpr unsigned  kRegNum       = 0U;
     static constexpr Word      kResetValue   = 0x3U;
     static constexpr bool      kUpperHalfMask= false;
     static constexpr bool      kIsShadowed   = false;
@@ -193,6 +196,7 @@ namespace reg_ctrl {
  */
 namespace reg_baud_div {
     static constexpr uintptr_t kOffset       = 0x4U;
+    static constexpr unsigned  kRegNum       = 1U;
     static constexpr Word      kResetValue   = 0x1B2U;
     static constexpr bool      kUpperHalfMask= false;
     static constexpr bool      kIsShadowed   = false;
@@ -242,6 +246,7 @@ namespace reg_baud_div {
  */
 namespace reg_status {
     static constexpr uintptr_t kOffset       = 0x8U;
+    static constexpr unsigned  kRegNum       = 2U;
     static constexpr Word      kResetValue   = 0x0U;
     static constexpr bool      kUpperHalfMask= false;
     static constexpr bool      kIsShadowed   = false;
@@ -329,12 +334,13 @@ namespace reg_status {
 } // namespace reg_status
 
 /**
- * @brief Register `RF_MAGIC_ID` at offset `0x20` (reset `0x52464731`).
+ * @brief Register `RF_MAGIC_ID` at offset `0xC` (reset `0x52464731`).
  * @details RegForge constant identification word ('RFG1' = 0x52464731).
  * Hardening: None | WriteMask: ByteStrobe | Lock: none | Domain: bus_clk (None)
  */
 namespace reg_rf_magic_id {
-    static constexpr uintptr_t kOffset       = 0x20U;
+    static constexpr uintptr_t kOffset       = 0xCU;
+    static constexpr unsigned  kRegNum       = 3U;
     static constexpr Word      kResetValue   = 0x52464731U;
     static constexpr bool      kUpperHalfMask= false;
     static constexpr bool      kIsShadowed   = false;
@@ -378,24 +384,25 @@ namespace reg_rf_magic_id {
 } // namespace reg_rf_magic_id
 
 /**
- * @brief Register `RF_SCHEMA_HASH` at offset `0x24` (reset `0xA45B368B`).
+ * @brief Register `RF_SCHEMA_HASH` at offset `0x10` (reset `0xACA6297F`).
  * @details Deterministic CRC-32 schema hash matching .regmap.json and UART RFGP PING.
  * Hardening: None | WriteMask: ByteStrobe | Lock: none | Domain: bus_clk (None)
  */
 namespace reg_rf_schema_hash {
-    static constexpr uintptr_t kOffset       = 0x24U;
-    static constexpr Word      kResetValue   = 0xA45B368BU;
+    static constexpr uintptr_t kOffset       = 0x10U;
+    static constexpr unsigned  kRegNum       = 4U;
+    static constexpr Word      kResetValue   = 0xACA6297FU;
     static constexpr bool      kUpperHalfMask= false;
     static constexpr bool      kIsShadowed   = false;
 
-    /// Field `HASH` [31:0] (RoConst, reset=0xA45B368B) — Compile-time register map fingerprint.
+    /// Field `HASH` [31:0] (RoConst, reset=0xACA6297F) — Compile-time register map fingerprint.
     struct HASH {
         static constexpr unsigned kLsb   = 0U;
         static constexpr unsigned kMsb   = 31U;
         static constexpr unsigned kWidth = 32U;
         static constexpr Word     kRawMask = 0xFFFFFFFFU;
         static constexpr Word     kMask  = 0xFFFFFFFFU;
-        static constexpr Word     kReset = 0xA45B368BU;
+        static constexpr Word     kReset = 0xACA6297FU;
         [[nodiscard]] static constexpr Word extract(Word reg_val) noexcept {
             return static_cast<Word>((reg_val >> kLsb) & kRawMask);
         }
@@ -427,12 +434,13 @@ namespace reg_rf_schema_hash {
 } // namespace reg_rf_schema_hash
 
 /**
- * @brief Register `RF_HEALTH_FLAGS` at offset `0x28` (reset `0x0`).
+ * @brief Register `RF_HEALTH_FLAGS` at offset `0x14` (reset `0x0`).
  * @details Sticky hardware safety & security fault flags (write 1 to clear).
  * Hardening: None | WriteMask: ByteStrobe | Lock: none | Domain: bus_clk (None)
  */
 namespace reg_rf_health_flags {
-    static constexpr uintptr_t kOffset       = 0x28U;
+    static constexpr uintptr_t kOffset       = 0x14U;
+    static constexpr unsigned  kRegNum       = 5U;
     static constexpr Word      kResetValue   = 0x0U;
     static constexpr bool      kUpperHalfMask= false;
     static constexpr bool      kIsShadowed   = false;
@@ -630,12 +638,13 @@ namespace reg_rf_health_flags {
 } // namespace reg_rf_health_flags
 
 /**
- * @brief Register `RF_FAULT_ADDR` at offset `0x2C` (reset `0x0`).
+ * @brief Register `RF_FAULT_ADDR` at offset `0x18` (reset `0x0`).
  * @details Address offset of the most recent detected hardening, lock, or decode fault.
  * Hardening: None | WriteMask: ByteStrobe | Lock: none | Domain: bus_clk (None)
  */
 namespace reg_rf_fault_addr {
-    static constexpr uintptr_t kOffset       = 0x2CU;
+    static constexpr uintptr_t kOffset       = 0x18U;
+    static constexpr unsigned  kRegNum       = 6U;
     static constexpr Word      kResetValue   = 0x0U;
     static constexpr bool      kUpperHalfMask= false;
     static constexpr bool      kIsShadowed   = false;
@@ -679,12 +688,13 @@ namespace reg_rf_fault_addr {
 } // namespace reg_rf_fault_addr
 
 /**
- * @brief Register `RF_ERR_COUNTERS` at offset `0x30` (reset `0x0`).
+ * @brief Register `RF_ERR_COUNTERS` at offset `0x1C` (reset `0x0`).
  * @details Saturating 8-bit SEU & hardening event counters (write any value to clear).
  * Hardening: None | WriteMask: ByteStrobe | Lock: none | Domain: bus_clk (None)
  */
 namespace reg_rf_err_counters {
-    static constexpr uintptr_t kOffset       = 0x30U;
+    static constexpr uintptr_t kOffset       = 0x1CU;
+    static constexpr unsigned  kRegNum       = 7U;
     static constexpr Word      kResetValue   = 0x0U;
     static constexpr bool      kUpperHalfMask= false;
     static constexpr bool      kIsShadowed   = false;
@@ -794,12 +804,13 @@ namespace reg_rf_err_counters {
 } // namespace reg_rf_err_counters
 
 /**
- * @brief Register `RF_SEC_COUNTERS` at offset `0x34` (reset `0x0`).
+ * @brief Register `RF_SEC_COUNTERS` at offset `0x20` (reset `0x0`).
  * @details Saturating 8-bit security & bus integrity counters.
  * Hardening: None | WriteMask: ByteStrobe | Lock: none | Domain: bus_clk (None)
  */
 namespace reg_rf_sec_counters {
-    static constexpr uintptr_t kOffset       = 0x34U;
+    static constexpr uintptr_t kOffset       = 0x20U;
+    static constexpr unsigned  kRegNum       = 8U;
     static constexpr Word      kResetValue   = 0x0U;
     static constexpr bool      kUpperHalfMask= false;
     static constexpr bool      kIsShadowed   = false;
@@ -887,12 +898,13 @@ namespace reg_rf_sec_counters {
 } // namespace reg_rf_sec_counters
 
 /**
- * @brief Register `RF_SCRUB_CTRL` at offset `0x38` (reset `0x1`).
+ * @brief Register `RF_SCRUB_CTRL` at offset `0x24` (reset `0x1`).
  * @details ECC (SECDED) & TMR hardware scrubber control and healed-upset counter.
  * Hardening: None | WriteMask: ByteStrobe | Lock: none | Domain: bus_clk (None)
  */
 namespace reg_rf_scrub_ctrl {
-    static constexpr uintptr_t kOffset       = 0x38U;
+    static constexpr uintptr_t kOffset       = 0x24U;
+    static constexpr unsigned  kRegNum       = 9U;
     static constexpr Word      kResetValue   = 0x1U;
     static constexpr bool      kUpperHalfMask= false;
     static constexpr bool      kIsShadowed   = false;
@@ -1119,21 +1131,21 @@ public:
         write_masked_rmw(reg_status::kOffset, mask, value);
     }
 
-    /// Read `RF_MAGIC_ID` (offset 0x20).
+    /// Read `RF_MAGIC_ID` (offset 0xC).
     [[nodiscard]] Word read_rf_magic_id() const noexcept { return bus_.read(reg_rf_magic_id::kOffset); }
     /// Read `RF_MAGIC_ID` as a bit-packed `reg_rf_magic_id::Packed` view.
     [[nodiscard]] reg_rf_magic_id::Packed read_rf_magic_id_packed() const noexcept { return reg_rf_magic_id::Packed{bus_.read(reg_rf_magic_id::kOffset)}; }
 
-    /// Read `RF_SCHEMA_HASH` (offset 0x24).
+    /// Read `RF_SCHEMA_HASH` (offset 0x10).
     [[nodiscard]] Word read_rf_schema_hash() const noexcept { return bus_.read(reg_rf_schema_hash::kOffset); }
     /// Read `RF_SCHEMA_HASH` as a bit-packed `reg_rf_schema_hash::Packed` view.
     [[nodiscard]] reg_rf_schema_hash::Packed read_rf_schema_hash_packed() const noexcept { return reg_rf_schema_hash::Packed{bus_.read(reg_rf_schema_hash::kOffset)}; }
 
-    /// Read `RF_HEALTH_FLAGS` (offset 0x28).
+    /// Read `RF_HEALTH_FLAGS` (offset 0x14).
     [[nodiscard]] Word read_rf_health_flags() const noexcept { return bus_.read(reg_rf_health_flags::kOffset); }
     /// Read `RF_HEALTH_FLAGS` as a bit-packed `reg_rf_health_flags::Packed` view.
     [[nodiscard]] reg_rf_health_flags::Packed read_rf_health_flags_packed() const noexcept { return reg_rf_health_flags::Packed{bus_.read(reg_rf_health_flags::kOffset)}; }
-    /// Write `RF_HEALTH_FLAGS` (offset 0x28).
+    /// Write `RF_HEALTH_FLAGS` (offset 0x14).
     void write_rf_health_flags(Word v) const noexcept { bus_.write(reg_rf_health_flags::kOffset, v); }
     /// Write `RF_HEALTH_FLAGS` from a bit-packed `reg_rf_health_flags::Packed` view.
     void write_rf_health_flags(const reg_rf_health_flags::Packed& p) const noexcept { write_rf_health_flags(p.raw()); }
@@ -1142,26 +1154,26 @@ public:
         write_masked_rmw(reg_rf_health_flags::kOffset, mask, value);
     }
 
-    /// Read `RF_FAULT_ADDR` (offset 0x2C).
+    /// Read `RF_FAULT_ADDR` (offset 0x18).
     [[nodiscard]] Word read_rf_fault_addr() const noexcept { return bus_.read(reg_rf_fault_addr::kOffset); }
     /// Read `RF_FAULT_ADDR` as a bit-packed `reg_rf_fault_addr::Packed` view.
     [[nodiscard]] reg_rf_fault_addr::Packed read_rf_fault_addr_packed() const noexcept { return reg_rf_fault_addr::Packed{bus_.read(reg_rf_fault_addr::kOffset)}; }
 
-    /// Read `RF_ERR_COUNTERS` (offset 0x30).
+    /// Read `RF_ERR_COUNTERS` (offset 0x1C).
     [[nodiscard]] Word read_rf_err_counters() const noexcept { return bus_.read(reg_rf_err_counters::kOffset); }
     /// Read `RF_ERR_COUNTERS` as a bit-packed `reg_rf_err_counters::Packed` view.
     [[nodiscard]] reg_rf_err_counters::Packed read_rf_err_counters_packed() const noexcept { return reg_rf_err_counters::Packed{bus_.read(reg_rf_err_counters::kOffset)}; }
 
-    /// Read `RF_SEC_COUNTERS` (offset 0x34).
+    /// Read `RF_SEC_COUNTERS` (offset 0x20).
     [[nodiscard]] Word read_rf_sec_counters() const noexcept { return bus_.read(reg_rf_sec_counters::kOffset); }
     /// Read `RF_SEC_COUNTERS` as a bit-packed `reg_rf_sec_counters::Packed` view.
     [[nodiscard]] reg_rf_sec_counters::Packed read_rf_sec_counters_packed() const noexcept { return reg_rf_sec_counters::Packed{bus_.read(reg_rf_sec_counters::kOffset)}; }
 
-    /// Read `RF_SCRUB_CTRL` (offset 0x38).
+    /// Read `RF_SCRUB_CTRL` (offset 0x24).
     [[nodiscard]] Word read_rf_scrub_ctrl() const noexcept { return bus_.read(reg_rf_scrub_ctrl::kOffset); }
     /// Read `RF_SCRUB_CTRL` as a bit-packed `reg_rf_scrub_ctrl::Packed` view.
     [[nodiscard]] reg_rf_scrub_ctrl::Packed read_rf_scrub_ctrl_packed() const noexcept { return reg_rf_scrub_ctrl::Packed{bus_.read(reg_rf_scrub_ctrl::kOffset)}; }
-    /// Write `RF_SCRUB_CTRL` (offset 0x38).
+    /// Write `RF_SCRUB_CTRL` (offset 0x24).
     void write_rf_scrub_ctrl(Word v) const noexcept { bus_.write(reg_rf_scrub_ctrl::kOffset, v); }
     /// Write `RF_SCRUB_CTRL` from a bit-packed `reg_rf_scrub_ctrl::Packed` view.
     void write_rf_scrub_ctrl(const reg_rf_scrub_ctrl::Packed& p) const noexcept { write_rf_scrub_ctrl(p.raw()); }
@@ -1209,13 +1221,13 @@ public:
         {"CTRL", 0x0U, 0x3U, true, true},
         {"BAUD_DIV", 0x4U, 0x1B2U, true, true},
         {"STATUS", 0x8U, 0x0U, true, false},
-        {"RF_MAGIC_ID", 0x20U, 0x52464731U, false, false},
-        {"RF_SCHEMA_HASH", 0x24U, 0xA45B368BU, false, false},
-        {"RF_HEALTH_FLAGS", 0x28U, 0x0U, true, false},
-        {"RF_FAULT_ADDR", 0x2CU, 0x0U, false, false},
-        {"RF_ERR_COUNTERS", 0x30U, 0x0U, false, false},
-        {"RF_SEC_COUNTERS", 0x34U, 0x0U, false, false},
-        {"RF_SCRUB_CTRL", 0x38U, 0x1U, true, false},
+        {"RF_MAGIC_ID", 0xCU, 0x52464731U, false, false},
+        {"RF_SCHEMA_HASH", 0x10U, 0xACA6297FU, false, false},
+        {"RF_HEALTH_FLAGS", 0x14U, 0x0U, true, false},
+        {"RF_FAULT_ADDR", 0x18U, 0x0U, false, false},
+        {"RF_ERR_COUNTERS", 0x1CU, 0x0U, false, false},
+        {"RF_SEC_COUNTERS", 0x20U, 0x0U, false, false},
+        {"RF_SCRUB_CTRL", 0x24U, 0x1U, true, false},
     };
 
     /// Boot-time BIST: verifies Magic ID and Schema Hash against compile-time constants.

@@ -1,0 +1,48 @@
+// RegForge Auto-Generated Cameo.Formal (.cameo) Contract for `io_hub_regblock`
+// Run: veloformal contract rtl/io_hub_regblock.sv --top io_hub_regblock --spec formal/io_hub_regblock.cameo --vacuity
+@contract(module = "io_hub_regblock", clock = "posedge clk", reset = "!rst_n")
+fn IoHubRegBlockSafety() {
+    @invariant
+    let direct_always_ready = req_ready == 1'b1
+
+    @operation(when = "req_valid")
+    fn bus_request() {
+        @ensure(after = 1)
+        let responds_next_cycle = resp_valid == 1'b1
+    }
+
+    @operation(when = "!req_valid")
+    fn bus_idle() {
+        @ensure(after = 1)
+        let no_spurious_resp = resp_valid == 1'b0
+    }
+
+    @operation(when = "req_valid && req_addr == 10'h3FC")
+    fn unmapped_access() {
+        @ensure(after = 1)
+        let unmapped_err = resp_valid && resp_err
+    }
+
+    @operation(when = "req_valid && !req_write && req_addr == 10'h100")
+    fn read_magic() {
+        @ensure(after = 1)
+        let magic_ok = resp_valid && !resp_err
+    }
+
+    @operation(when = "req_valid && req_write && req_addr == 10'h100")
+    fn write_magic_rejected() {
+        @ensure(after = 1)
+        let magic_ro_err = resp_valid && resp_err
+    }
+
+    @operation(when = "req_valid && !req_write && req_addr == 10'h104")
+    fn read_schema_hash() {
+        @ensure(after = 1)
+        let schema_hash_ok = resp_valid && !resp_err
+    }
+
+    @cover
+    let can_read = req_valid && !req_write
+    @cover
+    let can_write = req_valid && req_write
+}

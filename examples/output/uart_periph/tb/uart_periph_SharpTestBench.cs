@@ -1,6 +1,6 @@
 // =============================================================================
 // RegForge Auto-Generated SharpTestBench v0.8 C# RTL Testbench for `uart_periph_regblock`
-// Schema Hash: 0xA45B368B | Addr: 8-bit | Data: 32-bit | Endian: Little (Bus: Little)
+// Schema Hash: 0xACA6297F | Addr: 8-bit | Data: 32-bit | Endian: Little (Bus: Little)
 // Run with SharpTestBench (Icarus or Verilator native VPI backend)
 // =============================================================================
 using System;
@@ -120,11 +120,11 @@ public static class UartPeriphSharpTestBench
         var bus = new RegBusHarness(ctx);
         var clkJob = ctx.StartSoon(new SimClock(bus.Clk, period: 10).Run);
         await bus.ResetAsync();
-        var (magic, mErr) = await bus.ReadAsync(0x20UL);
+        var (magic, mErr) = await bus.ReadAsync(0xCUL);
         AssertEq("RF_MAGIC_ID", magic, 0x52464731UL);
         AssertEq("RF_MAGIC_OK", mErr ? 1UL : 0UL, 0UL);
-        var (hash, hErr) = await bus.ReadAsync(0x24UL);
-        AssertEq("RF_SCHEMA_HASH", hash, 0xA45B368BUL);
+        var (hash, hErr) = await bus.ReadAsync(0x10UL);
+        AssertEq("RF_SCHEMA_HASH", hash, 0xACA6297FUL);
         AssertEq("RF_HASH_OK", hErr ? 1UL : 0UL, 0UL);
         var (_, uErr) = await bus.ReadAsync(0xFCUL);
         AssertEq("UNMAPPED_ERR", uErr ? 1UL : 0UL, 1UL);
@@ -138,7 +138,7 @@ public static class UartPeriphSharpTestBench
         var clkJob = ctx.StartSoon(new SimClock(bus.Clk, period: 10).Run);
         await bus.ResetAsync();
         // Trigger on-demand hardware ECC/TMR scrub via RF_SCRUB_CTRL.SCRUB_FORCE
-        bool scErr = await bus.WriteAsync(0x38UL, 0x3UL);
+        bool scErr = await bus.WriteAsync(0x24UL, 0x3UL);
         AssertEq("SCRUB_CTRL_OK", scErr ? 1UL : 0UL, 0UL);
         clkJob.Cancel();
     }

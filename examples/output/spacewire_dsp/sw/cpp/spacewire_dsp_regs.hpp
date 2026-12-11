@@ -40,6 +40,8 @@ struct BlockInfo {
     static constexpr unsigned    kAddrWidth   = 10U;
     static constexpr unsigned    kDataWidth   = 32U;
     static constexpr unsigned    kByteWidth   = 4U;
+    static constexpr uintptr_t   kAddrStride  = 4U;
+    static constexpr Word        kDataMask    = 0xFFFFFFFFU;
     static constexpr bool        kBigEndian   = true;
     static constexpr bool        kBusBigEndian= false;
     static constexpr bool        kMsb0Order   = true;
@@ -51,7 +53,7 @@ struct BlockInfo {
  * @return Byte-reversed word.
  */
 [[nodiscard]] constexpr Word bswap_word(Word v) noexcept {
-    return ((v & 0x000000FFU) << 24U) | ((v & 0x0000FF00U) << 8U) | ((v & 0x00FF0000U) >> 8U) | ((v & 0xFF000000U) >> 24U);
+    return static_cast<Word>((((v & 0x000000FFU) << 24U) | ((v & 0x0000FF00U) << 8U) | ((v & 0x00FF0000U) >> 8U) | ((v & 0xFF000000U) >> 24U)) & BlockInfo::kDataMask);
 }
 
 /// Convert a host-order logical word to wire/bus byte order when Endian != BusEndian.
@@ -100,6 +102,7 @@ private:
  */
 namespace reg_link_lock {
     static constexpr uintptr_t kOffset       = 0x0U;
+    static constexpr unsigned  kRegNum       = 0U;
     static constexpr Word      kResetValue   = 0x0U;
     static constexpr bool      kUpperHalfMask= false;
     static constexpr bool      kIsShadowed   = false;
@@ -148,6 +151,7 @@ namespace reg_link_lock {
  */
 namespace reg_link_ctrl {
     static constexpr uintptr_t kOffset       = 0x4U;
+    static constexpr unsigned  kRegNum       = 1U;
     static constexpr Word      kResetValue   = 0x400A1234U;
     static constexpr bool      kUpperHalfMask= false;
     static constexpr bool      kIsShadowed   = false;
@@ -285,6 +289,7 @@ namespace reg_link_ctrl {
  */
 namespace reg_route_key {
     static constexpr uintptr_t kOffset       = 0x8U;
+    static constexpr unsigned  kRegNum       = 2U;
     static constexpr Word      kResetValue   = 0xABCD0102U;
     static constexpr bool      kUpperHalfMask= false;
     static constexpr bool      kIsShadowed   = false;
@@ -334,6 +339,7 @@ namespace reg_route_key {
  */
 namespace reg_link_status {
     static constexpr uintptr_t kOffset       = 0xCU;
+    static constexpr unsigned  kRegNum       = 3U;
     static constexpr Word      kResetValue   = 0x0U;
     static constexpr bool      kUpperHalfMask= false;
     static constexpr bool      kIsShadowed   = false;
@@ -427,6 +433,7 @@ namespace reg_link_status {
  */
 namespace reg_rf_magic_id {
     static constexpr uintptr_t kOffset       = 0x100U;
+    static constexpr unsigned  kRegNum       = 64U;
     static constexpr Word      kResetValue   = 0x52464731U;
     static constexpr bool      kUpperHalfMask= false;
     static constexpr bool      kIsShadowed   = false;
@@ -476,6 +483,7 @@ namespace reg_rf_magic_id {
  */
 namespace reg_rf_schema_hash {
     static constexpr uintptr_t kOffset       = 0x104U;
+    static constexpr unsigned  kRegNum       = 65U;
     static constexpr Word      kResetValue   = 0x3FD47C99U;
     static constexpr bool      kUpperHalfMask= false;
     static constexpr bool      kIsShadowed   = false;
@@ -525,6 +533,7 @@ namespace reg_rf_schema_hash {
  */
 namespace reg_rf_health_flags {
     static constexpr uintptr_t kOffset       = 0x108U;
+    static constexpr unsigned  kRegNum       = 66U;
     static constexpr Word      kResetValue   = 0x0U;
     static constexpr bool      kUpperHalfMask= false;
     static constexpr bool      kIsShadowed   = false;
@@ -728,6 +737,7 @@ namespace reg_rf_health_flags {
  */
 namespace reg_rf_fault_addr {
     static constexpr uintptr_t kOffset       = 0x10CU;
+    static constexpr unsigned  kRegNum       = 67U;
     static constexpr Word      kResetValue   = 0x0U;
     static constexpr bool      kUpperHalfMask= false;
     static constexpr bool      kIsShadowed   = false;
@@ -777,6 +787,7 @@ namespace reg_rf_fault_addr {
  */
 namespace reg_rf_err_counters {
     static constexpr uintptr_t kOffset       = 0x110U;
+    static constexpr unsigned  kRegNum       = 68U;
     static constexpr Word      kResetValue   = 0x0U;
     static constexpr bool      kUpperHalfMask= false;
     static constexpr bool      kIsShadowed   = false;
@@ -892,6 +903,7 @@ namespace reg_rf_err_counters {
  */
 namespace reg_rf_sec_counters {
     static constexpr uintptr_t kOffset       = 0x114U;
+    static constexpr unsigned  kRegNum       = 69U;
     static constexpr Word      kResetValue   = 0x0U;
     static constexpr bool      kUpperHalfMask= false;
     static constexpr bool      kIsShadowed   = false;
@@ -985,6 +997,7 @@ namespace reg_rf_sec_counters {
  */
 namespace reg_rf_scrub_ctrl {
     static constexpr uintptr_t kOffset       = 0x118U;
+    static constexpr unsigned  kRegNum       = 70U;
     static constexpr Word      kResetValue   = 0x1U;
     static constexpr bool      kUpperHalfMask= false;
     static constexpr bool      kIsShadowed   = false;

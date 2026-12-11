@@ -1,5 +1,6 @@
 {
   "schema": "regforge.regmap.v1",
+  "_banner": null,
   "name": "watchdog_ctrl",
   "version": "1.0.0",
   "description": "Safety-Critical Watchdog Timer Controller with 3-Byte Timed Sequence Lock Demonstrates: - 3-byte configurable unlock sequence (key_bytes = [0xA5, 0x5A, 0xC3]) - Configurable sequence-completion window (seq_timeout_cycles / seq_timeout_ms) - Configurable unlocked window (unlock_timeout_cycles / unlock_timeout_s, up to 60s\u002B) - Immediate auto-relock after writing the protected WDT register - Every-cycle self-refreshing TMR on WDT_CTRL \u002B Hsiao SECDED \u002B Scrub on WDT_PERIOD",
@@ -9,6 +10,7 @@
   "addr_width": 10,
   "data_width": 32,
   "byte_width": 4,
+  "addr_stride": 4,
   "endian": "little",
   "bus_endian": "little",
   "bit_order": "lsb0",
@@ -85,6 +87,7 @@
   "registers": [
     {
       "name": "WDT_LOCK",
+      "reg_num": 0,
       "offset": 0,
       "offset_hex": "0x0",
       "width": 32,
@@ -129,6 +132,7 @@
     },
     {
       "name": "WDT_PRESCALE_LOCK",
+      "reg_num": 1,
       "offset": 4,
       "offset_hex": "0x4",
       "width": 32,
@@ -173,6 +177,7 @@
     },
     {
       "name": "WDT_CTRL",
+      "reg_num": 4,
       "offset": 16,
       "offset_hex": "0x10",
       "width": 32,
@@ -271,6 +276,7 @@
     },
     {
       "name": "WDT_KICK",
+      "reg_num": 5,
       "offset": 20,
       "offset_hex": "0x14",
       "width": 32,
@@ -315,6 +321,7 @@
     },
     {
       "name": "WDT_PERIOD",
+      "reg_num": 6,
       "offset": 24,
       "offset_hex": "0x18",
       "width": 32,
@@ -359,6 +366,7 @@
     },
     {
       "name": "WDT_STATUS",
+      "reg_num": 7,
       "offset": 28,
       "offset_hex": "0x1C",
       "width": 32,
@@ -439,6 +447,7 @@
     },
     {
       "name": "RF_MAGIC_ID",
+      "reg_num": 64,
       "offset": 256,
       "offset_hex": "0x100",
       "width": 32,
@@ -483,6 +492,7 @@
     },
     {
       "name": "RF_SCHEMA_HASH",
+      "reg_num": 65,
       "offset": 260,
       "offset_hex": "0x104",
       "width": 32,
@@ -527,6 +537,7 @@
     },
     {
       "name": "RF_HEALTH_FLAGS",
+      "reg_num": 66,
       "offset": 264,
       "offset_hex": "0x108",
       "width": 32,
@@ -697,6 +708,7 @@
     },
     {
       "name": "RF_FAULT_ADDR",
+      "reg_num": 67,
       "offset": 268,
       "offset_hex": "0x10C",
       "width": 32,
@@ -741,6 +753,7 @@
     },
     {
       "name": "RF_ERR_COUNTERS",
+      "reg_num": 68,
       "offset": 272,
       "offset_hex": "0x110",
       "width": 32,
@@ -839,6 +852,7 @@
     },
     {
       "name": "RF_SEC_COUNTERS",
+      "reg_num": 69,
       "offset": 276,
       "offset_hex": "0x114",
       "width": 32,
@@ -919,6 +933,7 @@
     },
     {
       "name": "RF_SCRUB_CTRL",
+      "reg_num": 70,
       "offset": 280,
       "offset_hex": "0x118",
       "width": 32,

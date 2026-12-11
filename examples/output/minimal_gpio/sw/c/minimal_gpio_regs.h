@@ -10,7 +10,9 @@
 #define MINIMAL_GPIO_MAGIC_ID     0x52464731U
 #define MINIMAL_GPIO_SCHEMA_HASH  0xC2D95A5FU
 #define MINIMAL_GPIO_DATA_WIDTH   32U
+#define MINIMAL_GPIO_DATA_MASK    0xFFFFFFFFU
 #define MINIMAL_GPIO_ADDR_WIDTH   8U
+#define MINIMAL_GPIO_ADDR_STRIDE  4U
 
 /* GPIO_OUT @ 0x0 — Atomic GPIO Output Register (upper 16 bits = write enable mask for lower 16 bits) */
 #define MINIMAL_GPIO_GPIO_OUT_OFFSET  0x0U

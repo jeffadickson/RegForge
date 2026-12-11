@@ -10,16 +10,23 @@ namespace RegForge.Core;
 [Flags]
 public enum EmitTargets
 {
-    None        = 0,
-    Verilog     = 1 << 0,
-    Axi4Lite    = 1 << 1,
-    Apb4        = 1 << 2,
-    Uart        = 1 << 3,
-    Constraints = 1 << 4,
+    None           = 0,
+    Verilog        = 1 << 0,
+    Axi4Lite       = 1 << 1,
+    Apb4           = 1 << 2,
+    Uart           = 1 << 3,
+    Constraints    = 1 << 4,
     Testbench      = 1 << 5,
     Cocotb         = 1 << 6,
     SharpTestBench = 1 << 20,
     CdcBridge      = 1 << 21,
+    Risc           = 1 << 22,
+    Wishbone       = 1 << 23,
+    SpiSlave       = 1 << 24,
+    ExtChip        = 1 << 25,
+    CmsisSvd       = 1 << 26,
+    UvmRal         = 1 << 27,
+    Rust           = 1 << 28,
     Formal         = 1 << 7,
     Cpp            = 1 << 8,
     CHeader        = 1 << 9,
@@ -33,8 +40,8 @@ public enum EmitTargets
     WaveDrom       = 1 << 17,
     IpXact         = 1 << 18,
     Svg            = 1 << 19,
-    AllDocs        = Html | Markdown | AsciiDoc | Rst | Latex | Csv | WaveDrom | IpXact | Svg,
-    All            = Verilog | Axi4Lite | Apb4 | Uart | CdcBridge | Constraints | Testbench | Cocotb | SharpTestBench | Formal | Cpp | CHeader | RegMapJson | AllDocs
+    AllDocs        = Html | Markdown | AsciiDoc | Rst | Latex | Csv | WaveDrom | IpXact | CmsisSvd | Svg,
+    All            = Verilog | Axi4Lite | Apb4 | Risc | Wishbone | Uart | SpiSlave | ExtChip | CdcBridge | Constraints | Testbench | Cocotb | SharpTestBench | Formal | UvmRal | Cpp | CHeader | Rust | RegMapJson | AllDocs
 }
 
 public sealed record GeneratedFile(string RelativePath, string Content, string Category);
@@ -49,10 +56,15 @@ public sealed record PipelineResult(
 
 public static class RegForgePipeline
 {
-    public static PipelineResult RunFromFile(string inputPath, EmitTargets targets = EmitTargets.All, BitPackingMode? bitPackingOverride = null)
+    public static PipelineResult RunFromFile(
+        string inputPath,
+        EmitTargets targets = EmitTargets.All,
+        BitPackingMode? bitPackingOverride = null,
+        Action<BannerConfig>? configureBanner = null)
     {
         var (block, diags) = SpecImporters.LoadAuto(inputPath);
         if (bitPackingOverride is { } bp) block.BitPacking = bp;
+        configureBanner?.Invoke(block.Banner);
         return ElaborateAndGenerate(block, diags, targets);
     }
 
@@ -64,13 +76,19 @@ public static class RegForgePipeline
 
     public static PipelineResult ElaborateAndGenerate(RegisterBlock block, List<Diagnostic> parseDiags, EmitTargets targets)
     {
+        using var pipeStage = Diagnostics.RegForgeLog.Stage("pipeline");
         var allDiags = new List<Diagnostic>(parseDiags);
-        allDiags.AddRange(DesignRuleChecker.ElaborateAndValidate(block));
+        using (Diagnostics.RegForgeLog.Stage("drc"))
+            allDiags.AddRange(DesignRuleChecker.ElaborateAndValidate(block));
 
         var files = new List<GeneratedFile>();
         if (allDiags.Any(d => d.Severity == DiagnosticSeverity.Error))
+        {
+            Diagnostics.RegForgeLog.Error("pipeline", $"Aborted generation for '{block.Name}' with {allDiags.Count(d => d.Severity == DiagnosticSeverity.Error)} error(s)");
             return new PipelineResult(block, allDiags, files);
+        }
 
+        Diagnostics.RegForgeLog.Info("pipeline", $"Generating targets for '{block.Name}' (width={block.DataWidth}, regs={block.Registers.Count}, hash=0x{block.SchemaHash:X8})");
         string pfx = block.Name;
 
         if (targets.HasFlag(EmitTargets.Verilog))
@@ -90,6 +108,18 @@ public static class RegForgePipeline
 
         if (targets.HasFlag(EmitTargets.Apb4) && block.Buses.Contains(BusProtocol.Apb4))
             files.Add(new GeneratedFile($"rtl/{pfx}_apb4.sv", VerilogGenerator.GenerateApb4Wrapper(block), "rtl"));
+
+        if (targets.HasFlag(EmitTargets.Risc) && block.Buses.Contains(BusProtocol.Risc))
+            files.Add(new GeneratedFile($"rtl/{pfx}_axi_to_risc.sv", BusAdaptersGenerator.GenerateAxiToRisc(block), "rtl"));
+
+        if (targets.HasFlag(EmitTargets.Wishbone) && block.Buses.Contains(BusProtocol.Wishbone))
+            files.Add(new GeneratedFile($"rtl/{pfx}_wishbone.sv", BusAdaptersGenerator.GenerateWishbone(block), "rtl"));
+
+        if (targets.HasFlag(EmitTargets.SpiSlave) && block.SpiSlaveEnabled)
+            files.Add(new GeneratedFile($"rtl/{pfx}_spi_slave.sv", BusAdaptersGenerator.GenerateSpiSlave(block), "rtl"));
+
+        if (targets.HasFlag(EmitTargets.ExtChip) && block.ExtChipAdapterEnabled)
+            files.Add(new GeneratedFile($"rtl/{pfx}_ext_chip_adapter.sv", BusAdaptersGenerator.GenerateExtChipAdapter(block), "rtl"));
 
         if (targets.HasFlag(EmitTargets.Uart) && block.UartDebug.Enabled)
         {
@@ -137,6 +167,15 @@ public static class RegForgePipeline
         if (targets.HasFlag(EmitTargets.CHeader))
             files.Add(new GeneratedFile($"sw/c/{pfx}_regs.h", CHeaderGenerator.Generate(block), "c"));
 
+        if (targets.HasFlag(EmitTargets.Rust))
+            files.Add(new GeneratedFile($"sw/rust/{pfx}_regs.rs", EcosystemGenerators.GenerateRustNoStd(block), "rust"));
+
+        if (targets.HasFlag(EmitTargets.UvmRal))
+            files.Add(new GeneratedFile($"uvm/{pfx}_uvm_ral.sv", EcosystemGenerators.GenerateUvmRal(block), "uvm"));
+
+        if (targets.HasFlag(EmitTargets.CmsisSvd))
+            files.Add(new GeneratedFile($"docs/{pfx}.svd", EcosystemGenerators.GenerateCmsisSvd(block), "docs"));
+
         if (targets.HasFlag(EmitTargets.RegMapJson))
             files.Add(new GeneratedFile($"config/{pfx}.regmap.json", RegMapJsonGenerator.Generate(block), "config"));
 
@@ -173,14 +212,25 @@ public static class RegForgePipeline
                 files.Add(new GeneratedFile($"docs/svg/{pfx}_rfgp_frame.svg", SvgBitfieldRenderer.RenderRfgpPacketSvg(), "svg"));
         }
 
-        return new PipelineResult(block, allDiags, files);
+        // Apply configurable per-file-type comment headers & footers (@banner / CLI overrides)
+        var wrapped = files.Select(f =>
+            f with { Content = Generators.FileBannerFormatter.Wrap(block, f.RelativePath, f.Category, f.Content) }).ToList();
+
+        return new PipelineResult(block, allDiags, wrapped);
     }
 
-    public static void WriteFiles(string outputDir, IEnumerable<GeneratedFile> files)
+    public static void WriteFiles(string outputDir, IEnumerable<GeneratedFile> files, Dictionary<string, string>? categoryOutDirs = null)
     {
         foreach (var f in files)
         {
-            string full = Path.Combine(outputDir, f.RelativePath);
+            string baseDir = outputDir;
+            string rel = f.RelativePath;
+            if (categoryOutDirs is not null && categoryOutDirs.TryGetValue(f.Category, out var customDir))
+            {
+                baseDir = customDir;
+                rel = Path.GetFileName(f.RelativePath);
+            }
+            string full = Path.Combine(baseDir, rel);
             Directory.CreateDirectory(Path.GetDirectoryName(full)!);
             File.WriteAllText(full, f.Content);
         }
@@ -200,6 +250,10 @@ public static class RegForgePipeline
                 "rtl" or "verilog" or "sv" => EmitTargets.Verilog,
                 "axi" or "axi4_lite" or "axi4-lite" => EmitTargets.Axi4Lite,
                 "apb" or "apb4" => EmitTargets.Apb4,
+                "risc" or "obi" or "axi_to_risc" => EmitTargets.Risc,
+                "wishbone" or "wb" => EmitTargets.Wishbone,
+                "spi" or "spi_slave" => EmitTargets.SpiSlave,
+                "ext_chip" or "ext-chip" => EmitTargets.ExtChip,
                 "uart" or "debug_uart" => EmitTargets.Uart,
                 "cdc_bridge" or "cdc-bridge" => EmitTargets.CdcBridge,
                 "constraints" or "xdc" or "sdc" => EmitTargets.Constraints,
@@ -207,8 +261,11 @@ public static class RegForgePipeline
                 "cocotb" => EmitTargets.Cocotb,
                 "stb" or "sharptestbench" => EmitTargets.SharpTestBench,
                 "formal" or "vfc" or "sva" => EmitTargets.Formal,
+                "uvm" or "ral" => EmitTargets.UvmRal,
                 "cpp" or "c++" or "hpp" => EmitTargets.Cpp,
                 "c" or "c99" or "h" => EmitTargets.CHeader,
+                "rust" or "rs" => EmitTargets.Rust,
+                "svd" or "cmsis-svd" => EmitTargets.CmsisSvd,
                 "json" or "config" or "regmap" => EmitTargets.RegMapJson,
                 "html" => EmitTargets.Html,
                 "md" or "markdown" => EmitTargets.Markdown,

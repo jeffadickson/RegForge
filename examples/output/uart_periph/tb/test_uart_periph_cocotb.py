@@ -34,7 +34,7 @@ async def test_uart_periph_reset_and_fingerprint(dut):
     for _ in range(5): await RisingEdge(dut.clk)
     dut.rst_n.value = 1
     for _ in range(5): await RisingEdge(dut.clk)
-    val, err = await bus_read(dut, 0x20)
+    val, err = await bus_read(dut, 0xC)
     assert err == 0 and val == 0x52464731
-    val, err = await bus_read(dut, 0x24)
-    assert err == 0 and val == 0xA45B368B
+    val, err = await bus_read(dut, 0x10)
+    assert err == 0 and val == 0xACA6297F

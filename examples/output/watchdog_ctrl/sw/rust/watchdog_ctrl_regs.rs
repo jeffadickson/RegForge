@@ -1,0 +1,227 @@
+//! Auto-generated `#![no_std]` Rust Register HAL for `watchdog_ctrl`.
+//! Version: 1.0.0 | Schema Hash: 0x8C864F37 | Width: 32-bit (Little)
+#![allow(dead_code, non_camel_case_types)]
+
+pub const MAGIC_ID: u32 = 0x52464731;
+pub const SCHEMA_HASH: u32 = 0x8C864F37;
+pub const DATA_WIDTH: usize = 32;
+pub const DATA_MASK: u32 = 0xFFFFFFFF;
+pub const ADDR_STRIDE: usize = 4;
+
+/// Register `WDT_LOCK` @ `0x0` — 3-Byte Timed Sequence Lock protecting Watchdog Control: Write 0xA5 -> 0x5A -> 0xC3 within seq_timeout_cycles to unlock; auto-relocks immediately after writing WDT_CTRL OR if unlock_timeout_cycles expires! (Use seq_timeout_ms / unlock_timeout_s = 60.0 for real 1-minute hardware windows, or override LK_WDT_LOCK_SEQ_TIMEOUT / LK_WDT_LOCK_UNLOCK_TIMEOUT Verilog parameters.)
+pub mod reg_wdt_lock {
+    pub const OFFSET: usize = 0x0;
+    pub const RESET: u32 = 0x0;
+    pub const KEY_OR_STATUS_LSB: u32 = 0;
+    pub const KEY_OR_STATUS_MASK: u32 = 0xFFFFFFFF;
+    #[inline] pub const fn get_key_or_status(v: u32) -> u32 { (v >> 0) & 0xFFFFFFFF }
+    #[inline] pub const fn set_key_or_status(reg: u32, v: u32) -> u32 { (reg & !0xFFFFFFFF) | ((v & 0xFFFFFFFF) << 0) }
+}
+
+/// Register `WDT_PRESCALE_LOCK` @ `0x4` — Production-Scale 60-Second (1-Minute) 3-Byte Timed Lock for Watchdog Prescaler
+pub mod reg_wdt_prescale_lock {
+    pub const OFFSET: usize = 0x4;
+    pub const RESET: u32 = 0x0;
+    pub const KEY_OR_STATUS_LSB: u32 = 0;
+    pub const KEY_OR_STATUS_MASK: u32 = 0xFFFFFFFF;
+    #[inline] pub const fn get_key_or_status(v: u32) -> u32 { (v >> 0) & 0xFFFFFFFF }
+    #[inline] pub const fn set_key_or_status(reg: u32, v: u32) -> u32 { (reg & !0xFFFFFFFF) | ((v & 0xFFFFFFFF) << 0) }
+}
+
+/// Register `WDT_CTRL` @ `0x10` — Every-Cycle Self-Refreshing TMR Watchdog Control Register (3-byte timed sequence protected!)
+pub mod reg_wdt_ctrl {
+    pub const OFFSET: usize = 0x10;
+    pub const RESET: u32 = 0xB;
+    pub const ENABLE_LSB: u32 = 0;
+    pub const ENABLE_MASK: u32 = 0x1;
+    #[inline] pub const fn get_enable(v: u32) -> u32 { (v >> 0) & 0x1 }
+    #[inline] pub const fn set_enable(reg: u32, v: u32) -> u32 { (reg & !0x1) | ((v & 0x1) << 0) }
+    pub const RESET_EN_LSB: u32 = 1;
+    pub const RESET_EN_MASK: u32 = 0x2;
+    #[inline] pub const fn get_reset_en(v: u32) -> u32 { (v >> 1) & 0x1 }
+    #[inline] pub const fn set_reset_en(reg: u32, v: u32) -> u32 { (reg & !0x2) | ((v & 0x1) << 1) }
+    pub const WINDOW_EN_LSB: u32 = 2;
+    pub const WINDOW_EN_MASK: u32 = 0x4;
+    #[inline] pub const fn get_window_en(v: u32) -> u32 { (v >> 2) & 0x1 }
+    #[inline] pub const fn set_window_en(reg: u32, v: u32) -> u32 { (reg & !0x4) | ((v & 0x1) << 2) }
+    pub const FREEZE_DIS_LSB: u32 = 3;
+    pub const FREEZE_DIS_MASK: u32 = 0x8;
+    #[inline] pub const fn get_freeze_dis(v: u32) -> u32 { (v >> 3) & 0x1 }
+    #[inline] pub const fn set_freeze_dis(reg: u32, v: u32) -> u32 { (reg & !0x8) | ((v & 0x1) << 3) }
+}
+
+/// Register `WDT_KICK` @ `0x14` — Watchdog Kick / Pet Register (single-cycle pulse; no lock required for routine kicks)
+pub mod reg_wdt_kick {
+    pub const OFFSET: usize = 0x14;
+    pub const RESET: u32 = 0x0;
+    pub const KICK_LSB: u32 = 0;
+    pub const KICK_MASK: u32 = 0x1;
+    #[inline] pub const fn get_kick(v: u32) -> u32 { (v >> 0) & 0x1 }
+    #[inline] pub const fn set_kick(reg: u32, v: u32) -> u32 { (reg & !0x1) | ((v & 0x1) << 0) }
+}
+
+/// Register `WDT_PERIOD` @ `0x18` — Hsiao SECDED + Auto-Scrub Watchdog Timeout Reload Value (60s-window 3-byte lock protected)
+pub mod reg_wdt_period {
+    pub const OFFSET: usize = 0x18;
+    pub const RESET: u32 = 0x2FAF080;
+    pub const TICKS_LSB: u32 = 0;
+    pub const TICKS_MASK: u32 = 0xFFFFFFFF;
+    #[inline] pub const fn get_ticks(v: u32) -> u32 { (v >> 0) & 0xFFFFFFFF }
+    #[inline] pub const fn set_ticks(reg: u32, v: u32) -> u32 { (reg & !0xFFFFFFFF) | ((v & 0xFFFFFFFF) << 0) }
+}
+
+/// Register `WDT_STATUS` @ `0x1C` — Watchdog Status & Early-Warning Interrupt Register
+pub mod reg_wdt_status {
+    pub const OFFSET: usize = 0x1C;
+    pub const RESET: u32 = 0x4;
+    pub const WARN_IRQ_LSB: u32 = 0;
+    pub const WARN_IRQ_MASK: u32 = 0x1;
+    #[inline] pub const fn get_warn_irq(v: u32) -> u32 { (v >> 0) & 0x1 }
+    #[inline] pub const fn set_warn_irq(reg: u32, v: u32) -> u32 { (reg & !0x1) | ((v & 0x1) << 0) }
+    pub const RESET_FLAG_LSB: u32 = 1;
+    pub const RESET_FLAG_MASK: u32 = 0x2;
+    #[inline] pub const fn get_reset_flag(v: u32) -> u32 { (v >> 1) & 0x1 }
+    #[inline] pub const fn set_reset_flag(reg: u32, v: u32) -> u32 { (reg & !0x2) | ((v & 0x1) << 1) }
+    pub const ACTIVE_LSB: u32 = 2;
+    pub const ACTIVE_MASK: u32 = 0x4;
+    #[inline] pub const fn get_active(v: u32) -> u32 { (v >> 2) & 0x1 }
+    #[inline] pub const fn set_active(reg: u32, v: u32) -> u32 { (reg & !0x4) | ((v & 0x1) << 2) }
+}
+
+/// Register `RF_MAGIC_ID` @ `0x100` — RegForge constant identification word ('RFG1' = 0x52464731).
+pub mod reg_rf_magic_id {
+    pub const OFFSET: usize = 0x100;
+    pub const RESET: u32 = 0x52464731;
+    pub const MAGIC_LSB: u32 = 0;
+    pub const MAGIC_MASK: u32 = 0xFFFFFFFF;
+    #[inline] pub const fn get_magic(v: u32) -> u32 { (v >> 0) & 0xFFFFFFFF }
+    #[inline] pub const fn set_magic(reg: u32, v: u32) -> u32 { (reg & !0xFFFFFFFF) | ((v & 0xFFFFFFFF) << 0) }
+}
+
+/// Register `RF_SCHEMA_HASH` @ `0x104` — Deterministic CRC-32 schema hash matching .regmap.json and UART RFGP PING.
+pub mod reg_rf_schema_hash {
+    pub const OFFSET: usize = 0x104;
+    pub const RESET: u32 = 0x8C864F37;
+    pub const HASH_LSB: u32 = 0;
+    pub const HASH_MASK: u32 = 0xFFFFFFFF;
+    #[inline] pub const fn get_hash(v: u32) -> u32 { (v >> 0) & 0xFFFFFFFF }
+    #[inline] pub const fn set_hash(reg: u32, v: u32) -> u32 { (reg & !0xFFFFFFFF) | ((v & 0xFFFFFFFF) << 0) }
+}
+
+/// Register `RF_HEALTH_FLAGS` @ `0x108` — Sticky hardware safety & security fault flags (write 1 to clear).
+pub mod reg_rf_health_flags {
+    pub const OFFSET: usize = 0x108;
+    pub const RESET: u32 = 0x0;
+    pub const PARITY_ERR_LSB: u32 = 0;
+    pub const PARITY_ERR_MASK: u32 = 0x1;
+    #[inline] pub const fn get_parity_err(v: u32) -> u32 { (v >> 0) & 0x1 }
+    #[inline] pub const fn set_parity_err(reg: u32, v: u32) -> u32 { (reg & !0x1) | ((v & 0x1) << 0) }
+    pub const SECDED_SBE_LSB: u32 = 1;
+    pub const SECDED_SBE_MASK: u32 = 0x2;
+    #[inline] pub const fn get_secded_sbe(v: u32) -> u32 { (v >> 1) & 0x1 }
+    #[inline] pub const fn set_secded_sbe(reg: u32, v: u32) -> u32 { (reg & !0x2) | ((v & 0x1) << 1) }
+    pub const SECDED_DBE_LSB: u32 = 2;
+    pub const SECDED_DBE_MASK: u32 = 0x4;
+    #[inline] pub const fn get_secded_dbe(v: u32) -> u32 { (v >> 2) & 0x1 }
+    #[inline] pub const fn set_secded_dbe(reg: u32, v: u32) -> u32 { (reg & !0x4) | ((v & 0x1) << 2) }
+    pub const TMR_MISMATCH_LSB: u32 = 3;
+    pub const TMR_MISMATCH_MASK: u32 = 0x8;
+    #[inline] pub const fn get_tmr_mismatch(v: u32) -> u32 { (v >> 3) & 0x1 }
+    #[inline] pub const fn set_tmr_mismatch(reg: u32, v: u32) -> u32 { (reg & !0x8) | ((v & 0x1) << 3) }
+    pub const LOCK_VIOLATION_LSB: u32 = 4;
+    pub const LOCK_VIOLATION_MASK: u32 = 0x10;
+    #[inline] pub const fn get_lock_violation(v: u32) -> u32 { (v >> 4) & 0x1 }
+    #[inline] pub const fn set_lock_violation(reg: u32, v: u32) -> u32 { (reg & !0x10) | ((v & 0x1) << 4) }
+    pub const SHADOW_UPD_ERR_LSB: u32 = 5;
+    pub const SHADOW_UPD_ERR_MASK: u32 = 0x20;
+    #[inline] pub const fn get_shadow_upd_err(v: u32) -> u32 { (v >> 5) & 0x1 }
+    #[inline] pub const fn set_shadow_upd_err(reg: u32, v: u32) -> u32 { (reg & !0x20) | ((v & 0x1) << 5) }
+    pub const SHADOW_STG_ERR_LSB: u32 = 6;
+    pub const SHADOW_STG_ERR_MASK: u32 = 0x40;
+    #[inline] pub const fn get_shadow_stg_err(v: u32) -> u32 { (v >> 6) & 0x1 }
+    #[inline] pub const fn set_shadow_stg_err(reg: u32, v: u32) -> u32 { (reg & !0x40) | ((v & 0x1) << 6) }
+    pub const BUS_DECODE_ERR_LSB: u32 = 7;
+    pub const BUS_DECODE_ERR_MASK: u32 = 0x80;
+    #[inline] pub const fn get_bus_decode_err(v: u32) -> u32 { (v >> 7) & 0x1 }
+    #[inline] pub const fn set_bus_decode_err(reg: u32, v: u32) -> u32 { (reg & !0x80) | ((v & 0x1) << 7) }
+}
+
+/// Register `RF_FAULT_ADDR` @ `0x10C` — Address offset of the most recent detected hardening, lock, or decode fault.
+pub mod reg_rf_fault_addr {
+    pub const OFFSET: usize = 0x10C;
+    pub const RESET: u32 = 0x0;
+    pub const ADDR_LSB: u32 = 0;
+    pub const ADDR_MASK: u32 = 0x3FF;
+    #[inline] pub const fn get_addr(v: u32) -> u32 { (v >> 0) & 0x3FF }
+    #[inline] pub const fn set_addr(reg: u32, v: u32) -> u32 { (reg & !0x3FF) | ((v & 0x3FF) << 0) }
+}
+
+/// Register `RF_ERR_COUNTERS` @ `0x110` — Saturating 8-bit SEU & hardening event counters (write any value to clear).
+pub mod reg_rf_err_counters {
+    pub const OFFSET: usize = 0x110;
+    pub const RESET: u32 = 0x0;
+    pub const PARITY_CNT_LSB: u32 = 0;
+    pub const PARITY_CNT_MASK: u32 = 0xFF;
+    #[inline] pub const fn get_parity_cnt(v: u32) -> u32 { (v >> 0) & 0xFF }
+    #[inline] pub const fn set_parity_cnt(reg: u32, v: u32) -> u32 { (reg & !0xFF) | ((v & 0xFF) << 0) }
+    pub const SECDED_SBE_CNT_LSB: u32 = 8;
+    pub const SECDED_SBE_CNT_MASK: u32 = 0xFF00;
+    #[inline] pub const fn get_secded_sbe_cnt(v: u32) -> u32 { (v >> 8) & 0xFF }
+    #[inline] pub const fn set_secded_sbe_cnt(reg: u32, v: u32) -> u32 { (reg & !0xFF00) | ((v & 0xFF) << 8) }
+    pub const SECDED_DBE_CNT_LSB: u32 = 16;
+    pub const SECDED_DBE_CNT_MASK: u32 = 0xFF0000;
+    #[inline] pub const fn get_secded_dbe_cnt(v: u32) -> u32 { (v >> 16) & 0xFF }
+    #[inline] pub const fn set_secded_dbe_cnt(reg: u32, v: u32) -> u32 { (reg & !0xFF0000) | ((v & 0xFF) << 16) }
+    pub const TMR_CNT_LSB: u32 = 24;
+    pub const TMR_CNT_MASK: u32 = 0xFF000000;
+    #[inline] pub const fn get_tmr_cnt(v: u32) -> u32 { (v >> 24) & 0xFF }
+    #[inline] pub const fn set_tmr_cnt(reg: u32, v: u32) -> u32 { (reg & !0xFF000000) | ((v & 0xFF) << 24) }
+}
+
+/// Register `RF_SEC_COUNTERS` @ `0x114` — Saturating 8-bit security & bus integrity counters.
+pub mod reg_rf_sec_counters {
+    pub const OFFSET: usize = 0x114;
+    pub const RESET: u32 = 0x0;
+    pub const LOCK_ERR_CNT_LSB: u32 = 0;
+    pub const LOCK_ERR_CNT_MASK: u32 = 0xFF;
+    #[inline] pub const fn get_lock_err_cnt(v: u32) -> u32 { (v >> 0) & 0xFF }
+    #[inline] pub const fn set_lock_err_cnt(reg: u32, v: u32) -> u32 { (reg & !0xFF) | ((v & 0xFF) << 0) }
+    pub const SHADOW_ERR_CNT_LSB: u32 = 8;
+    pub const SHADOW_ERR_CNT_MASK: u32 = 0xFF00;
+    #[inline] pub const fn get_shadow_err_cnt(v: u32) -> u32 { (v >> 8) & 0xFF }
+    #[inline] pub const fn set_shadow_err_cnt(reg: u32, v: u32) -> u32 { (reg & !0xFF00) | ((v & 0xFF) << 8) }
+    pub const BUS_ERR_CNT_LSB: u32 = 16;
+    pub const BUS_ERR_CNT_MASK: u32 = 0xFF0000;
+    #[inline] pub const fn get_bus_err_cnt(v: u32) -> u32 { (v >> 16) & 0xFF }
+    #[inline] pub const fn set_bus_err_cnt(reg: u32, v: u32) -> u32 { (reg & !0xFF0000) | ((v & 0xFF) << 16) }
+}
+
+/// Register `RF_SCRUB_CTRL` @ `0x118` — ECC (SECDED) & TMR hardware scrubber control and healed-upset counter.
+pub mod reg_rf_scrub_ctrl {
+    pub const OFFSET: usize = 0x118;
+    pub const RESET: u32 = 0x1;
+    pub const SCRUB_EN_LSB: u32 = 0;
+    pub const SCRUB_EN_MASK: u32 = 0x1;
+    #[inline] pub const fn get_scrub_en(v: u32) -> u32 { (v >> 0) & 0x1 }
+    #[inline] pub const fn set_scrub_en(reg: u32, v: u32) -> u32 { (reg & !0x1) | ((v & 0x1) << 0) }
+    pub const SCRUB_FORCE_LSB: u32 = 1;
+    pub const SCRUB_FORCE_MASK: u32 = 0x2;
+    #[inline] pub const fn get_scrub_force(v: u32) -> u32 { (v >> 1) & 0x1 }
+    #[inline] pub const fn set_scrub_force(reg: u32, v: u32) -> u32 { (reg & !0x2) | ((v & 0x1) << 1) }
+    pub const SCRUB_CNT_CLR_LSB: u32 = 2;
+    pub const SCRUB_CNT_CLR_MASK: u32 = 0x4;
+    #[inline] pub const fn get_scrub_cnt_clr(v: u32) -> u32 { (v >> 2) & 0x1 }
+    #[inline] pub const fn set_scrub_cnt_clr(reg: u32, v: u32) -> u32 { (reg & !0x4) | ((v & 0x1) << 2) }
+    pub const SCRUB_CNT_LSB: u32 = 8;
+    pub const SCRUB_CNT_MASK: u32 = 0xFF00;
+    #[inline] pub const fn get_scrub_cnt(v: u32) -> u32 { (v >> 8) & 0xFF }
+    #[inline] pub const fn set_scrub_cnt(reg: u32, v: u32) -> u32 { (reg & !0xFF00) | ((v & 0xFF) << 8) }
+}
+
+/// Zero-overhead volatile MMIO register block handle.
+pub struct Device { base: usize }
+impl Device {
+    #[inline] pub const unsafe fn new(base: usize) -> Self { Self { base } }
+    #[inline] pub fn read_raw(&self, offset: usize) -> u32 { unsafe { core::ptr::read_volatile((self.base + offset) as *const u32) } }
+    #[inline] pub fn write_raw(&self, offset: usize, val: u32) { unsafe { core::ptr::write_volatile((self.base + offset) as *mut u32, val) } }
+}

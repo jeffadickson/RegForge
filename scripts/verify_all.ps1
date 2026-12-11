@@ -19,7 +19,9 @@ $examples = @(
     @("03_minimal_direct.rfg",       "minimal_gpio"),
     @("04_sensor_hub.rdl",           "sensor_hub"),
     @("05_uart_peripheral.yaml",     "uart_periph"),
-    @("06_watchdog_seq_lock.rfg",    "watchdog_ctrl")
+    @("06_watchdog_seq_lock.rfg",    "watchdog_ctrl"),
+    @("07_custom_24bit_adc.rfg",     "adc24_ctrl"),
+    @("08_bus_adapters_fifo_mem.rfg","io_hub")
 )
 foreach ($e in $examples) {
     & $cli generate "$RepoRoot\examples\$($e[0])" -o "$RepoRoot\examples\output\$($e[1])" --emit all | Out-Null
@@ -42,13 +44,15 @@ foreach ($e in $examples) {
 Write-Host "=== [3b/8] Exhaustive Directed RTL Testers (1,100+ Fault-Injection, Lock, UART RFGP, Arbiter & AXI4-Lite CDC Checks) ===" -ForegroundColor Cyan
 $scRtlDir  = "$RepoRoot\examples\output\spacecraft_ctrl\rtl"
 $wdtRtlDir = "$RepoRoot\examples\output\watchdog_ctrl\rtl"
+$ioRtlDir  = "$RepoRoot\examples\output\io_hub\rtl"
 $directedDir = "$RepoRoot\tests\rtl_verify"
 $directedRuns = @(
     @{ Name = "secded_exhaustive"; Files = @("$scRtlDir\spacecraft_ctrl_hardening_prims.sv", "$directedDir\tb_directed_secded_exhaustive.sv") },
     @{ Name = "tmr_parity_shadow"; Files = @("$scRtlDir\spacecraft_ctrl_hardening_prims.sv", "$directedDir\tb_directed_tmr_and_parity_faults.sv") },
     @{ Name = "lock_sequences";    Files = @("$wdtRtlDir\watchdog_ctrl_hardening_prims.sv", "$wdtRtlDir\watchdog_ctrl_regblock.sv", "$directedDir\tb_directed_lock_sequences.sv") },
     @{ Name = "uart_rfgp_arbiter"; Files = @("$scRtlDir\spacecraft_ctrl_hardening_prims.sv", "$scRtlDir\spacecraft_ctrl_cdc_prims.sv", "$scRtlDir\spacecraft_ctrl_regblock.sv", "$scRtlDir\spacecraft_ctrl_uart_bridge.sv", "$scRtlDir\spacecraft_ctrl_top.sv", "$directedDir\tb_directed_uart_rfgp_and_arbiter.sv") },
-    @{ Name = "cdc_axi4_stress";   Files = @("$wdtRtlDir\watchdog_ctrl_hardening_prims.sv", "$wdtRtlDir\watchdog_ctrl_cdc_prims.sv", "$wdtRtlDir\watchdog_ctrl_regblock.sv", "$wdtRtlDir\watchdog_ctrl_cdc_bridge.sv", "$directedDir\tb_directed_cdc_and_axi4_stress.sv") }
+    @{ Name = "cdc_axi4_stress";   Files = @("$wdtRtlDir\watchdog_ctrl_hardening_prims.sv", "$wdtRtlDir\watchdog_ctrl_cdc_prims.sv", "$wdtRtlDir\watchdog_ctrl_regblock.sv", "$wdtRtlDir\watchdog_ctrl_cdc_bridge.sv", "$directedDir\tb_directed_cdc_and_axi4_stress.sv") },
+    @{ Name = "adapters_fifo_mem"; Files = @("$ioRtlDir\io_hub_hardening_prims.sv", "$ioRtlDir\io_hub_regblock.sv", "$ioRtlDir\io_hub_axi_to_risc.sv", "$ioRtlDir\io_hub_wishbone.sv", "$ioRtlDir\io_hub_spi_slave.sv", "$ioRtlDir\io_hub_ext_chip_adapter.sv", "$directedDir\tb_directed_adapters_fifo_mem.sv") }
 )
 foreach ($d in $directedRuns) {
     $dvvp = "$simTmp\directed_$($d.Name).vvp"
@@ -71,6 +75,14 @@ verilator_bin --lint-only --top-module watchdog_ctrl_axi4_lite_cdc "$wdtRtl\watc
 if ($LASTEXITCODE -ne 0) { throw "Verilator watchdog_ctrl_axi4_lite_cdc lint failed" }
 yosys -q -p "read_verilog -sv $wdtRtl/watchdog_ctrl_hardening_prims.sv $wdtRtl/watchdog_ctrl_cdc_prims.sv $wdtRtl/watchdog_ctrl_regblock.sv $wdtRtl/watchdog_ctrl_cdc_bridge.sv; hierarchy -check -top watchdog_ctrl_axi4_lite_cdc; proc; opt; check -assert"
 if ($LASTEXITCODE -ne 0) { throw "Yosys watchdog_ctrl_axi4_lite_cdc synthesis check failed" }
+verilator_bin --lint-only --top-module io_hub_axi_to_risc "$ioRtlDir\io_hub_axi_to_risc.sv" "$ioRtlDir\io_hub_hardening_prims.sv" "$ioRtlDir\io_hub_regblock.sv"
+if ($LASTEXITCODE -ne 0) { throw "Verilator io_hub_axi_to_risc lint failed" }
+verilator_bin --lint-only --top-module io_hub_wishbone "$ioRtlDir\io_hub_wishbone.sv" "$ioRtlDir\io_hub_hardening_prims.sv" "$ioRtlDir\io_hub_regblock.sv"
+if ($LASTEXITCODE -ne 0) { throw "Verilator io_hub_wishbone lint failed" }
+verilator_bin --lint-only --top-module io_hub_spi_slave "$ioRtlDir\io_hub_spi_slave.sv"
+if ($LASTEXITCODE -ne 0) { throw "Verilator io_hub_spi_slave lint failed" }
+verilator_bin --lint-only --top-module io_hub_ext_chip_adapter "$ioRtlDir\io_hub_ext_chip_adapter.sv"
+if ($LASTEXITCODE -ne 0) { throw "Verilator io_hub_ext_chip_adapter lint failed" }
 yosys -q -p "read_verilog -sv $scRtl/spacecraft_ctrl_hardening_prims.sv $scRtl/spacecraft_ctrl_cdc_prims.sv $scRtl/spacecraft_ctrl_regblock.sv $scRtl/spacecraft_ctrl_axi4_lite.sv; hierarchy -check -top spacecraft_ctrl_axi4_lite; proc; opt; check -assert"
 if ($LASTEXITCODE -ne 0) { throw "Yosys synthesis check failed" }
 

@@ -142,14 +142,14 @@ module uart_periph_tb;
     reg [1:0]  axi_resp;
 
     initial begin
-        $display("=== RegForge Self-Checking TB: uart_periph (Schema 0xA45B368B) ===");
+        $display("=== RegForge Self-Checking TB: uart_periph (Schema 0xACA6297F) ===");
         repeat (6) @(posedge clk);
         rst_n = 1'b1;
         repeat (6) @(posedge clk);
-        bus_read(8'h20, rd_val, err_flag);
+        bus_read(8'hC, rd_val, err_flag);
         check_eq("RF_MAGIC_ID", rd_val, 32'h52464731);
-        bus_read(8'h24, rd_val, err_flag);
-        check_eq("RF_SCHEMA_HASH", rd_val, 32'hA45B368B);
+        bus_read(8'h10, rd_val, err_flag);
+        check_eq("RF_SCHEMA_HASH", rd_val, 32'hACA6297F);
         bus_read(8'hFC, rd_val, err_flag);
         check_eq("UNMAPPED_ERR", {31'd0, err_flag}, 32'd1);
         bus_write(8'h0, 32'h7, {4{1'b1}}, err_flag);
@@ -165,7 +165,7 @@ module uart_periph_tb;
         bus_read(8'h4, rd_val, err_flag);
         check_eq("PARITY_RD_ERR_BAUD_DIV", {31'd0, err_flag}, 32'd1);
         bus_write(8'h4, 32'h1234, {4{1'b1}}, err_flag);
-        axil_read_stalled(8'h20, rd_val, axi_resp);
+        axil_read_stalled(8'hC, rd_val, axi_resp);
         check_eq("AXIL_STALL_MAGIC", rd_val, 32'h52464731);
         check_eq("AXIL_STALL_OKAY", {30'd0, axi_resp}, 32'd0);
         $display("=== RegForge TB Complete: %0d PASSED, %0d FAILED ===", pass_cnt, fail_cnt);

@@ -93,6 +93,19 @@ public static class HtmlDocGenerator
 
         // Main Content
         sb.AppendLine("  <main>");
+        if (block.Banner.HasAnyContent)
+        {
+            sb.AppendLine("    <div class=\"card\" style=\"border-left:4px solid var(--accent);padding:10px 16px;font-size:12px;color:var(--muted);\">");
+            if (!string.IsNullOrWhiteSpace(block.Banner.Classification))
+                sb.AppendLine($"      <div style=\"font-weight:700;color:var(--warn);\">{H(block.Banner.Classification)}</div>");
+            if (!string.IsNullOrWhiteSpace(block.Banner.Header))
+                sb.AppendLine($"      <div>{H(block.Banner.Header)}</div>");
+            if (block.Banner.TargetHeaders.TryGetValue("docs", out var dh))
+                sb.AppendLine($"      <div>{H(dh)}</div>");
+            var metaParts = new[] { block.Banner.Copyright, block.Banner.License, string.IsNullOrWhiteSpace(block.Banner.Author) ? null : $"Author: {block.Banner.Author}" }.Where(x => !string.IsNullOrWhiteSpace(x));
+            sb.AppendLine($"      <div>{H(string.Join(" | ", metaParts))}</div>");
+            sb.AppendLine("    </div>");
+        }
         sb.AppendLine("    <section id=\"summary\">");
         sb.AppendLine($"      <h1>{H(block.Name)} Register Reference Manual</h1>");
         if (!string.IsNullOrWhiteSpace(block.Description))
@@ -127,12 +140,13 @@ public static class HtmlDocGenerator
         // Memory Map Table
         sb.AppendLine("    <section id=\"memmap\" class=\"card\">");
         sb.AppendLine("      <h2>Memory Map Overview</h2>");
-        sb.AppendLine("      <table><thead><tr><th>Offset</th><th>Register</th><th>Reset</th><th>Hardening</th><th>Write Mask</th><th>Lock</th><th>Clock Domain / CDC</th><th>Description</th></tr></thead><tbody>");
+        sb.AppendLine("      <table><thead><tr><th>Reg #</th><th>Offset</th><th>Register</th><th>Reset</th><th>Hardening</th><th>Write Mask</th><th>Lock</th><th>Clock Domain / CDC</th><th>Description</th></tr></thead><tbody>");
         foreach (var reg in block.Registers)
         {
             string hard = reg.Hardening == HardeningKind.None ? "—" : (reg.Scrub ? $"{reg.Hardening} + Scrub" : reg.Hardening.ToString());
             string cdc = reg.UsesCdc ? $"{reg.ClockDomain} ({reg.CdcKind}, {reg.CdcStages}s)" : "bus_clk";
-            sb.AppendLine($"        <tr><td><code>0x{reg.Offset:X}</code></td><td><a style=\"color:#38bdf8;text-decoration:none;font-weight:600;\" href=\"#reg-{H(reg.Name)}\">{H(reg.Name)}</a></td><td><code>0x{reg.ResetValue:X}</code></td><td>{H(hard)}</td><td>{H(reg.WriteMask.ToString())}</td><td>{H(reg.LockName ?? "—")}</td><td>{H(cdc)}</td><td style=\"color:#94a3b8;\">{H(reg.Description)}</td></tr>");
+            ulong rnum = reg.RegNum ?? (reg.Offset / Math.Max(1UL, block.AddrStride));
+            sb.AppendLine($"        <tr><td><code>#{rnum}</code></td><td><code>0x{reg.Offset:X}</code></td><td><a style=\"color:#38bdf8;text-decoration:none;font-weight:600;\" href=\"#reg-{H(reg.Name)}\">{H(reg.Name)}</a></td><td><code>0x{reg.ResetValue:X}</code></td><td>{H(hard)}</td><td>{H(reg.WriteMask.ToString())}</td><td>{H(reg.LockName ?? "—")}</td><td>{H(cdc)}</td><td style=\"color:#94a3b8;\">{H(reg.Description)}</td></tr>");
         }
         sb.AppendLine("      </tbody></table>");
         sb.AppendLine("    </section>");
@@ -212,6 +226,18 @@ public static class HtmlDocGenerator
             }
             sb.AppendLine("      </tbody></table>");
             sb.AppendLine("    </section>");
+        }
+
+        if (block.Banner.HasAnyContent)
+        {
+            sb.AppendLine("    <footer class=\"card\" style=\"font-size:12px;color:var(--muted);text-align:center;\">");
+            if (block.Banner.TargetFooters.TryGetValue("docs", out var df))
+                sb.AppendLine($"      <div>{H(df)}</div>");
+            if (!string.IsNullOrWhiteSpace(block.Banner.Footer))
+                sb.AppendLine($"      <div>{H(block.Banner.Footer)}</div>");
+            if (!string.IsNullOrWhiteSpace(block.Banner.Classification))
+                sb.AppendLine($"      <div style=\"font-weight:700;color:var(--warn);\">{H(block.Banner.Classification)}</div>");
+            sb.AppendLine("    </footer>");
         }
 
         sb.AppendLine("  </main>");

@@ -125,6 +125,41 @@ public static class TestbenchGenerator
                 hwConns.Add($".ext_{rn}_err_i(1'b0)");
                 continue;
             }
+            if (reg.Kind is RegisterKind.FifoTx or RegisterKind.FifoRx or RegisterKind.FifoBi)
+            {
+                if (reg.Kind is RegisterKind.FifoTx or RegisterKind.FifoBi)
+                {
+                    sb.AppendLine($"    wire tb_fifo_{rn}_push; wire [{dw - 1}:0] tb_fifo_{rn}_wdata; reg tb_fifo_{rn}_full = 1'b0;");
+                    hwConns.Add($".fifo_{rn}_push_o(tb_fifo_{rn}_push)");
+                    hwConns.Add($".fifo_{rn}_wdata_o(tb_fifo_{rn}_wdata)");
+                    hwConns.Add($".fifo_{rn}_full_i(tb_fifo_{rn}_full)");
+                }
+                if (reg.Kind is RegisterKind.FifoRx or RegisterKind.FifoBi)
+                {
+                    sb.AppendLine($"    wire tb_fifo_{rn}_pop; reg [{dw - 1}:0] tb_fifo_{rn}_rdata = {dw}'d0; reg tb_fifo_{rn}_empty = 1'b1;");
+                    hwConns.Add($".fifo_{rn}_pop_o(tb_fifo_{rn}_pop)");
+                    hwConns.Add($".fifo_{rn}_rdata_i(tb_fifo_{rn}_rdata)");
+                    hwConns.Add($".fifo_{rn}_empty_i(tb_fifo_{rn}_empty)");
+                }
+                continue;
+            }
+            if (reg.Kind == RegisterKind.MemWindow)
+            {
+                int idxW = Math.Max(1, (int)Math.Ceiling(Math.Log2(Math.Max(2, reg.MemDepth))));
+                sb.AppendLine($"    wire tb_mem_{rn}_en, tb_mem_{rn}_we; wire [{idxW - 1}:0] tb_mem_{rn}_addr;");
+                sb.AppendLine($"    wire [{dw - 1}:0] tb_mem_{rn}_wdata; wire [{bw - 1}:0] tb_mem_{rn}_wstrb;");
+                sb.AppendLine($"    reg  [{dw - 1}:0] tb_mem_{rn}_arr [0:{reg.MemDepth - 1}];");
+                sb.AppendLine($"    always @(posedge clk) if (tb_mem_{rn}_we) tb_mem_{rn}_arr[tb_mem_{rn}_addr] <= tb_mem_{rn}_wdata;");
+                sb.AppendLine($"    wire [{dw - 1}:0] tb_mem_{rn}_rdata = tb_mem_{rn}_arr[tb_mem_{rn}_addr];");
+                hwConns.Add($".mem_{rn}_en_o(tb_mem_{rn}_en)");
+                hwConns.Add($".mem_{rn}_we_o(tb_mem_{rn}_we)");
+                hwConns.Add($".mem_{rn}_addr_o(tb_mem_{rn}_addr)");
+                hwConns.Add($".mem_{rn}_wdata_o(tb_mem_{rn}_wdata)");
+                hwConns.Add($".mem_{rn}_wstrb_o(tb_mem_{rn}_wstrb)");
+                hwConns.Add($".mem_{rn}_rdata_i(tb_mem_{rn}_rdata)");
+                hwConns.Add($".mem_{rn}_err_i(1'b0)");
+                continue;
+            }
             if (reg.UsesCdc && reg.CdcKind == CdcKind.McpHandshake && !reg.HasSwWritableFields)
             {
                 sb.AppendLine($"    reg  tb_{rn}_hw_we = 1'b0;");
@@ -456,7 +491,7 @@ public static class TestbenchGenerator
             sb.AppendLine($"        check_eq(\"RF_SCHEMA_HASH\", rd_val, {dw}'h{hashReg.ResetValue:X});");
         }
 
-        ulong unmapped = (1UL << aw) - (ulong)bw;
+        ulong unmapped = (1UL << aw) - block.AddrStride;
         if (!block.Registers.Any(r => r.Offset == unmapped))
         {
             sb.AppendLine($"        bus_read({aw}'h{unmapped:X}, rd_val, err_flag);");
@@ -485,6 +520,20 @@ public static class TestbenchGenerator
                 sb.AppendLine($"        bus_write({aw}'h{reg.Offset:X}, {dw}'h{extPat:X}, {{{bw}{{1'b1}}}}, err_flag);");
                 sb.AppendLine($"        bus_read({aw}'h{reg.Offset:X}, rd_val, err_flag);");
                 sb.AppendLine($"        check_eq(\"EXT_WIN_{reg.Name}\", rd_val, {dw}'h{extPat:X});");
+                continue;
+            }
+            if (reg.Kind is RegisterKind.FifoTx or RegisterKind.FifoRx or RegisterKind.FifoBi)
+                continue;
+            if (reg.Kind == RegisterKind.MemWindow)
+            {
+                ulong p0 = 0x1122_3344UL & dataMask;
+                ulong pLast = 0x5566_7788UL & dataMask;
+                ulong lastOff = reg.Offset + (ulong)(reg.MemDepth - 1) * block.AddrStride;
+                sb.AppendLine($"        // Burst Memory Window test: {reg.Name} ({reg.MemDepth} words)");
+                sb.AppendLine($"        bus_write({aw}'h{reg.Offset:X}, {dw}'h{p0:X}, {{{bw}{{1'b1}}}}, err_flag);");
+                sb.AppendLine($"        bus_write({aw}'h{lastOff:X}, {dw}'h{pLast:X}, {{{bw}{{1'b1}}}}, err_flag);");
+                sb.AppendLine($"        bus_read({aw}'h{reg.Offset:X}, rd_val, err_flag); check_eq(\"MEM_WIN_0_{reg.Name}\", rd_val, {dw}'h{p0:X});");
+                sb.AppendLine($"        bus_read({aw}'h{lastOff:X}, rd_val, err_flag); check_eq(\"MEM_WIN_N_{reg.Name}\", rd_val, {dw}'h{pLast:X});");
                 continue;
             }
 
@@ -703,14 +752,14 @@ public static class TestbenchGenerator
         {
             string srn = firstSecded.Name.ToLowerInvariant();
             sb.AppendLine("        // Verify RF_SCRUB_CTRL on-demand SCRUB_FORCE heals an upset when auto-scrub is disabled");
-            sb.AppendLine($"        bus_write({aw}'h{scrubCtrl.Offset:X}, {dw}'h0000_0004, {{{bw}{{1'b1}}}}, err_flag); // disable auto-scrub + clear SCRUB_CNT");
+            sb.AppendLine($"        bus_write({aw}'h{scrubCtrl.Offset:X}, {dw}'h4, {{{bw}{{1'b1}}}}, err_flag); // disable auto-scrub + clear SCRUB_CNT");
             sb.AppendLine($"        {dutInst}.u_secded_{srn}.data_q = {dutInst}.u_secded_{srn}.data_q ^ {dw}'h4;");
             sb.AppendLine("        repeat (2) @(posedge clk);");
-            sb.AppendLine($"        bus_write({aw}'h{scrubCtrl.Offset:X}, {dw}'h0000_0002, {{{bw}{{1'b1}}}}, err_flag); // trigger SCRUB_FORCE!");
+            sb.AppendLine($"        bus_write({aw}'h{scrubCtrl.Offset:X}, {dw}'h2, {{{bw}{{1'b1}}}}, err_flag); // trigger SCRUB_FORCE!");
             sb.AppendLine("        repeat (2) @(posedge clk);");
             sb.AppendLine($"        bus_read({aw}'h{scrubCtrl.Offset:X}, rd_val, err_flag);");
             sb.AppendLine($"        check_eq(\"SCRUB_FORCE_CNT\", (rd_val >> 8) & {dw}'hFF, {dw}'d1);");
-            sb.AppendLine($"        bus_write({aw}'h{scrubCtrl.Offset:X}, {dw}'h0000_0001, {{{bw}{{1'b1}}}}, err_flag); // re-enable auto-scrub");
+            sb.AppendLine($"        bus_write({aw}'h{scrubCtrl.Offset:X}, {dw}'h1, {{{bw}{{1'b1}}}}, err_flag); // re-enable auto-scrub");
         }
 
         foreach (var lk in block.Locks.Where(l => l.Mode == LockMode.LockUntilReset))
@@ -733,7 +782,7 @@ public static class TestbenchGenerator
                 sb.AppendLine($"        check_eq(\"AXIL_STALL_MAGIC\", rd_val, {dw}'h{magicReg.ResetValue:X});");
                 sb.AppendLine($"        check_eq(\"AXIL_STALL_OKAY\", {{{dw - 2}'d0, axi_resp}}, {dw}'d0);");
             }
-            var rwReg = block.Registers.FirstOrDefault(r => !r.IsAutoGenerated && !r.IsLockRegister && !r.IsExternal
+            var rwReg = block.Registers.FirstOrDefault(r => !r.IsAutoGenerated && !r.IsLockRegister && !r.IsExternal && r.Kind == RegisterKind.Standard
                 && string.IsNullOrEmpty(r.LockName) && r.Hardening == HardeningKind.None
                 && r.WriteMask == WriteMaskMode.ByteStrobe && r.Fields.Any(f => f.Access == FieldAccess.Rw));
             if (rwReg is not null)
@@ -1052,7 +1101,7 @@ public static class TestbenchGenerator
             sb.AppendLine($"        AssertEq(\"RF_SCHEMA_HASH\", hash, 0x{hash.ResetValue:X}UL);");
             sb.AppendLine("        AssertEq(\"RF_HASH_OK\", hErr ? 1UL : 0UL, 0UL);");
         }
-        ulong unmapped = (1UL << aw) - (ulong)bw;
+        ulong unmapped = (1UL << aw) - block.AddrStride;
         if (!block.Registers.Any(r => r.Offset == unmapped))
         {
             sb.AppendLine($"        var (_, uErr) = await bus.ReadAsync(0x{unmapped:X}UL);");
@@ -1166,6 +1215,19 @@ public static class TestbenchGenerator
             if (reg.IsExternal)
             {
                 sb.AppendLine($"        ,.ext_{rn}_rdata_i({block.DataWidth}'d0), .ext_{rn}_err_i(1'b0)");
+                continue;
+            }
+            if (reg.Kind is RegisterKind.FifoTx or RegisterKind.FifoRx or RegisterKind.FifoBi)
+            {
+                if (reg.Kind is RegisterKind.FifoTx or RegisterKind.FifoBi)
+                    sb.AppendLine($"        ,.fifo_{rn}_full_i(1'b0)");
+                if (reg.Kind is RegisterKind.FifoRx or RegisterKind.FifoBi)
+                    sb.AppendLine($"        ,.fifo_{rn}_rdata_i({block.DataWidth}'d0), .fifo_{rn}_empty_i(1'b1)");
+                continue;
+            }
+            if (reg.Kind == RegisterKind.MemWindow)
+            {
+                sb.AppendLine($"        ,.mem_{rn}_rdata_i({block.DataWidth}'d0), .mem_{rn}_err_i(1'b0)");
                 continue;
             }
             if (reg.UsesCdc && reg.CdcKind == CdcKind.McpHandshake && !reg.HasSwWritableFields)

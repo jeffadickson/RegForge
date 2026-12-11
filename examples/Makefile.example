@@ -1,0 +1,80 @@
+# =============================================================================
+# RegForge Production Makefile Example
+# Demonstrates incremental stamp-based code generation for FPGA + Embedded FW + GSE
+# Copy & adapt into your hardware/firmware monorepo!
+# =============================================================================
+
+REGFORGE     ?= dotnet run --project ../src/RegForge.Cli -c Release --
+SPEC         ?= 01_spacecraft_telemetry.rfg
+BLOCK        ?= spacecraft_ctrl
+BUILD_DIR    ?= build/$(BLOCK)
+RTL_DIR      := $(BUILD_DIR)/rtl
+SW_CPP_DIR   := $(BUILD_DIR)/sw/cpp
+SW_C_DIR     := $(BUILD_DIR)/sw/c
+SW_RUST_DIR  := $(BUILD_DIR)/sw/rust
+DOCS_DIR     := $(BUILD_DIR)/docs
+CONFIG_DIR   := $(BUILD_DIR)/config
+FORMAL_DIR   := $(BUILD_DIR)/formal
+TB_DIR       := $(BUILD_DIR)/tb
+
+# Optional controlled banner flags (applied automatically to all file types!)
+COPYRIGHT    ?= Copyright (c) 2026 My Aerospace Org
+LICENSE_ID   ?= SPDX-License-Identifier: MIT
+LOG_FLAGS    ?= --debug --log-file $(BUILD_DIR)/regforge.ndjson
+
+STAMP        := $(BUILD_DIR)/.regforge.stamp
+
+.PHONY: all validate gen rtl sw docs sim lint synth formal hse-sim clean
+
+all: validate gen sim lint
+
+## Validate Cameo-Reg / SystemRDL / TOML / Hjson specification (collects all errors at once)
+validate:
+	$(REGFORGE) validate $(SPEC) $(LOG_FLAGS)
+
+## Incremental regeneration: only runs when $(SPEC) is newer than $(STAMP)
+gen: $(STAMP)
+
+$(STAMP): $(SPEC)
+	@mkdir -p $(BUILD_DIR)
+	$(REGFORGE) generate $(SPEC) -o $(BUILD_DIR) --emit all \
+		--copyright "$(COPYRIGHT)" --license "$(LICENSE_ID)" $(LOG_FLAGS)
+	@touch $(STAMP)
+
+## Generate ONLY specific target groups (fast partial builds)
+rtl: $(SPEC)
+	$(REGFORGE) generate $(SPEC) -o $(BUILD_DIR) --emit verilog,axi4_lite,apb4,risc,wishbone,uart,spi_slave,ext_chip,cdc_bridge,constraints
+
+sw: $(SPEC)
+	$(REGFORGE) generate $(SPEC) -o $(BUILD_DIR) --emit cpp,c,rust,json,svd
+
+docs: $(SPEC)
+	$(REGFORGE) generate $(SPEC) -o $(BUILD_DIR) --emit docs
+
+## Run auto-generated self-checking SystemVerilog testbench with Icarus Verilog
+sim: $(STAMP)
+	iverilog -g2012 -Wall -o $(BUILD_DIR)/sim.vvp $(RTL_DIR)/*.sv $(TB_DIR)/$(BLOCK)_tb.sv
+	vvp $(BUILD_DIR)/sim.vvp
+
+## Run zero-warning Verilator lint
+lint: $(STAMP)
+	verilator --lint-only --top-module $(BLOCK)_regblock \
+		$(wildcard $(RTL_DIR)/$(BLOCK)_hardening_prims.sv) \
+		$(wildcard $(RTL_DIR)/$(BLOCK)_cdc_prims.sv) \
+		$(RTL_DIR)/$(BLOCK)_regblock.sv
+
+## Run Yosys synthesis & latch/loop check
+synth: $(STAMP)
+	yosys -q -p "read_verilog -sv $(wildcard $(RTL_DIR)/$(BLOCK)_hardening_prims.sv) $(wildcard $(RTL_DIR)/$(BLOCK)_cdc_prims.sv) $(RTL_DIR)/$(BLOCK)_regblock.sv; hierarchy -check -top $(BLOCK)_regblock; proc; opt; check -assert"
+
+## Run VeloFormal Cameo.Formal unbounded safety & non-vacuity proof
+formal: $(STAMP)
+	veloformal contract $(wildcard $(RTL_DIR)/$(BLOCK)_hardening_prims.sv) $(RTL_DIR)/$(BLOCK)_regblock.sv \
+		--top $(BLOCK)_regblock --spec $(FORMAL_DIR)/$(BLOCK)_regblock.cameo --vacuity --depth 8
+
+## Exercise Python GSE/HSE against offline hardware simulator
+hse-sim: $(STAMP)
+	PYTHONPATH=../runtime/python python3 -m regforge_hse.cli $(CONFIG_DIR)/$(BLOCK).regmap.json --ping --health --dump
+
+clean:
+	rm -rf $(BUILD_DIR)

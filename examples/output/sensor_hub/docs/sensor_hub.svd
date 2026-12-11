@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="utf-8"?>
+<device schemaVersion="1.3" xmlns:xs="http://www.w3.org/2001/XMLSchema-instance">
+  <name>sensor_hub</name>
+  <version>1.0.0</version>
+  <description>RegForge CMSIS-SVD for sensor_hub</description>
+  <addressUnitBits>8</addressUnitBits>
+  <width>32</width>
+  <size>32</size>
+  <resetValue>0x00000000</resetValue>
+  <resetMask>0xFFFFFFFF</resetMask>
+  <peripherals>
+    <peripheral>
+      <name>SENSOR_HUB</name>
+      <description></description>
+      <baseAddress>0x40000000</baseAddress>
+      <addressBlock>
+        <offset>0x0</offset>
+        <size>0x1000</size>
+        <usage>registers</usage>
+      </addressBlock>
+      <registers>
+        <register>
+          <name>CTRL</name>
+          <description>Main sensor hub control with parity check enabled</description>
+          <addressOffset>0x0</addressOffset>
+          <size>32</size>
+          <resetValue>0x4</resetValue>
+          <fields>
+            <field>
+              <name>ENABLE</name>
+              <description>Enable sensor acquisition engine</description>
+              <bitOffset>0</bitOffset>
+              <bitWidth>1</bitWidth>
+              <access>read-write</access>
+            </field>
+            <field>
+              <name>OSR</name>
+              <description>Oversampling ratio</description>
+              <bitOffset>1</bitOffset>
+              <bitWidth>3</bitWidth>
+              <access>read-write</access>
+            </field>
+            <field>
+              <name>TRIG</name>
+              <description>Trigger single conversion</description>
+              <bitOffset>4</bitOffset>
+              <bitWidth>1</bitWidth>
+              <access>write-only</access>
+            </field>
+          </fields>
+        </register>
+        <register>
+          <name>CAL_COEFF</name>
+          <description>SECDED protected calibration factor</description>
+          <addressOffset>0x4</addressOffset>
+          <size>32</size>
+          <resetValue>0x10000</resetValue>
+          <fields>
+            <field>
+              <name>GAIN</name>
+              <description>Calibration gain</description>
+              <bitOffset>0</bitOffset>
+              <bitWidth>32</bitWidth>
+              <access>read-write</access>
+            </field>
+          </fields>
+        </register>
+        <register>
+          <name>IRQ_STAT</name>
+          <description>Write-1-to-clear interrupt flags</description>
+          <addressOffset>0x8</addressOffset>
+          <size>32</size>
+          <resetValue>0x0</resetValue>
+          <fields>
+            <field>
+              <name>DATA_RDY</name>
+              <description>Data ready interrupt</description>
+              <bitOffset>0</bitOffset>
+              <bitWidth>1</bitWidth>
+              <access>read-write</access>
+            </field>
+            <field>
+              <name>OVERFLOW</name>
+              <description>FIFO overflow interrupt</description>
+              <bitOffset>1</bitOffset>
+              <bitWidth>1</bitWidth>
+              <access>read-write</access>
+            </field>
+          </fields>
+        </register>
+      </registers>
+    </peripheral>
+  </peripherals>
+</device>

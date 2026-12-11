@@ -219,16 +219,20 @@ module watchdog_ctrl_uart_bridge #(
     reg [7:0]  resp_body [0:MAX_PAYLOAD-1];
 
     function automatic [31:0] unpack_word(input [7:0] b0, input [7:0] b1, input [7:0] b2, input [7:0] b3, input [7:0] b4, input [7:0] b5, input [7:0] b6, input [7:0] b7);
+        reg [63:0] tmp;
         begin
-            unpack_word = {b3, b2, b1, b0};
+            tmp = {32'd0, b3, b2, b1, b0};
+            unpack_word = tmp[31:0];
         end
     endfunction
 
     function automatic [7:0] word_byte(input [31:0] w, input integer bi);
+        reg [63:0] ext;
         integer idx;
         begin
+            ext = {32'd0, w};
             idx = bi * 8;
-            word_byte = w[idx +: 8];
+            word_byte = ext[idx +: 8];
         end
     endfunction
 

@@ -10,7 +10,7 @@
     </pattern>
   </defs>
   <rect x="0" y="0" width="908" height="198" rx="8" fill="#0f172a" stroke="#334155" stroke-width="1"/>
-  <text x="14" y="22" fill="#f8fafc" font-size="13" font-weight="700">RF_ERR_COUNTERS @ 0x30 (32-bit, Reset 0x0)</text>
+  <text x="14" y="22" fill="#f8fafc" font-size="13" font-weight="700">RF_ERR_COUNTERS @ 0x1C (32-bit, Reset 0x0)</text>
   <text x="894" y="22" fill="#94a3b8" font-size="11" text-anchor="end">LSB0 | LITTLE</text>
   <text x="48" y="85" fill="#64748b" font-size="10" text-anchor="end" font-family="monospace">[31:0]</text>
   <text x="69" y="49" fill="#94a3b8" font-size="9.5" text-anchor="middle" font-family="monospace">31</text>

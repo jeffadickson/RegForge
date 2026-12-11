@@ -216,14 +216,14 @@ module spacewire_dsp_tb;
         check_eq("SECDED_DBE_ERR_ROUTE_KEY", {31'd0, err_flag}, 32'd1);
         bus_write(10'h8, 32'h13572468, {4{1'b1}}, err_flag);
         // Verify RF_SCRUB_CTRL on-demand SCRUB_FORCE heals an upset when auto-scrub is disabled
-        bus_write(10'h118, 32'h0000_0004, {4{1'b1}}, err_flag); // disable auto-scrub + clear SCRUB_CNT
+        bus_write(10'h118, 32'h4, {4{1'b1}}, err_flag); // disable auto-scrub + clear SCRUB_CNT
         u_top.u_regblock.u_secded_route_key.data_q = u_top.u_regblock.u_secded_route_key.data_q ^ 32'h4;
         repeat (2) @(posedge clk);
-        bus_write(10'h118, 32'h0000_0002, {4{1'b1}}, err_flag); // trigger SCRUB_FORCE!
+        bus_write(10'h118, 32'h2, {4{1'b1}}, err_flag); // trigger SCRUB_FORCE!
         repeat (2) @(posedge clk);
         bus_read(10'h118, rd_val, err_flag);
         check_eq("SCRUB_FORCE_CNT", (rd_val >> 8) & 32'hFF, 32'd1);
-        bus_write(10'h118, 32'h0000_0001, {4{1'b1}}, err_flag); // re-enable auto-scrub
+        bus_write(10'h118, 32'h1, {4{1'b1}}, err_flag); // re-enable auto-scrub
         axil_read_stalled(10'h100, rd_val, axi_resp);
         check_eq("AXIL_STALL_MAGIC", rd_val, 32'h52464731);
         check_eq("AXIL_STALL_OKAY", {30'd0, axi_resp}, 32'd0);

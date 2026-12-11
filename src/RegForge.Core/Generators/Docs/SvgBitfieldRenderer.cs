@@ -14,8 +14,8 @@ public static class SvgBitfieldRenderer
     {
         int width = reg.Width;
         int lanes = width > 32 ? 2 : 1;
-        int bitsPerLane = width / lanes;
-        int bitW = bitsPerLane <= 8 ? 64 : bitsPerLane <= 16 ? 44 : 26;
+        int bitsPerLane = (width + lanes - 1) / lanes;
+        int bitW = bitsPerLane <= 8 ? 64 : bitsPerLane <= 16 ? 44 : bitsPerLane <= 24 ? 34 : 26;
         int padL = 56;
         int padR = 20;
         int padT = 36;
@@ -55,16 +55,17 @@ public static class SvgBitfieldRenderer
 
         for (int lane = 0; lane < lanes; lane++)
         {
-            // Top lane is higher bits (e.g. 63..32), bottom lane is lower bits (31..0)
+            // Top lane is higher bits (e.g. 63..32 or 47..24), bottom lane is lower bits (31..0 or 23..0)
             int laneHi = width - 1 - lane * bitsPerLane;
-            int laneLo = laneHi - bitsPerLane + 1;
+            int laneLo = Math.Max(0, laneHi - bitsPerLane + 1);
+            int laneBits = laneHi - laneLo + 1;
             int yTop = padT + lane * lanePitch + 18;
 
             // Lane label on left
             sb.AppendLine($"""  <text x="{padL - 8}" y="{yTop + boxH / 2 + 4}" fill="#64748b" font-size="10" text-anchor="end" font-family="monospace">[{laneHi}:{laneLo}]</text>""");
 
             // Draw bit index ticks & reset bit values
-            for (int col = 0; col < bitsPerLane; col++)
+            for (int col = 0; col < laneBits; col++)
             {
                 int physBit = laneHi - col;
                 int dispBit = block.BitOrder == BitOrder.Msb0 ? (width - 1 - physBit) : physBit;
@@ -83,13 +84,13 @@ public static class SvgBitfieldRenderer
 
             // Group contiguous runs of identical field (or reserved / upper write-mask)
             int c = 0;
-            while (c < bitsPerLane)
+            while (c < laneBits)
             {
                 int physStart = laneHi - c;
                 var owner = bitField[physStart];
                 bool isWmask = owner is null && physStart >= upperMaskStart;
                 int run = 1;
-                while (c + run < bitsPerLane)
+                while (c + run < laneBits)
                 {
                     int pb = laneHi - (c + run);
                     var nextOwner = bitField[pb];

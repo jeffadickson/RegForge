@@ -20,15 +20,12 @@ public static class CppHeaderGenerator
         var sb = new StringBuilder();
         string ns = ToIdent(block.Name);
         string guard = $"REGFORGE_{ns.ToUpperInvariant()}_REGS_HPP";
-        string wordT = block.DataWidth switch
-        {
-            8 => "uint8_t",
-            16 => "uint16_t",
-            32 => "uint32_t",
-            64 => "uint64_t",
-            _ => "uint32_t"
-        };
-        string litSuffix = block.DataWidth == 64 ? "ULL" : "U";
+        string wordT = block.DataWidth <= 8 ? "uint8_t"
+            : block.DataWidth <= 16 ? "uint16_t"
+            : block.DataWidth <= 32 ? "uint32_t"
+            : "uint64_t";
+        string litSuffix = block.DataWidth > 32 ? "ULL" : "U";
+        ulong dataMask = block.DataWidth >= 64 ? ulong.MaxValue : (1UL << block.DataWidth) - 1UL;
 
         sb.AppendLine("/**");
         sb.AppendLine($" * @file {block.Name}_regs.hpp");
@@ -72,6 +69,8 @@ public static class CppHeaderGenerator
         sb.AppendLine($"    static constexpr unsigned    kAddrWidth   = {block.AddrWidth}U;");
         sb.AppendLine($"    static constexpr unsigned    kDataWidth   = {block.DataWidth}U;");
         sb.AppendLine($"    static constexpr unsigned    kByteWidth   = {block.ByteWidth}U;");
+        sb.AppendLine($"    static constexpr uintptr_t   kAddrStride  = {block.AddrStride}U;");
+        sb.AppendLine($"    static constexpr Word        kDataMask    = 0x{dataMask:X}{litSuffix};");
         sb.AppendLine($"    static constexpr bool        kBigEndian   = {(block.Endian == Endianness.Big ? "true" : "false")};");
         sb.AppendLine($"    static constexpr bool        kBusBigEndian= {(block.BusEndian == Endianness.Big ? "true" : "false")};");
         sb.AppendLine($"    static constexpr bool        kMsb0Order   = {(block.BitOrder == BitOrder.Msb0 ? "true" : "false")};");
@@ -85,14 +84,14 @@ public static class CppHeaderGenerator
         sb.AppendLine(" * @return Byte-reversed word.");
         sb.AppendLine(" */");
         sb.AppendLine("[[nodiscard]] constexpr Word bswap_word(Word v) noexcept {");
-        if (block.DataWidth == 8)
+        if (block.DataWidth <= 8)
             sb.AppendLine("    return v;");
-        else if (block.DataWidth == 16)
-            sb.AppendLine("    return static_cast<Word>((v >> 8U) | (v << 8U));");
-        else if (block.DataWidth == 32)
-            sb.AppendLine("    return ((v & 0x000000FFU) << 24U) | ((v & 0x0000FF00U) << 8U) | ((v & 0x00FF0000U) >> 8U) | ((v & 0xFF000000U) >> 24U);");
+        else if (block.DataWidth <= 16)
+            sb.AppendLine("    return static_cast<Word>(((v >> 8U) | (v << 8U)) & BlockInfo::kDataMask);");
+        else if (block.DataWidth <= 32)
+            sb.AppendLine("    return static_cast<Word>((((v & 0x000000FFU) << 24U) | ((v & 0x0000FF00U) << 8U) | ((v & 0x00FF0000U) >> 8U) | ((v & 0xFF000000U) >> 24U)) & BlockInfo::kDataMask);");
         else
-            sb.AppendLine("    return ((v & 0x00000000000000FFULL) << 56U) | ((v & 0x000000000000FF00ULL) << 40U) | ((v & 0x0000000000FF0000ULL) << 24U) | ((v & 0x00000000FF000000ULL) << 8U) | ((v & 0x000000FF00000000ULL) >> 8U) | ((v & 0x0000FF0000000000ULL) >> 24U) | ((v & 0x00FF000000000000ULL) >> 40U) | ((v & 0xFF00000000000000ULL) >> 56U);");
+            sb.AppendLine("    return (((v & 0x00000000000000FFULL) << 56U) | ((v & 0x000000000000FF00ULL) << 40U) | ((v & 0x0000000000FF0000ULL) << 24U) | ((v & 0x00000000FF000000ULL) << 8U) | ((v & 0x000000FF00000000ULL) >> 8U) | ((v & 0x0000FF0000000000ULL) >> 24U) | ((v & 0x00FF000000000000ULL) >> 40U) | ((v & 0xFF00000000000000ULL) >> 56U)) & BlockInfo::kDataMask;");
         sb.AppendLine("}");
         sb.AppendLine();
         sb.AppendLine("/// Convert a host-order logical word to wire/bus byte order when Endian != BusEndian.");
@@ -171,6 +170,7 @@ public static class CppHeaderGenerator
             sb.AppendLine(" */");
             sb.AppendLine($"namespace reg_{rn.ToLowerInvariant()} {{");
             sb.AppendLine($"    static constexpr uintptr_t kOffset       = 0x{reg.Offset:X}U;");
+            sb.AppendLine($"    static constexpr unsigned  kRegNum       = {reg.RegNum ?? (reg.Offset / Math.Max(1UL, block.AddrStride))}U;");
             sb.AppendLine($"    static constexpr Word      kResetValue   = 0x{reg.ResetValue:X}{litSuffix};");
             sb.AppendLine($"    static constexpr bool      kUpperHalfMask= {(reg.WriteMask == WriteMaskMode.UpperHalf ? "true" : "false")};");
             sb.AppendLine($"    static constexpr bool      kIsShadowed   = {(reg.Hardening == HardeningKind.Shadow ? "true" : "false")};");

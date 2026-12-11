@@ -1,5 +1,6 @@
 {
   "schema": "regforge.regmap.v1",
+  "_banner": null,
   "name": "spacecraft_ctrl",
   "version": "1.2.0",
   "description": "Spacecraft Telemetry, Flight Control \u0026 Radiation-Hardened Supervisor Block Showcases EVERY flagship RegForge capability: - Multi-step auto-relock \u0026 lock-until-reset registers - Triple Modular Redundancy (TMR) with auto-scrubbing - Hsiao (39,32) SECDED with periodic \u0026 immediate ECC scrubbing - Even parity protection \u002B Shadowed dual-write protection - Atomic upper-half write-mask register (single-cycle bit set/clear without RMW!) - Multi-clock CDC (MCP handshake, Gray counter, Toggle pulse) across 3 clock domains - Configurable C\u002B\u002B20 bit-packing (bitfields \u002B Packed views) - Direct \u002B AXI4-Lite \u002B APB4 \u002B Checked RFGP v1 Debug UART Bridge",
@@ -9,6 +10,7 @@
   "addr_width": 12,
   "data_width": 32,
   "byte_width": 4,
+  "addr_stride": 4,
   "endian": "little",
   "bus_endian": "little",
   "bit_order": "lsb0",
@@ -122,6 +124,7 @@
   "registers": [
     {
       "name": "FLIGHT_LOCK",
+      "reg_num": 0,
       "offset": 0,
       "offset_hex": "0x0",
       "width": 32,
@@ -166,6 +169,7 @@
     },
     {
       "name": "BOOT_CFG_LOCK",
+      "reg_num": 1,
       "offset": 4,
       "offset_hex": "0x4",
       "width": 32,
@@ -210,6 +214,7 @@
     },
     {
       "name": "FLIGHT_CTRL",
+      "reg_num": 4,
       "offset": 16,
       "offset_hex": "0x10",
       "width": 32,
@@ -326,6 +331,7 @@
     },
     {
       "name": "NAV_GAIN",
+      "reg_num": 5,
       "offset": 20,
       "offset_hex": "0x14",
       "width": 32,
@@ -370,6 +376,7 @@
     },
     {
       "name": "ATTITUDE_REF",
+      "reg_num": 6,
       "offset": 24,
       "offset_hex": "0x18",
       "width": 32,
@@ -414,6 +421,7 @@
     },
     {
       "name": "SENSOR_CFG",
+      "reg_num": 7,
       "offset": 28,
       "offset_hex": "0x1C",
       "width": 32,
@@ -494,6 +502,7 @@
     },
     {
       "name": "PYRO_ARM",
+      "reg_num": 8,
       "offset": 32,
       "offset_hex": "0x20",
       "width": 32,
@@ -556,6 +565,7 @@
     },
     {
       "name": "GPIO_ATOMIC",
+      "reg_num": 9,
       "offset": 36,
       "offset_hex": "0x24",
       "width": 32,
@@ -636,6 +646,7 @@
     },
     {
       "name": "ADC_CTRL",
+      "reg_num": 12,
       "offset": 48,
       "offset_hex": "0x30",
       "width": 32,
@@ -716,6 +727,7 @@
     },
     {
       "name": "ADC_SAMPLE_CNT",
+      "reg_num": 13,
       "offset": 52,
       "offset_hex": "0x34",
       "width": 32,
@@ -760,6 +772,7 @@
     },
     {
       "name": "RF_TRIGGER",
+      "reg_num": 14,
       "offset": 56,
       "offset_hex": "0x38",
       "width": 32,
@@ -822,6 +835,7 @@
     },
     {
       "name": "IRQ_STATUS",
+      "reg_num": 15,
       "offset": 60,
       "offset_hex": "0x3C",
       "width": 32,
@@ -920,6 +934,7 @@
     },
     {
       "name": "CH_0_THRESHOLD",
+      "reg_num": 16,
       "offset": 64,
       "offset_hex": "0x40",
       "width": 32,
@@ -982,6 +997,7 @@
     },
     {
       "name": "CH_1_THRESHOLD",
+      "reg_num": 17,
       "offset": 68,
       "offset_hex": "0x44",
       "width": 32,
@@ -1044,6 +1060,7 @@
     },
     {
       "name": "CH_2_THRESHOLD",
+      "reg_num": 18,
       "offset": 72,
       "offset_hex": "0x48",
       "width": 32,
@@ -1106,6 +1123,7 @@
     },
     {
       "name": "CH_3_THRESHOLD",
+      "reg_num": 19,
       "offset": 76,
       "offset_hex": "0x4C",
       "width": 32,
@@ -1168,6 +1186,7 @@
     },
     {
       "name": "TELEM_FIFO",
+      "reg_num": 20,
       "offset": 80,
       "offset_hex": "0x50",
       "width": 32,
@@ -1212,6 +1231,7 @@
     },
     {
       "name": "RF_CMD_MBOX",
+      "reg_num": 21,
       "offset": 84,
       "offset_hex": "0x54",
       "width": 32,
@@ -1274,6 +1294,7 @@
     },
     {
       "name": "RF_PKT_HDR",
+      "reg_num": 24,
       "offset": 96,
       "offset_hex": "0x60",
       "width": 32,
@@ -1336,6 +1357,7 @@
     },
     {
       "name": "RF_PKT_DATA",
+      "reg_num": 25,
       "offset": 100,
       "offset_hex": "0x64",
       "width": 32,
@@ -1380,6 +1402,7 @@
     },
     {
       "name": "RF_PKT_COMMIT",
+      "reg_num": 26,
       "offset": 104,
       "offset_hex": "0x68",
       "width": 32,
@@ -1424,6 +1447,7 @@
     },
     {
       "name": "RF_MAGIC_ID",
+      "reg_num": 64,
       "offset": 256,
       "offset_hex": "0x100",
       "width": 32,
@@ -1468,6 +1492,7 @@
     },
     {
       "name": "RF_SCHEMA_HASH",
+      "reg_num": 65,
       "offset": 260,
       "offset_hex": "0x104",
       "width": 32,
@@ -1512,6 +1537,7 @@
     },
     {
       "name": "RF_HEALTH_FLAGS",
+      "reg_num": 66,
       "offset": 264,
       "offset_hex": "0x108",
       "width": 32,
@@ -1682,6 +1708,7 @@
     },
     {
       "name": "RF_FAULT_ADDR",
+      "reg_num": 67,
       "offset": 268,
       "offset_hex": "0x10C",
       "width": 32,
@@ -1726,6 +1753,7 @@
     },
     {
       "name": "RF_ERR_COUNTERS",
+      "reg_num": 68,
       "offset": 272,
       "offset_hex": "0x110",
       "width": 32,
@@ -1824,6 +1852,7 @@
     },
     {
       "name": "RF_SEC_COUNTERS",
+      "reg_num": 69,
       "offset": 276,
       "offset_hex": "0x114",
       "width": 32,
@@ -1904,6 +1933,7 @@
     },
     {
       "name": "RF_SCRUB_CTRL",
+      "reg_num": 70,
       "offset": 280,
       "offset_hex": "0x118",
       "width": 32,

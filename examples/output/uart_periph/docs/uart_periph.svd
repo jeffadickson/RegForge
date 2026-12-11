@@ -1,0 +1,318 @@
+<?xml version="1.0" encoding="utf-8"?>
+<device schemaVersion="1.3" xmlns:xs="http://www.w3.org/2001/XMLSchema-instance">
+  <name>uart_periph</name>
+  <version>1.0.0</version>
+  <description>Simple UART controller register map defined in YAML</description>
+  <addressUnitBits>8</addressUnitBits>
+  <width>32</width>
+  <size>32</size>
+  <resetValue>0x00000000</resetValue>
+  <resetMask>0xFFFFFFFF</resetMask>
+  <peripherals>
+    <peripheral>
+      <name>UART_PERIPH</name>
+      <description>Simple UART controller register map defined in YAML</description>
+      <baseAddress>0x40000000</baseAddress>
+      <addressBlock>
+        <offset>0x0</offset>
+        <size>0x100</size>
+        <usage>registers</usage>
+      </addressBlock>
+      <registers>
+        <register>
+          <name>CTRL</name>
+          <description>UART control register (TMR hardened)</description>
+          <addressOffset>0x0</addressOffset>
+          <size>32</size>
+          <resetValue>0x3</resetValue>
+          <fields>
+            <field>
+              <name>TX_EN</name>
+              <description>Enable UART transmitter</description>
+              <bitOffset>0</bitOffset>
+              <bitWidth>1</bitWidth>
+              <access>read-write</access>
+            </field>
+            <field>
+              <name>RX_EN</name>
+              <description>Enable UART receiver</description>
+              <bitOffset>1</bitOffset>
+              <bitWidth>1</bitWidth>
+              <access>read-write</access>
+            </field>
+            <field>
+              <name>PARITY_MODE</name>
+              <description>0=none, 1=even, 2=odd</description>
+              <bitOffset>2</bitOffset>
+              <bitWidth>2</bitWidth>
+              <access>read-write</access>
+            </field>
+          </fields>
+        </register>
+        <register>
+          <name>BAUD_DIV</name>
+          <description>Baud rate clock divisor</description>
+          <addressOffset>0x4</addressOffset>
+          <size>32</size>
+          <resetValue>0x1B2</resetValue>
+          <fields>
+            <field>
+              <name>DIV</name>
+              <description>Clock divider (50 MHz / 115200)</description>
+              <bitOffset>0</bitOffset>
+              <bitWidth>16</bitWidth>
+              <access>read-write</access>
+            </field>
+          </fields>
+        </register>
+        <register>
+          <name>STATUS</name>
+          <description>Live UART status flags</description>
+          <addressOffset>0x8</addressOffset>
+          <size>32</size>
+          <resetValue>0x0</resetValue>
+          <fields>
+            <field>
+              <name>TX_FULL</name>
+              <description>TX FIFO full</description>
+              <bitOffset>0</bitOffset>
+              <bitWidth>1</bitWidth>
+              <access>read-only</access>
+            </field>
+            <field>
+              <name>RX_VALID</name>
+              <description>RX byte available</description>
+              <bitOffset>1</bitOffset>
+              <bitWidth>1</bitWidth>
+              <access>read-only</access>
+            </field>
+            <field>
+              <name>FRAME_ERR</name>
+              <description>Framing error sticky flag</description>
+              <bitOffset>2</bitOffset>
+              <bitWidth>1</bitWidth>
+              <access>read-write</access>
+            </field>
+          </fields>
+        </register>
+        <register>
+          <name>RF_MAGIC_ID</name>
+          <description>RegForge constant identification word (&apos;RFG1&apos; = 0x52464731).</description>
+          <addressOffset>0xC</addressOffset>
+          <size>32</size>
+          <resetValue>0x52464731</resetValue>
+          <fields>
+            <field>
+              <name>MAGIC</name>
+              <description>ASCII &apos;RFG1&apos; magic identifier.</description>
+              <bitOffset>0</bitOffset>
+              <bitWidth>32</bitWidth>
+              <access>read-only</access>
+            </field>
+          </fields>
+        </register>
+        <register>
+          <name>RF_SCHEMA_HASH</name>
+          <description>Deterministic CRC-32 schema hash matching .regmap.json and UART RFGP PING.</description>
+          <addressOffset>0x10</addressOffset>
+          <size>32</size>
+          <resetValue>0xACA6297F</resetValue>
+          <fields>
+            <field>
+              <name>HASH</name>
+              <description>Compile-time register map fingerprint.</description>
+              <bitOffset>0</bitOffset>
+              <bitWidth>32</bitWidth>
+              <access>read-only</access>
+            </field>
+          </fields>
+        </register>
+        <register>
+          <name>RF_HEALTH_FLAGS</name>
+          <description>Sticky hardware safety &amp; security fault flags (write 1 to clear).</description>
+          <addressOffset>0x14</addressOffset>
+          <size>32</size>
+          <resetValue>0x0</resetValue>
+          <fields>
+            <field>
+              <name>PARITY_ERR</name>
+              <description>Sticky parity check mismatch detected on a protected register.</description>
+              <bitOffset>0</bitOffset>
+              <bitWidth>1</bitWidth>
+              <access>read-write</access>
+            </field>
+            <field>
+              <name>SECDED_SBE</name>
+              <description>Sticky SECDED single-bit error corrected (and scrubbed if enabled).</description>
+              <bitOffset>1</bitOffset>
+              <bitWidth>1</bitWidth>
+              <access>read-write</access>
+            </field>
+            <field>
+              <name>SECDED_DBE</name>
+              <description>Sticky SECDED uncorrectable double-bit error detected.</description>
+              <bitOffset>2</bitOffset>
+              <bitWidth>1</bitWidth>
+              <access>read-write</access>
+            </field>
+            <field>
+              <name>TMR_MISMATCH</name>
+              <description>Sticky TMR replica voter disagreement detected.</description>
+              <bitOffset>3</bitOffset>
+              <bitWidth>1</bitWidth>
+              <access>read-write</access>
+            </field>
+            <field>
+              <name>LOCK_VIOLATION</name>
+              <description>Sticky lock sequence wrong-key or write-while-locked violation.</description>
+              <bitOffset>4</bitOffset>
+              <bitWidth>1</bitWidth>
+              <access>read-write</access>
+            </field>
+            <field>
+              <name>SHADOW_UPD_ERR</name>
+              <description>Sticky shadowed register dual-write mismatch error.</description>
+              <bitOffset>5</bitOffset>
+              <bitWidth>1</bitWidth>
+              <access>read-write</access>
+            </field>
+            <field>
+              <name>SHADOW_STG_ERR</name>
+              <description>Sticky shadowed register storage replica mismatch error.</description>
+              <bitOffset>6</bitOffset>
+              <bitWidth>1</bitWidth>
+              <access>read-write</access>
+            </field>
+            <field>
+              <name>BUS_DECODE_ERR</name>
+              <description>Sticky bus unmapped-address decode error.</description>
+              <bitOffset>7</bitOffset>
+              <bitWidth>1</bitWidth>
+              <access>read-write</access>
+            </field>
+          </fields>
+        </register>
+        <register>
+          <name>RF_FAULT_ADDR</name>
+          <description>Address offset of the most recent detected hardening, lock, or decode fault.</description>
+          <addressOffset>0x18</addressOffset>
+          <size>32</size>
+          <resetValue>0x0</resetValue>
+          <fields>
+            <field>
+              <name>ADDR</name>
+              <description>Latched fault register byte offset.</description>
+              <bitOffset>0</bitOffset>
+              <bitWidth>8</bitWidth>
+              <access>read-only</access>
+            </field>
+          </fields>
+        </register>
+        <register>
+          <name>RF_ERR_COUNTERS</name>
+          <description>Saturating 8-bit SEU &amp; hardening event counters (write any value to clear).</description>
+          <addressOffset>0x1C</addressOffset>
+          <size>32</size>
+          <resetValue>0x0</resetValue>
+          <fields>
+            <field>
+              <name>PARITY_CNT</name>
+              <description>Parity error count (saturates at 255).</description>
+              <bitOffset>0</bitOffset>
+              <bitWidth>8</bitWidth>
+              <access>read-only</access>
+            </field>
+            <field>
+              <name>SECDED_SBE_CNT</name>
+              <description>SECDED single-bit error correction count.</description>
+              <bitOffset>8</bitOffset>
+              <bitWidth>8</bitWidth>
+              <access>read-only</access>
+            </field>
+            <field>
+              <name>SECDED_DBE_CNT</name>
+              <description>SECDED double-bit error detection count.</description>
+              <bitOffset>16</bitOffset>
+              <bitWidth>8</bitWidth>
+              <access>read-only</access>
+            </field>
+            <field>
+              <name>TMR_CNT</name>
+              <description>TMR voter disagreement count.</description>
+              <bitOffset>24</bitOffset>
+              <bitWidth>8</bitWidth>
+              <access>read-only</access>
+            </field>
+          </fields>
+        </register>
+        <register>
+          <name>RF_SEC_COUNTERS</name>
+          <description>Saturating 8-bit security &amp; bus integrity counters.</description>
+          <addressOffset>0x20</addressOffset>
+          <size>32</size>
+          <resetValue>0x0</resetValue>
+          <fields>
+            <field>
+              <name>LOCK_ERR_CNT</name>
+              <description>Lock sequence &amp; write-while-locked violation count.</description>
+              <bitOffset>0</bitOffset>
+              <bitWidth>8</bitWidth>
+              <access>read-only</access>
+            </field>
+            <field>
+              <name>SHADOW_ERR_CNT</name>
+              <description>Shadow register update/storage error count.</description>
+              <bitOffset>8</bitOffset>
+              <bitWidth>8</bitWidth>
+              <access>read-only</access>
+            </field>
+            <field>
+              <name>BUS_ERR_CNT</name>
+              <description>Unmapped bus address error count.</description>
+              <bitOffset>16</bitOffset>
+              <bitWidth>8</bitWidth>
+              <access>read-only</access>
+            </field>
+          </fields>
+        </register>
+        <register>
+          <name>RF_SCRUB_CTRL</name>
+          <description>ECC (SECDED) &amp; TMR hardware scrubber control and healed-upset counter.</description>
+          <addressOffset>0x24</addressOffset>
+          <size>32</size>
+          <resetValue>0x1</resetValue>
+          <fields>
+            <field>
+              <name>SCRUB_EN</name>
+              <description>Master enable for automatic/periodic ECC &amp; TMR scrubbing.</description>
+              <bitOffset>0</bitOffset>
+              <bitWidth>1</bitWidth>
+              <access>read-write</access>
+            </field>
+            <field>
+              <name>SCRUB_FORCE</name>
+              <description>Write 1 to trigger an immediate 1-cycle scrub sweep across all SECDED &amp; TMR registers.</description>
+              <bitOffset>1</bitOffset>
+              <bitWidth>1</bitWidth>
+              <access>write-only</access>
+            </field>
+            <field>
+              <name>SCRUB_CNT_CLR</name>
+              <description>Write 1 to clear SCRUB_CNT.</description>
+              <bitOffset>2</bitOffset>
+              <bitWidth>1</bitWidth>
+              <access>write-only</access>
+            </field>
+            <field>
+              <name>SCRUB_CNT</name>
+              <description>Saturating count of SEU upsets healed by hardware ECC/TMR scrubbing.</description>
+              <bitOffset>8</bitOffset>
+              <bitWidth>8</bitWidth>
+              <access>read-only</access>
+            </field>
+          </fields>
+        </register>
+      </registers>
+    </peripheral>
+  </peripherals>
+</device>

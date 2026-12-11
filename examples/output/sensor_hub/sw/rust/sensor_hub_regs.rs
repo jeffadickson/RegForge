@@ -1,0 +1,59 @@
+//! Auto-generated `#![no_std]` Rust Register HAL for `sensor_hub`.
+//! Version: 1.0.0 | Schema Hash: 0x3943EEB6 | Width: 32-bit (Little)
+#![allow(dead_code, non_camel_case_types)]
+
+pub const MAGIC_ID: u32 = 0x52464731;
+pub const SCHEMA_HASH: u32 = 0x3943EEB6;
+pub const DATA_WIDTH: usize = 32;
+pub const DATA_MASK: u32 = 0xFFFFFFFF;
+pub const ADDR_STRIDE: usize = 4;
+
+/// Register `CTRL` @ `0x0` — Main sensor hub control with parity check enabled
+pub mod reg_ctrl {
+    pub const OFFSET: usize = 0x0;
+    pub const RESET: u32 = 0x4;
+    pub const ENABLE_LSB: u32 = 0;
+    pub const ENABLE_MASK: u32 = 0x1;
+    #[inline] pub const fn get_enable(v: u32) -> u32 { (v >> 0) & 0x1 }
+    #[inline] pub const fn set_enable(reg: u32, v: u32) -> u32 { (reg & !0x1) | ((v & 0x1) << 0) }
+    pub const OSR_LSB: u32 = 1;
+    pub const OSR_MASK: u32 = 0xE;
+    #[inline] pub const fn get_osr(v: u32) -> u32 { (v >> 1) & 0x7 }
+    #[inline] pub const fn set_osr(reg: u32, v: u32) -> u32 { (reg & !0xE) | ((v & 0x7) << 1) }
+    pub const TRIG_LSB: u32 = 4;
+    pub const TRIG_MASK: u32 = 0x10;
+    #[inline] pub const fn get_trig(v: u32) -> u32 { (v >> 4) & 0x1 }
+    #[inline] pub const fn set_trig(reg: u32, v: u32) -> u32 { (reg & !0x10) | ((v & 0x1) << 4) }
+}
+
+/// Register `CAL_COEFF` @ `0x4` — SECDED protected calibration factor
+pub mod reg_cal_coeff {
+    pub const OFFSET: usize = 0x4;
+    pub const RESET: u32 = 0x10000;
+    pub const GAIN_LSB: u32 = 0;
+    pub const GAIN_MASK: u32 = 0xFFFFFFFF;
+    #[inline] pub const fn get_gain(v: u32) -> u32 { (v >> 0) & 0xFFFFFFFF }
+    #[inline] pub const fn set_gain(reg: u32, v: u32) -> u32 { (reg & !0xFFFFFFFF) | ((v & 0xFFFFFFFF) << 0) }
+}
+
+/// Register `IRQ_STAT` @ `0x8` — Write-1-to-clear interrupt flags
+pub mod reg_irq_stat {
+    pub const OFFSET: usize = 0x8;
+    pub const RESET: u32 = 0x0;
+    pub const DATA_RDY_LSB: u32 = 0;
+    pub const DATA_RDY_MASK: u32 = 0x1;
+    #[inline] pub const fn get_data_rdy(v: u32) -> u32 { (v >> 0) & 0x1 }
+    #[inline] pub const fn set_data_rdy(reg: u32, v: u32) -> u32 { (reg & !0x1) | ((v & 0x1) << 0) }
+    pub const OVERFLOW_LSB: u32 = 1;
+    pub const OVERFLOW_MASK: u32 = 0x2;
+    #[inline] pub const fn get_overflow(v: u32) -> u32 { (v >> 1) & 0x1 }
+    #[inline] pub const fn set_overflow(reg: u32, v: u32) -> u32 { (reg & !0x2) | ((v & 0x1) << 1) }
+}
+
+/// Zero-overhead volatile MMIO register block handle.
+pub struct Device { base: usize }
+impl Device {
+    #[inline] pub const unsafe fn new(base: usize) -> Self { Self { base } }
+    #[inline] pub fn read_raw(&self, offset: usize) -> u32 { unsafe { core::ptr::read_volatile((self.base + offset) as *const u32) } }
+    #[inline] pub fn write_raw(&self, offset: usize, val: u32) { unsafe { core::ptr::write_volatile((self.base + offset) as *mut u32, val) } }
+}

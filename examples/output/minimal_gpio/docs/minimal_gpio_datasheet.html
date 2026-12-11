@@ -112,11 +112,11 @@
     </section>
     <section id="memmap" class="card">
       <h2>Memory Map Overview</h2>
-      <table><thead><tr><th>Offset</th><th>Register</th><th>Reset</th><th>Hardening</th><th>Write Mask</th><th>Lock</th><th>Clock Domain / CDC</th><th>Description</th></tr></thead><tbody>
-        <tr><td><code>0x0</code></td><td><a style="color:#38bdf8;text-decoration:none;font-weight:600;" href="#reg-GPIO_OUT">GPIO_OUT</a></td><td><code>0x0</code></td><td>—</td><td>UpperHalf</td><td>—</td><td>bus_clk</td><td style="color:#94a3b8;">Atomic GPIO Output Register (upper 16 bits = write enable mask for lower 16 bits)</td></tr>
-        <tr><td><code>0x4</code></td><td><a style="color:#38bdf8;text-decoration:none;font-weight:600;" href="#reg-GPIO_DIR">GPIO_DIR</a></td><td><code>0xFF</code></td><td>—</td><td>UpperHalf</td><td>—</td><td>bus_clk</td><td style="color:#94a3b8;">GPIO Direction Control (1 = output, 0 = input)</td></tr>
-        <tr><td><code>0x8</code></td><td><a style="color:#38bdf8;text-decoration:none;font-weight:600;" href="#reg-GPIO_IN">GPIO_IN</a></td><td><code>0x0</code></td><td>—</td><td>ByteStrobe</td><td>—</td><td>bus_clk</td><td style="color:#94a3b8;">Live GPIO Input Pin State</td></tr>
-        <tr><td><code>0xC</code></td><td><a style="color:#38bdf8;text-decoration:none;font-weight:600;" href="#reg-PWM_CFG">PWM_CFG</a></td><td><code>0x3FF8000</code></td><td>—</td><td>ByteStrobe</td><td>—</td><td>bus_clk</td><td style="color:#94a3b8;">PWM Period &amp; Duty Cycle</td></tr>
+      <table><thead><tr><th>Reg #</th><th>Offset</th><th>Register</th><th>Reset</th><th>Hardening</th><th>Write Mask</th><th>Lock</th><th>Clock Domain / CDC</th><th>Description</th></tr></thead><tbody>
+        <tr><td><code>#0</code></td><td><code>0x0</code></td><td><a style="color:#38bdf8;text-decoration:none;font-weight:600;" href="#reg-GPIO_OUT">GPIO_OUT</a></td><td><code>0x0</code></td><td>—</td><td>UpperHalf</td><td>—</td><td>bus_clk</td><td style="color:#94a3b8;">Atomic GPIO Output Register (upper 16 bits = write enable mask for lower 16 bits)</td></tr>
+        <tr><td><code>#1</code></td><td><code>0x4</code></td><td><a style="color:#38bdf8;text-decoration:none;font-weight:600;" href="#reg-GPIO_DIR">GPIO_DIR</a></td><td><code>0xFF</code></td><td>—</td><td>UpperHalf</td><td>—</td><td>bus_clk</td><td style="color:#94a3b8;">GPIO Direction Control (1 = output, 0 = input)</td></tr>
+        <tr><td><code>#2</code></td><td><code>0x8</code></td><td><a style="color:#38bdf8;text-decoration:none;font-weight:600;" href="#reg-GPIO_IN">GPIO_IN</a></td><td><code>0x0</code></td><td>—</td><td>ByteStrobe</td><td>—</td><td>bus_clk</td><td style="color:#94a3b8;">Live GPIO Input Pin State</td></tr>
+        <tr><td><code>#3</code></td><td><code>0xC</code></td><td><a style="color:#38bdf8;text-decoration:none;font-weight:600;" href="#reg-PWM_CFG">PWM_CFG</a></td><td><code>0x3FF8000</code></td><td>—</td><td>ByteStrobe</td><td>—</td><td>bus_clk</td><td style="color:#94a3b8;">PWM Period &amp; Duty Cycle</td></tr>
       </tbody></table>
     </section>
     <section id="reg-GPIO_OUT" class="card reg-card" data-search="gpio_out atomic gpio output register (upper 16 bits = write enable mask for lower 16 bits) pins">
