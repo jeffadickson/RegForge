@@ -3,7 +3,9 @@
 // =============================================================================
 `timescale 1ns/1ps
 
-module spacecraft_ctrl_apb4 (
+module spacecraft_ctrl_apb4 #(
+    parameter [63:0] LK_FLIGHT_LOCK_UNLOCK_TIMEOUT = 64'd1024
+) (
     input  wire                  pclk,
     input  wire                  presetn,
     input  wire                  psel,
@@ -23,6 +25,9 @@ module spacecraft_ctrl_apb4 (
     output wire                  irq_o,
     output wire                  ecc_scrub_pulse_o,
     output wire [63:0]           health_summary_o,
+    output wire                  mbox_rf_packet_valid_o,
+    input  wire                  mbox_rf_packet_ready_i,
+    output wire                  mbox_rf_packet_tx_ready_o,
     output wire               flight_ctrl_enable_o,
     output wire [2:0]         flight_ctrl_mode_o,
     output wire               flight_ctrl_wdt_kick_pulse_o,
@@ -67,14 +72,20 @@ module spacecraft_ctrl_apb4 (
     input  wire                  rf_cmd_mbox_mbox_ready_i,
     output wire                  rf_cmd_mbox_mbox_tx_ready_o,
     output wire [7:0]         rf_cmd_mbox_opcode_o,
-    output wire [15:0]        rf_cmd_mbox_arg_o
+    output wire [15:0]        rf_cmd_mbox_arg_o,
+    output wire [7:0]         rf_pkt_hdr_dst_id_o,
+    output wire [7:0]         rf_pkt_hdr_len_o,
+    output wire [31:0]        rf_pkt_data_word_o,
+    output wire [15:0]        rf_pkt_commit_launch_tag_o
 );
     wire req_valid = psel & (~penable);
     wire req_ready;
     wire resp_valid;
     assign pready = resp_valid;
 
-    spacecraft_ctrl_regblock u_regblock (
+    spacecraft_ctrl_regblock #(
+        .LK_FLIGHT_LOCK_UNLOCK_TIMEOUT(LK_FLIGHT_LOCK_UNLOCK_TIMEOUT)
+    ) u_regblock (
         .clk(pclk),
         .rst_n(presetn),
         .req_valid(req_valid),
@@ -94,6 +105,9 @@ module spacecraft_ctrl_apb4 (
         .irq_o(irq_o),
         .ecc_scrub_pulse_o(ecc_scrub_pulse_o),
         .health_summary_o(health_summary_o),
+        .mbox_rf_packet_valid_o(mbox_rf_packet_valid_o),
+        .mbox_rf_packet_ready_i(mbox_rf_packet_ready_i),
+        .mbox_rf_packet_tx_ready_o(mbox_rf_packet_tx_ready_o),
         .flight_ctrl_enable_o(flight_ctrl_enable_o),
         .flight_ctrl_mode_o(flight_ctrl_mode_o),
         .flight_ctrl_wdt_kick_pulse_o(flight_ctrl_wdt_kick_pulse_o),
@@ -138,6 +152,10 @@ module spacecraft_ctrl_apb4 (
         .rf_cmd_mbox_mbox_ready_i(rf_cmd_mbox_mbox_ready_i),
         .rf_cmd_mbox_mbox_tx_ready_o(rf_cmd_mbox_mbox_tx_ready_o),
         .rf_cmd_mbox_opcode_o(rf_cmd_mbox_opcode_o),
-        .rf_cmd_mbox_arg_o(rf_cmd_mbox_arg_o)
+        .rf_cmd_mbox_arg_o(rf_cmd_mbox_arg_o),
+        .rf_pkt_hdr_dst_id_o(rf_pkt_hdr_dst_id_o),
+        .rf_pkt_hdr_len_o(rf_pkt_hdr_len_o),
+        .rf_pkt_data_word_o(rf_pkt_data_word_o),
+        .rf_pkt_commit_launch_tag_o(rf_pkt_commit_launch_tag_o)
     );
 endmodule

@@ -140,14 +140,15 @@ public static class SpacewireDspSharpTestBench
         var bus = new RegBusHarness(ctx);
         var clkJob = ctx.StartSoon(new SimClock(bus.Clk, period: 10).Run);
         await bus.ResetAsync();
-        // Verify LINK_CTRL blocks writes while LINK_LOCK is locked
-        bool blocked = await bus.WriteAsync(0x4UL, 0xE0345605UL);
-        AssertEq("LOCKED_LINK_CTRL", blocked ? 1UL : 0UL, 1UL);
-        await bus.WriteAsync(0x0UL, 0x53505752UL);
-        bool unlockedWrErr = await bus.WriteAsync(0x4UL, 0xE0345605UL);
-        AssertEq("UNLOCKED_LINK_CTRL", unlockedWrErr ? 1UL : 0UL, 0UL);
-        var (rdBack, _) = await bus.ReadAsync(0x4UL);
-        AssertEq("READBACK_LINK_CTRL", rdBack, 0xE0345605UL);
+        { // Verify LINK_CTRL blocks writes while LINK_LOCK is locked
+            bool blocked = await bus.WriteAsync(0x4UL, 0xE0345605UL);
+            AssertEq("LOCKED_LINK_CTRL", blocked ? 1UL : 0UL, 1UL);
+            await bus.WriteAsync(0x0UL, 0x53505752UL);
+            bool unlockedWrErr = await bus.WriteAsync(0x4UL, 0xE0345605UL);
+            AssertEq("UNLOCKED_LINK_CTRL", unlockedWrErr ? 1UL : 0UL, 0UL);
+            var (rdBack, _) = await bus.ReadAsync(0x4UL);
+            AssertEq("READBACK_LINK_CTRL", rdBack, 0xE0345605UL);
+        }
         // Trigger on-demand hardware ECC/TMR scrub via RF_SCRUB_CTRL.SCRUB_FORCE
         bool scErr = await bus.WriteAsync(0x118UL, 0x3UL);
         AssertEq("SCRUB_CTRL_OK", scErr ? 1UL : 0UL, 0UL);

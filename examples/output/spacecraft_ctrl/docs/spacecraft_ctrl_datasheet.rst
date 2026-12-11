@@ -5,7 +5,7 @@ spacecraft_ctrl Register Reference Manual
 Spacecraft Telemetry, Flight Control & Radiation-Hardened Supervisor Block Showcases EVERY flagship RegForge capability: - Multi-step auto-relock & lock-until-reset registers - Triple Modular Redundancy (TMR) with auto-scrubbing - Hsiao (39,32) SECDED with periodic & immediate ECC scrubbing - Even parity protection + Shadowed dual-write protection - Atomic upper-half write-mask register (single-cycle bit set/clear without RMW!) - Multi-clock CDC (MCP handshake, Gray counter, Toggle pulse) across 3 clock domains - Configurable C++20 bit-packing (bitfields + Packed views) - Direct + AXI4-Lite + APB4 + Checked RFGP v1 Debug UART Bridge
 
 - **Version**: ``1.2.0``
-- **Schema Hash**: ``0x21481094``
+- **Schema Hash**: ``0x70267F44``
 - **Geometry**: ``12``-bit addr / ``32``-bit data, ``Little`` endian, ``Lsb0``
 
 Memory Map
@@ -128,6 +128,24 @@ Memory Map
      - None
      - -
      - Backpressured Ready/Valid CDC Bus Mailbox (bus_clk -> rf_clk; returns bus error if full)
+   * - ``0x60``
+     - ``RF_PKT_HDR``
+     - ``0x0``
+     - None
+     - -
+     - Staging word 0: Packet header & destination ID
+   * - ``0x64``
+     - ``RF_PKT_DATA``
+     - ``0x0``
+     - None
+     - -
+     - Staging word 1: 32-bit payload data
+   * - ``0x68``
+     - ``RF_PKT_COMMIT``
+     - ``0x0``
+     - None
+     - -
+     - Commit register: Writing this launches all 3 words atomically across CDC!
    * - ``0x100``
      - ``RF_MAGIC_ID``
      - ``0x52464731``
@@ -136,7 +154,7 @@ Memory Map
      - RegForge constant identification word ('RFG1' = 0x52464731).
    * - ``0x104``
      - ``RF_SCHEMA_HASH``
-     - ``0x21481094``
+     - ``0x70267F44``
      - None
      - -
      - Deterministic CRC-32 schema hash matching .regmap.json and UART RFGP PING.
@@ -631,6 +649,71 @@ RF_CMD_MBOX (0x54)
      - ``0x0``
      - RF command opcode & argument delivered coherently with valid/ready backpressure
 
+RF_PKT_HDR (0x60)
+^^^^^^^^^^^^^^^^^
+
+.. image:: svg/rf_pkt_hdr.svg
+   :alt: RF_PKT_HDR bitfield layout
+
+.. list-table::
+   :header-rows: 1
+
+   * - Bits
+     - Field
+     - SW
+     - Reset
+     - Description
+   * - ``[15:8]``
+     - ``LEN``
+     - ``RW``
+     - ``0x0``
+     - 
+   * - ``[7:0]``
+     - ``DST_ID``
+     - ``RW``
+     - ``0x0``
+     - 
+
+RF_PKT_DATA (0x64)
+^^^^^^^^^^^^^^^^^^
+
+.. image:: svg/rf_pkt_data.svg
+   :alt: RF_PKT_DATA bitfield layout
+
+.. list-table::
+   :header-rows: 1
+
+   * - Bits
+     - Field
+     - SW
+     - Reset
+     - Description
+   * - ``[31:0]``
+     - ``WORD``
+     - ``RW``
+     - ``0x0``
+     - 
+
+RF_PKT_COMMIT (0x68)
+^^^^^^^^^^^^^^^^^^^^
+
+.. image:: svg/rf_pkt_commit.svg
+   :alt: RF_PKT_COMMIT bitfield layout
+
+.. list-table::
+   :header-rows: 1
+
+   * - Bits
+     - Field
+     - SW
+     - Reset
+     - Description
+   * - ``[15:0]``
+     - ``LAUNCH_TAG``
+     - ``RW``
+     - ``0x0``
+     - 
+
 RF_MAGIC_ID (0x100)
 ^^^^^^^^^^^^^^^^^^^
 
@@ -668,7 +751,7 @@ RF_SCHEMA_HASH (0x104)
    * - ``[31:0]``
      - ``HASH``
      - ``ROCONST``
-     - ``0x21481094``
+     - ``0x70267F44``
      - Compile-time register map fingerprint.
 
 RF_HEALTH_FLAGS (0x108)

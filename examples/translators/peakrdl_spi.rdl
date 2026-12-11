@@ -1,0 +1,20 @@
+// PeakRDL / SystemRDL 2.0 sample SPI controller for translator verification
+addrmap peakrdl_spi {
+    littleendian;
+    lsb0;
+
+    reg {
+        desc = "SPI Master Control Register";
+        paritycheck = true;
+        field { sw = rw; hw = r; desc = "Enable SPI engine"; } ENABLE[0:0] = 0;
+        field { sw = rw; hw = r; desc = "Clock polarity"; } CPOL[1:1] = 0;
+        field { sw = rw; hw = r; desc = "Clock phase"; } CPHA[2:2] = 0;
+        field { sw = rw; hw = r; desc = "Baud clock divider"; } CLK_DIV[15:8] = 4;
+    } CTRL @ 0x00;
+
+    reg {
+        desc = "SPI Status & Interrupt Flags";
+        field { sw = r; hw = w; desc = "Transfer busy"; } BUSY[0:0] = 0;
+        field { sw = rw; onwrite = woclr; desc = "Transfer complete flag"; } DONE_IRQ[1:1] = 0;
+    } STATUS @ 0x04;
+};

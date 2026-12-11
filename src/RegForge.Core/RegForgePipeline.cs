@@ -111,11 +111,18 @@ public static class RegForgePipeline
         if (targets.HasFlag(EmitTargets.Formal))
         {
             files.Add(new GeneratedFile($"formal/{pfx}_regblock.vfc", FormalContractGenerator.GenerateRegBlockVfc(block), "formal"));
+            files.Add(new GeneratedFile($"formal/{pfx}_regblock.cameo", FormalContractGenerator.GenerateCameoRegBlock(block), "formal"));
             if (block.Buses.Contains(BusProtocol.Axi4Lite))
+            {
                 files.Add(new GeneratedFile($"formal/{pfx}_axi4_lite.vfc", FormalContractGenerator.GenerateAxi4LiteVfc(block), "formal"));
+                files.Add(new GeneratedFile($"formal/{pfx}_axi4_lite.cameo", FormalContractGenerator.GenerateCameoAxi4Lite(block), "formal"));
+            }
             if (block.HasAnyParity || block.HasAnySecded || block.HasAnyTmr || block.HasAnyShadow)
+            {
                 files.Add(new GeneratedFile($"formal/{pfx}_hardening.vfc", FormalContractGenerator.GenerateHardeningVfc(block), "formal"));
-            files.Add(new GeneratedFile($"formal/{pfx}.cameo", FormalContractGenerator.GenerateCameoFormal(block), "formal"));
+                foreach (var (fname, content) in FormalContractGenerator.GenerateCameoHardeningContracts(block))
+                    files.Add(new GeneratedFile($"formal/{fname}", content, "formal"));
+            }
             files.Add(new GeneratedFile($"formal/{pfx}_sva_bind.sv", FormalContractGenerator.GenerateSvaBind(block), "formal"));
             files.Add(new GeneratedFile($"formal/{pfx}.sby", FormalContractGenerator.GenerateSymbiYosys(block), "formal"));
         }

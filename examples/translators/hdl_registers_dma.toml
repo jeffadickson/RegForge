@@ -1,0 +1,46 @@
+# hdl-registers TOML sample DMA register map for translator verification
+[config]
+mode = "r_w"
+description = "DMA engine configuration register"
+
+[config.enable]
+type = "bit"
+default_value = "0"
+description = "Enable DMA channel"
+
+[config.burst_mode]
+type = "enumeration"
+default_value = "incr4"
+description = "AXI burst mode"
+
+[config.burst_mode.element]
+single = "Single beat transfer"
+incr4 = "4-beat incrementing burst"
+incr8 = "8-beat incrementing burst"
+incr16 = "16-beat incrementing burst"
+
+[config.priority]
+type = "bit_vector"
+width = 4
+default_value = "0011"
+description = "Channel arbitration priority"
+
+[command]
+mode = "wpulse"
+description = "DMA one-shot command triggers"
+
+[command.start]
+type = "bit"
+description = "Start DMA transfer"
+
+[command.abort]
+type = "bit"
+description = "Abort in-flight transfer"
+
+[status]
+mode = "r"
+description = "DMA live status"
+
+[status.busy]
+type = "bit"
+description = "Transfer in progress"

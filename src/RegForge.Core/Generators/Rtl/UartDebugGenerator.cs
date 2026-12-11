@@ -695,9 +695,12 @@ public static class UartDebugGenerator
         sb.AppendLine("// =============================================================================");
         sb.AppendLine("`timescale 1ns/1ps");
         sb.AppendLine();
+        var topLockParams = VerilogGenerator.BuildLockParamList(block);
         sb.AppendLine($"module {pfx}_top #(");
         sb.AppendLine($"    parameter integer UART_CLKS_PER_BIT   = {block.UartDebug.ClksPerBit},");
-        sb.AppendLine($"    parameter integer UART_TIMEOUT_CYCLES = {block.UartDebug.TimeoutCycles}");
+        sb.AppendLine($"    parameter integer UART_TIMEOUT_CYCLES = {block.UartDebug.TimeoutCycles}{(topLockParams.Count > 0 ? "," : "")}");
+        for (int i = 0; i < topLockParams.Count; i++)
+            sb.AppendLine($"    {topLockParams[i].Decl}{(i + 1 < topLockParams.Count ? "," : "")}");
         sb.AppendLine(") (");
         for (int i = 0; i < ports.Count; i++)
             sb.AppendLine($"    {ports[i]}{(i + 1 < ports.Count ? "," : "")}");
@@ -713,10 +716,11 @@ public static class UartDebugGenerator
         sb.AppendLine($"    wire [{dw - 1}:0] uart_resp_rdata;");
         sb.AppendLine("    wire              uart_resp_err;");
         sb.AppendLine();
-        sb.AppendLine("    // Deterministic 2-to-1 Arbiter (Host priority, single-cycle grant)");
+        sb.AppendLine("    // Fair 2-to-1 Round-Robin Arbiter (prevents Debug UART starvation under 100% host load!)");
+        sb.AppendLine("    reg               rr_prefer_uart;");
         sb.AppendLine("    wire              arb_req_ready;");
-        sb.AppendLine("    wire              grant_host = host_req_valid;");
-        sb.AppendLine("    wire              grant_uart = (~host_req_valid) & uart_req_valid;");
+        sb.AppendLine("    wire              grant_uart = uart_req_valid & ((~host_req_valid) | rr_prefer_uart);");
+        sb.AppendLine("    wire              grant_host = host_req_valid & (~grant_uart);");
         sb.AppendLine("    assign host_req_ready = grant_host & arb_req_ready;");
         sb.AppendLine("    assign uart_req_ready = grant_uart & arb_req_ready;");
         sb.AppendLine();
@@ -731,8 +735,13 @@ public static class UartDebugGenerator
         sb.AppendLine();
         sb.AppendLine("    reg last_owner_uart;");
         sb.AppendLine($"    always @({sens}) begin");
-        sb.AppendLine($"        if ({rstCond}) last_owner_uart <= 1'b0;");
-        sb.AppendLine("        else if (arb_req_valid && arb_req_ready) last_owner_uart <= grant_uart;");
+        sb.AppendLine($"        if ({rstCond}) begin");
+        sb.AppendLine("            last_owner_uart <= 1'b0;");
+        sb.AppendLine("            rr_prefer_uart  <= 1'b0;");
+        sb.AppendLine("        end else if (arb_req_valid && arb_req_ready) begin");
+        sb.AppendLine("            last_owner_uart <= grant_uart;");
+        sb.AppendLine("            rr_prefer_uart  <= grant_host;");
+        sb.AppendLine("        end");
         sb.AppendLine("    end");
         sb.AppendLine();
         sb.AppendLine("    assign host_resp_valid = arb_resp_valid & (~last_owner_uart);");
@@ -762,7 +771,17 @@ public static class UartDebugGenerator
         sb.AppendLine("        .health_summary_i(health_summary_o)");
         sb.AppendLine("    );");
         sb.AppendLine();
-        sb.AppendLine($"    {pfx}_regblock u_regblock (");
+        if (topLockParams.Count > 0)
+        {
+            sb.AppendLine($"    {pfx}_regblock #(");
+            for (int i = 0; i < topLockParams.Count; i++)
+                sb.AppendLine($"        .{topLockParams[i].Name}({topLockParams[i].Name}){(i + 1 < topLockParams.Count ? "," : "")}");
+            sb.AppendLine("    ) u_regblock (");
+        }
+        else
+        {
+            sb.AppendLine($"    {pfx}_regblock u_regblock (");
+        }
         sb.AppendLine("        .clk(clk),");
         sb.AppendLine($"        .{rstPort}({rstPort}),");
         sb.AppendLine("        .req_valid(arb_req_valid),");

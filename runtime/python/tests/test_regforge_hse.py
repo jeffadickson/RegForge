@@ -70,6 +70,28 @@ class TestRegForgeHse(unittest.TestCase):
         resp = decode_frame(self.transport.exchange_frame(bytes(bad)))
         self.assertEqual(resp.payload[0], RfgpStatus.ERR_CRC)
 
+    def test_send_multi_register_mailbox_group(self):
+        self.dev.send_mailbox_group("RF_PACKET", {"RF_PKT_HDR": 0x0401, "RF_PKT_DATA": 0xCAFEBABE, "RF_PKT_COMMIT": 0x0007})
+        self.assertEqual(self.dev.regs.RF_PKT_HDR.read(), 0x0401)
+        self.assertEqual(self.dev.regs.RF_PKT_DATA.read(), 0xCAFEBABE)
+        self.assertEqual(self.dev.regs.RF_PKT_COMMIT.read(), 0x0007)
+
+    def test_python_top3_translators(self):
+        from regforge_hse.translators import translate_to_cameo
+        tdir = self.repo_root / "examples" / "translators"
+        rdl_rfg = translate_to_cameo("peakrdl", (tdir / "peakrdl_spi.rdl").read_text(encoding="utf-8"))
+        self.assertIn("block peakrdl_spi", rdl_rfg)
+        self.assertIn('hardening = "parity_even"', rdl_rfg)
+
+        toml_rfg = translate_to_cameo("hdl-registers", (tdir / "hdl_registers_dma.toml").read_text(encoding="utf-8"), "hdl_registers_dma")
+        self.assertIn("block hdl_registers_dma", toml_rfg)
+        self.assertIn("enum ConfigBurstModeEnum", toml_rfg)
+
+        ot_rfg = translate_to_cameo("opentitan", (tdir / "opentitan_aes.hjson").read_text(encoding="utf-8"))
+        self.assertIn("block opentitan_crypto", ot_rfg)
+        self.assertIn('@lock(name = "CTRL_REGWEN"', ot_rfg)
+        self.assertIn('hardening = "shadow"', ot_rfg)
+
 
 if __name__ == "__main__":
     unittest.main()

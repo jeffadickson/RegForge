@@ -441,6 +441,61 @@
           </ipxact:field>
         </ipxact:register>
         <ipxact:register>
+          <ipxact:name>RF_PKT_HDR</ipxact:name>
+          <ipxact:description>Staging word 0: Packet header &amp; destination ID</ipxact:description>
+          <ipxact:addressOffset>0x60</ipxact:addressOffset>
+          <ipxact:size>32</ipxact:size>
+          <ipxact:reset>
+            <ipxact:value>0x0</ipxact:value>
+          </ipxact:reset>
+          <ipxact:field>
+            <ipxact:name>DST_ID</ipxact:name>
+            <ipxact:description></ipxact:description>
+            <ipxact:bitOffset>0</ipxact:bitOffset>
+            <ipxact:bitWidth>8</ipxact:bitWidth>
+            <ipxact:access>read-write</ipxact:access>
+          </ipxact:field>
+          <ipxact:field>
+            <ipxact:name>LEN</ipxact:name>
+            <ipxact:description></ipxact:description>
+            <ipxact:bitOffset>8</ipxact:bitOffset>
+            <ipxact:bitWidth>8</ipxact:bitWidth>
+            <ipxact:access>read-write</ipxact:access>
+          </ipxact:field>
+        </ipxact:register>
+        <ipxact:register>
+          <ipxact:name>RF_PKT_DATA</ipxact:name>
+          <ipxact:description>Staging word 1: 32-bit payload data</ipxact:description>
+          <ipxact:addressOffset>0x64</ipxact:addressOffset>
+          <ipxact:size>32</ipxact:size>
+          <ipxact:reset>
+            <ipxact:value>0x0</ipxact:value>
+          </ipxact:reset>
+          <ipxact:field>
+            <ipxact:name>WORD</ipxact:name>
+            <ipxact:description></ipxact:description>
+            <ipxact:bitOffset>0</ipxact:bitOffset>
+            <ipxact:bitWidth>32</ipxact:bitWidth>
+            <ipxact:access>read-write</ipxact:access>
+          </ipxact:field>
+        </ipxact:register>
+        <ipxact:register>
+          <ipxact:name>RF_PKT_COMMIT</ipxact:name>
+          <ipxact:description>Commit register: Writing this launches all 3 words atomically across CDC!</ipxact:description>
+          <ipxact:addressOffset>0x68</ipxact:addressOffset>
+          <ipxact:size>32</ipxact:size>
+          <ipxact:reset>
+            <ipxact:value>0x0</ipxact:value>
+          </ipxact:reset>
+          <ipxact:field>
+            <ipxact:name>LAUNCH_TAG</ipxact:name>
+            <ipxact:description></ipxact:description>
+            <ipxact:bitOffset>0</ipxact:bitOffset>
+            <ipxact:bitWidth>16</ipxact:bitWidth>
+            <ipxact:access>read-write</ipxact:access>
+          </ipxact:field>
+        </ipxact:register>
+        <ipxact:register>
           <ipxact:name>RF_MAGIC_ID</ipxact:name>
           <ipxact:description>RegForge constant identification word (&apos;RFG1&apos; = 0x52464731).</ipxact:description>
           <ipxact:addressOffset>0x100</ipxact:addressOffset>
@@ -462,7 +517,7 @@
           <ipxact:addressOffset>0x104</ipxact:addressOffset>
           <ipxact:size>32</ipxact:size>
           <ipxact:reset>
-            <ipxact:value>0x21481094</ipxact:value>
+            <ipxact:value>0x70267F44</ipxact:value>
           </ipxact:reset>
           <ipxact:field>
             <ipxact:name>HASH</ipxact:name>

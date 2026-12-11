@@ -47,6 +47,8 @@ class RegisterSpec:
     cdc: str
     is_lock_register: bool
     auto_generated: bool
+    mailbox_group: Optional[str] = None
+    mailbox_commit: bool = False
     fields: List[FieldSpec] = field(default_factory=list)
 
     @property
@@ -159,6 +161,8 @@ class RegMapManifest:
                     cdc=r.get("cdc", "none"),
                     is_lock_register=bool(r.get("is_lock_register", False)),
                     auto_generated=bool(r.get("auto_generated", False)),
+                    mailbox_group=r.get("mailbox_group"),
+                    mailbox_commit=bool(r.get("mailbox_commit", False)),
                     fields=fields,
                 )
             )

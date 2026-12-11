@@ -86,6 +86,10 @@ PYTHONPATH=runtime/python python -m regforge_hse.cli examples/output/spacecraft_
 
 - [`AGENTS.md`](AGENTS.md) & [`docs/LLM_AUTHORING_GUIDE.md`](docs/LLM_AUTHORING_GUIDE.md) — Authoritative instructions, DRC rules, and templates for LLMs & coding agents
 - [`docs/EXPERT_PANEL_REVIEW.md`](docs/EXPERT_PANEL_REVIEW.md) — 5-Iteration Expert FPGA Architect Review & Flagship Hardening Record
+- [`docs/FPGA_EMBEDDED_3ROUND_REVIEW.md`](docs/FPGA_EMBEDDED_3ROUND_REVIEW.md) — 3-Round Paired System Review (Experienced FPGA Designer + Senior Embedded Software Engineer)
+- **Top-3 Utility Translators (C# `regforge translate` & Python `regforge-translate`)**: Bidirectional migration between **PeakRDL / SystemRDL 2.0 (`.rdl`)**, **hdl-registers (`.toml`)**, **OpenTitan `reggen` (`.hjson`)**, and **Cameo-Reg (`.rfg`)** (`examples/translators/`)
+- **6 Flagship Examples (`examples/`)**: `01_spacecraft_telemetry.rfg` (incl. 96-bit 3-register atomic CDC mailbox `RF_PACKET`), `02_big_endian_spacewire.rfg`, `03_minimal_direct.rfg`, `04_sensor_hub.rdl`, `05_uart_peripheral.yaml`, and `06_watchdog_seq_lock.rfg` (3-byte timed sequence lock w/ `seq_timeout` & 60s `unlock_timeout` + every-cycle self-refreshing TMR!)
+- **Full `Cameo.Formal` (`.cameo`) & VeloFormal (`.vfc`) Proof Suite**: Proved unbounded & non-vacuous across `_regblock`, `_axi4_lite`, `_tmr_reg`, `_parity_reg`, `_secded_reg`, and `_shadow_reg`!
 - [`docs/RESEARCH_COMPARISON.md`](docs/RESEARCH_COMPARISON.md) — Survey of 10 register generators and RegForge superset rationale
 - [`docs/CAMEO_REG_SPEC.md`](docs/CAMEO_REG_SPEC.md) — Cameo-Reg DSL (`.rfg`) syntax & attribute reference
 - [`docs/PROTOCOL_RFGP.md`](docs/PROTOCOL_RFGP.md) — RFGP v1 Checked Debug UART Packet Protocol specification

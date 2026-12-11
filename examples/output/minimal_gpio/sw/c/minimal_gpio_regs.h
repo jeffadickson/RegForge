@@ -15,6 +15,7 @@
 /* GPIO_OUT @ 0x0 — Atomic GPIO Output Register (upper 16 bits = write enable mask for lower 16 bits) */
 #define MINIMAL_GPIO_GPIO_OUT_OFFSET  0x0U
 #define MINIMAL_GPIO_GPIO_OUT_RESET   0x0U
+#define MINIMAL_GPIO_GPIO_OUT_WMASK_PACK(mask, val) (((((uint32_t)(mask)) & 0xFFFFU) << 16U) | (((uint32_t)(val)) & (((uint32_t)(mask)) & 0xFFFFU)))
 #define MINIMAL_GPIO_GPIO_OUT_PINS_LSB    0U
 #define MINIMAL_GPIO_GPIO_OUT_PINS_WIDTH  16U
 #define MINIMAL_GPIO_GPIO_OUT_PINS_MASK   0xFFFFU
@@ -24,6 +25,7 @@
 /* GPIO_DIR @ 0x4 — GPIO Direction Control (1 = output, 0 = input) */
 #define MINIMAL_GPIO_GPIO_DIR_OFFSET  0x4U
 #define MINIMAL_GPIO_GPIO_DIR_RESET   0xFFU
+#define MINIMAL_GPIO_GPIO_DIR_WMASK_PACK(mask, val) (((((uint32_t)(mask)) & 0xFFFFU) << 16U) | (((uint32_t)(val)) & (((uint32_t)(mask)) & 0xFFFFU)))
 #define MINIMAL_GPIO_GPIO_DIR_DIR_LSB    0U
 #define MINIMAL_GPIO_GPIO_DIR_DIR_WIDTH  16U
 #define MINIMAL_GPIO_GPIO_DIR_DIR_MASK   0xFFFFU

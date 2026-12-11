@@ -47,10 +47,11 @@ module spacewire_dsp_top #(
     wire [31:0] uart_resp_rdata;
     wire              uart_resp_err;
 
-    // Deterministic 2-to-1 Arbiter (Host priority, single-cycle grant)
+    // Fair 2-to-1 Round-Robin Arbiter (prevents Debug UART starvation under 100% host load!)
+    reg               rr_prefer_uart;
     wire              arb_req_ready;
-    wire              grant_host = host_req_valid;
-    wire              grant_uart = (~host_req_valid) & uart_req_valid;
+    wire              grant_uart = uart_req_valid & ((~host_req_valid) | rr_prefer_uart);
+    wire              grant_host = host_req_valid & (~grant_uart);
     assign host_req_ready = grant_host & arb_req_ready;
     assign uart_req_ready = grant_uart & arb_req_ready;
 
@@ -65,8 +66,13 @@ module spacewire_dsp_top #(
 
     reg last_owner_uart;
     always @(posedge clk) begin
-        if (!rst_n) last_owner_uart <= 1'b0;
-        else if (arb_req_valid && arb_req_ready) last_owner_uart <= grant_uart;
+        if (!rst_n) begin
+            last_owner_uart <= 1'b0;
+            rr_prefer_uart  <= 1'b0;
+        end else if (arb_req_valid && arb_req_ready) begin
+            last_owner_uart <= grant_uart;
+            rr_prefer_uart  <= grant_host;
+        end
     end
 
     assign host_resp_valid = arb_resp_valid & (~last_owner_uart);

@@ -5,7 +5,8 @@
 
 module spacecraft_ctrl_top #(
     parameter integer UART_CLKS_PER_BIT   = 434,
-    parameter integer UART_TIMEOUT_CYCLES = 1250000
+    parameter integer UART_TIMEOUT_CYCLES = 1250000,
+    parameter [63:0] LK_FLIGHT_LOCK_UNLOCK_TIMEOUT = 64'd1024
 ) (
     input  wire                  clk,
     input  wire                  rst_n,
@@ -30,6 +31,9 @@ module spacecraft_ctrl_top #(
     output wire                  irq_o,
     output wire                  ecc_scrub_pulse_o,
     output wire [63:0]           health_summary_o,
+    output wire                  mbox_rf_packet_valid_o,
+    input  wire                  mbox_rf_packet_ready_i,
+    output wire                  mbox_rf_packet_tx_ready_o,
     output wire               flight_ctrl_enable_o,
     output wire [2:0]         flight_ctrl_mode_o,
     output wire               flight_ctrl_wdt_kick_pulse_o,
@@ -74,7 +78,11 @@ module spacecraft_ctrl_top #(
     input  wire                  rf_cmd_mbox_mbox_ready_i,
     output wire                  rf_cmd_mbox_mbox_tx_ready_o,
     output wire [7:0]         rf_cmd_mbox_opcode_o,
-    output wire [15:0]        rf_cmd_mbox_arg_o
+    output wire [15:0]        rf_cmd_mbox_arg_o,
+    output wire [7:0]         rf_pkt_hdr_dst_id_o,
+    output wire [7:0]         rf_pkt_hdr_len_o,
+    output wire [31:0]        rf_pkt_data_word_o,
+    output wire [15:0]        rf_pkt_commit_launch_tag_o
 );
 
     wire              uart_req_valid;
@@ -87,10 +95,11 @@ module spacecraft_ctrl_top #(
     wire [31:0] uart_resp_rdata;
     wire              uart_resp_err;
 
-    // Deterministic 2-to-1 Arbiter (Host priority, single-cycle grant)
+    // Fair 2-to-1 Round-Robin Arbiter (prevents Debug UART starvation under 100% host load!)
+    reg               rr_prefer_uart;
     wire              arb_req_ready;
-    wire              grant_host = host_req_valid;
-    wire              grant_uart = (~host_req_valid) & uart_req_valid;
+    wire              grant_uart = uart_req_valid & ((~host_req_valid) | rr_prefer_uart);
+    wire              grant_host = host_req_valid & (~grant_uart);
     assign host_req_ready = grant_host & arb_req_ready;
     assign uart_req_ready = grant_uart & arb_req_ready;
 
@@ -105,8 +114,13 @@ module spacecraft_ctrl_top #(
 
     reg last_owner_uart;
     always @(posedge clk or negedge rst_n) begin
-        if (!rst_n) last_owner_uart <= 1'b0;
-        else if (arb_req_valid && arb_req_ready) last_owner_uart <= grant_uart;
+        if (!rst_n) begin
+            last_owner_uart <= 1'b0;
+            rr_prefer_uart  <= 1'b0;
+        end else if (arb_req_valid && arb_req_ready) begin
+            last_owner_uart <= grant_uart;
+            rr_prefer_uart  <= grant_host;
+        end
     end
 
     assign host_resp_valid = arb_resp_valid & (~last_owner_uart);
@@ -136,7 +150,9 @@ module spacecraft_ctrl_top #(
         .health_summary_i(health_summary_o)
     );
 
-    spacecraft_ctrl_regblock u_regblock (
+    spacecraft_ctrl_regblock #(
+        .LK_FLIGHT_LOCK_UNLOCK_TIMEOUT(LK_FLIGHT_LOCK_UNLOCK_TIMEOUT)
+    ) u_regblock (
         .clk(clk),
         .rst_n(rst_n),
         .req_valid(arb_req_valid),
@@ -156,6 +172,9 @@ module spacecraft_ctrl_top #(
         .irq_o(irq_o),
         .ecc_scrub_pulse_o(ecc_scrub_pulse_o),
         .health_summary_o(health_summary_o),
+        .mbox_rf_packet_valid_o(mbox_rf_packet_valid_o),
+        .mbox_rf_packet_ready_i(mbox_rf_packet_ready_i),
+        .mbox_rf_packet_tx_ready_o(mbox_rf_packet_tx_ready_o),
         .flight_ctrl_enable_o(flight_ctrl_enable_o),
         .flight_ctrl_mode_o(flight_ctrl_mode_o),
         .flight_ctrl_wdt_kick_pulse_o(flight_ctrl_wdt_kick_pulse_o),
@@ -200,6 +219,10 @@ module spacecraft_ctrl_top #(
         .rf_cmd_mbox_mbox_ready_i(rf_cmd_mbox_mbox_ready_i),
         .rf_cmd_mbox_mbox_tx_ready_o(rf_cmd_mbox_mbox_tx_ready_o),
         .rf_cmd_mbox_opcode_o(rf_cmd_mbox_opcode_o),
-        .rf_cmd_mbox_arg_o(rf_cmd_mbox_arg_o)
+        .rf_cmd_mbox_arg_o(rf_cmd_mbox_arg_o),
+        .rf_pkt_hdr_dst_id_o(rf_pkt_hdr_dst_id_o),
+        .rf_pkt_hdr_len_o(rf_pkt_hdr_len_o),
+        .rf_pkt_data_word_o(rf_pkt_data_word_o),
+        .rf_pkt_commit_launch_tag_o(rf_pkt_commit_launch_tag_o)
     );
 endmodule

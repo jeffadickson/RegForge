@@ -7,7 +7,7 @@ Spacecraft Telemetry, Flight Control & Radiation-Hardened Supervisor Block Showc
 | Property | Value |
 | :--- | :--- |
 | Version | `1.2.0` |
-| Schema Hash (CRC-32) | `0x21481094` |
+| Schema Hash (CRC-32) | `0x70267F44` |
 | Address / Data Width | `12`-bit / `32`-bit |
 | Bus Interfaces | `Direct, Axi4Lite, Apb4` |
 | Endianness / Bit Order | Logical `Little`, Bus `Little`, BitOrder `Lsb0` |
@@ -36,8 +36,11 @@ Spacecraft Telemetry, Flight Control & Radiation-Hardened Supervisor Block Showc
 | `0x4C` | [`CH_3_THRESHOLD`](#ch_3_threshold) | `0xFE000100` | — | `ByteStrobe` | — | `bus_clk` | Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (Bank CH[3]) |
 | `0x50` | [`TELEM_FIFO`](#telem_fifo) | `0x0` | — | `ByteStrobe` | — | `bus_clk` | External Hardware FIFO Window (direct bus pass-through to downstream telemetry FIFO) |
 | `0x54` | [`RF_CMD_MBOX`](#rf_cmd_mbox) | `0x0` | — | `ByteStrobe` | — | `rf_clk` (Mailbox) | Backpressured Ready/Valid CDC Bus Mailbox (bus_clk -> rf_clk; returns bus error if full) |
+| `0x60` | [`RF_PKT_HDR`](#rf_pkt_hdr) | `0x0` | — | `ByteStrobe` | — | `rf_clk` (Mailbox) | Staging word 0: Packet header & destination ID |
+| `0x64` | [`RF_PKT_DATA`](#rf_pkt_data) | `0x0` | — | `ByteStrobe` | — | `rf_clk` (Mailbox) | Staging word 1: 32-bit payload data |
+| `0x68` | [`RF_PKT_COMMIT`](#rf_pkt_commit) | `0x0` | — | `ByteStrobe` | — | `rf_clk` (Mailbox) | Commit register: Writing this launches all 3 words atomically across CDC! |
 | `0x100` | [`RF_MAGIC_ID`](#rf_magic_id) | `0x52464731` | — | `ByteStrobe` | — | `bus_clk` | RegForge constant identification word ('RFG1' = 0x52464731). |
-| `0x104` | [`RF_SCHEMA_HASH`](#rf_schema_hash) | `0x21481094` | — | `ByteStrobe` | — | `bus_clk` | Deterministic CRC-32 schema hash matching .regmap.json and UART RFGP PING. |
+| `0x104` | [`RF_SCHEMA_HASH`](#rf_schema_hash) | `0x70267F44` | — | `ByteStrobe` | — | `bus_clk` | Deterministic CRC-32 schema hash matching .regmap.json and UART RFGP PING. |
 | `0x108` | [`RF_HEALTH_FLAGS`](#rf_health_flags) | `0x0` | — | `ByteStrobe` | — | `bus_clk` | Sticky hardware safety & security fault flags (write 1 to clear). |
 | `0x10C` | [`RF_FAULT_ADDR`](#rf_fault_addr) | `0x0` | — | `ByteStrobe` | — | `bus_clk` | Address offset of the most recent detected hardening, lock, or decode fault. |
 | `0x110` | [`RF_ERR_COUNTERS`](#rf_err_counters) | `0x0` | — | `ByteStrobe` | — | `bus_clk` | Saturating 8-bit SEU & hardening event counters (write any value to clear). |
@@ -296,6 +299,46 @@ Backpressured Ready/Valid CDC Bus Mailbox (bus_clk -> rf_clk; returns bus error 
 | `[23:8]` | `ARG` | `RW` | `READ` | `0x0` |  |
 | `[7:0]` | `OPCODE` | `RW` | `READ` | `0x0` | RF command opcode & argument delivered coherently with valid/ready backpressure |
 
+### `RF_PKT_HDR`
+
+- **Offset:** `0x60` | **Reset:** `0x0` | **Hardening:** `None` | **Write Mask:** `ByteStrobe`
+- **Clock Domain Crossing:** `rf_clk` via `Mailbox` (2 stages)
+
+Staging word 0: Packet header & destination ID
+
+![RF_PKT_HDR Bitfield](svg/rf_pkt_hdr.svg)
+
+| Bits | Field | SW | HW | Reset | Description |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `[15:8]` | `LEN` | `RW` | `READ` | `0x0` |  |
+| `[7:0]` | `DST_ID` | `RW` | `READ` | `0x0` |  |
+
+### `RF_PKT_DATA`
+
+- **Offset:** `0x64` | **Reset:** `0x0` | **Hardening:** `None` | **Write Mask:** `ByteStrobe`
+- **Clock Domain Crossing:** `rf_clk` via `Mailbox` (2 stages)
+
+Staging word 1: 32-bit payload data
+
+![RF_PKT_DATA Bitfield](svg/rf_pkt_data.svg)
+
+| Bits | Field | SW | HW | Reset | Description |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `[31:0]` | `WORD` | `RW` | `READ` | `0x0` |  |
+
+### `RF_PKT_COMMIT`
+
+- **Offset:** `0x68` | **Reset:** `0x0` | **Hardening:** `None` | **Write Mask:** `ByteStrobe`
+- **Clock Domain Crossing:** `rf_clk` via `Mailbox` (2 stages)
+
+Commit register: Writing this launches all 3 words atomically across CDC!
+
+![RF_PKT_COMMIT Bitfield](svg/rf_pkt_commit.svg)
+
+| Bits | Field | SW | HW | Reset | Description |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `[15:0]` | `LAUNCH_TAG` | `RW` | `READ` | `0x0` |  |
+
 ### `RF_MAGIC_ID`
 
 - **Offset:** `0x100` | **Reset:** `0x52464731` | **Hardening:** `None` | **Write Mask:** `ByteStrobe`
@@ -310,7 +353,7 @@ RegForge constant identification word ('RFG1' = 0x52464731).
 
 ### `RF_SCHEMA_HASH`
 
-- **Offset:** `0x104` | **Reset:** `0x21481094` | **Hardening:** `None` | **Write Mask:** `ByteStrobe`
+- **Offset:** `0x104` | **Reset:** `0x70267F44` | **Hardening:** `None` | **Write Mask:** `ByteStrobe`
 
 Deterministic CRC-32 schema hash matching .regmap.json and UART RFGP PING.
 
@@ -318,7 +361,7 @@ Deterministic CRC-32 schema hash matching .regmap.json and UART RFGP PING.
 
 | Bits | Field | SW | HW | Reset | Description |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `[31:0]` | `HASH` | `ROCONST` | `NONE` | `0x21481094` | Compile-time register map fingerprint. |
+| `[31:0]` | `HASH` | `ROCONST` | `NONE` | `0x70267F44` | Compile-time register map fingerprint. |
 
 ### `RF_HEALTH_FLAGS`
 

@@ -223,9 +223,9 @@ public static class HardeningPrimitives
             sb.AppendLine($"    {keep} reg [WIDTH-1:0] q_b;");
             sb.AppendLine($"    {keep} reg [WIDTH-1:0] q_c;");
             sb.AppendLine();
-            sb.AppendLine("    wire [WIDTH-1:0] voted = (q_a & q_b) | (q_b & q_c) | (q_a & q_c);");
+            sb.AppendLine("    wire [WIDTH-1:0] voted    = (q_a & q_b) | (q_b & q_c) | (q_a & q_c);");
             sb.AppendLine("    wire             disagree = (|(q_a ^ q_b)) | (|(q_b ^ q_c));");
-            sb.AppendLine("    wire             do_scrub = ((SCRUB != 0) && scrub_en && disagree) || (scrub_req && disagree);");
+            sb.AppendLine("    wire             do_refresh = ((SCRUB != 0) && scrub_en) || scrub_req;");
             sb.AppendLine();
             sb.AppendLine($"    always @({sens}) begin");
             sb.AppendLine($"        if ({rstCond}) begin");
@@ -239,11 +239,12 @@ public static class HardeningPrimitives
             sb.AppendLine("                q_a <= d;");
             sb.AppendLine("                q_b <= d;");
             sb.AppendLine("                q_c <= d;");
-            sb.AppendLine("            end else if (do_scrub) begin");
+            sb.AppendLine("            end else if (do_refresh) begin");
+            sb.AppendLine("                // Unconditional every-cycle majority-voted self-refresh (no disagree CE single-point-of-failure)");
             sb.AppendLine("                q_a         <= voted;");
             sb.AppendLine("                q_b         <= voted;");
             sb.AppendLine("                q_c         <= voted;");
-            sb.AppendLine("                scrub_pulse <= 1'b1;");
+            sb.AppendLine("                scrub_pulse <= disagree;");
             sb.AppendLine("            end");
             sb.AppendLine("        end");
             sb.AppendLine("    end");

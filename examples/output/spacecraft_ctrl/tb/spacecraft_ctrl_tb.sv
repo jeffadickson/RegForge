@@ -33,6 +33,9 @@ module spacecraft_ctrl_tb;
     wire [63:0]       health_summary;
     reg               dbg_uart_rx = 1'b1;
     wire              dbg_uart_tx;
+    wire tb_mbox_rf_packet_valid;
+    reg  tb_mbox_rf_packet_ready = 1'b0;
+    wire tb_mbox_rf_packet_tx_ready;
     wire tb_flight_ctrl_enable_o;
     wire [2:0] tb_flight_ctrl_mode_o;
     wire tb_flight_ctrl_wdt_kick_pulse;
@@ -77,6 +80,10 @@ module spacecraft_ctrl_tb;
     wire tb_rf_cmd_mbox_mbox_tx_ready;
     wire [7:0] tb_rf_cmd_mbox_opcode_o;
     wire [15:0] tb_rf_cmd_mbox_arg_o;
+    wire [7:0] tb_rf_pkt_hdr_dst_id_o;
+    wire [7:0] tb_rf_pkt_hdr_len_o;
+    wire [31:0] tb_rf_pkt_data_word_o;
+    wire [15:0] tb_rf_pkt_commit_launch_tag_o;
 
     spacecraft_ctrl_top #(.UART_CLKS_PER_BIT(8), .UART_TIMEOUT_CYCLES(400)) u_top (
         .clk(clk),
@@ -89,6 +96,9 @@ module spacecraft_ctrl_tb;
         .rf_clk(rf_clk), .rf_rst_n(rf_rst_n),
         .irq_fault_o(irq_fault), .irq_o(irq_out), .ecc_scrub_pulse_o(ecc_scrub_pulse),
         .health_summary_o(health_summary),
+        .mbox_rf_packet_valid_o(tb_mbox_rf_packet_valid),
+        .mbox_rf_packet_ready_i(tb_mbox_rf_packet_ready),
+        .mbox_rf_packet_tx_ready_o(tb_mbox_rf_packet_tx_ready),
         .flight_ctrl_enable_o(tb_flight_ctrl_enable_o),
         .flight_ctrl_mode_o(tb_flight_ctrl_mode_o),
         .flight_ctrl_wdt_kick_pulse_o(tb_flight_ctrl_wdt_kick_pulse),
@@ -133,7 +143,11 @@ module spacecraft_ctrl_tb;
         .rf_cmd_mbox_mbox_ready_i(tb_rf_cmd_mbox_mbox_ready),
         .rf_cmd_mbox_mbox_tx_ready_o(tb_rf_cmd_mbox_mbox_tx_ready),
         .rf_cmd_mbox_opcode_o(tb_rf_cmd_mbox_opcode_o),
-        .rf_cmd_mbox_arg_o(tb_rf_cmd_mbox_arg_o)
+        .rf_cmd_mbox_arg_o(tb_rf_cmd_mbox_arg_o),
+        .rf_pkt_hdr_dst_id_o(tb_rf_pkt_hdr_dst_id_o),
+        .rf_pkt_hdr_len_o(tb_rf_pkt_hdr_len_o),
+        .rf_pkt_data_word_o(tb_rf_pkt_data_word_o),
+        .rf_pkt_commit_launch_tag_o(tb_rf_pkt_commit_launch_tag_o)
     );
 
     reg  [11:0] axil_awaddr = 12'd0; reg axil_awvalid = 1'b0; wire axil_awready;
@@ -152,6 +166,7 @@ module spacecraft_ctrl_tb;
         .adc_clk(adc_clk), .adc_rst_n(adc_rst_n),
         .rf_clk(rf_clk), .rf_rst_n(rf_rst_n),
         .irq_fault_o(), .irq_o(), .ecc_scrub_pulse_o(), .health_summary_o()
+        ,.mbox_rf_packet_ready_i(1'b1)
         ,.adc_sample_cnt_count_i(16'd0)
         ,.irq_status_adc_done_set_i(1'd0)
         ,.irq_status_rf_locked_set_i(1'd0)
@@ -171,6 +186,7 @@ module spacecraft_ctrl_tb;
         .adc_clk(adc_clk), .adc_rst_n(adc_rst_n),
         .rf_clk(rf_clk), .rf_rst_n(rf_rst_n),
         .irq_fault_o(), .irq_o(), .ecc_scrub_pulse_o(), .health_summary_o()
+        ,.mbox_rf_packet_ready_i(1'b1)
         ,.adc_sample_cnt_count_i(16'd0)
         ,.irq_status_adc_done_set_i(1'd0)
         ,.irq_status_rf_locked_set_i(1'd0)
@@ -292,7 +308,7 @@ module spacecraft_ctrl_tb;
     reg [7:0]  ub [0:31]; integer ui; reg [15:0] ucrc;
 
     initial begin
-        $display("=== RegForge Self-Checking TB: spacecraft_ctrl (Schema 0x21481094) ===");
+        $display("=== RegForge Self-Checking TB: spacecraft_ctrl (Schema 0x70267F44) ===");
         repeat (6) @(posedge clk);
         rst_n = 1'b1;
         adc_rst_n = 1'b1;
@@ -301,7 +317,7 @@ module spacecraft_ctrl_tb;
         bus_read(12'h100, rd_val, err_flag);
         check_eq("RF_MAGIC_ID", rd_val, 32'h52464731);
         bus_read(12'h104, rd_val, err_flag);
-        check_eq("RF_SCHEMA_HASH", rd_val, 32'h21481094);
+        check_eq("RF_SCHEMA_HASH", rd_val, 32'h70267F44);
         bus_read(12'hFFC, rd_val, err_flag);
         check_eq("UNMAPPED_ERR", {31'd0, err_flag}, 32'd1);
         bus_write(12'h10, 32'h5A5A5A5A, {4{1'b1}}, err_flag);
@@ -398,6 +414,25 @@ module spacecraft_ctrl_tb;
         // Assert dst_ready to complete handoff & release src_ready
         tb_rf_cmd_mbox_mbox_ready = 1'b1; repeat (20) @(posedge clk); tb_rf_cmd_mbox_mbox_ready = 1'b0;
         check_eq("MBOX_TX_READY_AGAIN_RF_CMD_MBOX", {31'd0, tb_rf_cmd_mbox_mbox_tx_ready}, 32'd1);
+        // Multi-Register Atomic CDC Mailbox test (RF_PACKET: 3 registers)
+        tb_mbox_rf_packet_ready = 1'b0;
+        bus_write(12'h60, 32'h2293, {4{1'b1}}, err_flag);
+        check_eq("MBOX_GRP_STAGE_RF_PKT_HDR", {31'd0, err_flag}, 32'd0);
+        bus_write(12'h64, 32'h112297, {4{1'b1}}, err_flag);
+        check_eq("MBOX_GRP_STAGE_RF_PKT_DATA", {31'd0, err_flag}, 32'd0);
+        repeat (8) @(posedge clk);
+        check_eq("MBOX_GRP_NOT_YET_VALID_RF_PACKET", {31'd0, tb_mbox_rf_packet_valid}, 32'd0);
+        bus_write(12'h68, 32'h5501, {4{1'b1}}, err_flag);
+        check_eq("MBOX_GRP_COMMIT_RF_PACKET", {31'd0, err_flag}, 32'd0);
+        repeat (16) @(posedge clk);
+        check_eq("MBOX_GRP_VALID_RF_PACKET", {31'd0, tb_mbox_rf_packet_valid}, 32'd1);
+        check_eq("MBOX_GRP_DATA_RF_PKT_HDR", {24'd0, tb_rf_pkt_hdr_dst_id_o}, 32'h93);
+        check_eq("MBOX_GRP_DATA_RF_PKT_DATA", tb_rf_pkt_data_word_o, 32'h112297);
+        check_eq("MBOX_GRP_DATA_RF_PKT_COMMIT", {16'd0, tb_rf_pkt_commit_launch_tag_o}, 32'h5501);
+        bus_write(12'h60, 32'h1, {4{1'b1}}, err_flag);
+        check_eq("MBOX_GRP_BP_RF_PACKET", {31'd0, err_flag}, 32'd1);
+        tb_mbox_rf_packet_ready = 1'b1; repeat (20) @(posedge clk); tb_mbox_rf_packet_ready = 1'b0;
+        check_eq("MBOX_GRP_RELEASED_RF_PACKET", {31'd0, tb_mbox_rf_packet_tx_ready}, 32'd1);
         // Verify RF_SCRUB_CTRL on-demand SCRUB_FORCE heals an upset when auto-scrub is disabled
         bus_write(12'h118, 32'h0000_0004, {4{1'b1}}, err_flag); // disable auto-scrub + clear SCRUB_CNT
         u_top.u_regblock.u_secded_nav_gain.data_q = u_top.u_regblock.u_secded_nav_gain.data_q ^ 32'h4;
@@ -428,7 +463,7 @@ module spacecraft_ctrl_tb;
             begin for (ui = 0; ui < 17; ui = ui + 1) uart_recv_byte(ub[ui]); end
         join
         check_eq("UART_PING_ST", {24'd0, ub[7]}, 32'h00);
-        check_eq("UART_PING_HASH", {ub[14], ub[13], ub[12], ub[11]}, 32'h21481094);
+        check_eq("UART_PING_HASH", {ub[14], ub[13], ub[12], ub[11]}, 32'h70267F44);
         ucrc = 16'hFFFF;
         ucrc = tb_crc16(ucrc, 8'h01); ucrc = tb_crc16(ucrc, 8'h43); ucrc = tb_crc16(ucrc, 8'h07); ucrc = tb_crc16(ucrc, 8'h00); ucrc = tb_crc16(ucrc, 8'h00);
         fork

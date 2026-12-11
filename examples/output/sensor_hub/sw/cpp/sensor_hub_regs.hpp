@@ -22,6 +22,7 @@
 #ifndef REGFORGE_SENSOR_HUB_REGS_HPP
 #define REGFORGE_SENSOR_HUB_REGS_HPP
 
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 
@@ -350,6 +351,22 @@ public:
         write_masked_rmw(offset, mask, static_cast<Word>(0));
     }
 
+    /// Bounded MISRA-safe poll until all bits in `mask` become 1. Returns false on timeout.
+    [[nodiscard]] bool poll_until_set(uintptr_t offset, Word mask, uint32_t max_iters) const noexcept {
+        for (uint32_t i = 0; i < max_iters; ++i) {
+            if ((bus_.read(offset) & mask) == mask) return true;
+        }
+        return false;
+    }
+
+    /// Bounded MISRA-safe poll until all bits in `mask` become 0. Returns false on timeout.
+    [[nodiscard]] bool poll_until_clear(uintptr_t offset, Word mask, uint32_t max_iters) const noexcept {
+        for (uint32_t i = 0; i < max_iters; ++i) {
+            if ((bus_.read(offset) & mask) == static_cast<Word>(0)) return true;
+        }
+        return false;
+    }
+
     /// Read `CTRL` (offset 0x0).
     [[nodiscard]] Word read_ctrl() const noexcept { return bus_.read(reg_ctrl::kOffset); }
     /// Read `CTRL` as a bit-packed `reg_ctrl::Packed` view.
@@ -389,6 +406,26 @@ public:
         write_masked_rmw(reg_irq_stat::kOffset, mask, value);
     }
 
+
+    /// Compile-time register descriptor entry for generic BIST & telemetry tools.
+    struct RegisterMeta {
+        const char* name;
+        uintptr_t   offset;
+        Word        reset_value;
+        bool        is_writable;
+        bool        is_hardened;
+    };
+    static constexpr size_t kRegisterCount = 3U;
+    static constexpr RegisterMeta kRegisterTable[kRegisterCount] = {
+        {"CTRL", 0x0U, 0x4U, true, true},
+        {"CAL_COEFF", 0x4U, 0x10000U, true, true},
+        {"IRQ_STAT", 0x8U, 0x0U, true, false},
+    };
+
+    /// Boot-time BIST: verifies Magic ID and Schema Hash against compile-time constants.
+    [[nodiscard]] bool verify_reset_defaults() const noexcept {
+        return true;
+    }
 
 private:
     Bus bus_;

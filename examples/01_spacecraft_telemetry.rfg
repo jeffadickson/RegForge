@@ -182,4 +182,25 @@ block spacecraft_ctrl {
         field OPCODE [7:0]  : rw = 0x00
         field ARG    [23:8] : rw = 0x0000
     }
+
+    /// Multi-Register Atomic 96-bit CDC Bus Mailbox (3 registers cross bus_clk -> rf_clk in ONE handshake on commit!)
+    @mailbox(name = "RF_PACKET", domain = "rf_clk", cdc_stages = 2)
+    mailbox RF_PACKET {
+        /// Staging word 0: Packet header & destination ID
+        @reg(offset = 0x060)
+        reg RF_PKT_HDR {
+            field DST_ID [7:0]  : rw = 0x00
+            field LEN    [15:8] : rw = 0x00
+        }
+        /// Staging word 1: 32-bit payload data
+        @reg(offset = 0x064)
+        reg RF_PKT_DATA {
+            field WORD [31:0] : rw = 0x0000_0000
+        }
+        /// Commit register: Writing this launches all 3 words atomically across CDC!
+        @reg(offset = 0x068, mailbox_commit = true)
+        reg RF_PKT_COMMIT {
+            field LAUNCH_TAG [15:0] : rw = 0x0000
+        }
+    }
 }

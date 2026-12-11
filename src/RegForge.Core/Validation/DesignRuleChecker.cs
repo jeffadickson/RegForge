@@ -225,6 +225,29 @@ public static class DesignRuleChecker
                 diags.Add(new Diagnostic(DiagnosticSeverity.Error, "DRC071", $"Duplicate clock domain '{cd.Name}'.", cd.Span));
         }
 
+        // Validate grouped multi-register atomic CDC mailboxes
+        foreach (var grp in block.Registers.Where(r => !string.IsNullOrEmpty(r.MailboxGroup))
+                     .GroupBy(r => r.MailboxGroup!, StringComparer.OrdinalIgnoreCase))
+        {
+            var members = grp.OrderBy(r => r.Offset).ToList();
+            string? dom = members[0].ClockDomain;
+            bool isTx = members[0].HasSwWritableFields;
+            foreach (var m in members)
+            {
+                if (m.CdcKind != CdcKind.Mailbox)
+                    diags.Add(new Diagnostic(DiagnosticSeverity.Error, "DRC080", $"Mailbox group '{grp.Key}' member '{m.Name}' must use cdc='mailbox'.", m.Span));
+                if (!string.Equals(m.ClockDomain, dom, StringComparison.OrdinalIgnoreCase))
+                    diags.Add(new Diagnostic(DiagnosticSeverity.Error, "DRC081", $"All registers in mailbox group '{grp.Key}' must target the same clock domain ('{dom}').", m.Span));
+                if (m.HasSwWritableFields != isTx)
+                    diags.Add(new Diagnostic(DiagnosticSeverity.Error, "DRC082", $"Mailbox group '{grp.Key}' cannot mix TX (writable) and RX (RO) registers.", m.Span));
+            }
+            int commits = members.Count(m => m.MailboxCommit);
+            if (commits == 0)
+                members[^1].MailboxCommit = true;
+            else if (commits > 1)
+                diags.Add(new Diagnostic(DiagnosticSeverity.Error, "DRC083", $"Mailbox group '{grp.Key}' has {commits} commit registers; at most 1 is allowed.", members[0].Span));
+        }
+
         return diags;
     }
 

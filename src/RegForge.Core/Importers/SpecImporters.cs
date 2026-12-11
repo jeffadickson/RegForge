@@ -20,6 +20,8 @@ public static partial class SpecImporters
             ".json" => ParseJson(src, filePath),
             ".yaml" or ".yml" => ParseYaml(src, filePath),
             ".rdl" => ParseSystemRdl(src, filePath),
+            ".toml" => Translators.UtilityTranslators.ParseHdlRegistersToml(src, Path.GetFileNameWithoutExtension(filePath), filePath),
+            ".hjson" => Translators.UtilityTranslators.ParseOpenTitanHjson(src, filePath),
             _ => Dsl.CameoRegParser.Parse(src, filePath)
         };
     }
@@ -84,7 +86,9 @@ public static partial class SpecImporters
                         Name = l.GetProperty("name").GetString() ?? "LOCK",
                         Offset = ParseUlong(l.GetProperty("offset")),
                         Mode = l.TryGetProperty("mode", out var lm) ? ParseLockMode(lm.GetString()) : LockMode.Sticky,
-                        TimeoutCycles = l.TryGetProperty("timeout_cycles", out var tc) ? tc.GetInt32() : 0
+                        TimeoutCycles = l.TryGetProperty("timeout_cycles", out var tc) ? tc.GetUInt64() : 0UL,
+                        SeqTimeoutCycles = l.TryGetProperty("seq_timeout_cycles", out var stc) ? stc.GetUInt64() : 0UL,
+                        KeyWidth = l.TryGetProperty("key_width", out var kw) ? kw.GetInt32() : 0
                     };
                     if (l.TryGetProperty("keys", out var ks) && ks.ValueKind == JsonValueKind.Array)
                         foreach (var k in ks.EnumerateArray()) ld.Keys.Add(ParseUlong(k));

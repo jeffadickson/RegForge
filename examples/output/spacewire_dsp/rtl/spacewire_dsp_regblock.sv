@@ -86,6 +86,7 @@ module spacewire_dsp_regblock (
     wire lk_link_lock_sel_wr = bus_wr && (req_addr == ADDR_LINK_LOCK);
     reg  [1:0] lk_link_lock_step;
     wire       lk_link_lock_unlocked = (lk_link_lock_step == 2'd1);
+    wire       lk_link_lock_in_seq   = (lk_link_lock_step != 2'd0) && (!lk_link_lock_unlocked);
     wire       lk_link_lock_prot_wr  = (bus_wr && (req_addr == ADDR_LINK_CTRL));
     wire lk_link_lock_key_ok    = ((lk_link_lock_step == 2'd0) && (wdata_int == 32'h53505752));
     wire lk_link_lock_violation = (lk_link_lock_sel_wr && !lk_link_lock_key_ok) || (lk_link_lock_prot_wr && !lk_link_lock_unlocked);

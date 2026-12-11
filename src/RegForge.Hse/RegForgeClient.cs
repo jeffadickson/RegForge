@@ -181,6 +181,25 @@ public sealed class RegForgeClient : IDisposable
         WriteRaw(lk.Offset, 0);
     }
 
+    /// <summary>Stage all registers in a multi-register CDC mailbox group and write the commit register last.</summary>
+    public void SendMailboxGroup(string groupName, IReadOnlyDictionary<string, ulong> registerValues)
+    {
+        var members = Manifest.Registers
+            .Where(r => string.Equals(r.MailboxGroup, groupName, StringComparison.OrdinalIgnoreCase))
+            .OrderBy(r => r.Offset)
+            .ToList();
+        if (members.Count == 0)
+            throw new KeyNotFoundException($"Mailbox group '{groupName}' not found in manifest '{Manifest.Name}'.");
+        var commit = members.FirstOrDefault(m => m.MailboxCommit) ?? members[^1];
+        foreach (var m in members.Where(x => x != commit))
+        {
+            if (registerValues.TryGetValue(m.Name, out ulong v))
+                WriteRaw(m.Offset, v);
+        }
+        ulong commitVal = registerValues.TryGetValue(commit.Name, out ulong cv) ? cv : commit.ResetValue;
+        WriteRaw(commit.Offset, commitVal);
+    }
+
     public Dictionary<string, ulong> DumpAll()
     {
         var map = new Dictionary<string, ulong>(StringComparer.OrdinalIgnoreCase);

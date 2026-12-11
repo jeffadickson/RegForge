@@ -1,6 +1,6 @@
 // =============================================================================
 // RegForge Auto-Generated SharpTestBench v0.8 C# RTL Testbench for `spacecraft_ctrl_regblock`
-// Schema Hash: 0x21481094 | Addr: 12-bit | Data: 32-bit | Endian: Little (Bus: Little)
+// Schema Hash: 0x70267F44 | Addr: 12-bit | Data: 32-bit | Endian: Little (Bus: Little)
 // Run with SharpTestBench (Icarus or Verilator native VPI backend)
 // =============================================================================
 using System;
@@ -138,7 +138,7 @@ public static class SpacecraftCtrlSharpTestBench
         AssertEq("RF_MAGIC_ID", magic, 0x52464731UL);
         AssertEq("RF_MAGIC_OK", mErr ? 1UL : 0UL, 0UL);
         var (hash, hErr) = await bus.ReadAsync(0x104UL);
-        AssertEq("RF_SCHEMA_HASH", hash, 0x21481094UL);
+        AssertEq("RF_SCHEMA_HASH", hash, 0x70267F44UL);
         AssertEq("RF_HASH_OK", hErr ? 1UL : 0UL, 0UL);
         var (_, uErr) = await bus.ReadAsync(0xFFCUL);
         AssertEq("UNMAPPED_ERR", uErr ? 1UL : 0UL, 1UL);
@@ -155,15 +155,16 @@ public static class SpacecraftCtrlSharpTestBench
         var cdcJob0 = ctx.StartSoon(new SimClock(bus.Clk_AdcClk, period: 7).Run);
         var cdcJob1 = ctx.StartSoon(new SimClock(bus.Clk_RfClk, period: 13).Run);
         await bus.ResetAsync();
-        // Verify FLIGHT_CTRL blocks writes while FLIGHT_LOCK is locked
-        bool blocked = await bus.WriteAsync(0x10UL, 0x5605UL);
-        AssertEq("LOCKED_FLIGHT_CTRL", blocked ? 1UL : 0UL, 1UL);
-        await bus.WriteAsync(0x0UL, 0xCAFEBABEUL);
-        await bus.WriteAsync(0x0UL, 0xA55A1234UL);
-        bool unlockedWrErr = await bus.WriteAsync(0x10UL, 0x5605UL);
-        AssertEq("UNLOCKED_FLIGHT_CTRL", unlockedWrErr ? 1UL : 0UL, 0UL);
-        var (rdBack, _) = await bus.ReadAsync(0x10UL);
-        AssertEq("READBACK_FLIGHT_CTRL", rdBack, 0x5605UL);
+        { // Verify FLIGHT_CTRL blocks writes while FLIGHT_LOCK is locked
+            bool blocked = await bus.WriteAsync(0x10UL, 0x5605UL);
+            AssertEq("LOCKED_FLIGHT_CTRL", blocked ? 1UL : 0UL, 1UL);
+            await bus.WriteAsync(0x0UL, 0xCAFEBABEUL);
+            await bus.WriteAsync(0x0UL, 0xA55A1234UL);
+            bool unlockedWrErr = await bus.WriteAsync(0x10UL, 0x5605UL);
+            AssertEq("UNLOCKED_FLIGHT_CTRL", unlockedWrErr ? 1UL : 0UL, 0UL);
+            var (rdBack, _) = await bus.ReadAsync(0x10UL);
+            AssertEq("READBACK_FLIGHT_CTRL", rdBack, 0x5605UL);
+        }
         // Verify atomic upper-half write-mask on GPIO_ATOMIC
         await bus.WriteAsync(0x24UL, 0x10001UL);
         var (wmSet, _) = await bus.ReadAsync(0x24UL);

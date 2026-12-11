@@ -18,7 +18,8 @@ $examples = @(
     @("02_big_endian_spacewire.rfg", "spacewire_dsp"),
     @("03_minimal_direct.rfg",       "minimal_gpio"),
     @("04_sensor_hub.rdl",           "sensor_hub"),
-    @("05_uart_peripheral.yaml",     "uart_periph")
+    @("05_uart_peripheral.yaml",     "uart_periph"),
+    @("06_watchdog_seq_lock.rfg",    "watchdog_ctrl")
 )
 foreach ($e in $examples) {
     & $cli generate "$RepoRoot\examples\$($e[0])" -o "$RepoRoot\examples\output\$($e[1])" --emit all | Out-Null
@@ -49,23 +50,32 @@ if ($LASTEXITCODE -ne 0) { throw "Verilator apb4 lint failed" }
 yosys -q -p "read_verilog -sv $scRtl/spacecraft_ctrl_hardening_prims.sv $scRtl/spacecraft_ctrl_cdc_prims.sv $scRtl/spacecraft_ctrl_regblock.sv $scRtl/spacecraft_ctrl_axi4_lite.sv; hierarchy -check -top spacecraft_ctrl_axi4_lite; proc; opt; check -assert"
 if ($LASTEXITCODE -ne 0) { throw "Yosys synthesis check failed" }
 
-Write-Host "=== [5/8] VeloFormal Unbounded Safety Proofs + Non-Vacuity (RegBlock + AXI4-Lite + Hardening Primitives + Cameo.Formal) ===" -ForegroundColor Cyan
+Write-Host "=== [5/8] VeloFormal Unbounded Safety Proofs + Non-Vacuity (.vfc AND Cameo.Formal .cameo!) ===" -ForegroundColor Cyan
 $vf = "J:\dev\veloformal\VeloFormal\target\release\veloformal.exe"
 if (Test-Path $vf) {
-    # RegBlock contracts
+    # RegBlock contracts (.vfc AND Cameo.Formal .cameo!)
     & $vf contract "$RepoRoot\examples\output\minimal_gpio\rtl\minimal_gpio_regblock.sv" --top minimal_gpio_regblock --spec "$RepoRoot\examples\output\minimal_gpio\formal\minimal_gpio_regblock.vfc" --vacuity --depth 8
-    if ($LASTEXITCODE -ne 0) { throw "VeloFormal minimal_gpio_regblock failed" }
-    & $vf contract "$RepoRoot\examples\output\minimal_gpio\rtl\minimal_gpio_regblock.sv" --top minimal_gpio_regblock --spec "$RepoRoot\examples\output\minimal_gpio\formal\minimal_gpio.cameo" --vacuity --depth 8
-    if ($LASTEXITCODE -ne 0) { throw "VeloFormal minimal_gpio.cameo failed" }
-    & $vf contract "$RepoRoot\examples\output\uart_periph\rtl\uart_periph_hardening_prims.sv" "$RepoRoot\examples\output\uart_periph\rtl\uart_periph_regblock.sv" --top uart_periph_regblock --spec "$RepoRoot\examples\output\uart_periph\formal\uart_periph_regblock.vfc" --vacuity --depth 8
-    if ($LASTEXITCODE -ne 0) { throw "VeloFormal uart_periph_regblock failed" }
-    & $vf contract "$RepoRoot\examples\output\spacewire_dsp\rtl\spacewire_dsp_hardening_prims.sv" "$RepoRoot\examples\output\spacewire_dsp\rtl\spacewire_dsp_regblock.sv" --top spacewire_dsp_regblock --spec "$RepoRoot\examples\output\spacewire_dsp\formal\spacewire_dsp_regblock.vfc" --vacuity --depth 8
-    if ($LASTEXITCODE -ne 0) { throw "VeloFormal spacewire_dsp_regblock failed" }
-    & $vf contract "$RepoRoot\examples\output\sensor_hub\rtl\sensor_hub_hardening_prims.sv" "$RepoRoot\examples\output\sensor_hub\rtl\sensor_hub_regblock.sv" --top sensor_hub_regblock --spec "$RepoRoot\examples\output\sensor_hub\formal\sensor_hub_regblock.vfc" --vacuity --depth 8
-    if ($LASTEXITCODE -ne 0) { throw "VeloFormal sensor_hub_regblock failed" }
-    # AXI4-Lite AMBA protocol backpressure stability contract!
-    & $vf contract "$RepoRoot\examples\output\sensor_hub\rtl\sensor_hub_hardening_prims.sv" "$RepoRoot\examples\output\sensor_hub\rtl\sensor_hub_regblock.sv" "$RepoRoot\examples\output\sensor_hub\rtl\sensor_hub_axi4_lite.sv" --top sensor_hub_axi4_lite --spec "$RepoRoot\examples\output\sensor_hub\formal\sensor_hub_axi4_lite.vfc" --vacuity --depth 10
-    if ($LASTEXITCODE -ne 0) { throw "VeloFormal sensor_hub_axi4_lite failed" }
+    if ($LASTEXITCODE -ne 0) { throw "VeloFormal minimal_gpio_regblock.vfc failed" }
+    & $vf contract "$RepoRoot\examples\output\minimal_gpio\rtl\minimal_gpio_regblock.sv" --top minimal_gpio_regblock --spec "$RepoRoot\examples\output\minimal_gpio\formal\minimal_gpio_regblock.cameo" --vacuity --depth 8
+    if ($LASTEXITCODE -ne 0) { throw "VeloFormal minimal_gpio_regblock.cameo failed" }
+    & $vf contract "$RepoRoot\examples\output\uart_periph\rtl\uart_periph_hardening_prims.sv" "$RepoRoot\examples\output\uart_periph\rtl\uart_periph_regblock.sv" --top uart_periph_regblock --spec "$RepoRoot\examples\output\uart_periph\formal\uart_periph_regblock.cameo" --vacuity --depth 8
+    if ($LASTEXITCODE -ne 0) { throw "VeloFormal uart_periph_regblock.cameo failed" }
+    & $vf contract "$RepoRoot\examples\output\spacewire_dsp\rtl\spacewire_dsp_hardening_prims.sv" "$RepoRoot\examples\output\spacewire_dsp\rtl\spacewire_dsp_regblock.sv" --top spacewire_dsp_regblock --spec "$RepoRoot\examples\output\spacewire_dsp\formal\spacewire_dsp_regblock.cameo" --vacuity --depth 8
+    if ($LASTEXITCODE -ne 0) { throw "VeloFormal spacewire_dsp_regblock.cameo failed" }
+    & $vf contract "$RepoRoot\examples\output\watchdog_ctrl\rtl\watchdog_ctrl_hardening_prims.sv" "$RepoRoot\examples\output\watchdog_ctrl\rtl\watchdog_ctrl_regblock.sv" --top watchdog_ctrl_regblock --spec "$RepoRoot\examples\output\watchdog_ctrl\formal\watchdog_ctrl_regblock.cameo" --vacuity --depth 8
+    if ($LASTEXITCODE -ne 0) { throw "VeloFormal watchdog_ctrl_regblock.cameo failed" }
+    # AXI4-Lite AMBA protocol backpressure stability (.vfc AND Cameo.Formal .cameo!)
+    & $vf contract "$RepoRoot\examples\output\sensor_hub\rtl\sensor_hub_hardening_prims.sv" "$RepoRoot\examples\output\sensor_hub\rtl\sensor_hub_regblock.sv" "$RepoRoot\examples\output\sensor_hub\rtl\sensor_hub_axi4_lite.sv" --top sensor_hub_axi4_lite --spec "$RepoRoot\examples\output\sensor_hub\formal\sensor_hub_axi4_lite.cameo" --vacuity --depth 10
+    if ($LASTEXITCODE -ne 0) { throw "VeloFormal sensor_hub_axi4_lite.cameo failed" }
+    # Individual Hardening Primitives proved directly in Cameo.Formal (.cameo)!
+    & $vf contract "$RepoRoot\examples\output\spacecraft_ctrl\rtl\spacecraft_ctrl_hardening_prims.sv" --top spacecraft_ctrl_tmr_reg --spec "$RepoRoot\examples\output\spacecraft_ctrl\formal\spacecraft_ctrl_tmr_reg.cameo" --vacuity --depth 8
+    if ($LASTEXITCODE -ne 0) { throw "VeloFormal spacecraft_ctrl_tmr_reg.cameo failed" }
+    & $vf contract "$RepoRoot\examples\output\spacecraft_ctrl\rtl\spacecraft_ctrl_hardening_prims.sv" --top spacecraft_ctrl_parity_reg --spec "$RepoRoot\examples\output\spacecraft_ctrl\formal\spacecraft_ctrl_parity_reg.cameo" --vacuity --depth 8
+    if ($LASTEXITCODE -ne 0) { throw "VeloFormal spacecraft_ctrl_parity_reg.cameo failed" }
+    & $vf contract "$RepoRoot\examples\output\spacecraft_ctrl\rtl\spacecraft_ctrl_hardening_prims.sv" --top spacecraft_ctrl_secded_reg --spec "$RepoRoot\examples\output\spacecraft_ctrl\formal\spacecraft_ctrl_secded_reg.cameo" --vacuity --depth 8
+    if ($LASTEXITCODE -ne 0) { throw "VeloFormal spacecraft_ctrl_secded_reg.cameo failed" }
+    & $vf contract "$RepoRoot\examples\output\spacecraft_ctrl\rtl\spacecraft_ctrl_hardening_prims.sv" --top spacecraft_ctrl_shadow_reg --spec "$RepoRoot\examples\output\spacecraft_ctrl\formal\spacecraft_ctrl_shadow_reg.cameo" --vacuity --depth 8
+    if ($LASTEXITCODE -ne 0) { throw "VeloFormal spacecraft_ctrl_shadow_reg.cameo failed" }
 }
 
 Write-Host "=== [6/8] Python HSE/GSE Runtime Test Suite ===" -ForegroundColor Cyan

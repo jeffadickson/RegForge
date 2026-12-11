@@ -1,0 +1,39 @@
+// OpenTitan reggen Hjson sample AES-like block with REGWEN write-once lock & shadowed config
+{
+  name: "opentitan_crypto",
+  regwidth: "32",
+  registers: [
+    {
+      name: "CTRL_REGWEN",
+      desc: "Write-once lock protecting CTRL_SHADOWED until reset",
+      swaccess: "rw0c",
+      hwaccess: "none",
+      fields: [
+        { bits: "0", name: "CTRL_REGWEN", resval: "1", desc: "Clear to lock CTRL_SHADOWED" }
+      ]
+    },
+    {
+      name: "CTRL_SHADOWED",
+      desc: "Shadowed dual-write crypto control register",
+      swaccess: "rw",
+      hwaccess: "hro",
+      regwen: "CTRL_REGWEN",
+      shadowed: "true",
+      fields: [
+        { bits: "0", name: "OP_ENC", resval: "0", desc: "0=encrypt, 1=decrypt" },
+        { bits: "3:1", name: "MODE", resval: "1", desc: "Cipher mode" },
+        { bits: "5:4", name: "KEY_LEN", resval: "2", desc: "Key length selector" }
+      ]
+    },
+    {
+      name: "STATUS",
+      desc: "Crypto engine status flags",
+      swaccess: "ro",
+      hwaccess: "hwo",
+      fields: [
+        { bits: "0", name: "IDLE", resval: "1", desc: "Engine idle" },
+        { bits: "1", name: "STALL", resval: "0", desc: "Output stalled" }
+      ]
+    }
+  ]
+}

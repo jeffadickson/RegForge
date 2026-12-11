@@ -1,0 +1,14 @@
+// Cameo.Formal contract for shadowed dual-write register `spacecraft_ctrl_shadow_reg`
+@contract(module = "spacecraft_ctrl_shadow_reg", clock = "posedge clk", reset = "!rst_n")
+fn ShadowCommitSafety() {
+    @operation(when = "re && !stg_err")
+    fn read_cancels_stage_cleanly() {
+        @ensure(after = 1)
+        let clean_after_read = !stg_err && (q == at_trigger(q))
+    }
+
+    @cover
+    let can_write = we
+    @cover
+    let can_read = re
+}

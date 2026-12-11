@@ -58,9 +58,9 @@ module uart_periph_tmr_reg #(
     (* keep = "true", dont_touch = "true" *) reg [WIDTH-1:0] q_b;
     (* keep = "true", dont_touch = "true" *) reg [WIDTH-1:0] q_c;
 
-    wire [WIDTH-1:0] voted = (q_a & q_b) | (q_b & q_c) | (q_a & q_c);
+    wire [WIDTH-1:0] voted    = (q_a & q_b) | (q_b & q_c) | (q_a & q_c);
     wire             disagree = (|(q_a ^ q_b)) | (|(q_b ^ q_c));
-    wire             do_scrub = ((SCRUB != 0) && scrub_en && disagree) || (scrub_req && disagree);
+    wire             do_refresh = ((SCRUB != 0) && scrub_en) || scrub_req;
 
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
@@ -74,11 +74,12 @@ module uart_periph_tmr_reg #(
                 q_a <= d;
                 q_b <= d;
                 q_c <= d;
-            end else if (do_scrub) begin
+            end else if (do_refresh) begin
+                // Unconditional every-cycle majority-voted self-refresh (no disagree CE single-point-of-failure)
                 q_a         <= voted;
                 q_b         <= voted;
                 q_c         <= voted;
-                scrub_pulse <= 1'b1;
+                scrub_pulse <= disagree;
             end
         end
     end

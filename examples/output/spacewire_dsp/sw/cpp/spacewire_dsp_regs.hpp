@@ -22,6 +22,7 @@
 #ifndef REGFORGE_SPACEWIRE_DSP_REGS_HPP
 #define REGFORGE_SPACEWIRE_DSP_REGS_HPP
 
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 
@@ -1155,9 +1156,18 @@ public:
         write_masked_rmw(offset, mask, static_cast<Word>(0));
     }
 
-    /// Execute the 1-step unlock key sequence for `LINK_LOCK`.
+    /// Compile-time metadata for lock `LINK_LOCK` (key_width=32, seq_timeout=0, unlock_timeout=0).
+    struct LockInfo_LINK_LOCK {
+        static constexpr uintptr_t kOffset             = 0x0U;
+        static constexpr unsigned  kKeyWidth           = 32U;
+        static constexpr unsigned  kKeyCount           = 1U;
+        static constexpr uint64_t  kSeqTimeoutCycles   = 0ULL;
+        static constexpr uint64_t  kUnlockTimeoutCycles= 0ULL;
+    };
+    /// Execute the 1-step unlock sequence for `LINK_LOCK` with compiler ordering fences.
     void unlock_link_lock() const noexcept {
         bus_.write(0x0U, static_cast<Word>(0x53505752U));
+        std::atomic_signal_fence(std::memory_order_release);
     }
     /// Explicitly re-lock `LINK_LOCK` by writing an invalid sentinel.
     void relock_link_lock() const noexcept { bus_.write(0x0U, static_cast<Word>(0)); }
@@ -1174,6 +1184,22 @@ public:
     private:
         const Device& dev_;
     };
+
+    /// Bounded MISRA-safe poll until all bits in `mask` become 1. Returns false on timeout.
+    [[nodiscard]] bool poll_until_set(uintptr_t offset, Word mask, uint32_t max_iters) const noexcept {
+        for (uint32_t i = 0; i < max_iters; ++i) {
+            if ((bus_.read(offset) & mask) == mask) return true;
+        }
+        return false;
+    }
+
+    /// Bounded MISRA-safe poll until all bits in `mask` become 0. Returns false on timeout.
+    [[nodiscard]] bool poll_until_clear(uintptr_t offset, Word mask, uint32_t max_iters) const noexcept {
+        for (uint32_t i = 0; i < max_iters; ++i) {
+            if ((bus_.read(offset) & mask) == static_cast<Word>(0)) return true;
+        }
+        return false;
+    }
 
     /// Read `LINK_CTRL` (offset 0x4).
     [[nodiscard]] Word read_link_ctrl() const noexcept { return bus_.read(reg_link_ctrl::kOffset); }
@@ -1290,6 +1316,34 @@ public:
 
     /// Clear sticky fault flags (W1C).
     void clear_health_flags(uint8_t mask = 0xFFU) const noexcept { write_rf_health_flags(static_cast<Word>(mask)); }
+
+    /// Compile-time register descriptor entry for generic BIST & telemetry tools.
+    struct RegisterMeta {
+        const char* name;
+        uintptr_t   offset;
+        Word        reset_value;
+        bool        is_writable;
+        bool        is_hardened;
+    };
+    static constexpr size_t kRegisterCount = 11U;
+    static constexpr RegisterMeta kRegisterTable[kRegisterCount] = {
+        {"LINK_LOCK", 0x0U, 0x0U, true, false},
+        {"LINK_CTRL", 0x4U, 0x400A1234U, true, true},
+        {"ROUTE_KEY", 0x8U, 0xABCD0102U, true, true},
+        {"LINK_STATUS", 0xCU, 0x0U, true, false},
+        {"RF_MAGIC_ID", 0x100U, 0x52464731U, false, false},
+        {"RF_SCHEMA_HASH", 0x104U, 0x3FD47C99U, false, false},
+        {"RF_HEALTH_FLAGS", 0x108U, 0x0U, true, false},
+        {"RF_FAULT_ADDR", 0x10CU, 0x0U, false, false},
+        {"RF_ERR_COUNTERS", 0x110U, 0x0U, false, false},
+        {"RF_SEC_COUNTERS", 0x114U, 0x0U, false, false},
+        {"RF_SCRUB_CTRL", 0x118U, 0x1U, true, false},
+    };
+
+    /// Boot-time BIST: verifies Magic ID and Schema Hash against compile-time constants.
+    [[nodiscard]] bool verify_reset_defaults() const noexcept {
+        return verify_fingerprint();
+    }
 
 private:
     Bus bus_;

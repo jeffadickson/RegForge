@@ -1,0 +1,30 @@
+// RegForge Auto-Generated Cameo.Formal (.cameo) Contract for `minimal_gpio_regblock`
+// Run: veloformal contract rtl/minimal_gpio_regblock.sv --top minimal_gpio_regblock --spec formal/minimal_gpio_regblock.cameo --vacuity
+@contract(module = "minimal_gpio_regblock", clock = "posedge clk", reset = "!rst_n")
+fn MinimalGpioRegBlockSafety() {
+    @invariant
+    let direct_always_ready = req_ready == 1'b1
+
+    @operation(when = "req_valid")
+    fn bus_request() {
+        @ensure(after = 1)
+        let responds_next_cycle = resp_valid == 1'b1
+    }
+
+    @operation(when = "!req_valid")
+    fn bus_idle() {
+        @ensure(after = 1)
+        let no_spurious_resp = resp_valid == 1'b0
+    }
+
+    @operation(when = "req_valid && req_addr == 8'hFC")
+    fn unmapped_access() {
+        @ensure(after = 1)
+        let unmapped_err = resp_valid && resp_err
+    }
+
+    @cover
+    let can_read = req_valid && !req_write
+    @cover
+    let can_write = req_valid && req_write
+}

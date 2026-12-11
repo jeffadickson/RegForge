@@ -198,26 +198,209 @@ public static class FormalContractGenerator
         return sb.ToString();
     }
 
-    public static string GenerateCameoFormal(RegisterBlock block)
+    public static string GenerateCameoRegBlock(RegisterBlock block)
     {
         var sb = new StringBuilder();
         string pfx = block.Name;
         string rstPort = HardeningPrimitives.ResetPortName(block.Reset);
         string rstExpr = block.Reset is ResetStyle.AsyncHigh or ResetStyle.SyncHigh ? rstPort : $"!{rstPort}";
 
-        sb.AppendLine($"// Cameo.Formal specification for `{pfx}_regblock`");
+        sb.AppendLine($"// RegForge Auto-Generated Cameo.Formal (.cameo) Contract for `{pfx}_regblock`");
+        sb.AppendLine($"// Run: veloformal contract rtl/{pfx}_regblock.sv --top {pfx}_regblock --spec formal/{pfx}_regblock.cameo --vacuity");
         sb.AppendLine($"@contract(module = \"{pfx}_regblock\", clock = \"posedge clk\", reset = \"{rstExpr}\")");
-        sb.AppendLine($"fn {ToPascal(pfx)}RegBlockContract() {{");
+        sb.AppendLine($"fn {ToPascal(pfx)}RegBlockSafety() {{");
         sb.AppendLine("    @invariant");
         sb.AppendLine("    let direct_always_ready = req_ready == 1'b1");
         sb.AppendLine();
+        sb.AppendLine("    @operation(when = \"req_valid\")");
+        sb.AppendLine("    fn bus_request() {");
+        sb.AppendLine("        @ensure(after = 1)");
+        sb.AppendLine("        let responds_next_cycle = resp_valid == 1'b1");
+        sb.AppendLine("    }");
+        sb.AppendLine();
+        sb.AppendLine("    @operation(when = \"!req_valid\")");
+        sb.AppendLine("    fn bus_idle() {");
+        sb.AppendLine("        @ensure(after = 1)");
+        sb.AppendLine("        let no_spurious_resp = resp_valid == 1'b0");
+        sb.AppendLine("    }");
+        sb.AppendLine();
+
+        ulong unmapped = (1UL << block.AddrWidth) - (ulong)block.ByteWidth;
+        if (!block.Registers.Any(r => r.Offset == unmapped))
+        {
+            sb.AppendLine($"    @operation(when = \"req_valid && req_addr == {block.AddrWidth}'h{unmapped:X}\")");
+            sb.AppendLine("    fn unmapped_access() {");
+            sb.AppendLine("        @ensure(after = 1)");
+            sb.AppendLine("        let unmapped_err = resp_valid && resp_err");
+            sb.AppendLine("    }");
+            sb.AppendLine();
+        }
+
+        if (block.AutoHealth)
+        {
+            var magic = block.Registers.First(r => r.Name == "RF_MAGIC_ID");
+            var hash = block.Registers.First(r => r.Name == "RF_SCHEMA_HASH");
+            sb.AppendLine($"    @operation(when = \"req_valid && !req_write && req_addr == {block.AddrWidth}'h{magic.Offset:X}\")");
+            sb.AppendLine("    fn read_magic() {");
+            sb.AppendLine("        @ensure(after = 1)");
+            sb.AppendLine("        let magic_ok = resp_valid && !resp_err");
+            sb.AppendLine("    }");
+            sb.AppendLine();
+            sb.AppendLine($"    @operation(when = \"req_valid && req_write && req_addr == {block.AddrWidth}'h{magic.Offset:X}\")");
+            sb.AppendLine("    fn write_magic_rejected() {");
+            sb.AppendLine("        @ensure(after = 1)");
+            sb.AppendLine("        let magic_ro_err = resp_valid && resp_err");
+            sb.AppendLine("    }");
+            sb.AppendLine();
+            sb.AppendLine($"    @operation(when = \"req_valid && !req_write && req_addr == {block.AddrWidth}'h{hash.Offset:X}\")");
+            sb.AppendLine("    fn read_schema_hash() {");
+            sb.AppendLine("        @ensure(after = 1)");
+            sb.AppendLine("        let schema_hash_ok = resp_valid && !resp_err");
+            sb.AppendLine("    }");
+            sb.AppendLine();
+        }
+
         sb.AppendLine("    @cover");
         sb.AppendLine("    let can_read = req_valid && !req_write");
-        sb.AppendLine();
         sb.AppendLine("    @cover");
         sb.AppendLine("    let can_write = req_valid && req_write");
         sb.AppendLine("}");
         return sb.ToString();
+    }
+
+    public static string GenerateCameoAxi4Lite(RegisterBlock block)
+    {
+        var sb = new StringBuilder();
+        string pfx = block.Name;
+        sb.AppendLine($"// RegForge Auto-Generated Cameo.Formal (.cameo) AMBA AXI4-Lite Contract for `{pfx}_axi4_lite`");
+        sb.AppendLine($"@contract(module = \"{pfx}_axi4_lite\", clock = \"posedge s_axi_aclk\", reset = \"!s_axi_aresetn\")");
+        sb.AppendLine($"fn {ToPascal(pfx)}Axi4LiteProtocol() {{");
+        sb.AppendLine("    @operation(when = \"s_axi_bvalid && !s_axi_bready\")");
+        sb.AppendLine("    fn bvalid_hold() {");
+        sb.AppendLine("        @ensure(after = 1)");
+        sb.AppendLine("        let bvalid_and_bresp_stable = s_axi_bvalid && (s_axi_bresp == at_trigger(s_axi_bresp))");
+        sb.AppendLine("    }");
+        sb.AppendLine();
+        sb.AppendLine("    @operation(when = \"s_axi_rvalid && !s_axi_rready\")");
+        sb.AppendLine("    fn rvalid_hold() {");
+        sb.AppendLine("        @ensure(after = 1)");
+        sb.AppendLine("        let rvalid_and_rdata_stable = s_axi_rvalid && (s_axi_rdata == at_trigger(s_axi_rdata)) && (s_axi_rresp == at_trigger(s_axi_rresp))");
+        sb.AppendLine("    }");
+        sb.AppendLine();
+        sb.AppendLine("    @cover");
+        sb.AppendLine("    let can_aw_hs = s_axi_awvalid && s_axi_awready");
+        sb.AppendLine("    @cover");
+        sb.AppendLine("    let can_w_hs = s_axi_wvalid && s_axi_wready");
+        sb.AppendLine("    @cover");
+        sb.AppendLine("    let can_ar_hs = s_axi_arvalid && s_axi_arready");
+        sb.AppendLine("    @cover");
+        sb.AppendLine("    let can_b_hs = s_axi_bvalid && s_axi_bready");
+        sb.AppendLine("    @cover");
+        sb.AppendLine("    let can_r_hs = s_axi_rvalid && s_axi_rready");
+        sb.AppendLine("}");
+        return sb.ToString();
+    }
+
+    public static List<(string FileName, string Content)> GenerateCameoHardeningContracts(RegisterBlock block)
+    {
+        var list = new List<(string, string)>();
+        string pfx = block.Name;
+        string rstPort = HardeningPrimitives.ResetPortName(block.Reset);
+        string rstExpr = block.Reset is ResetStyle.AsyncHigh or ResetStyle.SyncHigh ? rstPort : $"!{rstPort}";
+
+        if (block.HasAnyTmr)
+        {
+            list.Add(($"{pfx}_tmr_reg.cameo", $$"""
+// Cameo.Formal contract for every-cycle self-refreshing TMR register `{{pfx}}_tmr_reg`
+@contract(module = "{{pfx}}_tmr_reg", clock = "posedge clk", reset = "{{rstExpr}}")
+fn TmrMajoritySafety() {
+    @operation(when = "we")
+    fn write_coherent() {
+        @ensure(after = 1)
+        let coherent_next_cycle = (q == at_trigger(d)) && !tmr_err
+    }
+
+    @operation(when = "!we && !tmr_err")
+    fn self_refresh_preserves_state() {
+        @ensure(after = 1)
+        let stays_coherent = !tmr_err && (q == at_trigger(q))
+    }
+
+    @cover
+    let can_write = we
+}
+"""));
+        }
+
+        if (block.HasAnyParity)
+        {
+            list.Add(($"{pfx}_parity_reg.cameo", $$"""
+// Cameo.Formal contract for parity-protected register `{{pfx}}_parity_reg`
+@contract(module = "{{pfx}}_parity_reg", clock = "posedge clk", reset = "{{rstExpr}}")
+fn ParityIntegrity() {
+    @operation(when = "we")
+    fn write_stores_data() {
+        @ensure(after = 1)
+        let stored = (q == at_trigger(d)) && !parity_err
+    }
+
+    @operation(when = "!we && !parity_err")
+    fn idle_preserves_parity() {
+        @ensure(after = 1)
+        let stays_clean = !parity_err && (q == at_trigger(q))
+    }
+
+    @cover
+    let can_write = we
+}
+"""));
+        }
+
+        if (block.HasAnySecded)
+        {
+            list.Add(($"{pfx}_secded_reg.cameo", $$"""
+// Cameo.Formal contract for Hsiao SECDED register `{{pfx}}_secded_reg`
+@contract(module = "{{pfx}}_secded_reg", clock = "posedge clk", reset = "{{rstExpr}}")
+fn SecdedIntegrity() {
+    @operation(when = "we")
+    fn write_encodes_clean() {
+        @ensure(after = 1)
+        let encoded_clean = (q == at_trigger(d)) && !sbe_err && !dbe_err
+    }
+
+    @operation(when = "!we && !sbe_err && !dbe_err")
+    fn idle_preserves_codeword() {
+        @ensure(after = 1)
+        let stays_clean = !sbe_err && !dbe_err && (q == at_trigger(q))
+    }
+
+    @cover
+    let can_write = we
+}
+"""));
+        }
+
+        if (block.HasAnyShadow)
+        {
+            list.Add(($"{pfx}_shadow_reg.cameo", $$"""
+// Cameo.Formal contract for shadowed dual-write register `{{pfx}}_shadow_reg`
+@contract(module = "{{pfx}}_shadow_reg", clock = "posedge clk", reset = "{{rstExpr}}")
+fn ShadowCommitSafety() {
+    @operation(when = "re && !stg_err")
+    fn read_cancels_stage_cleanly() {
+        @ensure(after = 1)
+        let clean_after_read = !stg_err && (q == at_trigger(q))
+    }
+
+    @cover
+    let can_write = we
+    @cover
+    let can_read = re
+}
+"""));
+        }
+
+        return list;
     }
 
     public static string GenerateSvaBind(RegisterBlock block)

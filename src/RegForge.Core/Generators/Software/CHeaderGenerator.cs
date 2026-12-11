@@ -32,12 +32,28 @@ public static class CHeaderGenerator
         sb.AppendLine($"#define {pfx}_ADDR_WIDTH   {block.AddrWidth}U");
         sb.AppendLine();
 
+        foreach (var lk in block.Locks)
+        {
+            string lp = $"{pfx}_{lk.Name.ToUpperInvariant()}";
+            sb.AppendLine($"/* Lock Sequence: {lk.Name} (mode={lk.Mode}, key_width={(lk.KeyWidth > 0 ? lk.KeyWidth : block.DataWidth)}) */");
+            sb.AppendLine($"#define {lp}_KEY_COUNT {lk.Keys.Count}U");
+            for (int i = 0; i < lk.Keys.Count; i++)
+                sb.AppendLine($"#define {lp}_KEY_{i}     0x{lk.Keys[i]:X}{suf}");
+            sb.AppendLine();
+        }
+
         foreach (var r in block.Registers)
         {
             string rp = $"{pfx}_{r.Name.ToUpperInvariant()}";
             sb.AppendLine($"/* {r.Name} @ 0x{r.Offset:X} — {r.Description} */");
             sb.AppendLine($"#define {rp}_OFFSET  0x{r.Offset:X}U");
             sb.AppendLine($"#define {rp}_RESET   0x{r.ResetValue:X}{suf}");
+            if (r.WriteMask == WriteMaskMode.UpperHalf)
+            {
+                int half = r.Width / 2;
+                ulong loM = (1UL << half) - 1UL;
+                sb.AppendLine($"#define {rp}_WMASK_PACK(mask, val) ((((({wordT})(mask)) & 0x{loM:X}{suf}) << {half}U) | ((({wordT})(val)) & ((({wordT})(mask)) & 0x{loM:X}{suf})))");
+            }
             foreach (var f in r.Fields.OrderBy(x => x.Lsb))
             {
                 string fp = $"{rp}_{f.Name.ToUpperInvariant()}";

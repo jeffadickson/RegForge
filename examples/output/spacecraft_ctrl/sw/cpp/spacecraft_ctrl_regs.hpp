@@ -4,7 +4,7 @@
  *
  * @details
  * - Version       : 1.2.0
- * - Schema Hash   : 0x21481094 (matches FPGA RF_SCHEMA_HASH & UART RFGP PING)
+ * - Schema Hash   : 0x70267F44 (matches FPGA RF_SCHEMA_HASH & UART RFGP PING)
  * - Address Width : 12 bits | Data Width: 32 bits
  * - Endianness    : Logical=Little, Bus=Little, BitOrder=Lsb0
  * - Bit Packing   : Bitfields
@@ -22,6 +22,7 @@
 #ifndef REGFORGE_SPACECRAFT_CTRL_REGS_HPP
 #define REGFORGE_SPACECRAFT_CTRL_REGS_HPP
 
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 
@@ -35,7 +36,7 @@ struct BlockInfo {
     static constexpr const char* kName        = "spacecraft_ctrl";
     static constexpr const char* kVersion     = "1.2.0";
     static constexpr uint32_t    kMagicId     = 0x52464731U;
-    static constexpr uint32_t    kSchemaHash  = 0x21481094U;
+    static constexpr uint32_t    kSchemaHash  = 0x70267F44U;
     static constexpr unsigned    kAddrWidth   = 12U;
     static constexpr unsigned    kDataWidth   = 32U;
     static constexpr unsigned    kByteWidth   = 4U;
@@ -1662,6 +1663,208 @@ namespace reg_rf_cmd_mbox {
 } // namespace reg_rf_cmd_mbox
 
 /**
+ * @brief Register `RF_PKT_HDR` at offset `0x60` (reset `0x0`).
+ * @details Staging word 0: Packet header & destination ID
+ * Hardening: None | WriteMask: ByteStrobe | Lock: none | Domain: rf_clk (Mailbox)
+ */
+namespace reg_rf_pkt_hdr {
+    static constexpr uintptr_t kOffset       = 0x60U;
+    static constexpr Word      kResetValue   = 0x0U;
+    static constexpr bool      kUpperHalfMask= false;
+    static constexpr bool      kIsShadowed   = false;
+
+    /// Field `DST_ID` [7:0] (Rw, reset=0x0)
+    struct DST_ID {
+        static constexpr unsigned kLsb   = 0U;
+        static constexpr unsigned kMsb   = 7U;
+        static constexpr unsigned kWidth = 8U;
+        static constexpr Word     kRawMask = 0xFFU;
+        static constexpr Word     kMask  = 0xFFU;
+        static constexpr Word     kReset = 0x0U;
+        [[nodiscard]] static constexpr Word extract(Word reg_val) noexcept {
+            return static_cast<Word>((reg_val >> kLsb) & kRawMask);
+        }
+        [[nodiscard]] static constexpr Word encode(Word v) noexcept {
+            return (static_cast<Word>(v) & kRawMask) << kLsb;
+        }
+        [[nodiscard]] static constexpr Word insert(Word reg_val, Word v) noexcept {
+            return (reg_val & static_cast<Word>(~kMask)) | encode(v);
+        }
+    };
+    /// Field `LEN` [15:8] (Rw, reset=0x0)
+    struct LEN {
+        static constexpr unsigned kLsb   = 8U;
+        static constexpr unsigned kMsb   = 15U;
+        static constexpr unsigned kWidth = 8U;
+        static constexpr Word     kRawMask = 0xFFU;
+        static constexpr Word     kMask  = 0xFF00U;
+        static constexpr Word     kReset = 0x0U;
+        [[nodiscard]] static constexpr Word extract(Word reg_val) noexcept {
+            return static_cast<Word>((reg_val >> kLsb) & kRawMask);
+        }
+        [[nodiscard]] static constexpr Word encode(Word v) noexcept {
+            return (static_cast<Word>(v) & kRawMask) << kLsb;
+        }
+        [[nodiscard]] static constexpr Word insert(Word reg_val, Word v) noexcept {
+            return (reg_val & static_cast<Word>(~kMask)) | encode(v);
+        }
+    };
+
+    /**
+     * @brief Bit-packed value wrapper for `RF_PKT_HDR` (mode=Bitfields).
+     * @details Provides zero-overhead, portable shift/mask field packing with fluent setters.
+     */
+    struct Packed {
+        Word value{kResetValue};
+
+        constexpr Packed() noexcept = default;
+        explicit constexpr Packed(Word raw) noexcept : value(raw) {}
+        [[nodiscard]] constexpr Word raw() const noexcept { return value; }
+
+        /// Get field `DST_ID` [7:0].
+        [[nodiscard]] constexpr Word get_dst_id() const noexcept { return DST_ID::extract(value); }
+        /// Set field `DST_ID` [7:0] and return *this for fluent chaining.
+        constexpr Packed& set_dst_id(Word v) noexcept { value = DST_ID::insert(value, v); return *this; }
+        /// Get field `LEN` [15:8].
+        [[nodiscard]] constexpr Word get_len() const noexcept { return LEN::extract(value); }
+        /// Set field `LEN` [15:8] and return *this for fluent chaining.
+        constexpr Packed& set_len(Word v) noexcept { value = LEN::insert(value, v); return *this; }
+    };
+    static_assert(sizeof(Packed) == sizeof(Word), "Packed view must match register word size");
+
+    /**
+     * @brief Compiler-packed C++ bitfield layout for `RF_PKT_HDR` (little-endian host ABI).
+     * @warning Bitfield ordering is compiler/ABI-dependent; prefer `Packed` for cross-endian portability.
+     */
+    struct RawBits {
+        Word dst_id : 8;
+        Word len : 8;
+        Word _reserved_0 : 16;
+    };
+    union BitUnion { Word raw; RawBits bits; };
+    static_assert(sizeof(BitUnion) == sizeof(Word), "BitUnion size must equal Word");
+} // namespace reg_rf_pkt_hdr
+
+/**
+ * @brief Register `RF_PKT_DATA` at offset `0x64` (reset `0x0`).
+ * @details Staging word 1: 32-bit payload data
+ * Hardening: None | WriteMask: ByteStrobe | Lock: none | Domain: rf_clk (Mailbox)
+ */
+namespace reg_rf_pkt_data {
+    static constexpr uintptr_t kOffset       = 0x64U;
+    static constexpr Word      kResetValue   = 0x0U;
+    static constexpr bool      kUpperHalfMask= false;
+    static constexpr bool      kIsShadowed   = false;
+
+    /// Field `WORD` [31:0] (Rw, reset=0x0)
+    struct WORD {
+        static constexpr unsigned kLsb   = 0U;
+        static constexpr unsigned kMsb   = 31U;
+        static constexpr unsigned kWidth = 32U;
+        static constexpr Word     kRawMask = 0xFFFFFFFFU;
+        static constexpr Word     kMask  = 0xFFFFFFFFU;
+        static constexpr Word     kReset = 0x0U;
+        [[nodiscard]] static constexpr Word extract(Word reg_val) noexcept {
+            return static_cast<Word>((reg_val >> kLsb) & kRawMask);
+        }
+        [[nodiscard]] static constexpr Word encode(Word v) noexcept {
+            return (static_cast<Word>(v) & kRawMask) << kLsb;
+        }
+        [[nodiscard]] static constexpr Word insert(Word reg_val, Word v) noexcept {
+            return (reg_val & static_cast<Word>(~kMask)) | encode(v);
+        }
+    };
+
+    /**
+     * @brief Bit-packed value wrapper for `RF_PKT_DATA` (mode=Bitfields).
+     * @details Provides zero-overhead, portable shift/mask field packing with fluent setters.
+     */
+    struct Packed {
+        Word value{kResetValue};
+
+        constexpr Packed() noexcept = default;
+        explicit constexpr Packed(Word raw) noexcept : value(raw) {}
+        [[nodiscard]] constexpr Word raw() const noexcept { return value; }
+
+        /// Get field `WORD` [31:0].
+        [[nodiscard]] constexpr Word get_word() const noexcept { return WORD::extract(value); }
+        /// Set field `WORD` [31:0] and return *this for fluent chaining.
+        constexpr Packed& set_word(Word v) noexcept { value = WORD::insert(value, v); return *this; }
+    };
+    static_assert(sizeof(Packed) == sizeof(Word), "Packed view must match register word size");
+
+    /**
+     * @brief Compiler-packed C++ bitfield layout for `RF_PKT_DATA` (little-endian host ABI).
+     * @warning Bitfield ordering is compiler/ABI-dependent; prefer `Packed` for cross-endian portability.
+     */
+    struct RawBits {
+        Word word : 32;
+    };
+    union BitUnion { Word raw; RawBits bits; };
+    static_assert(sizeof(BitUnion) == sizeof(Word), "BitUnion size must equal Word");
+} // namespace reg_rf_pkt_data
+
+/**
+ * @brief Register `RF_PKT_COMMIT` at offset `0x68` (reset `0x0`).
+ * @details Commit register: Writing this launches all 3 words atomically across CDC!
+ * Hardening: None | WriteMask: ByteStrobe | Lock: none | Domain: rf_clk (Mailbox)
+ */
+namespace reg_rf_pkt_commit {
+    static constexpr uintptr_t kOffset       = 0x68U;
+    static constexpr Word      kResetValue   = 0x0U;
+    static constexpr bool      kUpperHalfMask= false;
+    static constexpr bool      kIsShadowed   = false;
+
+    /// Field `LAUNCH_TAG` [15:0] (Rw, reset=0x0)
+    struct LAUNCH_TAG {
+        static constexpr unsigned kLsb   = 0U;
+        static constexpr unsigned kMsb   = 15U;
+        static constexpr unsigned kWidth = 16U;
+        static constexpr Word     kRawMask = 0xFFFFU;
+        static constexpr Word     kMask  = 0xFFFFU;
+        static constexpr Word     kReset = 0x0U;
+        [[nodiscard]] static constexpr Word extract(Word reg_val) noexcept {
+            return static_cast<Word>((reg_val >> kLsb) & kRawMask);
+        }
+        [[nodiscard]] static constexpr Word encode(Word v) noexcept {
+            return (static_cast<Word>(v) & kRawMask) << kLsb;
+        }
+        [[nodiscard]] static constexpr Word insert(Word reg_val, Word v) noexcept {
+            return (reg_val & static_cast<Word>(~kMask)) | encode(v);
+        }
+    };
+
+    /**
+     * @brief Bit-packed value wrapper for `RF_PKT_COMMIT` (mode=Bitfields).
+     * @details Provides zero-overhead, portable shift/mask field packing with fluent setters.
+     */
+    struct Packed {
+        Word value{kResetValue};
+
+        constexpr Packed() noexcept = default;
+        explicit constexpr Packed(Word raw) noexcept : value(raw) {}
+        [[nodiscard]] constexpr Word raw() const noexcept { return value; }
+
+        /// Get field `LAUNCH_TAG` [15:0].
+        [[nodiscard]] constexpr Word get_launch_tag() const noexcept { return LAUNCH_TAG::extract(value); }
+        /// Set field `LAUNCH_TAG` [15:0] and return *this for fluent chaining.
+        constexpr Packed& set_launch_tag(Word v) noexcept { value = LAUNCH_TAG::insert(value, v); return *this; }
+    };
+    static_assert(sizeof(Packed) == sizeof(Word), "Packed view must match register word size");
+
+    /**
+     * @brief Compiler-packed C++ bitfield layout for `RF_PKT_COMMIT` (little-endian host ABI).
+     * @warning Bitfield ordering is compiler/ABI-dependent; prefer `Packed` for cross-endian portability.
+     */
+    struct RawBits {
+        Word launch_tag : 16;
+        Word _reserved_0 : 16;
+    };
+    union BitUnion { Word raw; RawBits bits; };
+    static_assert(sizeof(BitUnion) == sizeof(Word), "BitUnion size must equal Word");
+} // namespace reg_rf_pkt_commit
+
+/**
  * @brief Register `RF_MAGIC_ID` at offset `0x100` (reset `0x52464731`).
  * @details RegForge constant identification word ('RFG1' = 0x52464731).
  * Hardening: None | WriteMask: ByteStrobe | Lock: none | Domain: bus_clk (None)
@@ -1721,24 +1924,24 @@ namespace reg_rf_magic_id {
 } // namespace reg_rf_magic_id
 
 /**
- * @brief Register `RF_SCHEMA_HASH` at offset `0x104` (reset `0x21481094`).
+ * @brief Register `RF_SCHEMA_HASH` at offset `0x104` (reset `0x70267F44`).
  * @details Deterministic CRC-32 schema hash matching .regmap.json and UART RFGP PING.
  * Hardening: None | WriteMask: ByteStrobe | Lock: none | Domain: bus_clk (None)
  */
 namespace reg_rf_schema_hash {
     static constexpr uintptr_t kOffset       = 0x104U;
-    static constexpr Word      kResetValue   = 0x21481094U;
+    static constexpr Word      kResetValue   = 0x70267F44U;
     static constexpr bool      kUpperHalfMask= false;
     static constexpr bool      kIsShadowed   = false;
 
-    /// Field `HASH` [31:0] (RoConst, reset=0x21481094) — Compile-time register map fingerprint.
+    /// Field `HASH` [31:0] (RoConst, reset=0x70267F44) — Compile-time register map fingerprint.
     struct HASH {
         static constexpr unsigned kLsb   = 0U;
         static constexpr unsigned kMsb   = 31U;
         static constexpr unsigned kWidth = 32U;
         static constexpr Word     kRawMask = 0xFFFFFFFFU;
         static constexpr Word     kMask  = 0xFFFFFFFFU;
-        static constexpr Word     kReset = 0x21481094U;
+        static constexpr Word     kReset = 0x70267F44U;
         [[nodiscard]] static constexpr Word extract(Word reg_val) noexcept {
             return static_cast<Word>((reg_val >> kLsb) & kRawMask);
         }
@@ -2487,10 +2690,20 @@ public:
         write_masked_rmw(offset, mask, static_cast<Word>(0));
     }
 
-    /// Execute the 2-step unlock key sequence for `FLIGHT_LOCK`.
+    /// Compile-time metadata for lock `FLIGHT_LOCK` (key_width=32, seq_timeout=0, unlock_timeout=1024).
+    struct LockInfo_FLIGHT_LOCK {
+        static constexpr uintptr_t kOffset             = 0x0U;
+        static constexpr unsigned  kKeyWidth           = 32U;
+        static constexpr unsigned  kKeyCount           = 2U;
+        static constexpr uint64_t  kSeqTimeoutCycles   = 0ULL;
+        static constexpr uint64_t  kUnlockTimeoutCycles= 1024ULL;
+    };
+    /// Execute the 2-step unlock sequence for `FLIGHT_LOCK` with compiler ordering fences.
     void unlock_flight_lock() const noexcept {
         bus_.write(0x0U, static_cast<Word>(0xCAFEBABEU));
+        std::atomic_signal_fence(std::memory_order_release);
         bus_.write(0x0U, static_cast<Word>(0xA55A1234U));
+        std::atomic_signal_fence(std::memory_order_release);
     }
     /// Explicitly re-lock `FLIGHT_LOCK` by writing an invalid sentinel.
     void relock_flight_lock() const noexcept { bus_.write(0x0U, static_cast<Word>(0)); }
@@ -2508,10 +2721,46 @@ public:
         const Device& dev_;
     };
 
+    /// Compile-time metadata for lock `BOOT_CFG_LOCK` (key_width=32, seq_timeout=0, unlock_timeout=0).
+    struct LockInfo_BOOT_CFG_LOCK {
+        static constexpr uintptr_t kOffset             = 0x4U;
+        static constexpr unsigned  kKeyWidth           = 32U;
+        static constexpr unsigned  kKeyCount           = 0U;
+        static constexpr uint64_t  kSeqTimeoutCycles   = 0ULL;
+        static constexpr uint64_t  kUnlockTimeoutCycles= 0ULL;
+    };
     /// Permanently lock `BOOT_CFG_LOCK` until hardware reset.
     void lock_boot_cfg_lock_until_reset() const noexcept { bus_.write(0x4U, static_cast<Word>(0)); }
     /// Returns true if `BOOT_CFG_LOCK` is still unlocked.
     [[nodiscard]] bool is_boot_cfg_lock_unlocked() const noexcept { return (bus_.read(0x4U) & 1U) != 0U; }
+
+    /**
+     * @brief Atomically stage and commit the 3-register CDC Mailbox `RF_PACKET`.
+     * @details Writes all staging registers, issues a release compiler fence so -O3 cannot reorder,
+     * then writes commit register `RF_PKT_COMMIT` to launch the coherent cross-domain transfer.
+     */
+    void send_mbox_rf_packet(Word rf_pkt_hdr, Word rf_pkt_data, Word rf_pkt_commit) const noexcept {
+        bus_.write(reg_rf_pkt_hdr::kOffset, rf_pkt_hdr);
+        bus_.write(reg_rf_pkt_data::kOffset, rf_pkt_data);
+        std::atomic_signal_fence(std::memory_order_release);
+        bus_.write(reg_rf_pkt_commit::kOffset, rf_pkt_commit);
+    }
+
+    /// Bounded MISRA-safe poll until all bits in `mask` become 1. Returns false on timeout.
+    [[nodiscard]] bool poll_until_set(uintptr_t offset, Word mask, uint32_t max_iters) const noexcept {
+        for (uint32_t i = 0; i < max_iters; ++i) {
+            if ((bus_.read(offset) & mask) == mask) return true;
+        }
+        return false;
+    }
+
+    /// Bounded MISRA-safe poll until all bits in `mask` become 0. Returns false on timeout.
+    [[nodiscard]] bool poll_until_clear(uintptr_t offset, Word mask, uint32_t max_iters) const noexcept {
+        for (uint32_t i = 0; i < max_iters; ++i) {
+            if ((bus_.read(offset) & mask) == static_cast<Word>(0)) return true;
+        }
+        return false;
+    }
 
     /// Read `FLIGHT_CTRL` (offset 0x10).
     [[nodiscard]] Word read_flight_ctrl() const noexcept { return bus_.read(reg_flight_ctrl::kOffset); }
@@ -2719,6 +2968,45 @@ public:
         write_masked_rmw(reg_rf_cmd_mbox::kOffset, mask, value);
     }
 
+    /// Read `RF_PKT_HDR` (offset 0x60).
+    [[nodiscard]] Word read_rf_pkt_hdr() const noexcept { return bus_.read(reg_rf_pkt_hdr::kOffset); }
+    /// Read `RF_PKT_HDR` as a bit-packed `reg_rf_pkt_hdr::Packed` view.
+    [[nodiscard]] reg_rf_pkt_hdr::Packed read_rf_pkt_hdr_packed() const noexcept { return reg_rf_pkt_hdr::Packed{bus_.read(reg_rf_pkt_hdr::kOffset)}; }
+    /// Write `RF_PKT_HDR` (offset 0x60).
+    void write_rf_pkt_hdr(Word v) const noexcept { bus_.write(reg_rf_pkt_hdr::kOffset, v); }
+    /// Write `RF_PKT_HDR` from a bit-packed `reg_rf_pkt_hdr::Packed` view.
+    void write_rf_pkt_hdr(const reg_rf_pkt_hdr::Packed& p) const noexcept { write_rf_pkt_hdr(p.raw()); }
+    /// Masked bit-level update of `RF_PKT_HDR` (only bits set in `mask` are modified).
+    void write_rf_pkt_hdr_masked(Word mask, Word value) const noexcept {
+        write_masked_rmw(reg_rf_pkt_hdr::kOffset, mask, value);
+    }
+
+    /// Read `RF_PKT_DATA` (offset 0x64).
+    [[nodiscard]] Word read_rf_pkt_data() const noexcept { return bus_.read(reg_rf_pkt_data::kOffset); }
+    /// Read `RF_PKT_DATA` as a bit-packed `reg_rf_pkt_data::Packed` view.
+    [[nodiscard]] reg_rf_pkt_data::Packed read_rf_pkt_data_packed() const noexcept { return reg_rf_pkt_data::Packed{bus_.read(reg_rf_pkt_data::kOffset)}; }
+    /// Write `RF_PKT_DATA` (offset 0x64).
+    void write_rf_pkt_data(Word v) const noexcept { bus_.write(reg_rf_pkt_data::kOffset, v); }
+    /// Write `RF_PKT_DATA` from a bit-packed `reg_rf_pkt_data::Packed` view.
+    void write_rf_pkt_data(const reg_rf_pkt_data::Packed& p) const noexcept { write_rf_pkt_data(p.raw()); }
+    /// Masked bit-level update of `RF_PKT_DATA` (only bits set in `mask` are modified).
+    void write_rf_pkt_data_masked(Word mask, Word value) const noexcept {
+        write_masked_rmw(reg_rf_pkt_data::kOffset, mask, value);
+    }
+
+    /// Read `RF_PKT_COMMIT` (offset 0x68).
+    [[nodiscard]] Word read_rf_pkt_commit() const noexcept { return bus_.read(reg_rf_pkt_commit::kOffset); }
+    /// Read `RF_PKT_COMMIT` as a bit-packed `reg_rf_pkt_commit::Packed` view.
+    [[nodiscard]] reg_rf_pkt_commit::Packed read_rf_pkt_commit_packed() const noexcept { return reg_rf_pkt_commit::Packed{bus_.read(reg_rf_pkt_commit::kOffset)}; }
+    /// Write `RF_PKT_COMMIT` (offset 0x68).
+    void write_rf_pkt_commit(Word v) const noexcept { bus_.write(reg_rf_pkt_commit::kOffset, v); }
+    /// Write `RF_PKT_COMMIT` from a bit-packed `reg_rf_pkt_commit::Packed` view.
+    void write_rf_pkt_commit(const reg_rf_pkt_commit::Packed& p) const noexcept { write_rf_pkt_commit(p.raw()); }
+    /// Masked bit-level update of `RF_PKT_COMMIT` (only bits set in `mask` are modified).
+    void write_rf_pkt_commit_masked(Word mask, Word value) const noexcept {
+        write_masked_rmw(reg_rf_pkt_commit::kOffset, mask, value);
+    }
+
     /// Read `RF_MAGIC_ID` (offset 0x100).
     [[nodiscard]] Word read_rf_magic_id() const noexcept { return bus_.read(reg_rf_magic_id::kOffset); }
     /// Read `RF_MAGIC_ID` as a bit-packed `reg_rf_magic_id::Packed` view.
@@ -2795,6 +3083,51 @@ public:
 
     /// Clear sticky fault flags (W1C).
     void clear_health_flags(uint8_t mask = 0xFFU) const noexcept { write_rf_health_flags(static_cast<Word>(mask)); }
+
+    /// Compile-time register descriptor entry for generic BIST & telemetry tools.
+    struct RegisterMeta {
+        const char* name;
+        uintptr_t   offset;
+        Word        reset_value;
+        bool        is_writable;
+        bool        is_hardened;
+    };
+    static constexpr size_t kRegisterCount = 28U;
+    static constexpr RegisterMeta kRegisterTable[kRegisterCount] = {
+        {"FLIGHT_LOCK", 0x0U, 0x0U, true, false},
+        {"BOOT_CFG_LOCK", 0x4U, 0x1U, true, false},
+        {"FLIGHT_CTRL", 0x10U, 0x8000U, true, true},
+        {"NAV_GAIN", 0x14U, 0x10000U, true, true},
+        {"ATTITUDE_REF", 0x18U, 0x40000000U, true, true},
+        {"SENSOR_CFG", 0x1CU, 0x50064U, true, true},
+        {"PYRO_ARM", 0x20U, 0x0U, true, true},
+        {"GPIO_ATOMIC", 0x24U, 0x530U, true, false},
+        {"ADC_CTRL", 0x30U, 0x2F0U, true, false},
+        {"ADC_SAMPLE_CNT", 0x34U, 0x0U, false, false},
+        {"RF_TRIGGER", 0x38U, 0x0U, true, false},
+        {"IRQ_STATUS", 0x3CU, 0x0U, true, false},
+        {"CH_0_THRESHOLD", 0x40U, 0xFE000100U, true, false},
+        {"CH_1_THRESHOLD", 0x44U, 0xFE000100U, true, false},
+        {"CH_2_THRESHOLD", 0x48U, 0xFE000100U, true, false},
+        {"CH_3_THRESHOLD", 0x4CU, 0xFE000100U, true, false},
+        {"TELEM_FIFO", 0x50U, 0x0U, true, false},
+        {"RF_CMD_MBOX", 0x54U, 0x0U, true, false},
+        {"RF_PKT_HDR", 0x60U, 0x0U, true, false},
+        {"RF_PKT_DATA", 0x64U, 0x0U, true, false},
+        {"RF_PKT_COMMIT", 0x68U, 0x0U, true, false},
+        {"RF_MAGIC_ID", 0x100U, 0x52464731U, false, false},
+        {"RF_SCHEMA_HASH", 0x104U, 0x70267F44U, false, false},
+        {"RF_HEALTH_FLAGS", 0x108U, 0x0U, true, false},
+        {"RF_FAULT_ADDR", 0x10CU, 0x0U, false, false},
+        {"RF_ERR_COUNTERS", 0x110U, 0x0U, false, false},
+        {"RF_SEC_COUNTERS", 0x114U, 0x0U, false, false},
+        {"RF_SCRUB_CTRL", 0x118U, 0x1U, true, false},
+    };
+
+    /// Boot-time BIST: verifies Magic ID and Schema Hash against compile-time constants.
+    [[nodiscard]] bool verify_reset_defaults() const noexcept {
+        return verify_fingerprint();
+    }
 
 private:
     Bus bus_;

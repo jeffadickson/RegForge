@@ -1,0 +1,48 @@
+// RegForge Auto-Generated Cameo.Formal (.cameo) Contract for `uart_periph_regblock`
+// Run: veloformal contract rtl/uart_periph_regblock.sv --top uart_periph_regblock --spec formal/uart_periph_regblock.cameo --vacuity
+@contract(module = "uart_periph_regblock", clock = "posedge clk", reset = "!rst_n")
+fn UartPeriphRegBlockSafety() {
+    @invariant
+    let direct_always_ready = req_ready == 1'b1
+
+    @operation(when = "req_valid")
+    fn bus_request() {
+        @ensure(after = 1)
+        let responds_next_cycle = resp_valid == 1'b1
+    }
+
+    @operation(when = "!req_valid")
+    fn bus_idle() {
+        @ensure(after = 1)
+        let no_spurious_resp = resp_valid == 1'b0
+    }
+
+    @operation(when = "req_valid && req_addr == 8'hFC")
+    fn unmapped_access() {
+        @ensure(after = 1)
+        let unmapped_err = resp_valid && resp_err
+    }
+
+    @operation(when = "req_valid && !req_write && req_addr == 8'h20")
+    fn read_magic() {
+        @ensure(after = 1)
+        let magic_ok = resp_valid && !resp_err
+    }
+
+    @operation(when = "req_valid && req_write && req_addr == 8'h20")
+    fn write_magic_rejected() {
+        @ensure(after = 1)
+        let magic_ro_err = resp_valid && resp_err
+    }
+
+    @operation(when = "req_valid && !req_write && req_addr == 8'h24")
+    fn read_schema_hash() {
+        @ensure(after = 1)
+        let schema_hash_ok = resp_valid && !resp_err
+    }
+
+    @cover
+    let can_read = req_valid && !req_write
+    @cover
+    let can_write = req_valid && req_write
+}

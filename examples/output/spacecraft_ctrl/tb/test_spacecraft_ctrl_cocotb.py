@@ -39,4 +39,4 @@ async def test_spacecraft_ctrl_reset_and_fingerprint(dut):
     val, err = await bus_read(dut, 0x100)
     assert err == 0 and val == 0x52464731
     val, err = await bus_read(dut, 0x104)
-    assert err == 0 and val == 0x21481094
+    assert err == 0 and val == 0x70267F44

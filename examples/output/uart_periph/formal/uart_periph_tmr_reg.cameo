@@ -1,0 +1,18 @@
+// Cameo.Formal contract for every-cycle self-refreshing TMR register `uart_periph_tmr_reg`
+@contract(module = "uart_periph_tmr_reg", clock = "posedge clk", reset = "!rst_n")
+fn TmrMajoritySafety() {
+    @operation(when = "we")
+    fn write_coherent() {
+        @ensure(after = 1)
+        let coherent_next_cycle = (q == at_trigger(d)) && !tmr_err
+    }
+
+    @operation(when = "!we && !tmr_err")
+    fn self_refresh_preserves_state() {
+        @ensure(after = 1)
+        let stays_coherent = !tmr_err && (q == at_trigger(q))
+    }
+
+    @cover
+    let can_write = we
+}

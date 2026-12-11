@@ -299,6 +299,24 @@ public static class CdcPrimitives
         sb.AppendLine("endmodule");
         sb.AppendLine();
 
+        // 6. Async-Assert / Sync-Deassert Reset Bridge (RDC-safe reset synchronizer)
+        sb.AppendLine($"// RDC-Safe Async-Assert, Sync-Deassert Reset Bridge ({pfx}_rst_sync)");
+        sb.AppendLine($"module {pfx}_rst_sync #(");
+        sb.AppendLine("    parameter integer STAGES = 2");
+        sb.AppendLine(") (");
+        sb.AppendLine("    input  wire clk,");
+        sb.AppendLine("    input  wire arst_n,");
+        sb.AppendLine("    output wire srst_n");
+        sb.AppendLine(");");
+        sb.AppendLine($"    {asyncAttr} reg [STAGES-1:0] rst_pipe;");
+        sb.AppendLine("    always @(posedge clk or negedge arst_n) begin");
+        sb.AppendLine("        if (!arst_n) rst_pipe <= {STAGES{1'b0}};");
+        sb.AppendLine("        else         rst_pipe <= {rst_pipe[STAGES-2:0], 1'b1};");
+        sb.AppendLine("    end");
+        sb.AppendLine("    assign srst_n = rst_pipe[STAGES-1];");
+        sb.AppendLine("endmodule");
+        sb.AppendLine();
+
         return sb.ToString();
     }
 }

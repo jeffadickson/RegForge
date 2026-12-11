@@ -81,7 +81,18 @@ int main() {
     dev.write_pyro_arm(0x0001A55AU);
     assert(dev.read_pyro_arm() == 0x0001A55AU);
 
-    // 6. Health snapshot
+    // 6. Multi-Register Atomic CDC Mailbox sender + bounded MISRA polling + BIST metadata
+    dev.send_mbox_rf_packet(0x0010U, 0x12345678U, 0x0001U);
+    assert(dev.read_rf_pkt_hdr() == 0x0010U);
+    assert(dev.read_rf_pkt_data() == 0x12345678U);
+    assert(dev.read_rf_pkt_commit() == 0x0001U);
+    assert(dev.poll_until_set(reg_rf_pkt_commit::kOffset, 0x0001U, 10U));
+    assert(dev.poll_until_clear(reg_rf_pkt_commit::kOffset, 0x8000U, 10U));
+    assert(dev.verify_reset_defaults());
+    static_assert(Device<MockBus>::kRegisterCount > 10U);
+    static_assert(Device<MockBus>::LockInfo_FLIGHT_LOCK::kKeyCount == 2U);
+
+    // 7. Health snapshot
     auto h = dev.read_health();
     assert(h.is_healthy());
 

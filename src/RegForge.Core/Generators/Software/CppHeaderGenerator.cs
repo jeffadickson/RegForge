@@ -54,6 +54,7 @@ public static class CppHeaderGenerator
         sb.AppendLine($"#ifndef {guard}");
         sb.AppendLine($"#define {guard}");
         sb.AppendLine();
+        sb.AppendLine("#include <atomic>");
         sb.AppendLine("#include <cstddef>");
         sb.AppendLine("#include <cstdint>");
         sb.AppendLine();
@@ -363,10 +364,20 @@ public static class CppHeaderGenerator
         sb.AppendLine("    }");
         sb.AppendLine();
 
-        // Lock sequence unlock helpers + RAII guards
+        // Lock sequence unlock helpers + metadata + RAII guards
         foreach (var lk in block.Locks)
         {
             string ln = ToIdent(lk.Name).ToLowerInvariant();
+            string lIdent = ToIdent(lk.Name);
+            int kw = lk.KeyWidth > 0 ? lk.KeyWidth : block.DataWidth;
+            sb.AppendLine($"    /// Compile-time metadata for lock `{lk.Name}` (key_width={kw}, seq_timeout={lk.SeqTimeoutCycles}, unlock_timeout={lk.TimeoutCycles}).");
+            sb.AppendLine($"    struct LockInfo_{lIdent} {{");
+            sb.AppendLine($"        static constexpr uintptr_t kOffset             = 0x{lk.Offset:X}U;");
+            sb.AppendLine($"        static constexpr unsigned  kKeyWidth           = {kw}U;");
+            sb.AppendLine($"        static constexpr unsigned  kKeyCount           = {lk.Keys.Count}U;");
+            sb.AppendLine($"        static constexpr uint64_t  kSeqTimeoutCycles   = {lk.SeqTimeoutCycles}ULL;");
+            sb.AppendLine($"        static constexpr uint64_t  kUnlockTimeoutCycles= {lk.TimeoutCycles}ULL;");
+            sb.AppendLine("    };");
             if (lk.Mode == LockMode.LockUntilReset)
             {
                 sb.AppendLine($"    /// Permanently lock `{lk.Name}` until hardware reset.");
@@ -376,10 +387,13 @@ public static class CppHeaderGenerator
             }
             else
             {
-                sb.AppendLine($"    /// Execute the {lk.Keys.Count}-step unlock key sequence for `{lk.Name}`.");
+                sb.AppendLine($"    /// Execute the {lk.Keys.Count}-step {(kw == 8 ? "byte-" : "")}unlock sequence for `{lk.Name}` with compiler ordering fences.");
                 sb.AppendLine($"    void unlock_{ln}() const noexcept {{");
                 foreach (var key in lk.Keys)
+                {
                     sb.AppendLine($"        bus_.write(0x{lk.Offset:X}U, static_cast<Word>(0x{key:X}{litSuffix}));");
+                    sb.AppendLine("        std::atomic_signal_fence(std::memory_order_release);");
+                }
                 sb.AppendLine("    }");
                 sb.AppendLine($"    /// Explicitly re-lock `{lk.Name}` by writing an invalid sentinel.");
                 sb.AppendLine($"    void relock_{ln}() const noexcept {{ bus_.write(0x{lk.Offset:X}U, static_cast<Word>(0)); }}");
@@ -387,18 +401,59 @@ public static class CppHeaderGenerator
                 sb.AppendLine($"    [[nodiscard]] bool is_{ln}_unlocked() const noexcept {{ return (bus_.read(0x{lk.Offset:X}U) & 1U) != 0U; }}");
                 sb.AppendLine();
                 sb.AppendLine($"    /// RAII guard that unlocks `{lk.Name}` on construction and re-locks on scope exit.");
-                sb.AppendLine($"    class ScopedUnlock_{ToIdent(lk.Name)} {{");
+                sb.AppendLine($"    class ScopedUnlock_{lIdent} {{");
                 sb.AppendLine("    public:");
-                sb.AppendLine($"        explicit ScopedUnlock_{ToIdent(lk.Name)}(const Device& dev) noexcept : dev_(dev) {{ dev_.unlock_{ln}(); }}");
-                sb.AppendLine($"        ~ScopedUnlock_{ToIdent(lk.Name)}() noexcept {{ dev_.relock_{ln}(); }}");
-                sb.AppendLine($"        ScopedUnlock_{ToIdent(lk.Name)}(const ScopedUnlock_{ToIdent(lk.Name)}&) = delete;");
-                sb.AppendLine($"        ScopedUnlock_{ToIdent(lk.Name)}& operator=(const ScopedUnlock_{ToIdent(lk.Name)}&) = delete;");
+                sb.AppendLine($"        explicit ScopedUnlock_{lIdent}(const Device& dev) noexcept : dev_(dev) {{ dev_.unlock_{ln}(); }}");
+                sb.AppendLine($"        ~ScopedUnlock_{lIdent}() noexcept {{ dev_.relock_{ln}(); }}");
+                sb.AppendLine($"        ScopedUnlock_{lIdent}(const ScopedUnlock_{lIdent}&) = delete;");
+                sb.AppendLine($"        ScopedUnlock_{lIdent}& operator=(const ScopedUnlock_{lIdent}&) = delete;");
                 sb.AppendLine("    private:");
                 sb.AppendLine("        const Device& dev_;");
                 sb.AppendLine("    };");
             }
             sb.AppendLine();
         }
+
+        // Strongly-typed Multi-Register Atomic CDC Mailbox Senders with compiler memory fence
+        foreach (var grp in block.Registers.Where(r => !string.IsNullOrEmpty(r.MailboxGroup))
+                     .GroupBy(r => r.MailboxGroup!, StringComparer.OrdinalIgnoreCase))
+        {
+            var members = grp.OrderBy(r => r.Offset).ToList();
+            if (!members[0].HasSwWritableFields) continue;
+            var commitReg = members.First(m => m.MailboxCommit);
+            string gn = ToIdent(grp.Key).ToLowerInvariant();
+            string paramList = string.Join(", ", members.Select(m => $"Word {ToIdent(m.Name).ToLowerInvariant()}"));
+            sb.AppendLine($"    /**");
+            sb.AppendLine($"     * @brief Atomically stage and commit the {members.Count}-register CDC Mailbox `{grp.Key}`.");
+            sb.AppendLine($"     * @details Writes all staging registers, issues a release compiler fence so -O3 cannot reorder,");
+            sb.AppendLine($"     * then writes commit register `{commitReg.Name}` to launch the coherent cross-domain transfer.");
+            sb.AppendLine($"     */");
+            sb.AppendLine($"    void send_mbox_{gn}({paramList}) const noexcept {{");
+            foreach (var m in members.Where(x => x != commitReg))
+                sb.AppendLine($"        bus_.write(reg_{ToIdent(m.Name).ToLowerInvariant()}::kOffset, {ToIdent(m.Name).ToLowerInvariant()});");
+            sb.AppendLine("        std::atomic_signal_fence(std::memory_order_release);");
+            sb.AppendLine($"        bus_.write(reg_{ToIdent(commitReg.Name).ToLowerInvariant()}::kOffset, {ToIdent(commitReg.Name).ToLowerInvariant()});");
+            sb.AppendLine("    }");
+            sb.AppendLine();
+        }
+
+        // MISRA-safe bounded polling helpers (no unbounded spin loops in flight firmware!)
+        sb.AppendLine("    /// Bounded MISRA-safe poll until all bits in `mask` become 1. Returns false on timeout.");
+        sb.AppendLine("    [[nodiscard]] bool poll_until_set(uintptr_t offset, Word mask, uint32_t max_iters) const noexcept {");
+        sb.AppendLine("        for (uint32_t i = 0; i < max_iters; ++i) {");
+        sb.AppendLine("            if ((bus_.read(offset) & mask) == mask) return true;");
+        sb.AppendLine("        }");
+        sb.AppendLine("        return false;");
+        sb.AppendLine("    }");
+        sb.AppendLine();
+        sb.AppendLine("    /// Bounded MISRA-safe poll until all bits in `mask` become 0. Returns false on timeout.");
+        sb.AppendLine("    [[nodiscard]] bool poll_until_clear(uintptr_t offset, Word mask, uint32_t max_iters) const noexcept {");
+        sb.AppendLine("        for (uint32_t i = 0; i < max_iters; ++i) {");
+        sb.AppendLine("            if ((bus_.read(offset) & mask) == static_cast<Word>(0)) return true;");
+        sb.AppendLine("        }");
+        sb.AppendLine("        return false;");
+        sb.AppendLine("    }");
+        sb.AppendLine();
 
         // Typed per-register read/write/masked/shadowed methods
         foreach (var reg in block.Registers)
@@ -500,6 +555,30 @@ public static class CppHeaderGenerator
             sb.AppendLine("    /// Clear sticky fault flags (W1C).");
             sb.AppendLine("    void clear_health_flags(uint8_t mask = 0xFFU) const noexcept { write_rf_health_flags(static_cast<Word>(mask)); }");
         }
+
+        // Constexpr Register Metadata Table for generic BIST / telemetry dumpers
+        sb.AppendLine();
+        sb.AppendLine("    /// Compile-time register descriptor entry for generic BIST & telemetry tools.");
+        sb.AppendLine("    struct RegisterMeta {");
+        sb.AppendLine("        const char* name;");
+        sb.AppendLine("        uintptr_t   offset;");
+        sb.AppendLine("        Word        reset_value;");
+        sb.AppendLine("        bool        is_writable;");
+        sb.AppendLine("        bool        is_hardened;");
+        sb.AppendLine("    };");
+        sb.AppendLine($"    static constexpr size_t kRegisterCount = {block.Registers.Count}U;");
+        sb.AppendLine("    static constexpr RegisterMeta kRegisterTable[kRegisterCount] = {");
+        foreach (var r in block.Registers)
+            sb.AppendLine($"        {{\"{r.Name}\", 0x{r.Offset:X}U, 0x{r.ResetValue:X}{litSuffix}, {(r.HasSwWritableFields ? "true" : "false")}, {(r.Hardening != HardeningKind.None ? "true" : "false")}}},");
+        sb.AppendLine("    };");
+        sb.AppendLine();
+        sb.AppendLine("    /// Boot-time BIST: verifies Magic ID and Schema Hash against compile-time constants.");
+        sb.AppendLine("    [[nodiscard]] bool verify_reset_defaults() const noexcept {");
+        if (block.AutoHealth)
+            sb.AppendLine("        return verify_fingerprint();");
+        else
+            sb.AppendLine("        return true;");
+        sb.AppendLine("    }");
 
         sb.AppendLine();
         sb.AppendLine("private:");

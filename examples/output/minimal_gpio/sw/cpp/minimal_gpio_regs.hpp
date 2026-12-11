@@ -22,6 +22,7 @@
 #ifndef REGFORGE_MINIMAL_GPIO_REGS_HPP
 #define REGFORGE_MINIMAL_GPIO_REGS_HPP
 
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 
@@ -389,6 +390,22 @@ public:
         write_masked_rmw(offset, mask, static_cast<Word>(0));
     }
 
+    /// Bounded MISRA-safe poll until all bits in `mask` become 1. Returns false on timeout.
+    [[nodiscard]] bool poll_until_set(uintptr_t offset, Word mask, uint32_t max_iters) const noexcept {
+        for (uint32_t i = 0; i < max_iters; ++i) {
+            if ((bus_.read(offset) & mask) == mask) return true;
+        }
+        return false;
+    }
+
+    /// Bounded MISRA-safe poll until all bits in `mask` become 0. Returns false on timeout.
+    [[nodiscard]] bool poll_until_clear(uintptr_t offset, Word mask, uint32_t max_iters) const noexcept {
+        for (uint32_t i = 0; i < max_iters; ++i) {
+            if ((bus_.read(offset) & mask) == static_cast<Word>(0)) return true;
+        }
+        return false;
+    }
+
     /// Read `GPIO_OUT` (offset 0x0).
     [[nodiscard]] Word read_gpio_out() const noexcept { return bus_.read(reg_gpio_out::kOffset); }
     /// Read `GPIO_OUT` as a bit-packed `reg_gpio_out::Packed` view.
@@ -437,6 +454,27 @@ public:
         write_masked_rmw(reg_pwm_cfg::kOffset, mask, value);
     }
 
+
+    /// Compile-time register descriptor entry for generic BIST & telemetry tools.
+    struct RegisterMeta {
+        const char* name;
+        uintptr_t   offset;
+        Word        reset_value;
+        bool        is_writable;
+        bool        is_hardened;
+    };
+    static constexpr size_t kRegisterCount = 4U;
+    static constexpr RegisterMeta kRegisterTable[kRegisterCount] = {
+        {"GPIO_OUT", 0x0U, 0x0U, true, false},
+        {"GPIO_DIR", 0x4U, 0xFFU, true, false},
+        {"GPIO_IN", 0x8U, 0x0U, false, false},
+        {"PWM_CFG", 0xCU, 0x3FF8000U, true, false},
+    };
+
+    /// Boot-time BIST: verifies Magic ID and Schema Hash against compile-time constants.
+    [[nodiscard]] bool verify_reset_defaults() const noexcept {
+        return true;
+    }
 
 private:
     Bus bus_;

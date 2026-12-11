@@ -252,3 +252,19 @@ module spacecraft_ctrl_bus_mailbox #(
     );
 endmodule
 
+// RDC-Safe Async-Assert, Sync-Deassert Reset Bridge (spacecraft_ctrl_rst_sync)
+module spacecraft_ctrl_rst_sync #(
+    parameter integer STAGES = 2
+) (
+    input  wire clk,
+    input  wire arst_n,
+    output wire srst_n
+);
+    (* ASYNC_REG = "TRUE", SHREG_EXTRACT = "NO", dont_touch = "true" *) reg [STAGES-1:0] rst_pipe;
+    always @(posedge clk or negedge arst_n) begin
+        if (!arst_n) rst_pipe <= {STAGES{1'b0}};
+        else         rst_pipe <= {rst_pipe[STAGES-2:0], 1'b1};
+    end
+    assign srst_n = rst_pipe[STAGES-1];
+endmodule
+

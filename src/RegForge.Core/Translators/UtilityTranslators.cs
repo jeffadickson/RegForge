@@ -1,0 +1,674 @@
+using System.Globalization;
+using System.Text;
+using System.Text.RegularExpressions;
+using RegForge.Core.Importers;
+using RegForge.Core.Model;
+
+namespace RegForge.Core.Translators;
+
+/// <summary>
+/// Bidirectional translators between RegForge Cameo-Reg (.rfg) and the Top 3 open-source
+/// FPGA/ASIC register creation utilities:
+///   1. PeakRDL / SystemRDL 2.0 (.rdl)
+///   2. hdl-registers (.toml)
+///   3. OpenTitan reggen (.hjson)
+/// </summary>
+public static class UtilityTranslators
+{
+    public static (RegisterBlock Block, List<Diagnostic> Diagnostics) Import(string format, string source, string fileName = "<input>") =>
+        format.ToLowerInvariant() switch
+        {
+            "rdl" or "systemrdl" or "peakrdl" => SpecImporters.ParseSystemRdl(source, fileName),
+            "toml" or "hdl-registers" or "hdl_registers" => ParseHdlRegistersToml(source, Path.GetFileNameWithoutExtension(fileName), fileName),
+            "hjson" or "opentitan" or "reggen" => ParseOpenTitanHjson(source, fileName),
+            "rfg" or "cameo" => Dsl.CameoRegParser.Parse(source, fileName),
+            "yaml" or "yml" => SpecImporters.ParseYaml(source, fileName),
+            "json" => SpecImporters.ParseJson(source, fileName),
+            _ => throw new ArgumentException($"Unsupported source format '{format}'. Supported: peakrdl (rdl), hdl-registers (toml), opentitan (hjson), cameo (rfg), yaml, json.")
+        };
+
+    public static string Export(string format, RegisterBlock block) =>
+        format.ToLowerInvariant() switch
+        {
+            "rfg" or "cameo" => EmitCameoReg(block),
+            "rdl" or "systemrdl" or "peakrdl" => EmitSystemRdl(block),
+            "toml" or "hdl-registers" or "hdl_registers" => EmitHdlRegistersToml(block),
+            "hjson" or "opentitan" or "reggen" => EmitOpenTitanHjson(block),
+            _ => throw new ArgumentException($"Unsupported target format '{format}'. Supported: cameo (rfg), peakrdl (rdl), hdl-registers (toml), opentitan (hjson).")
+        };
+
+    // =========================================================================
+    // 1. hdl-registers (.toml) Importer
+    // =========================================================================
+    public static (RegisterBlock Block, List<Diagnostic> Diagnostics) ParseHdlRegistersToml(
+        string toml, string defaultName = "hdl_regs_block", string file = "<toml>")
+    {
+        var diags = new List<Diagnostic>();
+        var block = new RegisterBlock
+        {
+            Name = SanitizeIdent(defaultName),
+            DataWidth = 32,
+            AddrWidth = 12,
+            AutoHealth = false
+        };
+
+        var regsByName = new Dictionary<string, RegisterDef>(StringComparer.OrdinalIgnoreCase);
+        var regOrder = new List<RegisterDef>();
+        var fieldCursor = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+
+        string curRegName = "";
+        string curFieldName = "";
+        bool inElement = false;
+        FieldDef? curField = null;
+        EnumDef? curEnum = null;
+        ulong nextOffset = 0;
+
+        foreach (string rawLine in toml.Replace("\r\n", "\n").Split('\n'))
+        {
+            string line = StripTomlComment(rawLine).Trim();
+            if (string.IsNullOrEmpty(line)) continue;
+
+            if (line.StartsWith('[') && line.EndsWith(']'))
+            {
+                string sec = line[1..^1].Trim();
+                var parts = sec.Split('.', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+                inElement = false;
+                curField = null;
+                curEnum = null;
+
+                if (parts.Length == 1)
+                {
+                    curRegName = parts[0];
+                    curFieldName = "";
+                    if (!regsByName.TryGetValue(curRegName, out var r))
+                    {
+                        r = new RegisterDef { Name = curRegName.ToUpperInvariant(), Offset = nextOffset, Width = 32 };
+                        regsByName[curRegName] = r;
+                        regOrder.Add(r);
+                        fieldCursor[curRegName] = 0;
+                        nextOffset += 4;
+                    }
+                }
+                else if (parts.Length == 2)
+                {
+                    curRegName = parts[0];
+                    curFieldName = parts[1];
+                    if (!regsByName.TryGetValue(curRegName, out var r))
+                    {
+                        r = new RegisterDef { Name = curRegName.ToUpperInvariant(), Offset = nextOffset, Width = 32 };
+                        regsByName[curRegName] = r;
+                        regOrder.Add(r);
+                        fieldCursor[curRegName] = 0;
+                        nextOffset += 4;
+                    }
+                    int lsb = fieldCursor[curRegName];
+                    curField = new FieldDef
+                    {
+                        Name = curFieldName.ToUpperInvariant(),
+                        Lsb = lsb,
+                        Msb = lsb,
+                        DeclaredLow = lsb,
+                        DeclaredHigh = lsb,
+                        Access = InferAccessFromReg(r),
+                        HwAccess = InferHwFromAccess(InferAccessFromReg(r))
+                    };
+                    r.Fields.Add(curField);
+                    fieldCursor[curRegName] = lsb + 1;
+                }
+                else if (parts.Length == 3 && parts[2].Equals("element", StringComparison.OrdinalIgnoreCase))
+                {
+                    curRegName = parts[0];
+                    curFieldName = parts[1];
+                    inElement = true;
+                    var r = regsByName[curRegName];
+                    curField = r.Fields.LastOrDefault(f => f.Name.Equals(curFieldName, StringComparison.OrdinalIgnoreCase));
+                    if (curField is not null)
+                    {
+                        string eName = $"{ToPascal(r.Name)}{ToPascal(curField.Name)}Enum";
+                        curEnum = block.FindEnum(eName);
+                        if (curEnum is null)
+                        {
+                            curEnum = new EnumDef { Name = eName, Width = curField.Width };
+                            block.Enums.Add(curEnum);
+                        }
+                        curField.EnumType = eName;
+                    }
+                }
+                continue;
+            }
+
+            int eq = line.IndexOf('=');
+            if (eq < 0) continue;
+            string key = line[..eq].Trim();
+            string val = line[(eq + 1)..].Trim();
+
+            if (inElement && curEnum is not null && curField is not null)
+            {
+                ulong idx = (ulong)curEnum.Entries.Count;
+                curEnum.Entries.Add(new EnumEntry { Name = key.ToUpperInvariant(), Value = idx, Description = Unquote(val) });
+                int needed = Math.Max(1, (int)Math.Ceiling(Math.Log2(curEnum.Entries.Count)));
+                curEnum.Width = needed;
+                int delta = needed - curField.Width;
+                if (delta > 0)
+                {
+                    curField.Msb += delta;
+                    curField.DeclaredHigh = curField.Msb;
+                    fieldCursor[curRegName] += delta;
+                }
+                continue;
+            }
+
+            if (curField is not null && regsByName.TryGetValue(curRegName, out var ownerReg))
+            {
+                switch (key.ToLowerInvariant())
+                {
+                    case "type":
+                        break;
+                    case "width":
+                        int w = (int)ParseNum(val);
+                        int diff = w - curField.Width;
+                        curField.Msb = curField.Lsb + w - 1;
+                        curField.DeclaredHigh = curField.Msb;
+                        fieldCursor[curRegName] += diff;
+                        break;
+                    case "default_value":
+                        string dv = Unquote(val);
+                        if (curEnum is not null && curEnum.Entries.FirstOrDefault(e => e.Name.Equals(dv, StringComparison.OrdinalIgnoreCase)) is { } en)
+                            curField.ResetValue = en.Value;
+                        else if (dv.All(c => c is '0' or '1' or '_'))
+                            curField.ResetValue = Convert.ToUInt64(dv.Replace("_", ""), 2);
+                        else
+                            curField.ResetValue = ParseNum(dv);
+                        break;
+                    case "description":
+                        curField.Description = Unquote(val);
+                        break;
+                }
+            }
+            else if (!string.IsNullOrEmpty(curRegName) && regsByName.TryGetValue(curRegName, out var reg))
+            {
+                switch (key.ToLowerInvariant())
+                {
+                    case "mode":
+                        var acc = Unquote(val).ToLowerInvariant() switch
+                        {
+                            "r" => FieldAccess.Ro,
+                            "w" => FieldAccess.Wo,
+                            "wpulse" or "r_wpulse" => FieldAccess.W1p,
+                            _ => FieldAccess.Rw
+                        };
+                        reg.Description = string.IsNullOrEmpty(reg.Description) ? $"Mode: {Unquote(val)}" : reg.Description;
+                        // Store mode tag temporarily in BankName=null; propagate to existing/future fields via reg.Fields
+                        foreach (var f in reg.Fields) { f.Access = acc; f.HwAccess = InferHwFromAccess(acc); }
+                        _regModeCache[reg] = acc;
+                        break;
+                    case "description":
+                        reg.Description = Unquote(val);
+                        break;
+                }
+            }
+        }
+
+        // Fill default 32-bit field for fieldless hdl-registers entries
+        foreach (var r in regOrder)
+        {
+            if (r.Fields.Count == 0)
+            {
+                var acc = InferAccessFromReg(r);
+                r.Fields.Add(new FieldDef
+                {
+                    Name = "VALUE",
+                    Lsb = 0,
+                    Msb = 31,
+                    DeclaredLow = 0,
+                    DeclaredHigh = 31,
+                    Access = acc,
+                    HwAccess = InferHwFromAccess(acc),
+                    Description = r.Description
+                });
+            }
+            block.Registers.Add(r);
+        }
+        _regModeCache.Clear();
+        return (block, diags);
+    }
+
+    private static readonly Dictionary<RegisterDef, FieldAccess> _regModeCache = [];
+    private static FieldAccess InferAccessFromReg(RegisterDef r) =>
+        _regModeCache.TryGetValue(r, out var a) ? a : FieldAccess.Rw;
+    private static HwAccess InferHwFromAccess(FieldAccess a) => a switch
+    {
+        FieldAccess.Ro => HwAccess.Write,
+        FieldAccess.W1p => HwAccess.Read,
+        FieldAccess.W1c or FieldAccess.W0c => HwAccess.Set,
+        _ => HwAccess.Read
+    };
+
+    // =========================================================================
+    // 2. OpenTitan reggen (.hjson) Importer
+    // =========================================================================
+    public static (RegisterBlock Block, List<Diagnostic> Diagnostics) ParseOpenTitanHjson(string hjson, string file = "<hjson>")
+    {
+        var diags = new List<Diagnostic>();
+        var block = new RegisterBlock { AutoHealth = false };
+
+        // Strip // and # line comments and /* */ block comments
+        string clean = Regex.Replace(hjson, @"/\*[\s\S]*?\*/", "");
+        clean = Regex.Replace(clean, @"(?m)^\s*#.*$", "");
+        clean = Regex.Replace(clean, @"//[^\n]*", "");
+
+        var nameM = Regex.Match(clean, @"\bname\s*:\s*""([^""]+)""");
+        block.Name = nameM.Success ? SanitizeIdent(nameM.Groups[1].Value) : "opentitan_ip";
+
+        var rwM = Regex.Match(clean, @"\bregwidth\s*:\s*""?(\d+)""?");
+        if (rwM.Success) block.DataWidth = int.Parse(rwM.Groups[1].Value, CultureInfo.InvariantCulture);
+
+        int regsIdx = clean.IndexOf("registers", StringComparison.OrdinalIgnoreCase);
+        if (regsIdx < 0)
+        {
+            diags.Add(new Diagnostic(DiagnosticSeverity.Error, "TR100", "No 'registers' array found in OpenTitan Hjson.", new SourceSpan(file, 1, 1)));
+            return (block, diags);
+        }
+
+        int arrStart = clean.IndexOf('[', regsIdx);
+        if (arrStart < 0) return (block, diags);
+        string regsBody = ExtractBalanced(clean, arrStart, '[', ']');
+
+        ulong autoOff = 0;
+        var regwenNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var rawRegs = new List<(string Body, ulong Offset)>();
+
+        foreach (string obj in SplitTopLevelObjects(regsBody))
+        {
+            var rNameM = Regex.Match(obj, @"\bname\s*:\s*""([^""]+)""");
+            if (!rNameM.Success) continue;
+            rawRegs.Add((obj, autoOff));
+            var rwRef = Regex.Match(obj, @"\bregwen\s*:\s*""([^""]+)""");
+            if (rwRef.Success && !string.IsNullOrWhiteSpace(rwRef.Groups[1].Value))
+                regwenNames.Add(rwRef.Groups[1].Value);
+            autoOff += (ulong)block.ByteWidth;
+        }
+
+        foreach (var (obj, off) in rawRegs)
+        {
+            string rName = Regex.Match(obj, @"\bname\s*:\s*""([^""]+)""").Groups[1].Value;
+            string rDesc = ExtractHjsonStr(obj, "desc") ?? "";
+            string regSw = ExtractHjsonStr(obj, "swaccess") ?? "rw";
+            string regHw = ExtractHjsonStr(obj, "hwaccess") ?? "hro";
+            string? regwen = ExtractHjsonStr(obj, "regwen");
+            bool shadowed = Regex.IsMatch(obj, @"\bshadowed\s*:\s*""?true""?", RegexOptions.IgnoreCase);
+
+            // Convert OpenTitan REGWEN register directly into a RegForge lock_until_reset controller!
+            if (regwenNames.Contains(rName))
+            {
+                block.Locks.Add(new LockDef
+                {
+                    Name = rName,
+                    Offset = off,
+                    Mode = LockMode.LockUntilReset,
+                    Description = string.IsNullOrEmpty(rDesc) ? $"OpenTitan REGWEN write-once lock ({rName})" : rDesc
+                });
+                continue;
+            }
+
+            var reg = new RegisterDef
+            {
+                Name = rName,
+                Offset = off,
+                Width = block.DataWidth,
+                Description = rDesc,
+                Hardening = shadowed ? HardeningKind.Shadow : HardeningKind.None,
+                LockName = string.IsNullOrWhiteSpace(regwen) ? null : regwen
+            };
+
+            int fIdx = obj.IndexOf("fields", StringComparison.OrdinalIgnoreCase);
+            if (fIdx >= 0)
+            {
+                int fArr = obj.IndexOf('[', fIdx);
+                if (fArr >= 0)
+                {
+                    string fBody = ExtractBalanced(obj, fArr, '[', ']');
+                    int fi = 0;
+                    foreach (string fObj in SplitTopLevelObjects(fBody))
+                    {
+                        string bitsStr = ExtractHjsonStr(fObj, "bits") ?? "0";
+                        var bp = bitsStr.Split(':');
+                        int msb = int.Parse(bp[0].Trim(), CultureInfo.InvariantCulture);
+                        int lsb = bp.Length > 1 ? int.Parse(bp[1].Trim(), CultureInfo.InvariantCulture) : msb;
+                        string fName = ExtractHjsonStr(fObj, "name") ?? (fi == 0 ? rName : $"FIELD_{fi}");
+                        string fSw = ExtractHjsonStr(fObj, "swaccess") ?? regSw;
+                        string fHw = ExtractHjsonStr(fObj, "hwaccess") ?? regHw;
+                        string fDesc = ExtractHjsonStr(fObj, "desc") ?? "";
+                        ulong resval = ParseNum(ExtractHjsonStr(fObj, "resval") ?? ExtractHjsonBare(fObj, "resval") ?? "0");
+
+                        reg.Fields.Add(new FieldDef
+                        {
+                            Name = fName,
+                            Msb = msb,
+                            Lsb = lsb,
+                            DeclaredHigh = msb,
+                            DeclaredLow = lsb,
+                            Access = MapOpenTitanSw(fSw),
+                            HwAccess = MapOpenTitanHw(fHw),
+                            ResetValue = resval,
+                            Description = fDesc
+                        });
+                        fi++;
+                    }
+                }
+            }
+            block.Registers.Add(reg);
+        }
+
+        return (block, diags);
+    }
+
+    // =========================================================================
+    // 3. Canonical Cameo-Reg (.rfg) Emitter
+    // =========================================================================
+    public static string EmitCameoReg(RegisterBlock block)
+    {
+        var sb = new StringBuilder();
+        if (!string.IsNullOrWhiteSpace(block.Description))
+            sb.AppendLine($"/// {block.Description}");
+        sb.AppendLine("@regblock(");
+        sb.AppendLine($"    name        = \"{block.Name}\",");
+        sb.AppendLine($"    version     = \"{block.Version}\",");
+        sb.AppendLine($"    addr_width  = {block.AddrWidth},");
+        sb.AppendLine($"    data_width  = {block.DataWidth},");
+        sb.AppendLine($"    bus         = \"{string.Join(", ", block.Buses.Select(b => b switch { BusProtocol.Axi4Lite => "axi4_lite", BusProtocol.Apb4 => "apb4", _ => "direct" }))}\",");
+        sb.AppendLine($"    endian      = \"{block.Endian.ToString().ToLowerInvariant()}\",");
+        sb.AppendLine($"    bus_endian  = \"{block.BusEndian.ToString().ToLowerInvariant()}\",");
+        sb.AppendLine($"    bit_order   = \"{block.BitOrder.ToString().ToLowerInvariant()}\",");
+        sb.AppendLine($"    auto_health = {(block.AutoHealth ? "true" : "false")}");
+        sb.AppendLine(")");
+        sb.AppendLine($"block {block.Name} {{");
+
+        foreach (var cd in block.ClockDomains)
+            sb.AppendLine($"    @clock_domain(name = \"{cd.Name}\", reset = \"{cd.ResetName}\", freq_mhz = {cd.FreqMhz.ToString(CultureInfo.InvariantCulture)})");
+
+        foreach (var ed in block.Enums)
+        {
+            sb.AppendLine($"    enum {ed.Name} : u{Math.Max(1, ed.Width)} {{");
+            foreach (var en in ed.Entries)
+                sb.AppendLine($"        {en.Name} = {en.Value}{(string.IsNullOrWhiteSpace(en.Description) ? "" : $" /// {en.Description}")}");
+            sb.AppendLine("    }");
+        }
+
+        foreach (var lk in block.Locks)
+        {
+            string modeStr = lk.Mode switch
+            {
+                LockMode.AutoRelockAfterWrite => "auto_relock_after_write",
+                LockMode.LockUntilReset => "lock_until_reset",
+                _ => "sticky"
+            };
+            var parts = new List<string> { $"name = \"{lk.Name}\"", $"offset = 0x{lk.Offset:X}", $"mode = \"{modeStr}\"" };
+            if (lk.Keys.Count > 0)
+            {
+                string keyAttr = lk.KeyWidth == 8 ? "key_bytes" : "keys";
+                parts.Add($"{keyAttr} = [{string.Join(", ", lk.Keys.Select(k => $"0x{k:X}"))}]");
+            }
+            if (lk.SeqTimeoutCycles > 0) parts.Add($"seq_timeout_cycles = {lk.SeqTimeoutCycles}");
+            if (lk.TimeoutCycles > 0) parts.Add($"unlock_timeout_cycles = {lk.TimeoutCycles}");
+            if (!string.IsNullOrWhiteSpace(lk.Description)) sb.AppendLine($"    /// {lk.Description}");
+            sb.AppendLine($"    @lock({string.Join(", ", parts)})");
+        }
+
+        foreach (var r in block.Registers)
+        {
+            if (r.IsAutoGenerated || r.IsLockRegister) continue;
+            var attrs = new List<string> { $"offset = 0x{r.Offset:X}" };
+            if (r.Hardening != HardeningKind.None)
+            {
+                string hs = r.Hardening switch
+                {
+                    HardeningKind.ParityEven => "parity_even",
+                    HardeningKind.ParityOdd => "parity_odd",
+                    HardeningKind.SecdedHsiao or HardeningKind.SecdedHamming => "secded",
+                    HardeningKind.Tmr => "tmr",
+                    HardeningKind.Shadow => "shadow",
+                    _ => "none"
+                };
+                attrs.Add($"hardening = \"{hs}\"");
+            }
+            if (r.Scrub) attrs.Add("scrub = true");
+            if (r.WriteMask == WriteMaskMode.UpperHalf) attrs.Add("write_mask = \"upper_half\"");
+            if (!string.IsNullOrEmpty(r.LockName)) attrs.Add($"lock = \"{r.LockName}\"");
+            if (!string.IsNullOrEmpty(r.ClockDomain)) { attrs.Add($"domain = \"{r.ClockDomain}\""); attrs.Add($"cdc = \"{r.CdcKind.ToString().ToLowerInvariant()}\""); }
+            if (r.IsIrqRegister) attrs.Add("irq = true");
+            if (r.IsExternal) attrs.Add("external = true");
+
+            if (!string.IsNullOrWhiteSpace(r.Description)) sb.AppendLine($"    /// {r.Description}");
+            sb.AppendLine($"    @reg({string.Join(", ", attrs)})");
+            sb.AppendLine($"    reg {r.Name} {{");
+            foreach (var f in r.Fields.OrderBy(x => x.Lsb))
+            {
+                if (!string.IsNullOrWhiteSpace(f.Description)) sb.AppendLine($"        /// {f.Description}");
+                string bits = f.Width == 1 ? $"[{f.Lsb}]" : $"[{f.Msb}:{f.Lsb}]";
+                string hwStr = f.HwAccess switch { HwAccess.Write => "w", HwAccess.ReadWrite => "rw", HwAccess.Set => "set", HwAccess.Clear => "clear", HwAccess.None => "none", _ => "r" };
+                string enumPart = !string.IsNullOrEmpty(f.EnumType) ? $", enum = {f.EnumType}" : "";
+                sb.AppendLine($"        field {f.Name} {bits} : {f.Access.ToString().ToLowerInvariant()} = 0x{f.ResetValue:X}, hw = {hwStr}{enumPart}");
+            }
+            sb.AppendLine("    }");
+        }
+
+        sb.AppendLine("}");
+        return sb.ToString();
+    }
+
+    // =========================================================================
+    // Reverse Exporters: SystemRDL 2.0, hdl-registers TOML, OpenTitan Hjson
+    // =========================================================================
+    public static string EmitSystemRdl(RegisterBlock block)
+    {
+        var sb = new StringBuilder();
+        sb.AppendLine($"addrmap {block.Name} {{");
+        sb.AppendLine(block.Endian == Endianness.Big ? "    bigendian;" : "    littleendian;");
+        sb.AppendLine(block.BitOrder == BitOrder.Msb0 ? "    msb0;" : "    lsb0;");
+        foreach (var r in block.Registers)
+        {
+            if (r.IsAutoGenerated && !r.IsLockRegister) continue;
+            sb.AppendLine("    reg {");
+            if (!string.IsNullOrWhiteSpace(r.Description)) sb.AppendLine($"        desc = \"{EscStr(r.Description)}\";");
+            if (r.Hardening is HardeningKind.ParityEven or HardeningKind.ParityOdd) sb.AppendLine("        paritycheck = true;");
+            foreach (var f in r.Fields.OrderBy(x => x.Lsb))
+            {
+                string sw = f.Access is FieldAccess.Ro or FieldAccess.RoConst or FieldAccess.Rc or FieldAccess.Rs ? "r" : f.Access is FieldAccess.Wo or FieldAccess.W1p ? "w" : "rw";
+                sb.AppendLine("        field {");
+                sb.AppendLine($"            sw = {sw};");
+                if (f.Access == FieldAccess.W1c) sb.AppendLine("            onwrite = woclr;");
+                if (f.Access == FieldAccess.W1p) sb.AppendLine("            singlepulse = true;");
+                if (!string.IsNullOrWhiteSpace(f.Description)) sb.AppendLine($"            desc = \"{EscStr(f.Description)}\";");
+                sb.AppendLine($"        }} {f.Name}[{f.Msb}:{f.Lsb}] = 0x{f.ResetValue:X};");
+            }
+            sb.AppendLine($"    }} {r.Name} @ 0x{r.Offset:X};");
+        }
+        sb.AppendLine("};");
+        return sb.ToString();
+    }
+
+    public static string EmitHdlRegistersToml(RegisterBlock block)
+    {
+        var sb = new StringBuilder();
+        sb.AppendLine($"# Exported from RegForge block '{block.Name}' for hdl-registers");
+        foreach (var r in block.Registers)
+        {
+            if (r.IsAutoGenerated) continue;
+            string mode = r.Fields.All(f => !f.IsSwWritable) ? "r" : r.Fields.All(f => f.Access == FieldAccess.W1p) ? "wpulse" : "r_w";
+            sb.AppendLine($"[{r.Name.ToLowerInvariant()}]");
+            sb.AppendLine($"mode = \"{mode}\"");
+            if (!string.IsNullOrWhiteSpace(r.Description)) sb.AppendLine($"description = \"{EscStr(r.Description)}\"");
+            sb.AppendLine();
+            foreach (var f in r.Fields.OrderBy(x => x.Lsb))
+            {
+                sb.AppendLine($"[{r.Name.ToLowerInvariant()}.{f.Name.ToLowerInvariant()}]");
+                sb.AppendLine($"type = \"{(f.Width == 1 ? "bit" : "bit_vector")}\"");
+                if (f.Width > 1) sb.AppendLine($"width = {f.Width}");
+                sb.AppendLine($"default_value = \"{Convert.ToString((long)f.ResetValue, 2).PadLeft(f.Width, '0')}\"");
+                if (!string.IsNullOrWhiteSpace(f.Description)) sb.AppendLine($"description = \"{EscStr(f.Description)}\"");
+                sb.AppendLine();
+            }
+        }
+        return sb.ToString();
+    }
+
+    public static string EmitOpenTitanHjson(RegisterBlock block)
+    {
+        var sb = new StringBuilder();
+        sb.AppendLine("{");
+        sb.AppendLine($"  name: \"{block.Name}\",");
+        sb.AppendLine($"  regwidth: \"{block.DataWidth}\",");
+        sb.AppendLine("  registers: [");
+        foreach (var r in block.Registers)
+        {
+            if (r.IsAutoGenerated && !r.IsLockRegister) continue;
+            sb.AppendLine("    {");
+            sb.AppendLine($"      name: \"{r.Name}\",");
+            sb.AppendLine($"      desc: \"{EscStr(r.Description)}\",");
+            if (r.Hardening == HardeningKind.Shadow) sb.AppendLine("      shadowed: \"true\",");
+            if (!string.IsNullOrEmpty(r.LockName)) sb.AppendLine($"      regwen: \"{r.LockName}\",");
+            sb.AppendLine("      fields: [");
+            foreach (var f in r.Fields.OrderBy(x => x.Lsb))
+            {
+                string bits = f.Width == 1 ? $"{f.Lsb}" : $"{f.Msb}:{f.Lsb}";
+                sb.AppendLine($"        {{ bits: \"{bits}\", name: \"{f.Name}\", swaccess: \"{MapToOpenTitanSw(f.Access)}\", resval: \"0x{f.ResetValue:X}\", desc: \"{EscStr(f.Description)}\" }},");
+            }
+            sb.AppendLine("      ]");
+            sb.AppendLine("    },");
+        }
+        sb.AppendLine("  ]");
+        sb.AppendLine("}");
+        return sb.ToString();
+    }
+
+    // Helpers
+    private static FieldAccess MapOpenTitanSw(string s) => s.ToLowerInvariant() switch
+    {
+        "ro" => FieldAccess.Ro,
+        "wo" => FieldAccess.Wo,
+        "rw1c" => FieldAccess.W1c,
+        "rw1s" => FieldAccess.W1s,
+        "rw0c" => FieldAccess.W0c,
+        "rc" => FieldAccess.Rc,
+        _ => FieldAccess.Rw
+    };
+
+    private static string MapToOpenTitanSw(FieldAccess a) => a switch
+    {
+        FieldAccess.Ro or FieldAccess.RoConst => "ro",
+        FieldAccess.Wo or FieldAccess.W1p => "wo",
+        FieldAccess.W1c => "rw1c",
+        FieldAccess.W1s => "rw1s",
+        FieldAccess.W0c => "rw0c",
+        FieldAccess.Rc => "rc",
+        _ => "rw"
+    };
+
+    private static HwAccess MapOpenTitanHw(string s) => s.ToLowerInvariant() switch
+    {
+        "hwo" => HwAccess.Write,
+        "hrw" => HwAccess.ReadWrite,
+        "none" => HwAccess.None,
+        _ => HwAccess.Read
+    };
+
+    private static string? ExtractHjsonStr(string text, string key)
+    {
+        var m = Regex.Match(text, $@"\b{key}\s*:\s*""([^""]*)""");
+        return m.Success ? m.Groups[1].Value : null;
+    }
+
+    private static string? ExtractHjsonBare(string text, string key)
+    {
+        var m = Regex.Match(text, $@"\b{key}\s*:\s*([0-9A-Za-z_]+)");
+        return m.Success ? m.Groups[1].Value : null;
+    }
+
+    private static string ExtractBalanced(string text, int openIdx, char openCh, char closeCh)
+    {
+        int depth = 0;
+        bool inStr = false;
+        for (int i = openIdx; i < text.Length; i++)
+        {
+            char c = text[i];
+            if (c == '"' && (i == 0 || text[i - 1] != '\\')) inStr = !inStr;
+            if (inStr) continue;
+            if (c == openCh) depth++;
+            else if (c == closeCh)
+            {
+                depth--;
+                if (depth == 0) return text[(openIdx + 1)..i];
+            }
+        }
+        return text[(openIdx + 1)..];
+    }
+
+    private static List<string> SplitTopLevelObjects(string body)
+    {
+        var list = new List<string>();
+        int depth = 0, start = -1;
+        bool inStr = false;
+        for (int i = 0; i < body.Length; i++)
+        {
+            char c = body[i];
+            if (c == '"' && (i == 0 || body[i - 1] != '\\')) inStr = !inStr;
+            if (inStr) continue;
+            if (c == '{') { if (depth == 0) start = i; depth++; }
+            else if (c == '}') { depth--; if (depth == 0 && start >= 0) { list.Add(body[start..(i + 1)]); start = -1; } }
+        }
+        return list;
+    }
+
+    private static string StripTomlComment(string s)
+    {
+        bool inStr = false;
+        for (int i = 0; i < s.Length; i++)
+        {
+            if (s[i] == '"' && (i == 0 || s[i - 1] != '\\')) inStr = !inStr;
+            else if (s[i] == '#' && !inStr) return s[..i];
+        }
+        return s;
+    }
+
+    private static string Unquote(string s)
+    {
+        s = s.Trim();
+        if (s.Length >= 2 && ((s[0] == '"' && s[^1] == '"') || (s[0] == '\'' && s[^1] == '\'')))
+            return s[1..^1];
+        return s;
+    }
+
+    private static ulong ParseNum(string s)
+    {
+        s = Unquote(s).Replace("_", "");
+        if (s.StartsWith("0x", StringComparison.OrdinalIgnoreCase))
+            return ulong.Parse(s[2..], NumberStyles.HexNumber, CultureInfo.InvariantCulture);
+        if (s.StartsWith("0b", StringComparison.OrdinalIgnoreCase))
+            return Convert.ToUInt64(s[2..], 2);
+        return ulong.TryParse(s, NumberStyles.Integer, CultureInfo.InvariantCulture, out var v) ? v : 0UL;
+    }
+
+    private static string SanitizeIdent(string raw)
+    {
+        var sb = new StringBuilder();
+        foreach (char c in raw) sb.Append(char.IsLetterOrDigit(c) || c == '_' ? c : '_');
+        if (sb.Length == 0 || char.IsDigit(sb[0])) sb.Insert(0, '_');
+        return sb.ToString();
+    }
+
+    private static string ToPascal(string raw)
+    {
+        var sb = new StringBuilder();
+        bool cap = true;
+        foreach (char c in raw)
+        {
+            if (c is '_' or '-') { cap = true; continue; }
+            sb.Append(cap ? char.ToUpperInvariant(c) : char.ToLowerInvariant(c));
+            cap = false;
+        }
+        return sb.ToString();
+    }
+
+    private static string EscStr(string s) => s.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\r", "").Replace("\n", " ");
+}

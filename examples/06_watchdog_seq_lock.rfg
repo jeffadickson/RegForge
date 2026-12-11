@@ -1,0 +1,90 @@
+/// Safety-Critical Watchdog Timer Controller with 3-Byte Timed Sequence Lock
+/// Demonstrates:
+/// - 3-byte configurable unlock sequence (key_bytes = [0xA5, 0x5A, 0xC3])
+/// - Configurable sequence-completion window (seq_timeout_cycles / seq_timeout_ms)
+/// - Configurable unlocked window (unlock_timeout_cycles / unlock_timeout_s, up to 60s+)
+/// - Immediate auto-relock after writing the protected WDT register
+/// - Every-cycle self-refreshing TMR on WDT_CTRL + Hsiao SECDED + Scrub on WDT_PERIOD
+@regblock(
+    name        = "watchdog_ctrl",
+    version     = "1.0.0",
+    addr_width  = 10,
+    data_width  = 32,
+    clk_hz      = 50_000_000,
+    bus         = "direct, axi4_lite",
+    endian      = "little",
+    bit_order   = "lsb0",
+    bit_packing = "packed_views",
+    vendor      = "RTG4",
+    reset       = "async_low",
+    auto_health = true
+)
+@uart_debug(
+    enable     = true,
+    clk_hz     = 50_000_000,
+    baud       = 115_200,
+    timeout_ms = 25
+)
+block watchdog_ctrl {
+    /// 3-Byte Timed Sequence Lock protecting Watchdog Control:
+    /// Write 0xA5 -> 0x5A -> 0xC3 within seq_timeout_cycles to unlock;
+    /// auto-relocks immediately after writing WDT_CTRL OR if unlock_timeout_cycles expires!
+    /// (Use seq_timeout_ms / unlock_timeout_s = 60.0 for real 1-minute hardware windows,
+    ///  or override LK_WDT_LOCK_SEQ_TIMEOUT / LK_WDT_LOCK_UNLOCK_TIMEOUT Verilog parameters.)
+    @lock(
+        name                  = "WDT_LOCK",
+        offset                = 0x000,
+        key_bytes             = [0xA5, 0x5A, 0xC3],
+        mode                  = "auto_relock_after_write",
+        seq_timeout_cycles    = 24,
+        unlock_timeout_cycles = 40
+    )
+
+    /// Production-Scale 60-Second (1-Minute) 3-Byte Timed Lock for Watchdog Prescaler
+    @lock(
+        name              = "WDT_PRESCALE_LOCK",
+        offset            = 0x004,
+        key_bytes         = [0x57, 0x44, 0x54],
+        mode              = "auto_relock_after_write",
+        seq_timeout_ms    = 10.0,
+        unlock_timeout_s  = 60.0
+    )
+
+    /// Every-Cycle Self-Refreshing TMR Watchdog Control Register (3-byte timed sequence protected!)
+    @reg(offset = 0x010, hardening = "tmr", scrub = true, lock = "WDT_LOCK")
+    reg WDT_CTRL {
+        /// Watchdog master enable (1 = armed)
+        field ENABLE     [0]   : rw = 1
+        /// Reset system on timeout (1 = hard reset, 0 = IRQ only)
+        field RESET_EN   [1]   : rw = 1
+        /// Windowed watchdog mode enable
+        field WINDOW_EN  [2]   : rw = 0
+        /// Debug halt freeze inhibit
+        field FREEZE_DIS [3]   : rw = 1
+    }
+
+    /// Watchdog Kick / Pet Register (single-cycle pulse; no lock required for routine kicks)
+    @reg(offset = 0x014)
+    reg WDT_KICK {
+        /// Write 1 to pet/refresh the watchdog timer
+        field KICK [0] : w1p = 0
+    }
+
+    /// Hsiao SECDED + Auto-Scrub Watchdog Timeout Reload Value (60s-window 3-byte lock protected)
+    @reg(offset = 0x018, hardening = "secded", scrub_mode = "auto", lock = "WDT_PRESCALE_LOCK")
+    reg WDT_PERIOD {
+        /// Watchdog expiration count in bus_clk ticks
+        field TICKS [31:0] : rw = 0x02FA_F080
+    }
+
+    /// Watchdog Status & Early-Warning Interrupt Register
+    @reg(offset = 0x01C, irq = true)
+    reg WDT_STATUS {
+        /// Watchdog early-warning interrupt flag (W1C)
+        field WARN_IRQ   [0] : w1c = 0, hw = set
+        /// Last reset was caused by watchdog timeout (W1C)
+        field RESET_FLAG [1] : w1c = 0, hw = set
+        /// Watchdog currently active
+        field ACTIVE     [2] : ro  = 1, hw = w
+    }
+}

@@ -12,6 +12,10 @@
 #define SPACEWIRE_DSP_DATA_WIDTH   32U
 #define SPACEWIRE_DSP_ADDR_WIDTH   10U
 
+/* Lock Sequence: LINK_LOCK (mode=Sticky, key_width=32) */
+#define SPACEWIRE_DSP_LINK_LOCK_KEY_COUNT 1U
+#define SPACEWIRE_DSP_LINK_LOCK_KEY_0     0x53505752U
+
 /* LINK_LOCK @ 0x0 — SpaceWire Link Control (MSB0: bit 0 is physical bit 31!) */
 #define SPACEWIRE_DSP_LINK_LOCK_OFFSET  0x0U
 #define SPACEWIRE_DSP_LINK_LOCK_RESET   0x0U

@@ -1,0 +1,26 @@
+// RegForge Auto-Generated Cameo.Formal (.cameo) AMBA AXI4-Lite Contract for `spacewire_dsp_axi4_lite`
+@contract(module = "spacewire_dsp_axi4_lite", clock = "posedge s_axi_aclk", reset = "!s_axi_aresetn")
+fn SpacewireDspAxi4LiteProtocol() {
+    @operation(when = "s_axi_bvalid && !s_axi_bready")
+    fn bvalid_hold() {
+        @ensure(after = 1)
+        let bvalid_and_bresp_stable = s_axi_bvalid && (s_axi_bresp == at_trigger(s_axi_bresp))
+    }
+
+    @operation(when = "s_axi_rvalid && !s_axi_rready")
+    fn rvalid_hold() {
+        @ensure(after = 1)
+        let rvalid_and_rdata_stable = s_axi_rvalid && (s_axi_rdata == at_trigger(s_axi_rdata)) && (s_axi_rresp == at_trigger(s_axi_rresp))
+    }
+
+    @cover
+    let can_aw_hs = s_axi_awvalid && s_axi_awready
+    @cover
+    let can_w_hs = s_axi_wvalid && s_axi_wready
+    @cover
+    let can_ar_hs = s_axi_arvalid && s_axi_arready
+    @cover
+    let can_b_hs = s_axi_bvalid && s_axi_bready
+    @cover
+    let can_r_hs = s_axi_rvalid && s_axi_rready
+}

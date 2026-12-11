@@ -169,6 +169,20 @@ class RegForgeDevice:
         f = r.get_field(field_name)
         self.write_register_masked(reg_name, f.mask, (field_value & f.raw_mask) << f.lsb, auto_unlock=auto_unlock)
 
+    def send_mailbox_group(self, group_name: str, values: Dict[str, int]) -> None:
+        """Stage all non-commit registers in a multi-register CDC mailbox group and write the commit register last."""
+        members = sorted(
+            [r for r in self.manifest.registers if (r.mailbox_group or "").lower() == group_name.lower()],
+            key=lambda x: x.offset,
+        )
+        if not members:
+            raise KeyError(f"Mailbox group '{group_name}' not found")
+        commit = next((m for m in members if m.mailbox_commit), members[-1])
+        for m in members:
+            if m is not commit and m.name in values:
+                self.write_raw(m.offset, values[m.name])
+        self.write_raw(commit.offset, values.get(commit.name, commit.reset_value))
+
     def dump_all(self) -> Dict[str, int]:
         return {r.name: self.read_raw(r.offset) for r in self.manifest.registers}
 

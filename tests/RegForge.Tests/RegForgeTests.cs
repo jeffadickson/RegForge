@@ -92,9 +92,14 @@ public sealed class RegForgeTests
         Assert.Contains("tb/test_spacecraft_ctrl_cocotb.py", relPaths);
         Assert.Contains("tb/spacecraft_ctrl_SharpTestBench.cs", relPaths);
         Assert.Contains("formal/spacecraft_ctrl_regblock.vfc", relPaths);
+        Assert.Contains("formal/spacecraft_ctrl_regblock.cameo", relPaths);
         Assert.Contains("formal/spacecraft_ctrl_axi4_lite.vfc", relPaths);
+        Assert.Contains("formal/spacecraft_ctrl_axi4_lite.cameo", relPaths);
         Assert.Contains("formal/spacecraft_ctrl_hardening.vfc", relPaths);
-        Assert.Contains("formal/spacecraft_ctrl.cameo", relPaths);
+        Assert.Contains("formal/spacecraft_ctrl_tmr_reg.cameo", relPaths);
+        Assert.Contains("formal/spacecraft_ctrl_parity_reg.cameo", relPaths);
+        Assert.Contains("formal/spacecraft_ctrl_secded_reg.cameo", relPaths);
+        Assert.Contains("formal/spacecraft_ctrl_shadow_reg.cameo", relPaths);
         Assert.Contains("formal/spacecraft_ctrl_sva_bind.sv", relPaths);
         Assert.Contains("formal/spacecraft_ctrl.sby", relPaths);
         Assert.Contains("sw/cpp/spacecraft_ctrl_regs.hpp", relPaths);
@@ -250,5 +255,44 @@ block bad_blk {
         Assert.Contains(res.Files, f => f.Category == "rtl");
         Assert.Contains(res.Files, f => f.Category == "cpp");
         Assert.Contains(res.Files, f => f.Category == "config");
+    }
+
+    [Fact]
+    public void Watchdog3ByteTimedSequenceLock_Computes60sWindowAndGeneratesCleanly()
+    {
+        string path = Path.Combine(RepoRoot, "examples", "06_watchdog_seq_lock.rfg");
+        var res = RegForgePipeline.RunFromFile(path, EmitTargets.All);
+        Assert.False(res.HasErrors, string.Join('\n', res.Diagnostics));
+        var wdtLock = res.Block.FindLock("WDT_LOCK")!;
+        Assert.Equal(8, wdtLock.KeyWidth);
+        Assert.Equal([0xA5UL, 0x5AUL, 0xC3UL], wdtLock.Keys);
+        Assert.Equal(24UL, wdtLock.SeqTimeoutCycles);
+        Assert.Equal(40UL, wdtLock.TimeoutCycles);
+
+        var prescaleLock = res.Block.FindLock("WDT_PRESCALE_LOCK")!;
+        Assert.Equal(500_000UL, prescaleLock.SeqTimeoutCycles);     // 10 ms @ 50 MHz
+        Assert.Equal(3_000_000_000UL, prescaleLock.TimeoutCycles);  // 60 s @ 50 MHz
+    }
+
+    [Theory]
+    [InlineData("peakrdl", "peakrdl_spi.rdl", "peakrdl_spi")]
+    [InlineData("hdl-registers", "hdl_registers_dma.toml", "hdl_registers_dma")]
+    [InlineData("opentitan", "opentitan_aes.hjson", "opentitan_crypto")]
+    public void Top3UtilityTranslators_CSharp_TranslateToCameoRegAndCompileCleanly(string fmt, string file, string expectedName)
+    {
+        string srcPath = Path.Combine(RepoRoot, "examples", "translators", file);
+        var (blk, diags) = RegForge.Core.Translators.UtilityTranslators.Import(fmt, File.ReadAllText(srcPath), srcPath);
+        Assert.DoesNotContain(diags, d => d.Severity == DiagnosticSeverity.Error);
+        Assert.Equal(expectedName, blk.Name);
+
+        // Emit Cameo-Reg (.rfg), re-parse it, and run full RegForge pipeline!
+        string rfg = RegForge.Core.Translators.UtilityTranslators.Export("cameo", blk);
+        var pipe = RegForgePipeline.RunFromSource(rfg, $"{expectedName}.rfg", EmitTargets.Verilog | EmitTargets.Cpp | EmitTargets.Formal);
+        Assert.False(pipe.HasErrors, $"Translated {fmt} failed RegForge DRC:\n{string.Join('\n', pipe.Diagnostics)}\n\n{rfg}");
+
+        // Verify reverse export back to SystemRDL / hdl-registers TOML / OpenTitan Hjson
+        Assert.Contains("addrmap", RegForge.Core.Translators.UtilityTranslators.Export("peakrdl", pipe.Block));
+        Assert.Contains("mode =", RegForge.Core.Translators.UtilityTranslators.Export("hdl-registers", pipe.Block));
+        Assert.Contains("registers:", RegForge.Core.Translators.UtilityTranslators.Export("opentitan", pipe.Block));
     }
 }

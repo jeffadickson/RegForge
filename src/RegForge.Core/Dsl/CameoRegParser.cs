@@ -206,12 +206,18 @@ public sealed class CameoRegParser
                     block.BitPacking = ParseBitPacking(bp.StrVal, attr.Span);
                 if (attr.Args.TryGetValue("scrub_period", out var sp) && sp.IntVal is { } spv)
                     block.DefaultScrubPeriod = (int)spv;
+                if (attr.Args.TryGetValue("clk_hz", out var bclk) && bclk.IntVal is { } bclkv)
+                    block.BusClockHz = bclkv;
             }
             else if (attr.Name.Equals("uart_debug", StringComparison.OrdinalIgnoreCase))
             {
                 block.UartDebug.Enabled = true;
                 if (attr.Args.TryGetValue("enable", out var en) && en.BoolVal is { } env) block.UartDebug.Enabled = env;
-                if (attr.Args.TryGetValue("clk_hz", out var chz) && chz.IntVal is { } chzv) block.UartDebug.ClockHz = chzv;
+                if (attr.Args.TryGetValue("clk_hz", out var chz) && chz.IntVal is { } chzv)
+                {
+                    block.UartDebug.ClockHz = chzv;
+                    block.BusClockHz = chzv;
+                }
                 if (attr.Args.TryGetValue("baud", out var bd) && bd.IntVal is { } bdv) block.UartDebug.BaudRate = (int)bdv;
                 if (attr.Args.TryGetValue("timeout_ms", out var tm) && tm.IntVal is { } tmv) block.UartDebug.TimeoutMs = (int)tmv;
             }
@@ -251,7 +257,7 @@ public sealed class CameoRegParser
                 }
                 else if (attr.Name.Equals("lock", StringComparison.OrdinalIgnoreCase) && !CheckIdent("reg"))
                 {
-                    var lockDef = ParseLockAttr(attr, doc, autoOffset);
+                    var lockDef = ParseLockAttr(block, attr, doc, autoOffset);
                     block.Locks.Add(lockDef);
                     autoOffset = Math.Max(autoOffset, lockDef.Offset + (ulong)block.ByteWidth);
                     consumedStandalone = true;
@@ -280,6 +286,39 @@ public sealed class CameoRegParser
             else if (CheckIdent("enum"))
             {
                 block.Enums.Add(ParseEnum(block, doc));
+            }
+            else if (CheckIdent("mailbox"))
+            {
+                var mboxAttr = remainingAttrs.FirstOrDefault(a => a.Name.Equals("mailbox", StringComparison.OrdinalIgnoreCase));
+                Next(); // 'mailbox'
+                var mNameTok = Expect(TokenKind.Ident, "mailbox group name");
+                string mName = mboxAttr is not null && mboxAttr.Args.TryGetValue("name", out var mn) && mn.StrVal is not null
+                    ? mn.StrVal : mNameTok.Text;
+                string mDom = mboxAttr is not null && mboxAttr.Args.TryGetValue("domain", out var md) && md.StrVal is not null
+                    ? md.StrVal : "";
+                int mStages = mboxAttr is not null && mboxAttr.Args.TryGetValue("cdc_stages", out var ms) && ms.IntVal is { } msv
+                    ? (int)msv : 2;
+                Expect(TokenKind.LBrace, "'{'");
+                var members = new List<RegisterDef>();
+                while (!Check(TokenKind.RBrace) && !Check(TokenKind.Eof))
+                {
+                    string mDoc = ConsumeDocComments();
+                    var mAttrs = ParseAttributes(block);
+                    if (string.IsNullOrEmpty(mDoc)) mDoc = ConsumeDocComments();
+                    if (Check(TokenKind.RBrace)) break;
+                    var rAttr = mAttrs.FirstOrDefault(a => a.Name.Equals("reg", StringComparison.OrdinalIgnoreCase));
+                    var mr = ParseRegister(block, mDoc, rAttr, autoOffset);
+                    mr.MailboxGroup = mName;
+                    mr.CdcKind = CdcKind.Mailbox;
+                    if (string.IsNullOrEmpty(mr.ClockDomain)) mr.ClockDomain = mDom;
+                    if (rAttr is null || !rAttr.Args.ContainsKey("cdc_stages")) mr.CdcStages = mStages;
+                    members.Add(mr);
+                    block.Registers.Add(mr);
+                    autoOffset = Math.Max(autoOffset, mr.Offset + (ulong)block.ByteWidth);
+                }
+                Expect(TokenKind.RBrace, "'}'");
+                if (members.Count > 0 && !members.Any(x => x.MailboxCommit))
+                    members[^1].MailboxCommit = true;
             }
             else if (CheckIdent("reg"))
             {
@@ -317,13 +356,32 @@ public sealed class CameoRegParser
         }
     }
 
-    private LockDef ParseLockAttr(Attr attr, string doc, ulong defaultOffset)
+    private LockDef ParseLockAttr(RegisterBlock block, Attr attr, string doc, ulong defaultOffset)
     {
+        ulong unlockCycles = 0;
+        if (attr.Args.TryGetValue("unlock_timeout_cycles", out var ut) && ut.IntVal is { } utv) unlockCycles = utv;
+        else if (attr.Args.TryGetValue("timeout_cycles", out var t) && t.IntVal is { } tv) unlockCycles = tv;
+        else if (attr.Args.TryGetValue("unlock_timeout_ms", out var utms) && utms.FloatVal is { } utmsv)
+            unlockCycles = (ulong)Math.Max(1.0, Math.Round(block.BusClockHz * utmsv / 1000.0));
+        else if (attr.Args.TryGetValue("unlock_timeout_s", out var uts) && uts.FloatVal is { } utsv)
+            unlockCycles = (ulong)Math.Max(1.0, Math.Round(block.BusClockHz * utsv));
+
+        ulong seqCycles = 0;
+        if (attr.Args.TryGetValue("seq_timeout_cycles", out var st) && st.IntVal is { } stv) seqCycles = stv;
+        else if (attr.Args.TryGetValue("seq_timeout_ms", out var stms) && stms.FloatVal is { } stmsv)
+            seqCycles = (ulong)Math.Max(1.0, Math.Round(block.BusClockHz * stmsv / 1000.0));
+        else if (attr.Args.TryGetValue("seq_timeout_us", out var stus) && stus.FloatVal is { } stusv)
+            seqCycles = (ulong)Math.Max(1.0, Math.Round(block.BusClockHz * stusv / 1_000_000.0));
+
+        int keyWidth = attr.Args.TryGetValue("key_width", out var kw) && kw.IntVal is { } kwv ? (int)kwv : 0;
+
         var l = new LockDef
         {
             Name = attr.Args.TryGetValue("name", out var n) ? n.StrVal ?? "LOCK" : "LOCK",
             Offset = attr.Args.TryGetValue("offset", out var o) && o.IntVal is { } ov ? ov : defaultOffset,
-            TimeoutCycles = attr.Args.TryGetValue("timeout_cycles", out var t) && t.IntVal is { } tv ? (int)tv : 0,
+            KeyWidth = keyWidth,
+            SeqTimeoutCycles = seqCycles,
+            TimeoutCycles = unlockCycles,
             Description = string.IsNullOrEmpty(doc) ? $"Lock sequence controller for {n?.StrVal ?? "LOCK"}" : doc,
             Span = attr.Span
         };
@@ -339,7 +397,12 @@ public sealed class CameoRegParser
             };
         }
 
-        if (attr.Args.TryGetValue("keys", out var ks) && ks.IntList is not null)
+        if (attr.Args.TryGetValue("key_bytes", out var kb) && kb.IntList is not null)
+        {
+            l.Keys.AddRange(kb.IntList);
+            if (l.KeyWidth == 0) l.KeyWidth = 8;
+        }
+        else if (attr.Args.TryGetValue("keys", out var ks) && ks.IntList is not null)
             l.Keys.AddRange(ks.IntList);
         else if (attr.Args.TryGetValue("key", out var k) && k.IntVal is { } kv)
             l.Keys.Add(kv);
@@ -430,6 +493,12 @@ public sealed class CameoRegParser
             if (regAttr.Args.TryGetValue("cdc", out var cdc) && cdc.StrVal is not null)
                 reg.CdcKind = ParseCdcKind(cdc.StrVal, regAttr.Span);
             if (regAttr.Args.TryGetValue("cdc_stages", out var cs) && cs.IntVal is { } csv) reg.CdcStages = (int)csv;
+            if (regAttr.Args.TryGetValue("mailbox_group", out var mg) && mg.StrVal is not null)
+            {
+                reg.MailboxGroup = mg.StrVal;
+                if (reg.CdcKind == CdcKind.None) reg.CdcKind = CdcKind.Mailbox;
+            }
+            if (regAttr.Args.TryGetValue("mailbox_commit", out var mc) && mc.BoolVal is { } mcv) reg.MailboxCommit = mcv;
             if (regAttr.Args.TryGetValue("external", out var ext) && ext.BoolVal is { } extv) reg.IsExternal = extv;
             if (regAttr.Args.TryGetValue("irq", out var irq) && irq.BoolVal is { } irqv) reg.IsIrqRegister = irqv;
         }
