@@ -9,6 +9,14 @@ pub const DATA_MASK: u32 = 0xFFFFFFFF;
 pub const ADDR_STRIDE: usize = 4;
 
 /// Register `CTRL` @ `0x0` — Main sensor hub control with parity check enabled
+/// ```text
+/// +--------+------+-------+--------+
+/// | [31:5] | [4]  | [3:1] |  [0]   |
+/// +--------+------+-------+--------+
+/// |  rsvd  | TRIG |  OSR  | ENABLE |
+/// |   --   | W1P  |  RW   |   RW   |
+/// +--------+------+-------+--------+
+/// ```
 pub mod reg_ctrl {
     pub const OFFSET: usize = 0x0;
     pub const RESET: u32 = 0x4;
@@ -27,6 +35,14 @@ pub mod reg_ctrl {
 }
 
 /// Register `CAL_COEFF` @ `0x4` — SECDED protected calibration factor
+/// ```text
+/// +--------+
+/// | [31:0] |
+/// +--------+
+/// |  GAIN  |
+/// |   RW   |
+/// +--------+
+/// ```
 pub mod reg_cal_coeff {
     pub const OFFSET: usize = 0x4;
     pub const RESET: u32 = 0x10000;
@@ -37,6 +53,14 @@ pub mod reg_cal_coeff {
 }
 
 /// Register `IRQ_STAT` @ `0x8` — Write-1-to-clear interrupt flags
+/// ```text
+/// +--------+----------+----------+
+/// | [31:2] |   [1]    |   [0]    |
+/// +--------+----------+----------+
+/// |  rsvd  | OVERFLOW | DATA_RDY |
+/// |   --   |   W1C    |   W1C    |
+/// +--------+----------+----------+
+/// ```
 pub mod reg_irq_stat {
     pub const OFFSET: usize = 0x8;
     pub const RESET: u32 = 0x0;

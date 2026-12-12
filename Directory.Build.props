@@ -1,9 +1,17 @@
 <Project>
-  <PropertyGroup>
+  <!-- Apply RegForge strict defaults only to RegForge's own projects, never to git submodules under external/. -->
+  <PropertyGroup Condition="!$(MSBuildProjectDirectory.Contains('external'))">
     <TargetFramework>net11.0</TargetFramework>
     <LangVersion>15</LangVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <RegForgeRoot>$(MSBuildThisFileDirectory)</RegForgeRoot>
+    <CameoProject>$(RegForgeRoot)external\Cameo-script\src\Cameo\Cameo.csproj</CameoProject>
+    <CameoRuntimeProject>$(RegForgeRoot)external\Cameo-script\src\Cameo.Runtime\Cameo.Runtime.csproj</CameoRuntimeProject>
+    <CameoUnitsProject>$(RegForgeRoot)external\Cameo-script\src\Cameo.Units\Cameo.Units.csproj</CameoUnitsProject>
   </PropertyGroup>
 </Project>

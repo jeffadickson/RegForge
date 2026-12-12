@@ -219,6 +219,13 @@ private:
  * @brief Register `ARM_LOCK` at offset `0x0` (reset `0x0`).
  * @details 3-Byte ASCII Timed Sequence Lock ("ARM" = 0x41 -> 0x52 -> 0x4D)
  * Hardening: None | WriteMask: ByteStrobe | Lock: none | Domain: bus_clk (None)
+ *
+ * +---------------+
+ * |    [31:0]     |
+ * +---------------+
+ * | KEY_OR_STATUS |
+ * |      RW       |
+ * +---------------+
  */
 namespace reg_arm_lock {
     static constexpr uintptr_t kOffset       = 0x0U;
@@ -269,6 +276,13 @@ namespace reg_arm_lock {
  * @brief Register `MASTER_CTRL` at offset `0x4` (reset `0x6402`).
  * @details Master Control Register
  * Hardening: Tmr | WriteMask: ByteStrobe | Lock: ARM_LOCK | Domain: bus_clk (None)
+ *
+ * +---------+--------------+-------+-----------+--------+
+ * | [31:16] |    [15:8]    | [7:2] |    [1]    |  [0]   |
+ * +---------+--------------+-------+-----------+--------+
+ * |  rsvd   |   RATE_HZ    | rsvd  | SAFE_MODE | ENABLE |
+ * |   --    | RW 10..250Hz |  --   |    RW     |   RW   |
+ * +---------+--------------+-------+-----------+--------+
  */
 namespace reg_master_ctrl {
     static constexpr uintptr_t kOffset       = 0x4U;
@@ -324,8 +338,24 @@ namespace reg_master_ctrl {
         static constexpr Word     kMin   = 0xAU;
         static constexpr Word     kMax   = 0xFAU;
         [[nodiscard]] static constexpr bool in_range(Word v) noexcept { return (v >= kMin) && (v <= kMax); }
-        static constexpr double   kScale = 1;
-        [[nodiscard]] static constexpr double to_physical(Word raw) noexcept { return static_cast<double>(raw) * kScale; }
+        static constexpr double   kScale      = 1;
+        static constexpr double   kPhysOffset = 0;
+        static constexpr double   kPhysMin    = 10;
+        static constexpr double   kPhysMax    = 250;
+        static constexpr bool     kIsSigned   = false;
+        /// Convert raw register field bits to physical value in `Hz`.
+        [[nodiscard]] static constexpr double to_Hz(Word raw) noexcept {
+            return static_cast<double>(raw & kRawMask) * kScale + kPhysOffset;
+        }
+        /// Convert physical `Hz` value to raw field bits with strict saturation clamping (zero wraparound!).
+        [[nodiscard]] static constexpr Word from_Hz(double phys_val) noexcept {
+            const double clamped = (phys_val < kPhysMin) ? kPhysMin : ((phys_val > kPhysMax) ? kPhysMax : phys_val);
+            const double scaled  = (clamped - kPhysOffset) / kScale;
+            const int64_t q      = (scaled >= 0.0) ? static_cast<int64_t>(scaled + 0.5) : static_cast<int64_t>(scaled - 0.5);
+            return static_cast<Word>(static_cast<uint64_t>(q) & static_cast<uint64_t>(kRawMask));
+        }
+        [[nodiscard]] static constexpr double to_physical(Word raw) noexcept { return to_Hz(raw); }
+        [[nodiscard]] static constexpr Word   from_physical(double v) noexcept { return from_Hz(v); }
         [[nodiscard]] static constexpr Word extract(Word reg_val) noexcept {
             return static_cast<Word>((reg_val >> kLsb) & kRawMask);
         }
@@ -368,6 +398,13 @@ namespace reg_master_ctrl {
  * @brief Register `CAL_SCALE` at offset `0x8` (reset `0x10000`).
  * @details Conditionally included Hsiao SECDED calibration register (controlled by param ENABLE_ECC)
  * Hardening: SecdedHsiao | WriteMask: ByteStrobe | Lock: none | Domain: bus_clk (None)
+ *
+ * +---------------------+
+ * |       [31:0]        |
+ * +---------------------+
+ * |        COEFF        |
+ * | RW 0..6.554E+04gain |
+ * +---------------------+
  */
 namespace reg_cal_scale {
     static constexpr uintptr_t kOffset       = 0x8U;
@@ -384,8 +421,24 @@ namespace reg_cal_scale {
         static constexpr Word     kRawMask = 0xFFFFFFFFU;
         static constexpr Word     kMask  = 0xFFFFFFFFU;
         static constexpr Word     kReset = 0x10000U;
-        static constexpr double   kScale = 1.52587890625E-05;
-        [[nodiscard]] static constexpr double to_physical(Word raw) noexcept { return static_cast<double>(raw) * kScale; }
+        static constexpr double   kScale      = 1.52587890625E-05;
+        static constexpr double   kPhysOffset = 0;
+        static constexpr double   kPhysMin    = 0;
+        static constexpr double   kPhysMax    = 65535.999984741211;
+        static constexpr bool     kIsSigned   = false;
+        /// Convert raw register field bits to physical value in `gain`.
+        [[nodiscard]] static constexpr double to_gain(Word raw) noexcept {
+            return static_cast<double>(raw & kRawMask) * kScale + kPhysOffset;
+        }
+        /// Convert physical `gain` value to raw field bits with strict saturation clamping (zero wraparound!).
+        [[nodiscard]] static constexpr Word from_gain(double phys_val) noexcept {
+            const double clamped = (phys_val < kPhysMin) ? kPhysMin : ((phys_val > kPhysMax) ? kPhysMax : phys_val);
+            const double scaled  = (clamped - kPhysOffset) / kScale;
+            const int64_t q      = (scaled >= 0.0) ? static_cast<int64_t>(scaled + 0.5) : static_cast<int64_t>(scaled - 0.5);
+            return static_cast<Word>(static_cast<uint64_t>(q) & static_cast<uint64_t>(kRawMask));
+        }
+        [[nodiscard]] static constexpr double to_physical(Word raw) noexcept { return to_gain(raw); }
+        [[nodiscard]] static constexpr Word   from_physical(double v) noexcept { return from_gain(v); }
         [[nodiscard]] static constexpr Word extract(Word reg_val) noexcept {
             return static_cast<Word>((reg_val >> kLsb) & kRawMask);
         }
@@ -420,6 +473,13 @@ namespace reg_cal_scale {
  * @brief Register `CH0_CTRL` at offset `0x40` (reset `0xA00`).
  * @details Channel Control Register (CH[0])
  * Hardening: None | WriteMask: ByteStrobe | Lock: none | Domain: bus_clk (None)
+ *
+ * +---------+---------------+-------+-------+
+ * | [31:16] |    [15:8]     | [7:2] | [1:0] |
+ * +---------+---------------+-------+-------+
+ * |  rsvd   |     GAIN      | rsvd  | STATE |
+ * |   --    | RW 0.05..10dB |  --   |  RW   |
+ * +---------+---------------+-------+-------+
  */
 namespace reg_ch0_ctrl {
     static constexpr uintptr_t kOffset       = 0x40U;
@@ -457,8 +517,24 @@ namespace reg_ch0_ctrl {
         static constexpr Word     kMin   = 0x1U;
         static constexpr Word     kMax   = 0xC8U;
         [[nodiscard]] static constexpr bool in_range(Word v) noexcept { return (v >= kMin) && (v <= kMax); }
-        static constexpr double   kScale = 0.050000000000000003;
-        [[nodiscard]] static constexpr double to_physical(Word raw) noexcept { return static_cast<double>(raw) * kScale; }
+        static constexpr double   kScale      = 0.050000000000000003;
+        static constexpr double   kPhysOffset = 0;
+        static constexpr double   kPhysMin    = 0.050000000000000003;
+        static constexpr double   kPhysMax    = 10;
+        static constexpr bool     kIsSigned   = false;
+        /// Convert raw register field bits to physical value in `dB`.
+        [[nodiscard]] static constexpr double to_dB(Word raw) noexcept {
+            return static_cast<double>(raw & kRawMask) * kScale + kPhysOffset;
+        }
+        /// Convert physical `dB` value to raw field bits with strict saturation clamping (zero wraparound!).
+        [[nodiscard]] static constexpr Word from_dB(double phys_val) noexcept {
+            const double clamped = (phys_val < kPhysMin) ? kPhysMin : ((phys_val > kPhysMax) ? kPhysMax : phys_val);
+            const double scaled  = (clamped - kPhysOffset) / kScale;
+            const int64_t q      = (scaled >= 0.0) ? static_cast<int64_t>(scaled + 0.5) : static_cast<int64_t>(scaled - 0.5);
+            return static_cast<Word>(static_cast<uint64_t>(q) & static_cast<uint64_t>(kRawMask));
+        }
+        [[nodiscard]] static constexpr double to_physical(Word raw) noexcept { return to_dB(raw); }
+        [[nodiscard]] static constexpr Word   from_physical(double v) noexcept { return from_dB(v); }
         [[nodiscard]] static constexpr Word extract(Word reg_val) noexcept {
             return static_cast<Word>((reg_val >> kLsb) & kRawMask);
         }
@@ -497,6 +573,13 @@ namespace reg_ch0_ctrl {
  * @brief Register `CH0_DATA` at offset `0x44` (reset `0x0`).
  * @details Channel Sample Data Register (CH[0])
  * Hardening: None | WriteMask: ByteStrobe | Lock: none | Domain: bus_clk (None)
+ *
+ * +--------+
+ * | [31:0] |
+ * +--------+
+ * | SAMPLE |
+ * |   RO   |
+ * +--------+
  */
 namespace reg_ch0_data {
     static constexpr uintptr_t kOffset       = 0x44U;
@@ -547,6 +630,13 @@ namespace reg_ch0_data {
  * @brief Register `CH1_CTRL` at offset `0x50` (reset `0xA00`).
  * @details Channel Control Register (CH[1])
  * Hardening: None | WriteMask: ByteStrobe | Lock: none | Domain: bus_clk (None)
+ *
+ * +---------+---------------+-------+-------+
+ * | [31:16] |    [15:8]     | [7:2] | [1:0] |
+ * +---------+---------------+-------+-------+
+ * |  rsvd   |     GAIN      | rsvd  | STATE |
+ * |   --    | RW 0.05..10dB |  --   |  RW   |
+ * +---------+---------------+-------+-------+
  */
 namespace reg_ch1_ctrl {
     static constexpr uintptr_t kOffset       = 0x50U;
@@ -584,8 +674,24 @@ namespace reg_ch1_ctrl {
         static constexpr Word     kMin   = 0x1U;
         static constexpr Word     kMax   = 0xC8U;
         [[nodiscard]] static constexpr bool in_range(Word v) noexcept { return (v >= kMin) && (v <= kMax); }
-        static constexpr double   kScale = 0.050000000000000003;
-        [[nodiscard]] static constexpr double to_physical(Word raw) noexcept { return static_cast<double>(raw) * kScale; }
+        static constexpr double   kScale      = 0.050000000000000003;
+        static constexpr double   kPhysOffset = 0;
+        static constexpr double   kPhysMin    = 0.050000000000000003;
+        static constexpr double   kPhysMax    = 10;
+        static constexpr bool     kIsSigned   = false;
+        /// Convert raw register field bits to physical value in `dB`.
+        [[nodiscard]] static constexpr double to_dB(Word raw) noexcept {
+            return static_cast<double>(raw & kRawMask) * kScale + kPhysOffset;
+        }
+        /// Convert physical `dB` value to raw field bits with strict saturation clamping (zero wraparound!).
+        [[nodiscard]] static constexpr Word from_dB(double phys_val) noexcept {
+            const double clamped = (phys_val < kPhysMin) ? kPhysMin : ((phys_val > kPhysMax) ? kPhysMax : phys_val);
+            const double scaled  = (clamped - kPhysOffset) / kScale;
+            const int64_t q      = (scaled >= 0.0) ? static_cast<int64_t>(scaled + 0.5) : static_cast<int64_t>(scaled - 0.5);
+            return static_cast<Word>(static_cast<uint64_t>(q) & static_cast<uint64_t>(kRawMask));
+        }
+        [[nodiscard]] static constexpr double to_physical(Word raw) noexcept { return to_dB(raw); }
+        [[nodiscard]] static constexpr Word   from_physical(double v) noexcept { return from_dB(v); }
         [[nodiscard]] static constexpr Word extract(Word reg_val) noexcept {
             return static_cast<Word>((reg_val >> kLsb) & kRawMask);
         }
@@ -624,6 +730,13 @@ namespace reg_ch1_ctrl {
  * @brief Register `CH1_DATA` at offset `0x54` (reset `0x0`).
  * @details Channel Sample Data Register (CH[1])
  * Hardening: None | WriteMask: ByteStrobe | Lock: none | Domain: bus_clk (None)
+ *
+ * +--------+
+ * | [31:0] |
+ * +--------+
+ * | SAMPLE |
+ * |   RO   |
+ * +--------+
  */
 namespace reg_ch1_data {
     static constexpr uintptr_t kOffset       = 0x54U;
@@ -674,6 +787,13 @@ namespace reg_ch1_data {
  * @brief Register `RF_MAGIC_ID` at offset `0x100` (reset `0x52464731`).
  * @details RegForge constant identification word ('RFG1' = 0x52464731).
  * Hardening: None | WriteMask: ByteStrobe | Lock: none | Domain: bus_clk (None)
+ *
+ * +---------+
+ * | [31:0]  |
+ * +---------+
+ * |  MAGIC  |
+ * | ROCONST |
+ * +---------+
  */
 namespace reg_rf_magic_id {
     static constexpr uintptr_t kOffset       = 0x100U;
@@ -724,6 +844,13 @@ namespace reg_rf_magic_id {
  * @brief Register `RF_SCHEMA_HASH` at offset `0x104` (reset `0xF450C57F`).
  * @details Deterministic CRC-32 schema hash matching .regmap.json and UART RFGP PING.
  * Hardening: None | WriteMask: ByteStrobe | Lock: none | Domain: bus_clk (None)
+ *
+ * +---------+
+ * | [31:0]  |
+ * +---------+
+ * |  HASH   |
+ * | ROCONST |
+ * +---------+
  */
 namespace reg_rf_schema_hash {
     static constexpr uintptr_t kOffset       = 0x104U;
@@ -774,6 +901,19 @@ namespace reg_rf_schema_hash {
  * @brief Register `RF_HEALTH_FLAGS` at offset `0x108` (reset `0x0`).
  * @details Sticky hardware safety & security fault flags (write 1 to clear).
  * Hardening: None | WriteMask: ByteStrobe | Lock: none | Domain: bus_clk (None)
+ *
+ * +--------+----------------+----------------+----------------+----------------+--------------+
+ * | [31:8] |      [7]       |      [6]       |      [5]       |      [4]       |     [3]      |
+ * +--------+----------------+----------------+----------------+----------------+--------------+
+ * |  rsvd  | BUS_DECODE_ERR | SHADOW_STG_ERR | SHADOW_UPD_ERR | LOCK_VIOLATION | TMR_MISMATCH |
+ * |   --   |      W1C       |      W1C       |      W1C       |      W1C       |     W1C      |
+ * +--------+----------------+----------------+----------------+----------------+--------------+
+ * +------------+------------+------------+
+ * |    [2]     |    [1]     |    [0]     |
+ * +------------+------------+------------+
+ * | SECDED_DBE | SECDED_SBE | PARITY_ERR |
+ * |    W1C     |    W1C     |    W1C     |
+ * +------------+------------+------------+
  */
 namespace reg_rf_health_flags {
     static constexpr uintptr_t kOffset       = 0x108U;
@@ -978,6 +1118,13 @@ namespace reg_rf_health_flags {
  * @brief Register `RF_FAULT_ADDR` at offset `0x10C` (reset `0x0`).
  * @details Address offset of the most recent detected hardening, lock, or decode fault.
  * Hardening: None | WriteMask: ByteStrobe | Lock: none | Domain: bus_clk (None)
+ *
+ * +---------+-------+
+ * | [31:10] | [9:0] |
+ * +---------+-------+
+ * |  rsvd   | ADDR  |
+ * |   --    |  RO   |
+ * +---------+-------+
  */
 namespace reg_rf_fault_addr {
     static constexpr uintptr_t kOffset       = 0x10CU;
@@ -1028,6 +1175,13 @@ namespace reg_rf_fault_addr {
  * @brief Register `RF_ERR_COUNTERS` at offset `0x110` (reset `0x0`).
  * @details Saturating 8-bit SEU & hardening event counters (write any value to clear).
  * Hardening: None | WriteMask: ByteStrobe | Lock: none | Domain: bus_clk (None)
+ *
+ * +---------+----------------+----------------+------------+
+ * | [31:24] |    [23:16]     |     [15:8]     |   [7:0]    |
+ * +---------+----------------+----------------+------------+
+ * | TMR_CNT | SECDED_DBE_CNT | SECDED_SBE_CNT | PARITY_CNT |
+ * |   RO    |       RO       |       RO       |     RO     |
+ * +---------+----------------+----------------+------------+
  */
 namespace reg_rf_err_counters {
     static constexpr uintptr_t kOffset       = 0x110U;
@@ -1144,6 +1298,13 @@ namespace reg_rf_err_counters {
  * @brief Register `RF_SEC_COUNTERS` at offset `0x114` (reset `0x0`).
  * @details Saturating 8-bit security & bus integrity counters.
  * Hardening: None | WriteMask: ByteStrobe | Lock: none | Domain: bus_clk (None)
+ *
+ * +---------+-------------+----------------+--------------+
+ * | [31:24] |   [23:16]   |     [15:8]     |    [7:0]     |
+ * +---------+-------------+----------------+--------------+
+ * |  rsvd   | BUS_ERR_CNT | SHADOW_ERR_CNT | LOCK_ERR_CNT |
+ * |   --    |     RO      |       RO       |      RO      |
+ * +---------+-------------+----------------+--------------+
  */
 namespace reg_rf_sec_counters {
     static constexpr uintptr_t kOffset       = 0x114U;
@@ -1238,6 +1399,13 @@ namespace reg_rf_sec_counters {
  * @brief Register `RF_SCRUB_CTRL` at offset `0x118` (reset `0x1`).
  * @details ECC (SECDED) & TMR hardware scrubber control and healed-upset counter.
  * Hardening: None | WriteMask: ByteStrobe | Lock: none | Domain: bus_clk (None)
+ *
+ * +---------+-----------+-------+---------------+-------------+----------+
+ * | [31:16] |  [15:8]   | [7:3] |      [2]      |     [1]     |   [0]    |
+ * +---------+-----------+-------+---------------+-------------+----------+
+ * |  rsvd   | SCRUB_CNT | rsvd  | SCRUB_CNT_CLR | SCRUB_FORCE | SCRUB_EN |
+ * |   --    |    RO     |  --   |      W1P      |     W1P     |    RW    |
+ * +---------+-----------+-------+---------------+-------------+----------+
  */
 namespace reg_rf_scrub_ctrl {
     static constexpr uintptr_t kOffset       = 0x118U;
@@ -1474,6 +1642,15 @@ public:
     void write_master_ctrl_masked(Word mask, Word value) const noexcept {
         write_masked_rmw(reg_master_ctrl::kOffset, mask, value);
     }
+    /// Read `MASTER_CTRL.RATE_HZ` directly in physical `Hz`.
+    [[nodiscard]] double read_master_ctrl_rate_hz_Hz() const noexcept {
+        return reg_master_ctrl::RATE_HZ::to_Hz(reg_master_ctrl::RATE_HZ::extract(read_master_ctrl()));
+    }
+    /// Write `MASTER_CTRL.RATE_HZ` directly from physical `Hz` (auto-clamped, zero wraparound!).
+    void write_master_ctrl_rate_hz_Hz(double val_Hz) const noexcept {
+        const Word raw = reg_master_ctrl::RATE_HZ::from_Hz(val_Hz);
+        write_master_ctrl_masked(reg_master_ctrl::RATE_HZ::kMask, reg_master_ctrl::RATE_HZ::encode(raw));
+    }
 
     /// Read `CAL_SCALE` (offset 0x8).
     [[nodiscard]] Word read_cal_scale() const noexcept { return bus_.read(reg_cal_scale::kOffset); }
@@ -1487,6 +1664,15 @@ public:
     void write_cal_scale_masked(Word mask, Word value) const noexcept {
         write_masked_rmw(reg_cal_scale::kOffset, mask, value);
     }
+    /// Read `CAL_SCALE.COEFF` directly in physical `gain`.
+    [[nodiscard]] double read_cal_scale_coeff_gain() const noexcept {
+        return reg_cal_scale::COEFF::to_gain(reg_cal_scale::COEFF::extract(read_cal_scale()));
+    }
+    /// Write `CAL_SCALE.COEFF` directly from physical `gain` (auto-clamped, zero wraparound!).
+    void write_cal_scale_coeff_gain(double val_gain) const noexcept {
+        const Word raw = reg_cal_scale::COEFF::from_gain(val_gain);
+        write_cal_scale(raw);
+    }
 
     /// Read `CH0_CTRL` (offset 0x40).
     [[nodiscard]] Word read_ch0_ctrl() const noexcept { return bus_.read(reg_ch0_ctrl::kOffset); }
@@ -1499,6 +1685,15 @@ public:
     /// Masked bit-level update of `CH0_CTRL` (only bits set in `mask` are modified).
     void write_ch0_ctrl_masked(Word mask, Word value) const noexcept {
         write_masked_rmw(reg_ch0_ctrl::kOffset, mask, value);
+    }
+    /// Read `CH0_CTRL.GAIN` directly in physical `dB`.
+    [[nodiscard]] double read_ch0_ctrl_gain_dB() const noexcept {
+        return reg_ch0_ctrl::GAIN::to_dB(reg_ch0_ctrl::GAIN::extract(read_ch0_ctrl()));
+    }
+    /// Write `CH0_CTRL.GAIN` directly from physical `dB` (auto-clamped, zero wraparound!).
+    void write_ch0_ctrl_gain_dB(double val_dB) const noexcept {
+        const Word raw = reg_ch0_ctrl::GAIN::from_dB(val_dB);
+        write_ch0_ctrl_masked(reg_ch0_ctrl::GAIN::kMask, reg_ch0_ctrl::GAIN::encode(raw));
     }
 
     /// Read `CH0_DATA` (offset 0x44).
@@ -1517,6 +1712,15 @@ public:
     /// Masked bit-level update of `CH1_CTRL` (only bits set in `mask` are modified).
     void write_ch1_ctrl_masked(Word mask, Word value) const noexcept {
         write_masked_rmw(reg_ch1_ctrl::kOffset, mask, value);
+    }
+    /// Read `CH1_CTRL.GAIN` directly in physical `dB`.
+    [[nodiscard]] double read_ch1_ctrl_gain_dB() const noexcept {
+        return reg_ch1_ctrl::GAIN::to_dB(reg_ch1_ctrl::GAIN::extract(read_ch1_ctrl()));
+    }
+    /// Write `CH1_CTRL.GAIN` directly from physical `dB` (auto-clamped, zero wraparound!).
+    void write_ch1_ctrl_gain_dB(double val_dB) const noexcept {
+        const Word raw = reg_ch1_ctrl::GAIN::from_dB(val_dB);
+        write_ch1_ctrl_masked(reg_ch1_ctrl::GAIN::kMask, reg_ch1_ctrl::GAIN::encode(raw));
     }
 
     /// Read `CH1_DATA` (offset 0x54).

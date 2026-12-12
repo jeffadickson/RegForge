@@ -103,6 +103,13 @@ module io_hub_regblock (
     reg  [7:0] cnt_scrub_r;
     wire       scrub_force_w = bus_wr && (req_addr == ADDR_RF_SCRUB_CTRL) && wmask[1] && wdata_int[1];
 
+    // Register HUB_CTRL @ 0x0 (reset=0x1, hardening=Tmr)
+    // +--------+------+----------+--------+
+    // | [31:3] | [2]  |   [1]    |  [0]   |
+    // +--------+------+----------+--------+
+    // |  rsvd  |  GO  | LOOPBACK | ENABLE |
+    // |   --   | W1P  |    RW    |   RW   |
+    // +--------+------+----------+--------+
     // -------------------------------------------------------------------------
     // Register: HUB_CTRL @ 0x0 (kind=Standard, hardening=Tmr, cdc=None)
     // -------------------------------------------------------------------------
@@ -148,6 +155,13 @@ module io_hub_regblock (
     end
     assign hub_ctrl_go_pulse_o = hub_ctrl_go_pulse_r;
 
+    // Register CMD_FIFO @ 0x4 (reset=0x0, hardening=None)
+    // +--------+
+    // | [31:0] |
+    // +--------+
+    // |  DATA  |
+    // |   WO   |
+    // +--------+
     // -------------------------------------------------------------------------
     // Register: CMD_FIFO @ 0x4 (kind=FifoTx, hardening=None, cdc=None)
     // -------------------------------------------------------------------------
@@ -157,6 +171,13 @@ module io_hub_regblock (
     assign fifo_cmd_fifo_wdata_o = wdata_int;
     wire [31:0] reg_cmd_fifo_rd = 32'd0;
 
+    // Register RESP_FIFO @ 0x8 (reset=0x0, hardening=None)
+    // +--------+
+    // | [31:0] |
+    // +--------+
+    // |  DATA  |
+    // |   RO   |
+    // +--------+
     // -------------------------------------------------------------------------
     // Register: RESP_FIFO @ 0x8 (kind=FifoRx, hardening=None, cdc=None)
     // -------------------------------------------------------------------------
@@ -165,6 +186,13 @@ module io_hub_regblock (
     assign fifo_resp_fifo_pop_o   = reg_resp_fifo_sel_rd & (~fifo_resp_fifo_empty_i);
     wire [31:0] reg_resp_fifo_rd = fifo_resp_fifo_empty_i ? 32'd0 : fifo_resp_fifo_rdata_i;
 
+    // Register STREAM_FIFO @ 0xC (reset=0x0, hardening=None)
+    // +--------+
+    // | [31:0] |
+    // +--------+
+    // |  DATA  |
+    // |   RW   |
+    // +--------+
     // -------------------------------------------------------------------------
     // Register: STREAM_FIFO @ 0xC (kind=FifoBi, hardening=None, cdc=None)
     // -------------------------------------------------------------------------
@@ -175,6 +203,13 @@ module io_hub_regblock (
     assign fifo_stream_fifo_pop_o   = reg_stream_fifo_sel_rd & (~fifo_stream_fifo_empty_i);
     wire [31:0] reg_stream_fifo_rd = fifo_stream_fifo_empty_i ? 32'd0 : fifo_stream_fifo_rdata_i;
 
+    // Register WAVE_RAM @ 0x40 (reset=0x0, hardening=None)
+    // +--------+
+    // | [31:0] |
+    // +--------+
+    // |  DATA  |
+    // |   RW   |
+    // +--------+
     // -------------------------------------------------------------------------
     // Register: WAVE_RAM @ 0x40 (kind=MemWindow, hardening=None, cdc=None)
     // -------------------------------------------------------------------------
@@ -189,6 +224,13 @@ module io_hub_regblock (
     assign mem_wave_ram_wstrb_o = wstrb_int;
     wire [31:0] reg_wave_ram_rd = mem_wave_ram_rdata_i;
 
+    // Register PKT_COUNTER @ 0x80 (reset=0x0, hardening=None)
+    // +--------+
+    // | [31:0] |
+    // +--------+
+    // | COUNT  |
+    // |   RW   |
+    // +--------+
     // -------------------------------------------------------------------------
     // Register: PKT_COUNTER @ 0x80 (kind=Counter, hardening=None, cdc=None)
     // -------------------------------------------------------------------------
@@ -213,6 +255,13 @@ module io_hub_regblock (
     assign cnt_pkt_counter_val_o      = reg_pkt_counter_r;
     assign cnt_pkt_counter_overflow_o = cnt_pkt_counter_ovf_r;
 
+    // Register AES_KEY_128_W0 @ 0x90 (reset=0x0, hardening=None)
+    // +--------+
+    // | [31:0] |
+    // +--------+
+    // | WORD0  |
+    // |   RW   |
+    // +--------+
     // -------------------------------------------------------------------------
     // Register: AES_KEY_128_W0 @ 0x90 (kind=Standard, hardening=None, cdc=None)
     // -------------------------------------------------------------------------
@@ -245,6 +294,13 @@ module io_hub_regblock (
     assign reg_aes_key_128_w0_rd = reg_aes_key_128_w0_rd_comb;
     assign aes_key_128_w0_word0_o = reg_aes_key_128_w0_q[31:0];
 
+    // Register AES_KEY_128_W1 @ 0x94 (reset=0x0, hardening=None)
+    // +--------+
+    // | [31:0] |
+    // +--------+
+    // | WORD1  |
+    // |   RW   |
+    // +--------+
     // -------------------------------------------------------------------------
     // Register: AES_KEY_128_W1 @ 0x94 (kind=Standard, hardening=None, cdc=None)
     // -------------------------------------------------------------------------
@@ -277,6 +333,13 @@ module io_hub_regblock (
     assign reg_aes_key_128_w1_rd = reg_aes_key_128_w1_rd_comb;
     assign aes_key_128_w1_word1_o = reg_aes_key_128_w1_q[31:0];
 
+    // Register AES_KEY_128_W2 @ 0x98 (reset=0x0, hardening=None)
+    // +--------+
+    // | [31:0] |
+    // +--------+
+    // | WORD2  |
+    // |   RW   |
+    // +--------+
     // -------------------------------------------------------------------------
     // Register: AES_KEY_128_W2 @ 0x98 (kind=Standard, hardening=None, cdc=None)
     // -------------------------------------------------------------------------
@@ -309,6 +372,13 @@ module io_hub_regblock (
     assign reg_aes_key_128_w2_rd = reg_aes_key_128_w2_rd_comb;
     assign aes_key_128_w2_word2_o = reg_aes_key_128_w2_q[31:0];
 
+    // Register AES_KEY_128_W3 @ 0x9C (reset=0x0, hardening=None)
+    // +--------+
+    // | [31:0] |
+    // +--------+
+    // | WORD3  |
+    // |   RW   |
+    // +--------+
     // -------------------------------------------------------------------------
     // Register: AES_KEY_128_W3 @ 0x9C (kind=Standard, hardening=None, cdc=None)
     // -------------------------------------------------------------------------

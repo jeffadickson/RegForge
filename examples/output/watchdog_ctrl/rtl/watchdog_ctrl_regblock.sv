@@ -172,6 +172,13 @@ module watchdog_ctrl_regblock #(
     end
     wire [31:0] reg_wdt_prescale_lock_rd = {29'd0, lk_wdt_prescale_lock_step, lk_wdt_prescale_lock_unlocked};
 
+    // Register WDT_CTRL @ 0x10 (reset=0xB, hardening=Tmr)
+    // +--------+------------+-----------+----------+--------+
+    // | [31:4] |    [3]     |    [2]    |   [1]    |  [0]   |
+    // +--------+------------+-----------+----------+--------+
+    // |  rsvd  | FREEZE_DIS | WINDOW_EN | RESET_EN | ENABLE |
+    // |   --   |     RW     |    RW     |    RW    |   RW   |
+    // +--------+------------+-----------+----------+--------+
     // -------------------------------------------------------------------------
     // Register: WDT_CTRL @ 0x10 (kind=Standard, hardening=Tmr, cdc=None)
     // -------------------------------------------------------------------------
@@ -221,6 +228,13 @@ module watchdog_ctrl_regblock #(
     assign wdt_ctrl_window_en_o = reg_wdt_ctrl_q[2:2];
     assign wdt_ctrl_freeze_dis_o = reg_wdt_ctrl_q[3:3];
 
+    // Register WDT_KICK @ 0x14 (reset=0x0, hardening=None)
+    // +--------+------+
+    // | [31:1] | [0]  |
+    // +--------+------+
+    // |  rsvd  | KICK |
+    // |   --   | W1P  |
+    // +--------+------+
     // -------------------------------------------------------------------------
     // Register: WDT_KICK @ 0x14 (kind=Standard, hardening=None, cdc=None)
     // -------------------------------------------------------------------------
@@ -250,6 +264,13 @@ module watchdog_ctrl_regblock #(
     end
     assign wdt_kick_kick_pulse_o = wdt_kick_kick_pulse_r;
 
+    // Register WDT_PERIOD @ 0x18 (reset=0x2FAF080, hardening=SecdedHsiao)
+    // +--------+
+    // | [31:0] |
+    // +--------+
+    // | TICKS  |
+    // |   RW   |
+    // +--------+
     // -------------------------------------------------------------------------
     // Register: WDT_PERIOD @ 0x18 (kind=Standard, hardening=SecdedHsiao, cdc=None)
     // -------------------------------------------------------------------------
@@ -282,6 +303,13 @@ module watchdog_ctrl_regblock #(
     assign reg_wdt_period_rd = reg_wdt_period_rd_comb;
     assign wdt_period_ticks_o = reg_wdt_period_q[31:0];
 
+    // Register WDT_STATUS @ 0x1C (reset=0x4, hardening=None)
+    // +--------+--------+------------+----------+
+    // | [31:3] |  [2]   |    [1]     |   [0]    |
+    // +--------+--------+------------+----------+
+    // |  rsvd  | ACTIVE | RESET_FLAG | WARN_IRQ |
+    // |   --   |   RO   |    W1C     |   W1C    |
+    // +--------+--------+------------+----------+
     // -------------------------------------------------------------------------
     // Register: WDT_STATUS @ 0x1C (kind=Standard, hardening=None, cdc=None)
     // -------------------------------------------------------------------------

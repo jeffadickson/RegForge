@@ -79,13 +79,34 @@ begin
     wmask(31 downto 24) <= (others => wstrb_int(3));
 
     lk_link_lock_unlocked <= '1' when lk_link_lock_step = to_unsigned(1, 4) else '0';
+    -- Register LINK_CTRL @ 0x4 (reset=0x400A1234)
+    -- +------------+------------+----------+---------+---------+---------+
+    -- |    [31]    |    [30]    |   [29]   | [28:24] | [23:16] | [15:0]  |
+    -- +------------+------------+----------+---------+---------+---------+
+    -- | LINK_START | AUTO_START | LINK_DIS |  rsvd   | TX_DIV  | PKT_TAG |
+    -- |     RW     |     RW     |    RW    |   --    |   RW    |   RW    |
+    -- +------------+------------+----------+---------+---------+---------+
     reg_link_ctrl_err <= reg_link_ctrl_p xor (not xor_reduce(reg_link_ctrl_q));
     link_ctrl_pkt_tag_o <= reg_link_ctrl_q(15 downto 0);
     link_ctrl_tx_div_o <= reg_link_ctrl_q(23 downto 16);
     link_ctrl_link_dis_o <= reg_link_ctrl_q(29);
     link_ctrl_auto_start_o <= reg_link_ctrl_q(30);
     link_ctrl_link_start_o <= reg_link_ctrl_q(31);
+    -- Register ROUTE_KEY @ 0x8 (reset=0xABCD0102)
+    -- +----------+
+    -- |  [31:0]  |
+    -- +----------+
+    -- | KEY_WORD |
+    -- |    RW    |
+    -- +----------+
     route_key_key_word_o <= reg_route_key_q(31 downto 0);
+    -- Register LINK_STATUS @ 0xC (reset=0x0)
+    -- +---------+--------+--------+---------+
+    -- | [31:28] |  [27]  | [26:8] |  [7:0]  |
+    -- +---------+--------+--------+---------+
+    -- |  STATE  | RX_ERR |  rsvd  | TX_CRED |
+    -- |   RO    |  W1C   |   --   |   RO    |
+    -- +---------+--------+--------+---------+
 
     p_regs : process(clk)
         variable v_next  : std_logic_vector(31 downto 0);

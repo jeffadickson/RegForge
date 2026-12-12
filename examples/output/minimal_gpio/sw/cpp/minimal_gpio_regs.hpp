@@ -198,6 +198,13 @@ private:
  * @brief Register `GPIO_OUT` at offset `0x0` (reset `0x0`).
  * @details Atomic GPIO Output Register (upper 16 bits = write enable mask for lower 16 bits)
  * Hardening: None | WriteMask: UpperHalf | Lock: none | Domain: bus_clk (None)
+ *
+ * +---------+--------+
+ * | [31:16] | [15:0] |
+ * +---------+--------+
+ * |  rsvd   |  PINS  |
+ * |   --    |   RW   |
+ * +---------+--------+
  */
 namespace reg_gpio_out {
     static constexpr uintptr_t kOffset       = 0x0U;
@@ -254,6 +261,13 @@ namespace reg_gpio_out {
  * @brief Register `GPIO_DIR` at offset `0x4` (reset `0xFF`).
  * @details GPIO Direction Control (1 = output, 0 = input)
  * Hardening: None | WriteMask: UpperHalf | Lock: none | Domain: bus_clk (None)
+ *
+ * +---------+--------+
+ * | [31:16] | [15:0] |
+ * +---------+--------+
+ * |  rsvd   |  DIR   |
+ * |   --    |   RW   |
+ * +---------+--------+
  */
 namespace reg_gpio_dir {
     static constexpr uintptr_t kOffset       = 0x4U;
@@ -310,6 +324,13 @@ namespace reg_gpio_dir {
  * @brief Register `GPIO_IN` at offset `0x8` (reset `0x0`).
  * @details Live GPIO Input Pin State
  * Hardening: None | WriteMask: ByteStrobe | Lock: none | Domain: bus_clk (None)
+ *
+ * +---------+--------+
+ * | [31:16] | [15:0] |
+ * +---------+--------+
+ * |  rsvd   |  PINS  |
+ * |   --    |   RO   |
+ * +---------+--------+
  */
 namespace reg_gpio_in {
     static constexpr uintptr_t kOffset       = 0x8U;
@@ -360,6 +381,13 @@ namespace reg_gpio_in {
  * @brief Register `PWM_CFG` at offset `0xC` (reset `0x3FF8000`).
  * @details PWM Period & Duty Cycle
  * Hardening: None | WriteMask: ByteStrobe | Lock: none | Domain: bus_clk (None)
+ *
+ * +---------+--------+-------+--------+
+ * | [31:16] | [15:8] | [7:1] |  [0]   |
+ * +---------+--------+-------+--------+
+ * | PERIOD  |  DUTY  | rsvd  | ENABLE |
+ * |   RW    |   RW   |  --   |   RW   |
+ * +---------+--------+-------+--------+
  */
 namespace reg_pwm_cfg {
     static constexpr uintptr_t kOffset       = 0xCU;

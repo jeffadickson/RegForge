@@ -18,7 +18,14 @@
 #define SPACEWIRE_DSP_LINK_LOCK_KEY_COUNT 1U
 #define SPACEWIRE_DSP_LINK_LOCK_KEY_0     0x53505752U
 
-/* LINK_LOCK @ 0x0 — SpaceWire Link Control (MSB0: bit 0 is physical bit 31!) */
+/* LINK_LOCK @ 0x0 — SpaceWire Link Control (MSB0: bit 0 is physical bit 31!)
+ * +---------------+
+ * |    [31:0]     |
+ * +---------------+
+ * | KEY_OR_STATUS |
+ * |      RW       |
+ * +---------------+
+ */
 #define SPACEWIRE_DSP_LINK_LOCK_OFFSET  0x0U
 #define SPACEWIRE_DSP_LINK_LOCK_RESET   0x0U
 #define SPACEWIRE_DSP_LINK_LOCK_KEY_OR_STATUS_LSB    0U
@@ -27,7 +34,14 @@
 #define SPACEWIRE_DSP_LINK_LOCK_KEY_OR_STATUS_GET(v) ((((uint32_t)(v)) >> SPACEWIRE_DSP_LINK_LOCK_KEY_OR_STATUS_LSB) & 0xFFFFFFFFU)
 #define SPACEWIRE_DSP_LINK_LOCK_KEY_OR_STATUS_SET(v) (((((uint32_t)(v)) & 0xFFFFFFFFU) << SPACEWIRE_DSP_LINK_LOCK_KEY_OR_STATUS_LSB))
 
-/* LINK_CTRL @ 0x4 —  */
+/* LINK_CTRL @ 0x4 — 
+ * +------------+------------+----------+---------+---------+---------+
+ * |    [31]    |    [30]    |   [29]   | [28:24] | [23:16] | [15:0]  |
+ * +------------+------------+----------+---------+---------+---------+
+ * | LINK_START | AUTO_START | LINK_DIS |  rsvd   | TX_DIV  | PKT_TAG |
+ * |     RW     |     RW     |    RW    |   --    |   RW    |   RW    |
+ * +------------+------------+----------+---------+---------+---------+
+ */
 #define SPACEWIRE_DSP_LINK_CTRL_OFFSET  0x4U
 #define SPACEWIRE_DSP_LINK_CTRL_RESET   0x400A1234U
 #define SPACEWIRE_DSP_LINK_CTRL_PKT_TAG_LSB    0U
@@ -56,7 +70,14 @@
 #define SPACEWIRE_DSP_LINK_CTRL_LINK_START_GET(v) ((((uint32_t)(v)) >> SPACEWIRE_DSP_LINK_CTRL_LINK_START_LSB) & 0x1U)
 #define SPACEWIRE_DSP_LINK_CTRL_LINK_START_SET(v) (((((uint32_t)(v)) & 0x1U) << SPACEWIRE_DSP_LINK_CTRL_LINK_START_LSB))
 
-/* ROUTE_KEY @ 0x8 — Hsiao SECDED Protected SpaceWire Logical Routing Key */
+/* ROUTE_KEY @ 0x8 — Hsiao SECDED Protected SpaceWire Logical Routing Key
+ * +----------+
+ * |  [31:0]  |
+ * +----------+
+ * | KEY_WORD |
+ * |    RW    |
+ * +----------+
+ */
 #define SPACEWIRE_DSP_ROUTE_KEY_OFFSET  0x8U
 #define SPACEWIRE_DSP_ROUTE_KEY_RESET   0xABCD0102U
 #define SPACEWIRE_DSP_ROUTE_KEY_KEY_WORD_LSB    0U
@@ -65,7 +86,14 @@
 #define SPACEWIRE_DSP_ROUTE_KEY_KEY_WORD_GET(v) ((((uint32_t)(v)) >> SPACEWIRE_DSP_ROUTE_KEY_KEY_WORD_LSB) & 0xFFFFFFFFU)
 #define SPACEWIRE_DSP_ROUTE_KEY_KEY_WORD_SET(v) (((((uint32_t)(v)) & 0xFFFFFFFFU) << SPACEWIRE_DSP_ROUTE_KEY_KEY_WORD_LSB))
 
-/* LINK_STATUS @ 0xC — Link Status Register */
+/* LINK_STATUS @ 0xC — Link Status Register
+ * +---------+--------+--------+---------+
+ * | [31:28] |  [27]  | [26:8] |  [7:0]  |
+ * +---------+--------+--------+---------+
+ * |  STATE  | RX_ERR |  rsvd  | TX_CRED |
+ * |   RO    |  W1C   |   --   |   RO    |
+ * +---------+--------+--------+---------+
+ */
 #define SPACEWIRE_DSP_LINK_STATUS_OFFSET  0xCU
 #define SPACEWIRE_DSP_LINK_STATUS_RESET   0x0U
 #define SPACEWIRE_DSP_LINK_STATUS_TX_CRED_LSB    0U
@@ -84,7 +112,14 @@
 #define SPACEWIRE_DSP_LINK_STATUS_STATE_GET(v) ((((uint32_t)(v)) >> SPACEWIRE_DSP_LINK_STATUS_STATE_LSB) & 0xFU)
 #define SPACEWIRE_DSP_LINK_STATUS_STATE_SET(v) (((((uint32_t)(v)) & 0xFU) << SPACEWIRE_DSP_LINK_STATUS_STATE_LSB))
 
-/* RF_MAGIC_ID @ 0x100 — RegForge constant identification word ('RFG1' = 0x52464731). */
+/* RF_MAGIC_ID @ 0x100 — RegForge constant identification word ('RFG1' = 0x52464731).
+ * +---------+
+ * | [31:0]  |
+ * +---------+
+ * |  MAGIC  |
+ * | ROCONST |
+ * +---------+
+ */
 #define SPACEWIRE_DSP_RF_MAGIC_ID_OFFSET  0x100U
 #define SPACEWIRE_DSP_RF_MAGIC_ID_RESET   0x52464731U
 #define SPACEWIRE_DSP_RF_MAGIC_ID_MAGIC_LSB    0U
@@ -93,7 +128,14 @@
 #define SPACEWIRE_DSP_RF_MAGIC_ID_MAGIC_GET(v) ((((uint32_t)(v)) >> SPACEWIRE_DSP_RF_MAGIC_ID_MAGIC_LSB) & 0xFFFFFFFFU)
 #define SPACEWIRE_DSP_RF_MAGIC_ID_MAGIC_SET(v) (((((uint32_t)(v)) & 0xFFFFFFFFU) << SPACEWIRE_DSP_RF_MAGIC_ID_MAGIC_LSB))
 
-/* RF_SCHEMA_HASH @ 0x104 — Deterministic CRC-32 schema hash matching .regmap.json and UART RFGP PING. */
+/* RF_SCHEMA_HASH @ 0x104 — Deterministic CRC-32 schema hash matching .regmap.json and UART RFGP PING.
+ * +---------+
+ * | [31:0]  |
+ * +---------+
+ * |  HASH   |
+ * | ROCONST |
+ * +---------+
+ */
 #define SPACEWIRE_DSP_RF_SCHEMA_HASH_OFFSET  0x104U
 #define SPACEWIRE_DSP_RF_SCHEMA_HASH_RESET   0x3FD47C99U
 #define SPACEWIRE_DSP_RF_SCHEMA_HASH_HASH_LSB    0U
@@ -102,7 +144,20 @@
 #define SPACEWIRE_DSP_RF_SCHEMA_HASH_HASH_GET(v) ((((uint32_t)(v)) >> SPACEWIRE_DSP_RF_SCHEMA_HASH_HASH_LSB) & 0xFFFFFFFFU)
 #define SPACEWIRE_DSP_RF_SCHEMA_HASH_HASH_SET(v) (((((uint32_t)(v)) & 0xFFFFFFFFU) << SPACEWIRE_DSP_RF_SCHEMA_HASH_HASH_LSB))
 
-/* RF_HEALTH_FLAGS @ 0x108 — Sticky hardware safety & security fault flags (write 1 to clear). */
+/* RF_HEALTH_FLAGS @ 0x108 — Sticky hardware safety & security fault flags (write 1 to clear).
+ * +--------+----------------+----------------+----------------+----------------+--------------+
+ * | [31:8] |      [7]       |      [6]       |      [5]       |      [4]       |     [3]      |
+ * +--------+----------------+----------------+----------------+----------------+--------------+
+ * |  rsvd  | BUS_DECODE_ERR | SHADOW_STG_ERR | SHADOW_UPD_ERR | LOCK_VIOLATION | TMR_MISMATCH |
+ * |   --   |      W1C       |      W1C       |      W1C       |      W1C       |     W1C      |
+ * +--------+----------------+----------------+----------------+----------------+--------------+
+ * +------------+------------+------------+
+ * |    [2]     |    [1]     |    [0]     |
+ * +------------+------------+------------+
+ * | SECDED_DBE | SECDED_SBE | PARITY_ERR |
+ * |    W1C     |    W1C     |    W1C     |
+ * +------------+------------+------------+
+ */
 #define SPACEWIRE_DSP_RF_HEALTH_FLAGS_OFFSET  0x108U
 #define SPACEWIRE_DSP_RF_HEALTH_FLAGS_RESET   0x0U
 #define SPACEWIRE_DSP_RF_HEALTH_FLAGS_PARITY_ERR_LSB    0U
@@ -146,7 +201,14 @@
 #define SPACEWIRE_DSP_RF_HEALTH_FLAGS_BUS_DECODE_ERR_GET(v) ((((uint32_t)(v)) >> SPACEWIRE_DSP_RF_HEALTH_FLAGS_BUS_DECODE_ERR_LSB) & 0x1U)
 #define SPACEWIRE_DSP_RF_HEALTH_FLAGS_BUS_DECODE_ERR_SET(v) (((((uint32_t)(v)) & 0x1U) << SPACEWIRE_DSP_RF_HEALTH_FLAGS_BUS_DECODE_ERR_LSB))
 
-/* RF_FAULT_ADDR @ 0x10C — Address offset of the most recent detected hardening, lock, or decode fault. */
+/* RF_FAULT_ADDR @ 0x10C — Address offset of the most recent detected hardening, lock, or decode fault.
+ * +---------+-------+
+ * | [31:10] | [9:0] |
+ * +---------+-------+
+ * |  rsvd   | ADDR  |
+ * |   --    |  RO   |
+ * +---------+-------+
+ */
 #define SPACEWIRE_DSP_RF_FAULT_ADDR_OFFSET  0x10CU
 #define SPACEWIRE_DSP_RF_FAULT_ADDR_RESET   0x0U
 #define SPACEWIRE_DSP_RF_FAULT_ADDR_ADDR_LSB    0U
@@ -155,7 +217,14 @@
 #define SPACEWIRE_DSP_RF_FAULT_ADDR_ADDR_GET(v) ((((uint32_t)(v)) >> SPACEWIRE_DSP_RF_FAULT_ADDR_ADDR_LSB) & 0x3FFU)
 #define SPACEWIRE_DSP_RF_FAULT_ADDR_ADDR_SET(v) (((((uint32_t)(v)) & 0x3FFU) << SPACEWIRE_DSP_RF_FAULT_ADDR_ADDR_LSB))
 
-/* RF_ERR_COUNTERS @ 0x110 — Saturating 8-bit SEU & hardening event counters (write any value to clear). */
+/* RF_ERR_COUNTERS @ 0x110 — Saturating 8-bit SEU & hardening event counters (write any value to clear).
+ * +---------+----------------+----------------+------------+
+ * | [31:24] |    [23:16]     |     [15:8]     |   [7:0]    |
+ * +---------+----------------+----------------+------------+
+ * | TMR_CNT | SECDED_DBE_CNT | SECDED_SBE_CNT | PARITY_CNT |
+ * |   RO    |       RO       |       RO       |     RO     |
+ * +---------+----------------+----------------+------------+
+ */
 #define SPACEWIRE_DSP_RF_ERR_COUNTERS_OFFSET  0x110U
 #define SPACEWIRE_DSP_RF_ERR_COUNTERS_RESET   0x0U
 #define SPACEWIRE_DSP_RF_ERR_COUNTERS_PARITY_CNT_LSB    0U
@@ -179,7 +248,14 @@
 #define SPACEWIRE_DSP_RF_ERR_COUNTERS_TMR_CNT_GET(v) ((((uint32_t)(v)) >> SPACEWIRE_DSP_RF_ERR_COUNTERS_TMR_CNT_LSB) & 0xFFU)
 #define SPACEWIRE_DSP_RF_ERR_COUNTERS_TMR_CNT_SET(v) (((((uint32_t)(v)) & 0xFFU) << SPACEWIRE_DSP_RF_ERR_COUNTERS_TMR_CNT_LSB))
 
-/* RF_SEC_COUNTERS @ 0x114 — Saturating 8-bit security & bus integrity counters. */
+/* RF_SEC_COUNTERS @ 0x114 — Saturating 8-bit security & bus integrity counters.
+ * +---------+-------------+----------------+--------------+
+ * | [31:24] |   [23:16]   |     [15:8]     |    [7:0]     |
+ * +---------+-------------+----------------+--------------+
+ * |  rsvd   | BUS_ERR_CNT | SHADOW_ERR_CNT | LOCK_ERR_CNT |
+ * |   --    |     RO      |       RO       |      RO      |
+ * +---------+-------------+----------------+--------------+
+ */
 #define SPACEWIRE_DSP_RF_SEC_COUNTERS_OFFSET  0x114U
 #define SPACEWIRE_DSP_RF_SEC_COUNTERS_RESET   0x0U
 #define SPACEWIRE_DSP_RF_SEC_COUNTERS_LOCK_ERR_CNT_LSB    0U
@@ -198,7 +274,14 @@
 #define SPACEWIRE_DSP_RF_SEC_COUNTERS_BUS_ERR_CNT_GET(v) ((((uint32_t)(v)) >> SPACEWIRE_DSP_RF_SEC_COUNTERS_BUS_ERR_CNT_LSB) & 0xFFU)
 #define SPACEWIRE_DSP_RF_SEC_COUNTERS_BUS_ERR_CNT_SET(v) (((((uint32_t)(v)) & 0xFFU) << SPACEWIRE_DSP_RF_SEC_COUNTERS_BUS_ERR_CNT_LSB))
 
-/* RF_SCRUB_CTRL @ 0x118 — ECC (SECDED) & TMR hardware scrubber control and healed-upset counter. */
+/* RF_SCRUB_CTRL @ 0x118 — ECC (SECDED) & TMR hardware scrubber control and healed-upset counter.
+ * +---------+-----------+-------+---------------+-------------+----------+
+ * | [31:16] |  [15:8]   | [7:3] |      [2]      |     [1]     |   [0]    |
+ * +---------+-----------+-------+---------------+-------------+----------+
+ * |  rsvd   | SCRUB_CNT | rsvd  | SCRUB_CNT_CLR | SCRUB_FORCE | SCRUB_EN |
+ * |   --    |    RO     |  --   |      W1P      |     W1P     |    RW    |
+ * +---------+-----------+-------+---------------+-------------+----------+
+ */
 #define SPACEWIRE_DSP_RF_SCRUB_CTRL_OFFSET  0x118U
 #define SPACEWIRE_DSP_RF_SCRUB_CTRL_RESET   0x1U
 #define SPACEWIRE_DSP_RF_SCRUB_CTRL_SCRUB_EN_LSB    0U

@@ -64,6 +64,13 @@ module sensor_hub_regblock (
     reg  [7:0] cnt_scrub_r;
     wire       scrub_force_w = 1'b0;
 
+    // Register CTRL @ 0x0 (reset=0x4, hardening=ParityEven)
+    // +--------+------+-------+--------+
+    // | [31:5] | [4]  | [3:1] |  [0]   |
+    // +--------+------+-------+--------+
+    // |  rsvd  | TRIG |  OSR  | ENABLE |
+    // |   --   | W1P  |  RW   |   RW   |
+    // +--------+------+-------+--------+
     // -------------------------------------------------------------------------
     // Register: CTRL @ 0x0 (kind=Standard, hardening=ParityEven, cdc=None)
     // -------------------------------------------------------------------------
@@ -108,6 +115,13 @@ module sensor_hub_regblock (
     end
     assign ctrl_trig_pulse_o = ctrl_trig_pulse_r;
 
+    // Register CAL_COEFF @ 0x4 (reset=0x10000, hardening=SecdedHsiao)
+    // +--------+
+    // | [31:0] |
+    // +--------+
+    // |  GAIN  |
+    // |   RW   |
+    // +--------+
     // -------------------------------------------------------------------------
     // Register: CAL_COEFF @ 0x4 (kind=Standard, hardening=SecdedHsiao, cdc=None)
     // -------------------------------------------------------------------------
@@ -140,6 +154,13 @@ module sensor_hub_regblock (
     assign reg_cal_coeff_rd = reg_cal_coeff_rd_comb;
     assign cal_coeff_gain_o = reg_cal_coeff_q[31:0];
 
+    // Register IRQ_STAT @ 0x8 (reset=0x0, hardening=None)
+    // +--------+----------+----------+
+    // | [31:2] |   [1]    |   [0]    |
+    // +--------+----------+----------+
+    // |  rsvd  | OVERFLOW | DATA_RDY |
+    // |   --   |   W1C    |   W1C    |
+    // +--------+----------+----------+
     // -------------------------------------------------------------------------
     // Register: IRQ_STAT @ 0x8 (kind=Standard, hardening=None, cdc=None)
     // -------------------------------------------------------------------------

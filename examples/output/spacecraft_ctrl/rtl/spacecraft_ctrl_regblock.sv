@@ -193,6 +193,19 @@ module spacecraft_ctrl_regblock #(
     wire [95:0] mbox_rf_packet_dst_word;
     wire              mbox_rf_packet_src_ready;
 
+    // Register FLIGHT_CTRL @ 0x10 (reset=0x8000, hardening=Tmr)
+    // +---------+----------+-------+----------+----------+-------+
+    // | [31:16] |  [15:8]  | [7:6] |   [5]    |   [4]    | [3:1] |
+    // +---------+----------+-------+----------+----------+-------+
+    // |  rsvd   | PWM_LIM  | rsvd  | SAFE_REQ | WDT_KICK | MODE  |
+    // |   --    | RW (pct) |  --   |   W1S    |   W1P    |  RW   |
+    // +---------+----------+-------+----------+----------+-------+
+    // +--------+
+    // |  [0]   |
+    // +--------+
+    // | ENABLE |
+    // |   RW   |
+    // +--------+
     // -------------------------------------------------------------------------
     // Register: FLIGHT_CTRL @ 0x10 (kind=Standard, hardening=Tmr, cdc=None)
     // -------------------------------------------------------------------------
@@ -250,6 +263,13 @@ module spacecraft_ctrl_regblock #(
     assign flight_ctrl_safe_req_o = reg_flight_ctrl_q[5:5];
     assign flight_ctrl_pwm_lim_o = reg_flight_ctrl_q[15:8];
 
+    // Register NAV_GAIN @ 0x14 (reset=0x10000, hardening=SecdedHsiao)
+    // +--------+
+    // | [31:0] |
+    // +--------+
+    // |   KP   |
+    // |   RW   |
+    // +--------+
     // -------------------------------------------------------------------------
     // Register: NAV_GAIN @ 0x14 (kind=Standard, hardening=SecdedHsiao, cdc=None)
     // -------------------------------------------------------------------------
@@ -282,6 +302,13 @@ module spacecraft_ctrl_regblock #(
     assign reg_nav_gain_rd = reg_nav_gain_rd_comb;
     assign nav_gain_kp_o = reg_nav_gain_q[31:0];
 
+    // Register ATTITUDE_REF @ 0x18 (reset=0x40000000, hardening=SecdedHsiao)
+    // +--------+
+    // | [31:0] |
+    // +--------+
+    // |   Q0   |
+    // |   RW   |
+    // +--------+
     // -------------------------------------------------------------------------
     // Register: ATTITUDE_REF @ 0x18 (kind=Standard, hardening=SecdedHsiao, cdc=None)
     // -------------------------------------------------------------------------
@@ -314,6 +341,13 @@ module spacecraft_ctrl_regblock #(
     assign reg_attitude_ref_rd = reg_attitude_ref_rd_comb;
     assign attitude_ref_q0_o = reg_attitude_ref_q[31:0];
 
+    // Register SENSOR_CFG @ 0x1C (reset=0x50064, hardening=ParityEven)
+    // +---------+----------+-----------+------------+
+    // | [31:20] | [19:17]  |   [16]    |   [15:0]   |
+    // +---------+----------+-----------+------------+
+    // |  rsvd   | GAIN_SEL | FILTER_EN | SAMPLE_DIV |
+    // |   --    |    RW    |    RW     |     RW     |
+    // +---------+----------+-----------+------------+
     // -------------------------------------------------------------------------
     // Register: SENSOR_CFG @ 0x1C (kind=Standard, hardening=ParityEven, cdc=None)
     // -------------------------------------------------------------------------
@@ -356,6 +390,13 @@ module spacecraft_ctrl_regblock #(
     assign sensor_cfg_filter_en_o = reg_sensor_cfg_q[16:16];
     assign sensor_cfg_gain_sel_o = reg_sensor_cfg_q[19:17];
 
+    // Register PYRO_ARM @ 0x20 (reset=0x0, hardening=Shadow)
+    // +---------+--------+----------+
+    // | [31:17] |  [16]  |  [15:0]  |
+    // +---------+--------+----------+
+    // |  rsvd   | ARM_EN | ARM_CODE |
+    // |   --    |   RW   |    RW    |
+    // +---------+--------+----------+
     // -------------------------------------------------------------------------
     // Register: PYRO_ARM @ 0x20 (kind=Standard, hardening=Shadow, cdc=None)
     // -------------------------------------------------------------------------
@@ -393,6 +434,13 @@ module spacecraft_ctrl_regblock #(
     assign pyro_arm_arm_code_o = reg_pyro_arm_q[15:0];
     assign pyro_arm_arm_en_o = reg_pyro_arm_q[16:16];
 
+    // Register GPIO_ATOMIC @ 0x24 (reset=0x530, hardening=None)
+    // +---------+--------+-----------+---------+
+    // | [31:12] | [11:8] |   [7:4]   |  [3:0]  |
+    // +---------+--------+-----------+---------+
+    // |  rsvd   |  LEDS  | PWR_RAILS | HEATERS |
+    // |   --    |   RW   |    RW     |   RW    |
+    // +---------+--------+-----------+---------+
     // -------------------------------------------------------------------------
     // Register: GPIO_ATOMIC @ 0x24 (kind=Standard, hardening=None, cdc=None)
     // -------------------------------------------------------------------------
@@ -437,6 +485,13 @@ module spacecraft_ctrl_regblock #(
     assign gpio_atomic_pwr_rails_o = reg_gpio_atomic_q[7:4];
     assign gpio_atomic_leds_o = reg_gpio_atomic_q[11:8];
 
+    // Register ADC_CTRL @ 0x30 (reset=0x2F0, hardening=None)
+    // +---------+----------+---------+-------+-------+
+    // | [31:12] |  [11:8]  |  [7:4]  | [3:1] |  [0]  |
+    // +---------+----------+---------+-------+-------+
+    // |  rsvd   | AVG_LOG2 | CH_MASK | rsvd  | START |
+    // |   --    |    RW    |   RW    |  --   |  RW   |
+    // +---------+----------+---------+-------+-------+
     // -------------------------------------------------------------------------
     // Register: ADC_CTRL @ 0x30 (kind=Standard, hardening=None, cdc=McpHandshake)
     // -------------------------------------------------------------------------
@@ -487,6 +542,13 @@ module spacecraft_ctrl_regblock #(
     assign adc_ctrl_ch_mask_o = reg_adc_ctrl_dst_word[7:4];
     assign adc_ctrl_avg_log2_o = reg_adc_ctrl_dst_word[11:8];
 
+    // Register ADC_SAMPLE_CNT @ 0x34 (reset=0x0, hardening=None)
+    // +---------+--------+
+    // | [31:16] | [15:0] |
+    // +---------+--------+
+    // |  rsvd   | COUNT  |
+    // |   --    |   RO   |
+    // +---------+--------+
     // -------------------------------------------------------------------------
     // Register: ADC_SAMPLE_CNT @ 0x34 (kind=Standard, hardening=None, cdc=Gray)
     // -------------------------------------------------------------------------
@@ -503,6 +565,13 @@ module spacecraft_ctrl_regblock #(
     assign reg_adc_sample_cnt_q  = reg_adc_sample_cnt_sync_word;
     assign reg_adc_sample_cnt_rd = reg_adc_sample_cnt_sync_word;
 
+    // Register RF_TRIGGER @ 0x38 (reset=0x0, hardening=None)
+    // +--------+----------+----------+
+    // | [31:2] |   [1]    |   [0]    |
+    // +--------+----------+----------+
+    // |  rsvd  | CAL_TRIG | TX_START |
+    // |   --   |   W1P    |   W1P    |
+    // +--------+----------+----------+
     // -------------------------------------------------------------------------
     // Register: RF_TRIGGER @ 0x38 (kind=Standard, hardening=None, cdc=TogglePulse)
     // -------------------------------------------------------------------------
@@ -535,6 +604,13 @@ module spacecraft_ctrl_regblock #(
         .dst_clk(rf_clk), .dst_rst_n(rf_rst_n), .dst_pulse(rf_trigger_cal_trig_pulse_o)
     );
 
+    // Register IRQ_STATUS @ 0x3C (reset=0x0, hardening=None)
+    // +--------+-----------+------------+-----------+----------+
+    // | [31:4] |    [3]    |    [2]     |    [1]    |   [0]    |
+    // +--------+-----------+------------+-----------+----------+
+    // |  rsvd  | OVER_TEMP | WDT_EXPIRE | RF_LOCKED | ADC_DONE |
+    // |   --   |    W1C    |    W1C     |    W1C    |   W1C    |
+    // +--------+-----------+------------+-----------+----------+
     // -------------------------------------------------------------------------
     // Register: IRQ_STATUS @ 0x3C (kind=Standard, hardening=None, cdc=None)
     // -------------------------------------------------------------------------
@@ -597,6 +673,13 @@ module spacecraft_ctrl_regblock #(
     end
     assign reg_irq_status_rd = reg_irq_status_rd_comb;
 
+    // Register CH_0_THRESHOLD @ 0x40 (reset=0xFE000100, hardening=None)
+    // +----------+---------+
+    // | [31:16]  | [15:0]  |
+    // +----------+---------+
+    // | HIGH_LIM | LOW_LIM |
+    // | RW (mV)  | RW (mV) |
+    // +----------+---------+
     // -------------------------------------------------------------------------
     // Register: CH_0_THRESHOLD @ 0x40 (kind=Standard, hardening=None, cdc=None)
     // -------------------------------------------------------------------------
@@ -635,6 +718,13 @@ module spacecraft_ctrl_regblock #(
     assign ch_0_threshold_low_lim_o = reg_ch_0_threshold_q[15:0];
     assign ch_0_threshold_high_lim_o = reg_ch_0_threshold_q[31:16];
 
+    // Register CH_1_THRESHOLD @ 0x44 (reset=0xFE000100, hardening=None)
+    // +----------+---------+
+    // | [31:16]  | [15:0]  |
+    // +----------+---------+
+    // | HIGH_LIM | LOW_LIM |
+    // | RW (mV)  | RW (mV) |
+    // +----------+---------+
     // -------------------------------------------------------------------------
     // Register: CH_1_THRESHOLD @ 0x44 (kind=Standard, hardening=None, cdc=None)
     // -------------------------------------------------------------------------
@@ -673,6 +763,13 @@ module spacecraft_ctrl_regblock #(
     assign ch_1_threshold_low_lim_o = reg_ch_1_threshold_q[15:0];
     assign ch_1_threshold_high_lim_o = reg_ch_1_threshold_q[31:16];
 
+    // Register CH_2_THRESHOLD @ 0x48 (reset=0xFE000100, hardening=None)
+    // +----------+---------+
+    // | [31:16]  | [15:0]  |
+    // +----------+---------+
+    // | HIGH_LIM | LOW_LIM |
+    // | RW (mV)  | RW (mV) |
+    // +----------+---------+
     // -------------------------------------------------------------------------
     // Register: CH_2_THRESHOLD @ 0x48 (kind=Standard, hardening=None, cdc=None)
     // -------------------------------------------------------------------------
@@ -711,6 +808,13 @@ module spacecraft_ctrl_regblock #(
     assign ch_2_threshold_low_lim_o = reg_ch_2_threshold_q[15:0];
     assign ch_2_threshold_high_lim_o = reg_ch_2_threshold_q[31:16];
 
+    // Register CH_3_THRESHOLD @ 0x4C (reset=0xFE000100, hardening=None)
+    // +----------+---------+
+    // | [31:16]  | [15:0]  |
+    // +----------+---------+
+    // | HIGH_LIM | LOW_LIM |
+    // | RW (mV)  | RW (mV) |
+    // +----------+---------+
     // -------------------------------------------------------------------------
     // Register: CH_3_THRESHOLD @ 0x4C (kind=Standard, hardening=None, cdc=None)
     // -------------------------------------------------------------------------
@@ -749,6 +853,13 @@ module spacecraft_ctrl_regblock #(
     assign ch_3_threshold_low_lim_o = reg_ch_3_threshold_q[15:0];
     assign ch_3_threshold_high_lim_o = reg_ch_3_threshold_q[31:16];
 
+    // Register TELEM_FIFO @ 0x50 (reset=0x0, hardening=None)
+    // +--------+
+    // | [31:0] |
+    // +--------+
+    // |  DATA  |
+    // |   RW   |
+    // +--------+
     // -------------------------------------------------------------------------
     // Register: TELEM_FIFO @ 0x50 (kind=Standard, hardening=None, cdc=None, external)
     // -------------------------------------------------------------------------
@@ -760,6 +871,13 @@ module spacecraft_ctrl_regblock #(
     assign ext_telem_fifo_wstrb_o = wstrb_int;
     wire [31:0] reg_telem_fifo_rd = ext_telem_fifo_rdata_i;
 
+    // Register RF_CMD_MBOX @ 0x54 (reset=0x0, hardening=None)
+    // +---------+--------+--------+
+    // | [31:24] | [23:8] | [7:0]  |
+    // +---------+--------+--------+
+    // |  rsvd   |  ARG   | OPCODE |
+    // |   --    |   RW   |   RW   |
+    // +---------+--------+--------+
     // -------------------------------------------------------------------------
     // Register: RF_CMD_MBOX @ 0x54 (kind=Standard, hardening=None, cdc=Mailbox)
     // -------------------------------------------------------------------------
@@ -805,6 +923,13 @@ module spacecraft_ctrl_regblock #(
     assign rf_cmd_mbox_opcode_o = reg_rf_cmd_mbox_dst_word[7:0];
     assign rf_cmd_mbox_arg_o = reg_rf_cmd_mbox_dst_word[23:8];
 
+    // Register RF_PKT_HDR @ 0x60 (reset=0x0, hardening=None)
+    // +---------+--------+--------+
+    // | [31:16] | [15:8] | [7:0]  |
+    // +---------+--------+--------+
+    // |  rsvd   |  LEN   | DST_ID |
+    // |   --    |   RW   |   RW   |
+    // +---------+--------+--------+
     // -------------------------------------------------------------------------
     // Register: RF_PKT_HDR @ 0x60 (kind=Standard, hardening=None, cdc=Mailbox, mbox_grp=RF_PACKET)
     // -------------------------------------------------------------------------
@@ -843,6 +968,13 @@ module spacecraft_ctrl_regblock #(
     assign rf_pkt_hdr_dst_id_o = mbox_rf_packet_dst_word[7:0];
     assign rf_pkt_hdr_len_o = mbox_rf_packet_dst_word[15:8];
 
+    // Register RF_PKT_DATA @ 0x64 (reset=0x0, hardening=None)
+    // +--------+
+    // | [31:0] |
+    // +--------+
+    // |  WORD  |
+    // |   RW   |
+    // +--------+
     // -------------------------------------------------------------------------
     // Register: RF_PKT_DATA @ 0x64 (kind=Standard, hardening=None, cdc=Mailbox, mbox_grp=RF_PACKET)
     // -------------------------------------------------------------------------
@@ -875,6 +1007,13 @@ module spacecraft_ctrl_regblock #(
     assign reg_rf_pkt_data_rd = reg_rf_pkt_data_rd_comb;
     assign rf_pkt_data_word_o = mbox_rf_packet_dst_word[63:32];
 
+    // Register RF_PKT_COMMIT @ 0x68 (reset=0x0, hardening=None)
+    // +---------+------------+
+    // | [31:16] |   [15:0]   |
+    // +---------+------------+
+    // |  rsvd   | LAUNCH_TAG |
+    // |   --    |     RW     |
+    // +---------+------------+
     // -------------------------------------------------------------------------
     // Register: RF_PKT_COMMIT @ 0x68 (kind=Standard, hardening=None, cdc=Mailbox, mbox_grp=RF_PACKET)
     // -------------------------------------------------------------------------

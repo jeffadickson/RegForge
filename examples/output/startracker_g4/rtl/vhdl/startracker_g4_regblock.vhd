@@ -135,40 +135,159 @@ begin
     wmask(31 downto 24) <= (others => wstrb_int(3));
 
     lk_adcs_safe_lock_unlocked <= '1' when lk_adcs_safe_lock_step = to_unsigned(3, 4) else '0';
+    -- Register ADCS_MODE_CTRL @ 0x4 (reset=0x20)
+    -- +--------+-----------+-------------+-------+----------+
+    -- | [31:6] |    [5]    |     [4]     | [3:1] |   [0]    |
+    -- +--------+-----------+-------------+-------+----------+
+    -- |  rsvd  | KALMAN_EN | EXPOSE_TRIG | MODE  | WHEEL_EN |
+    -- |   --   |    RW     |     W1P     |  RW   |    RW    |
+    -- +--------+-----------+-------------+-------+----------+
     reg_adcs_mode_ctrl_q   <= (reg_adcs_mode_ctrl_a and reg_adcs_mode_ctrl_b) or (reg_adcs_mode_ctrl_b and reg_adcs_mode_ctrl_c) or (reg_adcs_mode_ctrl_a and reg_adcs_mode_ctrl_c);
     reg_adcs_mode_ctrl_err <= '1' when (reg_adcs_mode_ctrl_a /= reg_adcs_mode_ctrl_b) or (reg_adcs_mode_ctrl_b /= reg_adcs_mode_ctrl_c) else '0';
     adcs_mode_ctrl_wheel_en_o <= reg_adcs_mode_ctrl_q(0);
     adcs_mode_ctrl_mode_o <= reg_adcs_mode_ctrl_q(3 downto 1);
     adcs_mode_ctrl_expose_trig_pulse_o <= pulse_adcs_mode_ctrl_expose_trig(0);
     adcs_mode_ctrl_kalman_en_o <= reg_adcs_mode_ctrl_q(5);
+    -- Register POWER_SWITCHES @ 0xC (reset=0x22)
+    -- +--------+-----------+--------+----------+---------+
+    -- | [31:6] |    [5]    | [4:2]  |   [1]    |   [0]   |
+    -- +--------+-----------+--------+----------+---------+
+    -- |  rsvd  | HEATER_EN | RW_PWR | GYRO_PWR | CAM_PWR |
+    -- |   --   |    RW     |   RW   |    RW    |   RW    |
+    -- +--------+-----------+--------+----------+---------+
     power_switches_cam_pwr_o <= reg_power_switches_q(0);
     power_switches_gyro_pwr_o <= reg_power_switches_q(1);
     power_switches_rw_pwr_o <= reg_power_switches_q(4 downto 2);
     power_switches_heater_en_o <= reg_power_switches_q(5);
+    -- Register PID_KP @ 0x10 (reset=0x28000)
+    -- +--------+
+    -- | [31:0] |
+    -- +--------+
+    -- |   KP   |
+    -- |   RW   |
+    -- +--------+
     pid_kp_kp_o <= reg_pid_kp_q(31 downto 0);
+    -- Register PID_KD @ 0x14 (reset=0xC000)
+    -- +--------+
+    -- | [31:0] |
+    -- +--------+
+    -- |   KD   |
+    -- |   RW   |
+    -- +--------+
     pid_kd_kd_o <= reg_pid_kd_q(31 downto 0);
+    -- Register THRUSTER_ARM @ 0x18 (reset=0x0)
+    -- +---------+----------+---------+
+    -- | [31:17] |   [16]   | [15:0]  |
+    -- +---------+----------+---------+
+    -- |  rsvd   | VALVE_EN | ARM_SIG |
+    -- |   --    |    RW    |   RW    |
+    -- +---------+----------+---------+
     thruster_arm_arm_sig_o <= reg_thruster_arm_q(15 downto 0);
     thruster_arm_valve_en_o <= reg_thruster_arm_q(16);
+    -- Register STAR_CENTROID_FIFO @ 0x1C (reset=0x0)
+    -- +-------------+
+    -- |   [31:0]    |
+    -- +-------------+
+    -- | CENTROID_XY |
+    -- |     RO      |
+    -- +-------------+
     fifo_star_centroid_fifo_pop_o   <= '1' when bus_rd = '1' and unsigned(req_addr) = to_unsigned(28, 12) and fifo_star_centroid_fifo_empty_i = '0' else '0';
+    -- Register TELEM_DOWNLINK_FIFO @ 0x20 (reset=0x0)
+    -- +-------------+
+    -- |   [31:0]    |
+    -- +-------------+
+    -- | PACKET_WORD |
+    -- |     WO      |
+    -- +-------------+
     fifo_telem_downlink_fifo_push_o  <= '1' when bus_wr = '1' and unsigned(req_addr) = to_unsigned(32, 12) and std_logic'('1') = '1' and fifo_telem_downlink_fifo_full_i = '0' else '0';
     fifo_telem_downlink_fifo_wdata_o <= wdata_int;
+    -- Register FRAME_COUNTER @ 0x24 (reset=0x0)
+    -- +--------+
+    -- | [31:0] |
+    -- +--------+
+    -- | FRAMES |
+    -- |   RW   |
+    -- +--------+
     cnt_frame_counter_val_o      <= reg_frame_counter_q;
     cnt_frame_counter_overflow_o <= cnt_frame_counter_ovf;
+    -- Register ADCS_IRQ_STATUS @ 0x28 (reset=0x0)
+    -- +--------+-----------+-----------+-----------+-------------+
+    -- | [31:4] |    [3]    |    [2]    |    [1]    |     [0]     |
+    -- +--------+-----------+-----------+-----------+-------------+
+    -- |  rsvd  | WHEEL_SAT | STAR_LOST | SLEW_DONE | FRAME_READY |
+    -- |   --   |    W1C    |    W1C    |    W1C    |     W1C     |
+    -- +--------+-----------+-----------+-----------+-------------+
+    -- Register TARGET_RA @ 0x40 (reset=0x0)
+    -- +----------+
+    -- |  [31:0]  |
+    -- +----------+
+    -- | MICRODEG |
+    -- |    RW    |
+    -- +----------+
     target_ra_microdeg_o <= reg_target_ra_q(31 downto 0);
+    -- Register TARGET_DEC @ 0x44 (reset=0x0)
+    -- +----------+
+    -- |  [31:0]  |
+    -- +----------+
+    -- | MICRODEG |
+    -- |    RW    |
+    -- +----------+
     target_dec_microdeg_o <= reg_target_dec_q(31 downto 0);
+    -- Register TARGET_COMMIT @ 0x48 (reset=0x1F4)
+    -- +---------+-------------+-----------------+
+    -- | [31:24] |   [23:16]   |     [15:0]      |
+    -- +---------+-------------+-----------------+
+    -- |  rsvd   | MANEUVER_ID |  MAX_RATE_MDPS  |
+    -- |   --    |     RW      | RW 0.01..5deg/s |
+    -- +---------+-------------+-----------------+
     target_commit_max_rate_mdps_o <= reg_target_commit_q(15 downto 0);
     target_commit_maneuver_id_o <= reg_target_commit_q(23 downto 16);
+    -- Register STAR_CATALOG_LUT @ 0x80 (reset=0x0)
+    -- +--------+
+    -- | [31:0] |
+    -- +--------+
+    -- |  DATA  |
+    -- |   RW   |
+    -- +--------+
     mem_star_catalog_lut_hit <= '1' when req_valid = '1' and unsigned(req_addr) >= to_unsigned(128, 12) and unsigned(req_addr) < to_unsigned(192, 12) else '0';
     mem_star_catalog_lut_en_o <= mem_star_catalog_lut_hit and ((not req_write) or std_logic'('1'));
     mem_star_catalog_lut_we_o <= mem_star_catalog_lut_hit and req_write and std_logic'('1');
     mem_star_catalog_lut_addr_o <= std_logic_vector(resize(shift_right(unsigned(req_addr) - to_unsigned(128, 12), 2), 4));
     mem_star_catalog_lut_wdata_o <= wdata_int;
+    -- Register MISSION_AUTH_KEY_W0 @ 0xC0 (reset=0x0)
+    -- +--------+
+    -- | [31:0] |
+    -- +--------+
+    -- | WORD0  |
+    -- |   RW   |
+    -- +--------+
     reg_mission_auth_key_w0_err <= reg_mission_auth_key_w0_p xor (xor_reduce(reg_mission_auth_key_w0_q));
     mission_auth_key_w0_word0_o <= reg_mission_auth_key_w0_q(31 downto 0);
+    -- Register MISSION_AUTH_KEY_W1 @ 0xC4 (reset=0x0)
+    -- +--------+
+    -- | [31:0] |
+    -- +--------+
+    -- | WORD1  |
+    -- |   RW   |
+    -- +--------+
     reg_mission_auth_key_w1_err <= reg_mission_auth_key_w1_p xor (xor_reduce(reg_mission_auth_key_w1_q));
     mission_auth_key_w1_word1_o <= reg_mission_auth_key_w1_q(31 downto 0);
+    -- Register MISSION_AUTH_KEY_W2 @ 0xC8 (reset=0x0)
+    -- +--------+
+    -- | [31:0] |
+    -- +--------+
+    -- | WORD2  |
+    -- |   RW   |
+    -- +--------+
     reg_mission_auth_key_w2_err <= reg_mission_auth_key_w2_p xor (xor_reduce(reg_mission_auth_key_w2_q));
     mission_auth_key_w2_word2_o <= reg_mission_auth_key_w2_q(31 downto 0);
+    -- Register MISSION_AUTH_KEY_W3 @ 0xCC (reset=0x0)
+    -- +--------+
+    -- | [31:0] |
+    -- +--------+
+    -- | WORD3  |
+    -- |   RW   |
+    -- +--------+
     reg_mission_auth_key_w3_err <= reg_mission_auth_key_w3_p xor (xor_reduce(reg_mission_auth_key_w3_q));
     mission_auth_key_w3_word3_o <= reg_mission_auth_key_w3_q(31 downto 0);
 

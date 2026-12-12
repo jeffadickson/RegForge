@@ -1,4 +1,5 @@
 using System.Globalization;
+using RegForge.Cameo;
 using RegForge.Core;
 using RegForge.Core.Ecc;
 using RegForge.Core.Model;
@@ -120,7 +121,7 @@ public static class Program
         }
 
         var targets = RegForgePipeline.ParseTargets(emitSpec);
-        var result = RegForgePipeline.RunFromFile(input, targets, bitPacking, b =>
+        var result = CameoRegScriptHost.RunFromFile(input, targets, bitPacking, b =>
         {
             if (cliHeader is not null) b.Header = cliHeader;
             if (cliFooter is not null) b.Footer = cliFooter;
@@ -149,7 +150,7 @@ public static class Program
             if (args[i] is "-P" or "--param" && i + 1 < args.Length) ParseParamOverride(args[++i], paramOverrides);
             else if (args[i] == "--diagnostics-format" && i + 1 < args.Length) jsonDiags = args[++i].Equals("json", StringComparison.OrdinalIgnoreCase);
         }
-        var result = RegForgePipeline.RunFromFile(args[0], EmitTargets.None, paramOverrides: paramOverrides.Count > 0 ? paramOverrides : null);
+        var result = CameoRegScriptHost.RunFromFile(args[0], EmitTargets.None, paramOverrides: paramOverrides.Count > 0 ? paramOverrides : null);
         PrintDiagnostics(result.Diagnostics, jsonDiags);
         if (result.HasErrors) return 2;
         if (!jsonDiags)
@@ -160,7 +161,7 @@ public static class Program
     private static int RunInspect(string[] args)
     {
         if (args.Length == 0) { Console.Error.WriteLine("Missing input specification file."); return 1; }
-        var result = RegForgePipeline.RunFromFile(args[0], EmitTargets.None);
+        var result = CameoRegScriptHost.RunFromFile(args[0], EmitTargets.None);
         PrintDiagnostics(result.Diagnostics);
         if (result.HasErrors) return 2;
 

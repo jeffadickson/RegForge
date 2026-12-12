@@ -268,6 +268,8 @@ public static class CppHeaderGenerator
             if (!string.IsNullOrWhiteSpace(reg.Description))
                 sb.AppendLine($" * @details {EscapeDoc(reg.Description)}");
             sb.AppendLine($" * Hardening: {reg.Hardening} | WriteMask: {reg.WriteMask} | Lock: {reg.LockName ?? "none"} | Domain: {reg.ClockDomain ?? "bus_clk"} ({reg.CdcKind})");
+            sb.AppendLine(" *");
+            sb.Append(Docs.AsciiBitfieldRenderer.Render(reg, " * "));
             sb.AppendLine(" */");
             sb.AppendLine($"namespace reg_{rn.ToLowerInvariant()} {{");
             sb.AppendLine($"    static constexpr uintptr_t kOffset       = 0x{reg.Offset:X}U;");
@@ -294,10 +296,48 @@ public static class CppHeaderGenerator
                     sb.AppendLine($"        static constexpr Word     kMax   = 0x{fMax:X}{litSuffix};");
                     sb.AppendLine("        [[nodiscard]] static constexpr bool in_range(Word v) noexcept { return (v >= kMin) && (v <= kMax); }");
                 }
-                if (f.Scale is { } fScale)
+                if (f.HasPhysicalConversion && f.Scale is { } fScale && fScale != 0.0)
                 {
-                    sb.AppendLine($"        static constexpr double   kScale = {fScale.ToString("G17", System.Globalization.CultureInfo.InvariantCulture)};");
-                    sb.AppendLine("        [[nodiscard]] static constexpr double to_physical(Word raw) noexcept { return static_cast<double>(raw) * kScale; }");
+                    string uSuf = f.UnitSuffix;
+                    double pOff = f.PhysOffset ?? 0.0;
+                    double pMin = f.PhysMin ?? 0.0;
+                    double pMax = f.PhysMax ?? 0.0;
+                    string sScale = fScale.ToString("G17", System.Globalization.CultureInfo.InvariantCulture);
+                    string sOff = pOff.ToString("G17", System.Globalization.CultureInfo.InvariantCulture);
+                    string sMin = pMin.ToString("G17", System.Globalization.CultureInfo.InvariantCulture);
+                    string sMax = pMax.ToString("G17", System.Globalization.CultureInfo.InvariantCulture);
+
+                    sb.AppendLine($"        static constexpr double   kScale      = {sScale};");
+                    sb.AppendLine($"        static constexpr double   kPhysOffset = {sOff};");
+                    sb.AppendLine($"        static constexpr double   kPhysMin    = {sMin};");
+                    sb.AppendLine($"        static constexpr double   kPhysMax    = {sMax};");
+                    sb.AppendLine($"        static constexpr bool     kIsSigned   = {(f.IsSigned ? "true" : "false")};");
+                    sb.AppendLine($"        /// Convert raw register field bits to physical value in `{f.Units ?? "units"}`{(f.IsSigned ? " (signed two's complement)" : "")}.");
+                    sb.AppendLine($"        [[nodiscard]] static constexpr double to_{uSuf}(Word raw) noexcept {{");
+                    if (f.IsSigned)
+                    {
+                        sb.AppendLine($"            const uint64_t u = static_cast<uint64_t>(raw & kRawMask);");
+                        sb.AppendLine($"            const uint64_t sign_bit = uint64_t{{1}} << {f.Width - 1}U;");
+                        sb.AppendLine($"            const int64_t  s = (u & sign_bit) ? static_cast<int64_t>(u | (~static_cast<uint64_t>(kRawMask))) : static_cast<int64_t>(u);");
+                        sb.AppendLine("            return static_cast<double>(s) * kScale + kPhysOffset;");
+                    }
+                    else
+                    {
+                        sb.AppendLine("            return static_cast<double>(raw & kRawMask) * kScale + kPhysOffset;");
+                    }
+                    sb.AppendLine("        }");
+                    sb.AppendLine($"        /// Convert physical `{f.Units ?? "units"}` value to raw field bits with strict saturation clamping (zero wraparound!).");
+                    sb.AppendLine($"        [[nodiscard]] static constexpr Word from_{uSuf}(double phys_val) noexcept {{");
+                    sb.AppendLine("            const double clamped = (phys_val < kPhysMin) ? kPhysMin : ((phys_val > kPhysMax) ? kPhysMax : phys_val);");
+                    sb.AppendLine("            const double scaled  = (clamped - kPhysOffset) / kScale;");
+                    sb.AppendLine("            const int64_t q      = (scaled >= 0.0) ? static_cast<int64_t>(scaled + 0.5) : static_cast<int64_t>(scaled - 0.5);");
+                    sb.AppendLine("            return static_cast<Word>(static_cast<uint64_t>(q) & static_cast<uint64_t>(kRawMask));");
+                    sb.AppendLine("        }");
+                    if (!uSuf.Equals("physical", StringComparison.Ordinal))
+                    {
+                        sb.AppendLine($"        [[nodiscard]] static constexpr double to_physical(Word raw) noexcept {{ return to_{uSuf}(raw); }}");
+                        sb.AppendLine($"        [[nodiscard]] static constexpr Word   from_physical(double v) noexcept {{ return from_{uSuf}(v); }}");
+                    }
                 }
                 if (reg.WriteMask == WriteMaskMode.UpperHalf)
                 {
@@ -630,6 +670,35 @@ public static class CppHeaderGenerator
                         sb.AppendLine($"        write_masked_rmw({rns}::kOffset, mask, value);");
                     }
                     sb.AppendLine("    }");
+                }
+
+                // Unit-suffixed physical-value convenience accessors (e.g. write_dac_ctrl_vbias_V(1.65) / read_dac_ctrl_vbias_V())
+                foreach (var f in reg.Fields.OrderBy(x => x.Lsb))
+                {
+                    if (!f.HasPhysicalConversion || f.Scale is not { } || f.Scale == 0.0) continue;
+                    string fn = ToIdent(f.Name);
+                    string fl = fn.ToLowerInvariant();
+                    string uSuf = f.UnitSuffix;
+                    if (f.IsSwReadable)
+                    {
+                        sb.AppendLine($"    /// Read `{reg.Name}.{f.Name}` directly in physical `{f.Units ?? "units"}`.");
+                        sb.AppendLine($"    [[nodiscard]] double read_{rn}_{fl}_{uSuf}() const noexcept {{");
+                        sb.AppendLine($"        return {rns}::{fn}::to_{uSuf}({rns}::{fn}::extract(read_{rn}()));");
+                        sb.AppendLine("    }");
+                    }
+                    if (f.IsSwWritable)
+                    {
+                        sb.AppendLine($"    /// Write `{reg.Name}.{f.Name}` directly from physical `{f.Units ?? "units"}` (auto-clamped, zero wraparound!).");
+                        sb.AppendLine($"    void write_{rn}_{fl}_{uSuf}(double val_{uSuf}) const noexcept {{");
+                        sb.AppendLine($"        const Word raw = {rns}::{fn}::from_{uSuf}(val_{uSuf});");
+                        if (reg.Fields.Count == 1 && f.Lsb == 0 && f.Width == reg.Width)
+                            sb.AppendLine($"        write_{rn}(raw);");
+                        else if (reg.WriteMask == WriteMaskMode.UpperHalf)
+                            sb.AppendLine($"        write_{rn}({rns}::{fn}::make_atomic_write(raw));");
+                        else
+                            sb.AppendLine($"        write_{rn}_masked({rns}::{fn}::kMask, {rns}::{fn}::encode(raw));");
+                        sb.AppendLine("    }");
+                    }
                 }
             }
             sb.AppendLine();

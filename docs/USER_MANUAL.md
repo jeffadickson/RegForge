@@ -188,6 +188,26 @@ block v2_hub {
 - **Physical Unit Suffixes**: Frequency (`Hz`, `kHz`, `MHz`, `GHz`), Time (`ns`, `us`, `ms`, `s`), Size (`B`, `KiB`/`KB`, `MiB`/`MB`).
 - **Safety `invariant`**: Propagated to VeloFormal `.vfc`, RegMap JSON, and a dedicated **Safety Invariants & Interlocks** table in the HTML5 datasheet.
 
+### 2.5 Programmatic Cameo 1.0 (`Cameo-script`) Frontend (`RegForge.Cameo`)
+For full programmatic register generation with real functions, `for` loops, `record`s, `match`, and compile-time **ISO 80000 `SharpUnits`** dimensional safety, write `.cameo` scripts powered by **`RegForge.Cameo`** (`external/Cameo-script` via `CameoEngine.CreateHermetic`):
+
+```cameo
+let numChannels: integer = rf.param("NUM_CHANNELS", 4)
+rf.block("phased_array_dsp", "1.0.0", 10, 32, 100MHz, "direct, axi4_lite, tlul")
+rf.clock_domain("rf_dsp_clk", 250MHz, "rf_dsp_rst_n")
+rf.lock("RF_TX_LOCK", 0x00, "RDR", "auto_relock_after_write", 5ms, 30s)
+
+fn addChannel(ch: integer, baseOff: integer) {
+    rf.reg($"CH{ch}_CTRL", baseOff, 32, "secded", "auto")
+    rf.field("PHASE_DEG", 11, 0, "rw", 0, "", "", 0, 3600, 0.1, "deg", "u12")
+    rf.end_reg()
+}
+for ch in 0..numChannels { addChannel(ch, 0x20 + ch * 16) }
+```
+- Dimensional mismatches (e.g., passing `50MHz` for a timeout in seconds) fail closed via `SharpUnits`.
+- Infinite loops abort deterministically via hermetic `MaxSteps`.
+- See `examples/11_cameo_script_phased_array.cameo` for the full phased-array radar showcase.
+
 ---
 
 ## 3. Importing & Translating Existing Register Specs

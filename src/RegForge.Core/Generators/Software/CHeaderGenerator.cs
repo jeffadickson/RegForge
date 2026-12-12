@@ -48,7 +48,9 @@ public static class CHeaderGenerator
         foreach (var r in block.Registers)
         {
             string rp = $"{pfx}_{r.Name.ToUpperInvariant()}";
-            sb.AppendLine($"/* {r.Name} @ 0x{r.Offset:X} — {r.Description} */");
+            sb.AppendLine($"/* {r.Name} @ 0x{r.Offset:X} — {r.Description}");
+            sb.Append(Docs.AsciiBitfieldRenderer.Render(r, " * "));
+            sb.AppendLine(" */");
             sb.AppendLine($"#define {rp}_OFFSET  0x{r.Offset:X}U");
             sb.AppendLine($"#define {rp}_RESET   0x{r.ResetValue:X}{suf}");
             if (r.WriteMask == WriteMaskMode.UpperHalf)
@@ -65,6 +67,33 @@ public static class CHeaderGenerator
                 sb.AppendLine($"#define {fp}_MASK   0x{f.Mask:X}{suf}");
                 sb.AppendLine($"#define {fp}_GET(v) (((({wordT})(v)) >> {fp}_LSB) & 0x{f.RawMask:X}{suf})");
                 sb.AppendLine($"#define {fp}_SET(v) ((((({wordT})(v)) & 0x{f.RawMask:X}{suf}) << {fp}_LSB))");
+                if (f.HasPhysicalConversion && f.Scale is { } fSc && fSc != 0.0)
+                {
+                    string uSuf = f.UnitSuffix;
+                    string fnPfx = $"{block.Name.ToLowerInvariant()}_{r.Name.ToLowerInvariant()}_{f.Name.ToLowerInvariant()}";
+                    string sSc = fSc.ToString("G17", System.Globalization.CultureInfo.InvariantCulture);
+                    string sOff = (f.PhysOffset ?? 0.0).ToString("G17", System.Globalization.CultureInfo.InvariantCulture);
+                    string sMin = (f.PhysMin ?? 0.0).ToString("G17", System.Globalization.CultureInfo.InvariantCulture);
+                    string sMax = (f.PhysMax ?? 0.0).ToString("G17", System.Globalization.CultureInfo.InvariantCulture);
+                    sb.AppendLine($"static inline double {fnPfx}_to_{uSuf}({wordT} raw) {{");
+                    if (f.IsSigned)
+                    {
+                        sb.AppendLine($"    uint64_t u = ((uint64_t)(raw) & 0x{f.RawMask:X}ULL);");
+                        sb.AppendLine($"    int64_t s = (u & (1ULL << {f.Width - 1}U)) ? (int64_t)(u | ~0x{f.RawMask:X}ULL) : (int64_t)u;");
+                        sb.AppendLine($"    return ((double)s) * ({sSc}) + ({sOff});");
+                    }
+                    else
+                    {
+                        sb.AppendLine($"    return ((double)((raw) & 0x{f.RawMask:X}{suf})) * ({sSc}) + ({sOff});");
+                    }
+                    sb.AppendLine("}");
+                    sb.AppendLine($"static inline {wordT} {fnPfx}_from_{uSuf}(double phys_val) {{");
+                    sb.AppendLine($"    double c = (phys_val < ({sMin})) ? ({sMin}) : ((phys_val > ({sMax})) ? ({sMax}) : phys_val);");
+                    sb.AppendLine($"    double sc = (c - ({sOff})) / ({sSc});");
+                    sb.AppendLine("    int64_t q = (sc >= 0.0) ? (int64_t)(sc + 0.5) : (int64_t)(sc - 0.5);");
+                    sb.AppendLine($"    return ({wordT})(((uint64_t)q) & 0x{f.RawMask:X}ULL);");
+                    sb.AppendLine("}");
+                }
             }
             sb.AppendLine();
         }

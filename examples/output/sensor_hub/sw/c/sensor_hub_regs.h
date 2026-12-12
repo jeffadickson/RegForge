@@ -14,7 +14,14 @@
 #define SENSOR_HUB_ADDR_WIDTH   12U
 #define SENSOR_HUB_ADDR_STRIDE  4U
 
-/* CTRL @ 0x0 — Main sensor hub control with parity check enabled */
+/* CTRL @ 0x0 — Main sensor hub control with parity check enabled
+ * +--------+------+-------+--------+
+ * | [31:5] | [4]  | [3:1] |  [0]   |
+ * +--------+------+-------+--------+
+ * |  rsvd  | TRIG |  OSR  | ENABLE |
+ * |   --   | W1P  |  RW   |   RW   |
+ * +--------+------+-------+--------+
+ */
 #define SENSOR_HUB_CTRL_OFFSET  0x0U
 #define SENSOR_HUB_CTRL_RESET   0x4U
 #define SENSOR_HUB_CTRL_ENABLE_LSB    0U
@@ -33,7 +40,14 @@
 #define SENSOR_HUB_CTRL_TRIG_GET(v) ((((uint32_t)(v)) >> SENSOR_HUB_CTRL_TRIG_LSB) & 0x1U)
 #define SENSOR_HUB_CTRL_TRIG_SET(v) (((((uint32_t)(v)) & 0x1U) << SENSOR_HUB_CTRL_TRIG_LSB))
 
-/* CAL_COEFF @ 0x4 — SECDED protected calibration factor */
+/* CAL_COEFF @ 0x4 — SECDED protected calibration factor
+ * +--------+
+ * | [31:0] |
+ * +--------+
+ * |  GAIN  |
+ * |   RW   |
+ * +--------+
+ */
 #define SENSOR_HUB_CAL_COEFF_OFFSET  0x4U
 #define SENSOR_HUB_CAL_COEFF_RESET   0x10000U
 #define SENSOR_HUB_CAL_COEFF_GAIN_LSB    0U
@@ -42,7 +56,14 @@
 #define SENSOR_HUB_CAL_COEFF_GAIN_GET(v) ((((uint32_t)(v)) >> SENSOR_HUB_CAL_COEFF_GAIN_LSB) & 0xFFFFFFFFU)
 #define SENSOR_HUB_CAL_COEFF_GAIN_SET(v) (((((uint32_t)(v)) & 0xFFFFFFFFU) << SENSOR_HUB_CAL_COEFF_GAIN_LSB))
 
-/* IRQ_STAT @ 0x8 — Write-1-to-clear interrupt flags */
+/* IRQ_STAT @ 0x8 — Write-1-to-clear interrupt flags
+ * +--------+----------+----------+
+ * | [31:2] |   [1]    |   [0]    |
+ * +--------+----------+----------+
+ * |  rsvd  | OVERFLOW | DATA_RDY |
+ * |   --   |   W1C    |   W1C    |
+ * +--------+----------+----------+
+ */
 #define SENSOR_HUB_IRQ_STAT_OFFSET  0x8U
 #define SENSOR_HUB_IRQ_STAT_RESET   0x0U
 #define SENSOR_HUB_IRQ_STAT_DATA_RDY_LSB    0U

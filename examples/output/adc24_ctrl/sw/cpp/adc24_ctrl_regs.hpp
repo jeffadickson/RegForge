@@ -207,6 +207,13 @@ private:
  * @brief Register `CAL_LOCK` at offset `0x0` (reset `0x0`).
  * @details 3-Byte Lock Register placed by Register Number (#0 -> 0x00)
  * Hardening: None | WriteMask: ByteStrobe | Lock: none | Domain: bus_clk (None)
+ *
+ * +---------------+
+ * |    [23:0]     |
+ * +---------------+
+ * | KEY_OR_STATUS |
+ * |      RW       |
+ * +---------------+
  */
 namespace reg_cal_lock {
     static constexpr uintptr_t kOffset       = 0x0U;
@@ -257,6 +264,13 @@ namespace reg_cal_lock {
  * @brief Register `ADC_CTRL` at offset `0x4` (reset `0x91`).
  * @details Control Register placed by Register Number (#1 -> 0x04) with Auto-Bit-Packing!
  * Hardening: Tmr | WriteMask: ByteStrobe | Lock: CAL_LOCK | Domain: bus_clk (None)
+ *
+ * +--------+-------+-------+------+--------+
+ * | [23:9] | [8:6] | [5:2] | [1]  |  [0]   |
+ * +--------+-------+-------+------+--------+
+ * |  rsvd  | GAIN  |  OSR  | CONT | ENABLE |
+ * |   --   |  RW   |  RW   |  RW  |   RW   |
+ * +--------+-------+-------+------+--------+
  */
 namespace reg_adc_ctrl {
     static constexpr uintptr_t kOffset       = 0x4U;
@@ -373,6 +387,13 @@ namespace reg_adc_ctrl {
  * @brief Register `CAL_OFFSET_24` at offset `0x8` (reset `0x123456`).
  * @details 24-Bit Hsiao (30,24) SECDED Protected Calibration Offset (Auto-assigned to Reg #2 -> 0x08!)
  * Hardening: SecdedHsiao | WriteMask: ByteStrobe | Lock: none | Domain: bus_clk (None)
+ *
+ * +--------+
+ * | [23:0] |
+ * +--------+
+ * |  TRIM  |
+ * |   RW   |
+ * +--------+
  */
 namespace reg_cal_offset_24 {
     static constexpr uintptr_t kOffset       = 0x8U;
@@ -423,6 +444,13 @@ namespace reg_cal_offset_24 {
  * @brief Register `CAL_SCALE_24` at offset `0xC` (reset `0x800000`).
  * @details 24-Bit Even-Parity Protected Gain Scale (Auto-assigned to Reg #3 -> 0x0C!)
  * Hardening: ParityEven | WriteMask: ByteStrobe | Lock: none | Domain: bus_clk (None)
+ *
+ * +--------+
+ * | [23:0] |
+ * +--------+
+ * | SCALE  |
+ * |   RW   |
+ * +--------+
  */
 namespace reg_cal_scale_24 {
     static constexpr uintptr_t kOffset       = 0xCU;
@@ -473,6 +501,13 @@ namespace reg_cal_scale_24 {
  * @brief Register `SAMPLE_DATA` at offset `0x10` (reset `0x0`).
  * @details 24-Bit Live ADC Sample Readback (Auto-assigned to Reg #4 -> 0x10!)
  * Hardening: None | WriteMask: ByteStrobe | Lock: none | Domain: bus_clk (None)
+ *
+ * +--------+
+ * | [23:0] |
+ * +--------+
+ * |  CODE  |
+ * |   RO   |
+ * +--------+
  */
 namespace reg_sample_data {
     static constexpr uintptr_t kOffset       = 0x10U;
@@ -523,6 +558,13 @@ namespace reg_sample_data {
  * @brief Register `RF_MAGIC_ID` at offset `0x100` (reset `0x464731`).
  * @details RegForge constant identification word ('RFG1' = 0x52464731).
  * Hardening: None | WriteMask: ByteStrobe | Lock: none | Domain: bus_clk (None)
+ *
+ * +---------+
+ * | [23:0]  |
+ * +---------+
+ * |  MAGIC  |
+ * | ROCONST |
+ * +---------+
  */
 namespace reg_rf_magic_id {
     static constexpr uintptr_t kOffset       = 0x100U;
@@ -573,6 +615,13 @@ namespace reg_rf_magic_id {
  * @brief Register `RF_SCHEMA_HASH` at offset `0x104` (reset `0x5DE9C1`).
  * @details Deterministic CRC-32 schema hash matching .regmap.json and UART RFGP PING.
  * Hardening: None | WriteMask: ByteStrobe | Lock: none | Domain: bus_clk (None)
+ *
+ * +---------+
+ * | [23:0]  |
+ * +---------+
+ * |  HASH   |
+ * | ROCONST |
+ * +---------+
  */
 namespace reg_rf_schema_hash {
     static constexpr uintptr_t kOffset       = 0x104U;
@@ -623,6 +672,19 @@ namespace reg_rf_schema_hash {
  * @brief Register `RF_HEALTH_FLAGS` at offset `0x108` (reset `0x0`).
  * @details Sticky hardware safety & security fault flags (write 1 to clear).
  * Hardening: None | WriteMask: ByteStrobe | Lock: none | Domain: bus_clk (None)
+ *
+ * +--------+----------------+----------------+----------------+----------------+--------------+
+ * | [23:8] |      [7]       |      [6]       |      [5]       |      [4]       |     [3]      |
+ * +--------+----------------+----------------+----------------+----------------+--------------+
+ * |  rsvd  | BUS_DECODE_ERR | SHADOW_STG_ERR | SHADOW_UPD_ERR | LOCK_VIOLATION | TMR_MISMATCH |
+ * |   --   |      W1C       |      W1C       |      W1C       |      W1C       |     W1C      |
+ * +--------+----------------+----------------+----------------+----------------+--------------+
+ * +------------+------------+------------+
+ * |    [2]     |    [1]     |    [0]     |
+ * +------------+------------+------------+
+ * | SECDED_DBE | SECDED_SBE | PARITY_ERR |
+ * |    W1C     |    W1C     |    W1C     |
+ * +------------+------------+------------+
  */
 namespace reg_rf_health_flags {
     static constexpr uintptr_t kOffset       = 0x108U;
@@ -827,6 +889,13 @@ namespace reg_rf_health_flags {
  * @brief Register `RF_FAULT_ADDR` at offset `0x10C` (reset `0x0`).
  * @details Address offset of the most recent detected hardening, lock, or decode fault.
  * Hardening: None | WriteMask: ByteStrobe | Lock: none | Domain: bus_clk (None)
+ *
+ * +---------+-------+
+ * | [23:10] | [9:0] |
+ * +---------+-------+
+ * |  rsvd   | ADDR  |
+ * |   --    |  RO   |
+ * +---------+-------+
  */
 namespace reg_rf_fault_addr {
     static constexpr uintptr_t kOffset       = 0x10CU;
@@ -877,6 +946,13 @@ namespace reg_rf_fault_addr {
  * @brief Register `RF_SCRUB_CTRL` at offset `0x110` (reset `0x1`).
  * @details ECC (SECDED) & TMR hardware scrubber control and healed-upset counter.
  * Hardening: None | WriteMask: ByteStrobe | Lock: none | Domain: bus_clk (None)
+ *
+ * +---------+-----------+-------+---------------+-------------+----------+
+ * | [23:16] |  [15:8]   | [7:3] |      [2]      |     [1]     |   [0]    |
+ * +---------+-----------+-------+---------------+-------------+----------+
+ * |  rsvd   | SCRUB_CNT | rsvd  | SCRUB_CNT_CLR | SCRUB_FORCE | SCRUB_EN |
+ * |   --    |    RO     |  --   |      W1P      |     W1P     |    RW    |
+ * +---------+-----------+-------+---------------+-------------+----------+
  */
 namespace reg_rf_scrub_ctrl {
     static constexpr uintptr_t kOffset       = 0x110U;

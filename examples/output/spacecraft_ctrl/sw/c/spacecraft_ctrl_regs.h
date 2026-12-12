@@ -22,7 +22,14 @@
 /* Lock Sequence: BOOT_CFG_LOCK (mode=LockUntilReset, key_width=32) */
 #define SPACECRAFT_CTRL_BOOT_CFG_LOCK_KEY_COUNT 0U
 
-/* FLIGHT_LOCK @ 0x0 — Two-step unlock sequence register (automatically re-locks after each protected write!) */
+/* FLIGHT_LOCK @ 0x0 — Two-step unlock sequence register (automatically re-locks after each protected write!)
+ * +---------------+
+ * |    [31:0]     |
+ * +---------------+
+ * | KEY_OR_STATUS |
+ * |      RW       |
+ * +---------------+
+ */
 #define SPACECRAFT_CTRL_FLIGHT_LOCK_OFFSET  0x0U
 #define SPACECRAFT_CTRL_FLIGHT_LOCK_RESET   0x0U
 #define SPACECRAFT_CTRL_FLIGHT_LOCK_KEY_OR_STATUS_LSB    0U
@@ -31,7 +38,14 @@
 #define SPACECRAFT_CTRL_FLIGHT_LOCK_KEY_OR_STATUS_GET(v) ((((uint32_t)(v)) >> SPACECRAFT_CTRL_FLIGHT_LOCK_KEY_OR_STATUS_LSB) & 0xFFFFFFFFU)
 #define SPACECRAFT_CTRL_FLIGHT_LOCK_KEY_OR_STATUS_SET(v) (((((uint32_t)(v)) & 0xFFFFFFFFU) << SPACECRAFT_CTRL_FLIGHT_LOCK_KEY_OR_STATUS_LSB))
 
-/* BOOT_CFG_LOCK @ 0x4 — Write-once lock-until-reset register (OpenTitan REGWEN pattern for boot calibration) */
+/* BOOT_CFG_LOCK @ 0x4 — Write-once lock-until-reset register (OpenTitan REGWEN pattern for boot calibration)
+ * +--------+----------+
+ * | [31:1] |   [0]    |
+ * +--------+----------+
+ * |  rsvd  | UNLOCKED |
+ * |   --   |    RW    |
+ * +--------+----------+
+ */
 #define SPACECRAFT_CTRL_BOOT_CFG_LOCK_OFFSET  0x4U
 #define SPACECRAFT_CTRL_BOOT_CFG_LOCK_RESET   0x1U
 #define SPACECRAFT_CTRL_BOOT_CFG_LOCK_UNLOCKED_LSB    0U
@@ -40,7 +54,20 @@
 #define SPACECRAFT_CTRL_BOOT_CFG_LOCK_UNLOCKED_GET(v) ((((uint32_t)(v)) >> SPACECRAFT_CTRL_BOOT_CFG_LOCK_UNLOCKED_LSB) & 0x1U)
 #define SPACECRAFT_CTRL_BOOT_CFG_LOCK_UNLOCKED_SET(v) (((((uint32_t)(v)) & 0x1U) << SPACECRAFT_CTRL_BOOT_CFG_LOCK_UNLOCKED_LSB))
 
-/* FLIGHT_CTRL @ 0x10 — Triple-Modular-Redundant (TMR) + Auto-Scrub + Lock-Protected Flight Control Register */
+/* FLIGHT_CTRL @ 0x10 — Triple-Modular-Redundant (TMR) + Auto-Scrub + Lock-Protected Flight Control Register
+ * +---------+----------+-------+----------+----------+-------+
+ * | [31:16] |  [15:8]  | [7:6] |   [5]    |   [4]    | [3:1] |
+ * +---------+----------+-------+----------+----------+-------+
+ * |  rsvd   | PWM_LIM  | rsvd  | SAFE_REQ | WDT_KICK | MODE  |
+ * |   --    | RW (pct) |  --   |   W1S    |   W1P    |  RW   |
+ * +---------+----------+-------+----------+----------+-------+
+ * +--------+
+ * |  [0]   |
+ * +--------+
+ * | ENABLE |
+ * |   RW   |
+ * +--------+
+ */
 #define SPACECRAFT_CTRL_FLIGHT_CTRL_OFFSET  0x10U
 #define SPACECRAFT_CTRL_FLIGHT_CTRL_RESET   0x8000U
 #define SPACECRAFT_CTRL_FLIGHT_CTRL_ENABLE_LSB    0U
@@ -69,7 +96,14 @@
 #define SPACECRAFT_CTRL_FLIGHT_CTRL_PWM_LIM_GET(v) ((((uint32_t)(v)) >> SPACECRAFT_CTRL_FLIGHT_CTRL_PWM_LIM_LSB) & 0xFFU)
 #define SPACECRAFT_CTRL_FLIGHT_CTRL_PWM_LIM_SET(v) (((((uint32_t)(v)) & 0xFFU) << SPACECRAFT_CTRL_FLIGHT_CTRL_PWM_LIM_LSB))
 
-/* NAV_GAIN @ 0x14 — Hsiao (39,32) SECDED + Auto-Scrub Protected Navigation Proportional Gain */
+/* NAV_GAIN @ 0x14 — Hsiao (39,32) SECDED + Auto-Scrub Protected Navigation Proportional Gain
+ * +--------+
+ * | [31:0] |
+ * +--------+
+ * |   KP   |
+ * |   RW   |
+ * +--------+
+ */
 #define SPACECRAFT_CTRL_NAV_GAIN_OFFSET  0x14U
 #define SPACECRAFT_CTRL_NAV_GAIN_RESET   0x10000U
 #define SPACECRAFT_CTRL_NAV_GAIN_KP_LSB    0U
@@ -78,7 +112,14 @@
 #define SPACECRAFT_CTRL_NAV_GAIN_KP_GET(v) ((((uint32_t)(v)) >> SPACECRAFT_CTRL_NAV_GAIN_KP_LSB) & 0xFFFFFFFFU)
 #define SPACECRAFT_CTRL_NAV_GAIN_KP_SET(v) (((((uint32_t)(v)) & 0xFFFFFFFFU) << SPACECRAFT_CTRL_NAV_GAIN_KP_LSB))
 
-/* ATTITUDE_REF @ 0x18 — Hsiao (39,32) SECDED + Periodic Background Scrubbing Attitude Quaternion Scalar */
+/* ATTITUDE_REF @ 0x18 — Hsiao (39,32) SECDED + Periodic Background Scrubbing Attitude Quaternion Scalar
+ * +--------+
+ * | [31:0] |
+ * +--------+
+ * |   Q0   |
+ * |   RW   |
+ * +--------+
+ */
 #define SPACECRAFT_CTRL_ATTITUDE_REF_OFFSET  0x18U
 #define SPACECRAFT_CTRL_ATTITUDE_REF_RESET   0x40000000U
 #define SPACECRAFT_CTRL_ATTITUDE_REF_Q0_LSB    0U
@@ -87,7 +128,14 @@
 #define SPACECRAFT_CTRL_ATTITUDE_REF_Q0_GET(v) ((((uint32_t)(v)) >> SPACECRAFT_CTRL_ATTITUDE_REF_Q0_LSB) & 0xFFFFFFFFU)
 #define SPACECRAFT_CTRL_ATTITUDE_REF_Q0_SET(v) (((((uint32_t)(v)) & 0xFFFFFFFFU) << SPACECRAFT_CTRL_ATTITUDE_REF_Q0_LSB))
 
-/* SENSOR_CFG @ 0x1C — Even-Parity Checked Sensor Configuration (locked until reset by BOOT_CFG_LOCK) */
+/* SENSOR_CFG @ 0x1C — Even-Parity Checked Sensor Configuration (locked until reset by BOOT_CFG_LOCK)
+ * +---------+----------+-----------+------------+
+ * | [31:20] | [19:17]  |   [16]    |   [15:0]   |
+ * +---------+----------+-----------+------------+
+ * |  rsvd   | GAIN_SEL | FILTER_EN | SAMPLE_DIV |
+ * |   --    |    RW    |    RW     |     RW     |
+ * +---------+----------+-----------+------------+
+ */
 #define SPACECRAFT_CTRL_SENSOR_CFG_OFFSET  0x1CU
 #define SPACECRAFT_CTRL_SENSOR_CFG_RESET   0x50064U
 #define SPACECRAFT_CTRL_SENSOR_CFG_SAMPLE_DIV_LSB    0U
@@ -106,7 +154,14 @@
 #define SPACECRAFT_CTRL_SENSOR_CFG_GAIN_SEL_GET(v) ((((uint32_t)(v)) >> SPACECRAFT_CTRL_SENSOR_CFG_GAIN_SEL_LSB) & 0x7U)
 #define SPACECRAFT_CTRL_SENSOR_CFG_GAIN_SEL_SET(v) (((((uint32_t)(v)) & 0x7U) << SPACECRAFT_CTRL_SENSOR_CFG_GAIN_SEL_LSB))
 
-/* PYRO_ARM @ 0x20 — Shadowed Dual-Write Register (requires 2 identical consecutive writes to arm pyrotechnics) */
+/* PYRO_ARM @ 0x20 — Shadowed Dual-Write Register (requires 2 identical consecutive writes to arm pyrotechnics)
+ * +---------+--------+----------+
+ * | [31:17] |  [16]  |  [15:0]  |
+ * +---------+--------+----------+
+ * |  rsvd   | ARM_EN | ARM_CODE |
+ * |   --    |   RW   |    RW    |
+ * +---------+--------+----------+
+ */
 #define SPACECRAFT_CTRL_PYRO_ARM_OFFSET  0x20U
 #define SPACECRAFT_CTRL_PYRO_ARM_RESET   0x0U
 #define SPACECRAFT_CTRL_PYRO_ARM_ARM_CODE_LSB    0U
@@ -120,7 +175,14 @@
 #define SPACECRAFT_CTRL_PYRO_ARM_ARM_EN_GET(v) ((((uint32_t)(v)) >> SPACECRAFT_CTRL_PYRO_ARM_ARM_EN_LSB) & 0x1U)
 #define SPACECRAFT_CTRL_PYRO_ARM_ARM_EN_SET(v) (((((uint32_t)(v)) & 0x1U) << SPACECRAFT_CTRL_PYRO_ARM_ARM_EN_LSB))
 
-/* GPIO_ATOMIC @ 0x24 — Atomic Upper-Half Write-Mask Register: bits [31:16] are single-cycle bit write-enables for [15:0] */
+/* GPIO_ATOMIC @ 0x24 — Atomic Upper-Half Write-Mask Register: bits [31:16] are single-cycle bit write-enables for [15:0]
+ * +---------+--------+-----------+---------+
+ * | [31:12] | [11:8] |   [7:4]   |  [3:0]  |
+ * +---------+--------+-----------+---------+
+ * |  rsvd   |  LEDS  | PWR_RAILS | HEATERS |
+ * |   --    |   RW   |    RW     |   RW    |
+ * +---------+--------+-----------+---------+
+ */
 #define SPACECRAFT_CTRL_GPIO_ATOMIC_OFFSET  0x24U
 #define SPACECRAFT_CTRL_GPIO_ATOMIC_RESET   0x530U
 #define SPACECRAFT_CTRL_GPIO_ATOMIC_WMASK_PACK(mask, val) (((((uint32_t)(mask)) & 0xFFFFU) << 16U) | (((uint32_t)(val)) & (((uint32_t)(mask)) & 0xFFFFU)))
@@ -140,7 +202,14 @@
 #define SPACECRAFT_CTRL_GPIO_ATOMIC_LEDS_GET(v) ((((uint32_t)(v)) >> SPACECRAFT_CTRL_GPIO_ATOMIC_LEDS_LSB) & 0xFU)
 #define SPACECRAFT_CTRL_GPIO_ATOMIC_LEDS_SET(v) (((((uint32_t)(v)) & 0xFU) << SPACECRAFT_CTRL_GPIO_ATOMIC_LEDS_LSB))
 
-/* ADC_CTRL @ 0x30 — Cross-Clock-Domain (CDC) Control Register (bus_clk -> adc_clk via closed-loop MCP handshake) */
+/* ADC_CTRL @ 0x30 — Cross-Clock-Domain (CDC) Control Register (bus_clk -> adc_clk via closed-loop MCP handshake)
+ * +---------+----------+---------+-------+-------+
+ * | [31:12] |  [11:8]  |  [7:4]  | [3:1] |  [0]  |
+ * +---------+----------+---------+-------+-------+
+ * |  rsvd   | AVG_LOG2 | CH_MASK | rsvd  | START |
+ * |   --    |    RW    |   RW    |  --   |  RW   |
+ * +---------+----------+---------+-------+-------+
+ */
 #define SPACECRAFT_CTRL_ADC_CTRL_OFFSET  0x30U
 #define SPACECRAFT_CTRL_ADC_CTRL_RESET   0x2F0U
 #define SPACECRAFT_CTRL_ADC_CTRL_START_LSB    0U
@@ -159,7 +228,14 @@
 #define SPACECRAFT_CTRL_ADC_CTRL_AVG_LOG2_GET(v) ((((uint32_t)(v)) >> SPACECRAFT_CTRL_ADC_CTRL_AVG_LOG2_LSB) & 0xFU)
 #define SPACECRAFT_CTRL_ADC_CTRL_AVG_LOG2_SET(v) (((((uint32_t)(v)) & 0xFU) << SPACECRAFT_CTRL_ADC_CTRL_AVG_LOG2_LSB))
 
-/* ADC_SAMPLE_CNT @ 0x34 — Cross-Clock-Domain (CDC) Gray-Code Counter Readback (adc_clk -> bus_clk) */
+/* ADC_SAMPLE_CNT @ 0x34 — Cross-Clock-Domain (CDC) Gray-Code Counter Readback (adc_clk -> bus_clk)
+ * +---------+--------+
+ * | [31:16] | [15:0] |
+ * +---------+--------+
+ * |  rsvd   | COUNT  |
+ * |   --    |   RO   |
+ * +---------+--------+
+ */
 #define SPACECRAFT_CTRL_ADC_SAMPLE_CNT_OFFSET  0x34U
 #define SPACECRAFT_CTRL_ADC_SAMPLE_CNT_RESET   0x0U
 #define SPACECRAFT_CTRL_ADC_SAMPLE_CNT_COUNT_LSB    0U
@@ -168,7 +244,14 @@
 #define SPACECRAFT_CTRL_ADC_SAMPLE_CNT_COUNT_GET(v) ((((uint32_t)(v)) >> SPACECRAFT_CTRL_ADC_SAMPLE_CNT_COUNT_LSB) & 0xFFFFU)
 #define SPACECRAFT_CTRL_ADC_SAMPLE_CNT_COUNT_SET(v) (((((uint32_t)(v)) & 0xFFFFU) << SPACECRAFT_CTRL_ADC_SAMPLE_CNT_COUNT_LSB))
 
-/* RF_TRIGGER @ 0x38 — Cross-Clock-Domain (CDC) Trigger Pulse (bus_clk -> rf_clk via closed-loop toggle pulse sync) */
+/* RF_TRIGGER @ 0x38 — Cross-Clock-Domain (CDC) Trigger Pulse (bus_clk -> rf_clk via closed-loop toggle pulse sync)
+ * +--------+----------+----------+
+ * | [31:2] |   [1]    |   [0]    |
+ * +--------+----------+----------+
+ * |  rsvd  | CAL_TRIG | TX_START |
+ * |   --   |   W1P    |   W1P    |
+ * +--------+----------+----------+
+ */
 #define SPACECRAFT_CTRL_RF_TRIGGER_OFFSET  0x38U
 #define SPACECRAFT_CTRL_RF_TRIGGER_RESET   0x0U
 #define SPACECRAFT_CTRL_RF_TRIGGER_TX_START_LSB    0U
@@ -182,7 +265,14 @@
 #define SPACECRAFT_CTRL_RF_TRIGGER_CAL_TRIG_GET(v) ((((uint32_t)(v)) >> SPACECRAFT_CTRL_RF_TRIGGER_CAL_TRIG_LSB) & 0x1U)
 #define SPACECRAFT_CTRL_RF_TRIGGER_CAL_TRIG_SET(v) (((((uint32_t)(v)) & 0x1U) << SPACECRAFT_CTRL_RF_TRIGGER_CAL_TRIG_LSB))
 
-/* IRQ_STATUS @ 0x3C — Sticky Interrupt Status Register (HW sets, SW writes 1 to clear; aggregates into irq_o) */
+/* IRQ_STATUS @ 0x3C — Sticky Interrupt Status Register (HW sets, SW writes 1 to clear; aggregates into irq_o)
+ * +--------+-----------+------------+-----------+----------+
+ * | [31:4] |    [3]    |    [2]     |    [1]    |   [0]    |
+ * +--------+-----------+------------+-----------+----------+
+ * |  rsvd  | OVER_TEMP | WDT_EXPIRE | RF_LOCKED | ADC_DONE |
+ * |   --   |    W1C    |    W1C     |    W1C    |   W1C    |
+ * +--------+-----------+------------+-----------+----------+
+ */
 #define SPACECRAFT_CTRL_IRQ_STATUS_OFFSET  0x3CU
 #define SPACECRAFT_CTRL_IRQ_STATUS_RESET   0x0U
 #define SPACECRAFT_CTRL_IRQ_STATUS_ADC_DONE_LSB    0U
@@ -206,7 +296,14 @@
 #define SPACECRAFT_CTRL_IRQ_STATUS_OVER_TEMP_GET(v) ((((uint32_t)(v)) >> SPACECRAFT_CTRL_IRQ_STATUS_OVER_TEMP_LSB) & 0x1U)
 #define SPACECRAFT_CTRL_IRQ_STATUS_OVER_TEMP_SET(v) (((((uint32_t)(v)) & 0x1U) << SPACECRAFT_CTRL_IRQ_STATUS_OVER_TEMP_LSB))
 
-/* CH_0_THRESHOLD @ 0x40 — Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (CH[0]) */
+/* CH_0_THRESHOLD @ 0x40 — Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (CH[0])
+ * +----------+---------+
+ * | [31:16]  | [15:0]  |
+ * +----------+---------+
+ * | HIGH_LIM | LOW_LIM |
+ * | RW (mV)  | RW (mV) |
+ * +----------+---------+
+ */
 #define SPACECRAFT_CTRL_CH_0_THRESHOLD_OFFSET  0x40U
 #define SPACECRAFT_CTRL_CH_0_THRESHOLD_RESET   0xFE000100U
 #define SPACECRAFT_CTRL_CH_0_THRESHOLD_LOW_LIM_LSB    0U
@@ -220,7 +317,14 @@
 #define SPACECRAFT_CTRL_CH_0_THRESHOLD_HIGH_LIM_GET(v) ((((uint32_t)(v)) >> SPACECRAFT_CTRL_CH_0_THRESHOLD_HIGH_LIM_LSB) & 0xFFFFU)
 #define SPACECRAFT_CTRL_CH_0_THRESHOLD_HIGH_LIM_SET(v) (((((uint32_t)(v)) & 0xFFFFU) << SPACECRAFT_CTRL_CH_0_THRESHOLD_HIGH_LIM_LSB))
 
-/* CH_1_THRESHOLD @ 0x44 — Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (CH[1]) */
+/* CH_1_THRESHOLD @ 0x44 — Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (CH[1])
+ * +----------+---------+
+ * | [31:16]  | [15:0]  |
+ * +----------+---------+
+ * | HIGH_LIM | LOW_LIM |
+ * | RW (mV)  | RW (mV) |
+ * +----------+---------+
+ */
 #define SPACECRAFT_CTRL_CH_1_THRESHOLD_OFFSET  0x44U
 #define SPACECRAFT_CTRL_CH_1_THRESHOLD_RESET   0xFE000100U
 #define SPACECRAFT_CTRL_CH_1_THRESHOLD_LOW_LIM_LSB    0U
@@ -234,7 +338,14 @@
 #define SPACECRAFT_CTRL_CH_1_THRESHOLD_HIGH_LIM_GET(v) ((((uint32_t)(v)) >> SPACECRAFT_CTRL_CH_1_THRESHOLD_HIGH_LIM_LSB) & 0xFFFFU)
 #define SPACECRAFT_CTRL_CH_1_THRESHOLD_HIGH_LIM_SET(v) (((((uint32_t)(v)) & 0xFFFFU) << SPACECRAFT_CTRL_CH_1_THRESHOLD_HIGH_LIM_LSB))
 
-/* CH_2_THRESHOLD @ 0x48 — Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (CH[2]) */
+/* CH_2_THRESHOLD @ 0x48 — Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (CH[2])
+ * +----------+---------+
+ * | [31:16]  | [15:0]  |
+ * +----------+---------+
+ * | HIGH_LIM | LOW_LIM |
+ * | RW (mV)  | RW (mV) |
+ * +----------+---------+
+ */
 #define SPACECRAFT_CTRL_CH_2_THRESHOLD_OFFSET  0x48U
 #define SPACECRAFT_CTRL_CH_2_THRESHOLD_RESET   0xFE000100U
 #define SPACECRAFT_CTRL_CH_2_THRESHOLD_LOW_LIM_LSB    0U
@@ -248,7 +359,14 @@
 #define SPACECRAFT_CTRL_CH_2_THRESHOLD_HIGH_LIM_GET(v) ((((uint32_t)(v)) >> SPACECRAFT_CTRL_CH_2_THRESHOLD_HIGH_LIM_LSB) & 0xFFFFU)
 #define SPACECRAFT_CTRL_CH_2_THRESHOLD_HIGH_LIM_SET(v) (((((uint32_t)(v)) & 0xFFFFU) << SPACECRAFT_CTRL_CH_2_THRESHOLD_HIGH_LIM_LSB))
 
-/* CH_3_THRESHOLD @ 0x4C — Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (CH[3]) */
+/* CH_3_THRESHOLD @ 0x4C — Repeated Register Bank: 4 Identical Channel Thresholds at 0x040..0x04C (CH[3])
+ * +----------+---------+
+ * | [31:16]  | [15:0]  |
+ * +----------+---------+
+ * | HIGH_LIM | LOW_LIM |
+ * | RW (mV)  | RW (mV) |
+ * +----------+---------+
+ */
 #define SPACECRAFT_CTRL_CH_3_THRESHOLD_OFFSET  0x4CU
 #define SPACECRAFT_CTRL_CH_3_THRESHOLD_RESET   0xFE000100U
 #define SPACECRAFT_CTRL_CH_3_THRESHOLD_LOW_LIM_LSB    0U
@@ -262,7 +380,14 @@
 #define SPACECRAFT_CTRL_CH_3_THRESHOLD_HIGH_LIM_GET(v) ((((uint32_t)(v)) >> SPACECRAFT_CTRL_CH_3_THRESHOLD_HIGH_LIM_LSB) & 0xFFFFU)
 #define SPACECRAFT_CTRL_CH_3_THRESHOLD_HIGH_LIM_SET(v) (((((uint32_t)(v)) & 0xFFFFU) << SPACECRAFT_CTRL_CH_3_THRESHOLD_HIGH_LIM_LSB))
 
-/* TELEM_FIFO @ 0x50 — External Hardware FIFO Window (direct bus pass-through to downstream telemetry FIFO) */
+/* TELEM_FIFO @ 0x50 — External Hardware FIFO Window (direct bus pass-through to downstream telemetry FIFO)
+ * +--------+
+ * | [31:0] |
+ * +--------+
+ * |  DATA  |
+ * |   RW   |
+ * +--------+
+ */
 #define SPACECRAFT_CTRL_TELEM_FIFO_OFFSET  0x50U
 #define SPACECRAFT_CTRL_TELEM_FIFO_RESET   0x0U
 #define SPACECRAFT_CTRL_TELEM_FIFO_DATA_LSB    0U
@@ -271,7 +396,14 @@
 #define SPACECRAFT_CTRL_TELEM_FIFO_DATA_GET(v) ((((uint32_t)(v)) >> SPACECRAFT_CTRL_TELEM_FIFO_DATA_LSB) & 0xFFFFFFFFU)
 #define SPACECRAFT_CTRL_TELEM_FIFO_DATA_SET(v) (((((uint32_t)(v)) & 0xFFFFFFFFU) << SPACECRAFT_CTRL_TELEM_FIFO_DATA_LSB))
 
-/* RF_CMD_MBOX @ 0x54 — Backpressured Ready/Valid CDC Bus Mailbox (bus_clk -> rf_clk; returns bus error if full) */
+/* RF_CMD_MBOX @ 0x54 — Backpressured Ready/Valid CDC Bus Mailbox (bus_clk -> rf_clk; returns bus error if full)
+ * +---------+--------+--------+
+ * | [31:24] | [23:8] | [7:0]  |
+ * +---------+--------+--------+
+ * |  rsvd   |  ARG   | OPCODE |
+ * |   --    |   RW   |   RW   |
+ * +---------+--------+--------+
+ */
 #define SPACECRAFT_CTRL_RF_CMD_MBOX_OFFSET  0x54U
 #define SPACECRAFT_CTRL_RF_CMD_MBOX_RESET   0x0U
 #define SPACECRAFT_CTRL_RF_CMD_MBOX_OPCODE_LSB    0U
@@ -285,7 +417,14 @@
 #define SPACECRAFT_CTRL_RF_CMD_MBOX_ARG_GET(v) ((((uint32_t)(v)) >> SPACECRAFT_CTRL_RF_CMD_MBOX_ARG_LSB) & 0xFFFFU)
 #define SPACECRAFT_CTRL_RF_CMD_MBOX_ARG_SET(v) (((((uint32_t)(v)) & 0xFFFFU) << SPACECRAFT_CTRL_RF_CMD_MBOX_ARG_LSB))
 
-/* RF_PKT_HDR @ 0x60 — Staging word 0: Packet header & destination ID */
+/* RF_PKT_HDR @ 0x60 — Staging word 0: Packet header & destination ID
+ * +---------+--------+--------+
+ * | [31:16] | [15:8] | [7:0]  |
+ * +---------+--------+--------+
+ * |  rsvd   |  LEN   | DST_ID |
+ * |   --    |   RW   |   RW   |
+ * +---------+--------+--------+
+ */
 #define SPACECRAFT_CTRL_RF_PKT_HDR_OFFSET  0x60U
 #define SPACECRAFT_CTRL_RF_PKT_HDR_RESET   0x0U
 #define SPACECRAFT_CTRL_RF_PKT_HDR_DST_ID_LSB    0U
@@ -299,7 +438,14 @@
 #define SPACECRAFT_CTRL_RF_PKT_HDR_LEN_GET(v) ((((uint32_t)(v)) >> SPACECRAFT_CTRL_RF_PKT_HDR_LEN_LSB) & 0xFFU)
 #define SPACECRAFT_CTRL_RF_PKT_HDR_LEN_SET(v) (((((uint32_t)(v)) & 0xFFU) << SPACECRAFT_CTRL_RF_PKT_HDR_LEN_LSB))
 
-/* RF_PKT_DATA @ 0x64 — Staging word 1: 32-bit payload data */
+/* RF_PKT_DATA @ 0x64 — Staging word 1: 32-bit payload data
+ * +--------+
+ * | [31:0] |
+ * +--------+
+ * |  WORD  |
+ * |   RW   |
+ * +--------+
+ */
 #define SPACECRAFT_CTRL_RF_PKT_DATA_OFFSET  0x64U
 #define SPACECRAFT_CTRL_RF_PKT_DATA_RESET   0x0U
 #define SPACECRAFT_CTRL_RF_PKT_DATA_WORD_LSB    0U
@@ -308,7 +454,14 @@
 #define SPACECRAFT_CTRL_RF_PKT_DATA_WORD_GET(v) ((((uint32_t)(v)) >> SPACECRAFT_CTRL_RF_PKT_DATA_WORD_LSB) & 0xFFFFFFFFU)
 #define SPACECRAFT_CTRL_RF_PKT_DATA_WORD_SET(v) (((((uint32_t)(v)) & 0xFFFFFFFFU) << SPACECRAFT_CTRL_RF_PKT_DATA_WORD_LSB))
 
-/* RF_PKT_COMMIT @ 0x68 — Commit register: Writing this launches all 3 words atomically across CDC! */
+/* RF_PKT_COMMIT @ 0x68 — Commit register: Writing this launches all 3 words atomically across CDC!
+ * +---------+------------+
+ * | [31:16] |   [15:0]   |
+ * +---------+------------+
+ * |  rsvd   | LAUNCH_TAG |
+ * |   --    |     RW     |
+ * +---------+------------+
+ */
 #define SPACECRAFT_CTRL_RF_PKT_COMMIT_OFFSET  0x68U
 #define SPACECRAFT_CTRL_RF_PKT_COMMIT_RESET   0x0U
 #define SPACECRAFT_CTRL_RF_PKT_COMMIT_LAUNCH_TAG_LSB    0U
@@ -317,7 +470,14 @@
 #define SPACECRAFT_CTRL_RF_PKT_COMMIT_LAUNCH_TAG_GET(v) ((((uint32_t)(v)) >> SPACECRAFT_CTRL_RF_PKT_COMMIT_LAUNCH_TAG_LSB) & 0xFFFFU)
 #define SPACECRAFT_CTRL_RF_PKT_COMMIT_LAUNCH_TAG_SET(v) (((((uint32_t)(v)) & 0xFFFFU) << SPACECRAFT_CTRL_RF_PKT_COMMIT_LAUNCH_TAG_LSB))
 
-/* RF_MAGIC_ID @ 0x100 — RegForge constant identification word ('RFG1' = 0x52464731). */
+/* RF_MAGIC_ID @ 0x100 — RegForge constant identification word ('RFG1' = 0x52464731).
+ * +---------+
+ * | [31:0]  |
+ * +---------+
+ * |  MAGIC  |
+ * | ROCONST |
+ * +---------+
+ */
 #define SPACECRAFT_CTRL_RF_MAGIC_ID_OFFSET  0x100U
 #define SPACECRAFT_CTRL_RF_MAGIC_ID_RESET   0x52464731U
 #define SPACECRAFT_CTRL_RF_MAGIC_ID_MAGIC_LSB    0U
@@ -326,7 +486,14 @@
 #define SPACECRAFT_CTRL_RF_MAGIC_ID_MAGIC_GET(v) ((((uint32_t)(v)) >> SPACECRAFT_CTRL_RF_MAGIC_ID_MAGIC_LSB) & 0xFFFFFFFFU)
 #define SPACECRAFT_CTRL_RF_MAGIC_ID_MAGIC_SET(v) (((((uint32_t)(v)) & 0xFFFFFFFFU) << SPACECRAFT_CTRL_RF_MAGIC_ID_MAGIC_LSB))
 
-/* RF_SCHEMA_HASH @ 0x104 — Deterministic CRC-32 schema hash matching .regmap.json and UART RFGP PING. */
+/* RF_SCHEMA_HASH @ 0x104 — Deterministic CRC-32 schema hash matching .regmap.json and UART RFGP PING.
+ * +---------+
+ * | [31:0]  |
+ * +---------+
+ * |  HASH   |
+ * | ROCONST |
+ * +---------+
+ */
 #define SPACECRAFT_CTRL_RF_SCHEMA_HASH_OFFSET  0x104U
 #define SPACECRAFT_CTRL_RF_SCHEMA_HASH_RESET   0x70267F44U
 #define SPACECRAFT_CTRL_RF_SCHEMA_HASH_HASH_LSB    0U
@@ -335,7 +502,20 @@
 #define SPACECRAFT_CTRL_RF_SCHEMA_HASH_HASH_GET(v) ((((uint32_t)(v)) >> SPACECRAFT_CTRL_RF_SCHEMA_HASH_HASH_LSB) & 0xFFFFFFFFU)
 #define SPACECRAFT_CTRL_RF_SCHEMA_HASH_HASH_SET(v) (((((uint32_t)(v)) & 0xFFFFFFFFU) << SPACECRAFT_CTRL_RF_SCHEMA_HASH_HASH_LSB))
 
-/* RF_HEALTH_FLAGS @ 0x108 — Sticky hardware safety & security fault flags (write 1 to clear). */
+/* RF_HEALTH_FLAGS @ 0x108 — Sticky hardware safety & security fault flags (write 1 to clear).
+ * +--------+----------------+----------------+----------------+----------------+--------------+
+ * | [31:8] |      [7]       |      [6]       |      [5]       |      [4]       |     [3]      |
+ * +--------+----------------+----------------+----------------+----------------+--------------+
+ * |  rsvd  | BUS_DECODE_ERR | SHADOW_STG_ERR | SHADOW_UPD_ERR | LOCK_VIOLATION | TMR_MISMATCH |
+ * |   --   |      W1C       |      W1C       |      W1C       |      W1C       |     W1C      |
+ * +--------+----------------+----------------+----------------+----------------+--------------+
+ * +------------+------------+------------+
+ * |    [2]     |    [1]     |    [0]     |
+ * +------------+------------+------------+
+ * | SECDED_DBE | SECDED_SBE | PARITY_ERR |
+ * |    W1C     |    W1C     |    W1C     |
+ * +------------+------------+------------+
+ */
 #define SPACECRAFT_CTRL_RF_HEALTH_FLAGS_OFFSET  0x108U
 #define SPACECRAFT_CTRL_RF_HEALTH_FLAGS_RESET   0x0U
 #define SPACECRAFT_CTRL_RF_HEALTH_FLAGS_PARITY_ERR_LSB    0U
@@ -379,7 +559,14 @@
 #define SPACECRAFT_CTRL_RF_HEALTH_FLAGS_BUS_DECODE_ERR_GET(v) ((((uint32_t)(v)) >> SPACECRAFT_CTRL_RF_HEALTH_FLAGS_BUS_DECODE_ERR_LSB) & 0x1U)
 #define SPACECRAFT_CTRL_RF_HEALTH_FLAGS_BUS_DECODE_ERR_SET(v) (((((uint32_t)(v)) & 0x1U) << SPACECRAFT_CTRL_RF_HEALTH_FLAGS_BUS_DECODE_ERR_LSB))
 
-/* RF_FAULT_ADDR @ 0x10C — Address offset of the most recent detected hardening, lock, or decode fault. */
+/* RF_FAULT_ADDR @ 0x10C — Address offset of the most recent detected hardening, lock, or decode fault.
+ * +---------+--------+
+ * | [31:12] | [11:0] |
+ * +---------+--------+
+ * |  rsvd   |  ADDR  |
+ * |   --    |   RO   |
+ * +---------+--------+
+ */
 #define SPACECRAFT_CTRL_RF_FAULT_ADDR_OFFSET  0x10CU
 #define SPACECRAFT_CTRL_RF_FAULT_ADDR_RESET   0x0U
 #define SPACECRAFT_CTRL_RF_FAULT_ADDR_ADDR_LSB    0U
@@ -388,7 +575,14 @@
 #define SPACECRAFT_CTRL_RF_FAULT_ADDR_ADDR_GET(v) ((((uint32_t)(v)) >> SPACECRAFT_CTRL_RF_FAULT_ADDR_ADDR_LSB) & 0xFFFU)
 #define SPACECRAFT_CTRL_RF_FAULT_ADDR_ADDR_SET(v) (((((uint32_t)(v)) & 0xFFFU) << SPACECRAFT_CTRL_RF_FAULT_ADDR_ADDR_LSB))
 
-/* RF_ERR_COUNTERS @ 0x110 — Saturating 8-bit SEU & hardening event counters (write any value to clear). */
+/* RF_ERR_COUNTERS @ 0x110 — Saturating 8-bit SEU & hardening event counters (write any value to clear).
+ * +---------+----------------+----------------+------------+
+ * | [31:24] |    [23:16]     |     [15:8]     |   [7:0]    |
+ * +---------+----------------+----------------+------------+
+ * | TMR_CNT | SECDED_DBE_CNT | SECDED_SBE_CNT | PARITY_CNT |
+ * |   RO    |       RO       |       RO       |     RO     |
+ * +---------+----------------+----------------+------------+
+ */
 #define SPACECRAFT_CTRL_RF_ERR_COUNTERS_OFFSET  0x110U
 #define SPACECRAFT_CTRL_RF_ERR_COUNTERS_RESET   0x0U
 #define SPACECRAFT_CTRL_RF_ERR_COUNTERS_PARITY_CNT_LSB    0U
@@ -412,7 +606,14 @@
 #define SPACECRAFT_CTRL_RF_ERR_COUNTERS_TMR_CNT_GET(v) ((((uint32_t)(v)) >> SPACECRAFT_CTRL_RF_ERR_COUNTERS_TMR_CNT_LSB) & 0xFFU)
 #define SPACECRAFT_CTRL_RF_ERR_COUNTERS_TMR_CNT_SET(v) (((((uint32_t)(v)) & 0xFFU) << SPACECRAFT_CTRL_RF_ERR_COUNTERS_TMR_CNT_LSB))
 
-/* RF_SEC_COUNTERS @ 0x114 — Saturating 8-bit security & bus integrity counters. */
+/* RF_SEC_COUNTERS @ 0x114 — Saturating 8-bit security & bus integrity counters.
+ * +---------+-------------+----------------+--------------+
+ * | [31:24] |   [23:16]   |     [15:8]     |    [7:0]     |
+ * +---------+-------------+----------------+--------------+
+ * |  rsvd   | BUS_ERR_CNT | SHADOW_ERR_CNT | LOCK_ERR_CNT |
+ * |   --    |     RO      |       RO       |      RO      |
+ * +---------+-------------+----------------+--------------+
+ */
 #define SPACECRAFT_CTRL_RF_SEC_COUNTERS_OFFSET  0x114U
 #define SPACECRAFT_CTRL_RF_SEC_COUNTERS_RESET   0x0U
 #define SPACECRAFT_CTRL_RF_SEC_COUNTERS_LOCK_ERR_CNT_LSB    0U
@@ -431,7 +632,14 @@
 #define SPACECRAFT_CTRL_RF_SEC_COUNTERS_BUS_ERR_CNT_GET(v) ((((uint32_t)(v)) >> SPACECRAFT_CTRL_RF_SEC_COUNTERS_BUS_ERR_CNT_LSB) & 0xFFU)
 #define SPACECRAFT_CTRL_RF_SEC_COUNTERS_BUS_ERR_CNT_SET(v) (((((uint32_t)(v)) & 0xFFU) << SPACECRAFT_CTRL_RF_SEC_COUNTERS_BUS_ERR_CNT_LSB))
 
-/* RF_SCRUB_CTRL @ 0x118 — ECC (SECDED) & TMR hardware scrubber control and healed-upset counter. */
+/* RF_SCRUB_CTRL @ 0x118 — ECC (SECDED) & TMR hardware scrubber control and healed-upset counter.
+ * +---------+-----------+-------+---------------+-------------+----------+
+ * | [31:16] |  [15:8]   | [7:3] |      [2]      |     [1]     |   [0]    |
+ * +---------+-----------+-------+---------------+-------------+----------+
+ * |  rsvd   | SCRUB_CNT | rsvd  | SCRUB_CNT_CLR | SCRUB_FORCE | SCRUB_EN |
+ * |   --    |    RO     |  --   |      W1P      |     W1P     |    RW    |
+ * +---------+-----------+-------+---------------+-------------+----------+
+ */
 #define SPACECRAFT_CTRL_RF_SCRUB_CTRL_OFFSET  0x118U
 #define SPACECRAFT_CTRL_RF_SCRUB_CTRL_RESET   0x1U
 #define SPACECRAFT_CTRL_RF_SCRUB_CTRL_SCRUB_EN_LSB    0U

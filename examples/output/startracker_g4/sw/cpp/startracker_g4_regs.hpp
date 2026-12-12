@@ -226,6 +226,13 @@ private:
  * @brief Register `ADCS_SAFE_LOCK` at offset `0x0` (reset `0x0`).
  * @details 3-Byte Timed Sequence Safety Lock ("STA" = 0x53 -> 0x54 -> 0x41) Must complete 3 bytes within 10 ms; auto-relocks immediately after write OR after 60 seconds!
  * Hardening: None | WriteMask: ByteStrobe | Lock: none | Domain: bus_clk (None)
+ *
+ * +---------------+
+ * |    [31:0]     |
+ * +---------------+
+ * | KEY_OR_STATUS |
+ * |      RW       |
+ * +---------------+
  */
 namespace reg_adcs_safe_lock {
     static constexpr uintptr_t kOffset       = 0x0U;
@@ -286,6 +293,13 @@ namespace reg_adcs_safe_lock {
  * @brief Register `ADCS_MODE_CTRL` at offset `0x4` (reset `0x20`).
  * @details Every-Cycle Self-Refreshing TMR Attitude Control Register (3-byte lock protected)
  * Hardening: Tmr | WriteMask: ByteStrobe | Lock: ADCS_SAFE_LOCK | Domain: bus_clk (None)
+ *
+ * +--------+-----------+-------------+-------+----------+
+ * | [31:6] |    [5]    |     [4]     | [3:1] |   [0]    |
+ * +--------+-----------+-------------+-------+----------+
+ * |  rsvd  | KALMAN_EN | EXPOSE_TRIG | MODE  | WHEEL_EN |
+ * |   --   |    RW     |     W1P     |  RW   |    RW    |
+ * +--------+-----------+-------------+-------+----------+
  */
 namespace reg_adcs_mode_ctrl {
     static constexpr uintptr_t kOffset       = 0x4U;
@@ -416,6 +430,13 @@ namespace reg_adcs_mode_ctrl {
  * @brief Register `MODE_ALIAS` at offset `0x8` (reset `0x0`).
  * @details Zero-Flop Alias of ADCS_MODE_CTRL for Fast Telemetry Readback
  * Hardening: None | WriteMask: ByteStrobe | Lock: none | Domain: bus_clk (None)
+ *
+ * +--------+-------+----------+
+ * | [31:4] | [3:1] |   [0]    |
+ * +--------+-------+----------+
+ * |  rsvd  | MODE  | WHEEL_EN |
+ * |   --   |  RW   |    RW    |
+ * +--------+-------+----------+
  */
 namespace reg_mode_alias {
     static constexpr uintptr_t kOffset       = 0x8U;
@@ -500,6 +521,13 @@ namespace reg_mode_alias {
  * @brief Register `POWER_SWITCHES` at offset `0xC` (reset `0x22`).
  * @details Atomic Upper-Half Write-Mask Power Rail Switchboard (bits [31:16] = single-cycle bit mask for [15:0])
  * Hardening: None | WriteMask: UpperHalf | Lock: none | Domain: bus_clk (None)
+ *
+ * +--------+-----------+--------+----------+---------+
+ * | [31:6] |    [5]    | [4:2]  |   [1]    |   [0]   |
+ * +--------+-----------+--------+----------+---------+
+ * |  rsvd  | HEATER_EN | RW_PWR | GYRO_PWR | CAM_PWR |
+ * |   --   |    RW     |   RW   |    RW    |   RW    |
+ * +--------+-----------+--------+----------+---------+
  */
 namespace reg_power_switches {
     static constexpr uintptr_t kOffset       = 0xCU;
@@ -654,6 +682,13 @@ namespace reg_power_switches {
  * @brief Register `PID_KP` at offset `0x10` (reset `0x28000`).
  * @details Hsiao (39,32) SECDED + Immediate Auto-Scrub Attitude Proportional Gain (Q16.16)
  * Hardening: SecdedHsiao | WriteMask: ByteStrobe | Lock: ADCS_SAFE_LOCK | Domain: bus_clk (None)
+ *
+ * +--------+
+ * | [31:0] |
+ * +--------+
+ * |   KP   |
+ * |   RW   |
+ * +--------+
  */
 namespace reg_pid_kp {
     static constexpr uintptr_t kOffset       = 0x10U;
@@ -714,6 +749,13 @@ namespace reg_pid_kp {
  * @brief Register `PID_KD` at offset `0x14` (reset `0xC000`).
  * @details Hsiao (39,32) SECDED + Periodic Background Scrub Attitude Derivative Gain (Q16.16)
  * Hardening: SecdedHsiao | WriteMask: ByteStrobe | Lock: none | Domain: bus_clk (None)
+ *
+ * +--------+
+ * | [31:0] |
+ * +--------+
+ * |   KD   |
+ * |   RW   |
+ * +--------+
  */
 namespace reg_pid_kd {
     static constexpr uintptr_t kOffset       = 0x14U;
@@ -774,6 +816,13 @@ namespace reg_pid_kd {
  * @brief Register `THRUSTER_ARM` at offset `0x18` (reset `0x0`).
  * @details Shadowed Dual-Write Cold-Gas Thruster Arming Register (requires 2 identical consecutive writes!)
  * Hardening: Shadow | WriteMask: ByteStrobe | Lock: none | Domain: bus_clk (None)
+ *
+ * +---------+----------+---------+
+ * | [31:17] |   [16]   | [15:0]  |
+ * +---------+----------+---------+
+ * |  rsvd   | VALVE_EN | ARM_SIG |
+ * |   --    |    RW    |   RW    |
+ * +---------+----------+---------+
  */
 namespace reg_thruster_arm {
     static constexpr uintptr_t kOffset       = 0x18U;
@@ -858,6 +907,13 @@ namespace reg_thruster_arm {
  * @brief Register `STAR_CENTROID_FIFO` at offset `0x1C` (reset `0x0`).
  * @details RX Hardware FIFO: Star-Tracker Centroid Coordinates pushed by optical pipeline
  * Hardening: None | WriteMask: ByteStrobe | Lock: none | Domain: bus_clk (None)
+ *
+ * +-------------+
+ * |   [31:0]    |
+ * +-------------+
+ * | CENTROID_XY |
+ * |     RO      |
+ * +-------------+
  */
 namespace reg_star_centroid_fifo {
     static constexpr uintptr_t kOffset       = 0x1CU;
@@ -918,6 +974,13 @@ namespace reg_star_centroid_fifo {
  * @brief Register `TELEM_DOWNLINK_FIFO` at offset `0x20` (reset `0x0`).
  * @details TX Hardware FIFO: Telemetry Downlink Packet Queue
  * Hardening: None | WriteMask: ByteStrobe | Lock: none | Domain: bus_clk (None)
+ *
+ * +-------------+
+ * |   [31:0]    |
+ * +-------------+
+ * | PACKET_WORD |
+ * |     WO      |
+ * +-------------+
  */
 namespace reg_telem_downlink_fifo {
     static constexpr uintptr_t kOffset       = 0x20U;
@@ -978,6 +1041,13 @@ namespace reg_telem_downlink_fifo {
  * @brief Register `FRAME_COUNTER` at offset `0x24` (reset `0x0`).
  * @details Saturating Optical Frame Counter
  * Hardening: None | WriteMask: ByteStrobe | Lock: none | Domain: bus_clk (None)
+ *
+ * +--------+
+ * | [31:0] |
+ * +--------+
+ * | FRAMES |
+ * |   RW   |
+ * +--------+
  */
 namespace reg_frame_counter {
     static constexpr uintptr_t kOffset       = 0x24U;
@@ -1038,6 +1108,13 @@ namespace reg_frame_counter {
  * @brief Register `ADCS_IRQ_STATUS` at offset `0x28` (reset `0x0`).
  * @details Aggregated ADCS Interrupt Status Register (W1C; drives irq_o)
  * Hardening: None | WriteMask: ByteStrobe | Lock: none | Domain: bus_clk (None)
+ *
+ * +--------+-----------+-----------+-----------+-------------+
+ * | [31:4] |    [3]    |    [2]    |    [1]    |     [0]     |
+ * +--------+-----------+-----------+-----------+-------------+
+ * |  rsvd  | WHEEL_SAT | STAR_LOST | SLEW_DONE | FRAME_READY |
+ * |   --   |    W1C    |    W1C    |    W1C    |     W1C     |
+ * +--------+-----------+-----------+-----------+-------------+
  */
 namespace reg_adcs_irq_status {
     static constexpr uintptr_t kOffset       = 0x28U;
@@ -1168,6 +1245,13 @@ namespace reg_adcs_irq_status {
  * @brief Register `TARGET_RA` at offset `0x40` (reset `0x0`).
  * @details Target Right Ascension (micro-degrees)
  * Hardening: None | WriteMask: ByteStrobe | Lock: none | Domain: adcs_clk (Mailbox)
+ *
+ * +----------+
+ * |  [31:0]  |
+ * +----------+
+ * | MICRODEG |
+ * |    RW    |
+ * +----------+
  */
 namespace reg_target_ra {
     static constexpr uintptr_t kOffset       = 0x40U;
@@ -1228,6 +1312,13 @@ namespace reg_target_ra {
  * @brief Register `TARGET_DEC` at offset `0x44` (reset `0x0`).
  * @details Target Declination (signed micro-degrees)
  * Hardening: None | WriteMask: ByteStrobe | Lock: none | Domain: adcs_clk (Mailbox)
+ *
+ * +----------+
+ * |  [31:0]  |
+ * +----------+
+ * | MICRODEG |
+ * |    RW    |
+ * +----------+
  */
 namespace reg_target_dec {
     static constexpr uintptr_t kOffset       = 0x44U;
@@ -1288,6 +1379,13 @@ namespace reg_target_dec {
  * @brief Register `TARGET_COMMIT` at offset `0x48` (reset `0x1F4`).
  * @details Slew Commit & Max Rate (writing launches all 96 bits coherently into adcs_clk!)
  * Hardening: None | WriteMask: ByteStrobe | Lock: none | Domain: adcs_clk (Mailbox)
+ *
+ * +---------+-------------+-----------------+
+ * | [31:24] |   [23:16]   |     [15:0]      |
+ * +---------+-------------+-----------------+
+ * |  rsvd   | MANEUVER_ID |  MAX_RATE_MDPS  |
+ * |   --    |     RW      | RW 0.01..5deg/s |
+ * +---------+-------------+-----------------+
  */
 namespace reg_target_commit {
     static constexpr uintptr_t kOffset       = 0x48U;
@@ -1307,8 +1405,24 @@ namespace reg_target_commit {
         static constexpr Word     kMin   = 0xAU;
         static constexpr Word     kMax   = 0x1388U;
         [[nodiscard]] static constexpr bool in_range(Word v) noexcept { return (v >= kMin) && (v <= kMax); }
-        static constexpr double   kScale = 0.001;
-        [[nodiscard]] static constexpr double to_physical(Word raw) noexcept { return static_cast<double>(raw) * kScale; }
+        static constexpr double   kScale      = 0.001;
+        static constexpr double   kPhysOffset = 0;
+        static constexpr double   kPhysMin    = 0.01;
+        static constexpr double   kPhysMax    = 5;
+        static constexpr bool     kIsSigned   = false;
+        /// Convert raw register field bits to physical value in `deg/s`.
+        [[nodiscard]] static constexpr double to_deg_s(Word raw) noexcept {
+            return static_cast<double>(raw & kRawMask) * kScale + kPhysOffset;
+        }
+        /// Convert physical `deg/s` value to raw field bits with strict saturation clamping (zero wraparound!).
+        [[nodiscard]] static constexpr Word from_deg_s(double phys_val) noexcept {
+            const double clamped = (phys_val < kPhysMin) ? kPhysMin : ((phys_val > kPhysMax) ? kPhysMax : phys_val);
+            const double scaled  = (clamped - kPhysOffset) / kScale;
+            const int64_t q      = (scaled >= 0.0) ? static_cast<int64_t>(scaled + 0.5) : static_cast<int64_t>(scaled - 0.5);
+            return static_cast<Word>(static_cast<uint64_t>(q) & static_cast<uint64_t>(kRawMask));
+        }
+        [[nodiscard]] static constexpr double to_physical(Word raw) noexcept { return to_deg_s(raw); }
+        [[nodiscard]] static constexpr Word   from_physical(double v) noexcept { return from_deg_s(v); }
         [[nodiscard]] static constexpr Word extract(Word reg_val) noexcept {
             return static_cast<Word>((reg_val >> kLsb) & kRawMask);
         }
@@ -1377,6 +1491,13 @@ namespace reg_target_commit {
  * @brief Register `STAR_CATALOG_LUT` at offset `0x80` (reset `0x0`).
  * @details 16-Word (64-Byte) Burst-Accessible Onboard Star Catalog Lookup Window (0x080..0x0BC)
  * Hardening: None | WriteMask: ByteStrobe | Lock: none | Domain: bus_clk (None)
+ *
+ * +--------+
+ * | [31:0] |
+ * +--------+
+ * |  DATA  |
+ * |   RW   |
+ * +--------+
  */
 namespace reg_star_catalog_lut {
     static constexpr uintptr_t kOffset       = 0x80U;
@@ -1437,6 +1558,13 @@ namespace reg_star_catalog_lut {
  * @brief Register `MISSION_AUTH_KEY_W0` at offset `0xC0` (reset `0x0`).
  * @details 128-Bit Mission Authentication Key (auto-split across 4 aligned words: 0x0C0..0x0CC) (Wide 128-bit word 0: bits [31:0])
  * Hardening: ParityEven | WriteMask: ByteStrobe | Lock: none | Domain: bus_clk (None)
+ *
+ * +--------+
+ * | [31:0] |
+ * +--------+
+ * | WORD0  |
+ * |   RW   |
+ * +--------+
  */
 namespace reg_mission_auth_key_w0 {
     static constexpr uintptr_t kOffset       = 0xC0U;
@@ -1497,6 +1625,13 @@ namespace reg_mission_auth_key_w0 {
  * @brief Register `MISSION_AUTH_KEY_W1` at offset `0xC4` (reset `0x0`).
  * @details 128-Bit Mission Authentication Key (auto-split across 4 aligned words: 0x0C0..0x0CC) (Wide 128-bit word 1: bits [63:32])
  * Hardening: ParityEven | WriteMask: ByteStrobe | Lock: none | Domain: bus_clk (None)
+ *
+ * +--------+
+ * | [31:0] |
+ * +--------+
+ * | WORD1  |
+ * |   RW   |
+ * +--------+
  */
 namespace reg_mission_auth_key_w1 {
     static constexpr uintptr_t kOffset       = 0xC4U;
@@ -1557,6 +1692,13 @@ namespace reg_mission_auth_key_w1 {
  * @brief Register `MISSION_AUTH_KEY_W2` at offset `0xC8` (reset `0x0`).
  * @details 128-Bit Mission Authentication Key (auto-split across 4 aligned words: 0x0C0..0x0CC) (Wide 128-bit word 2: bits [95:64])
  * Hardening: ParityEven | WriteMask: ByteStrobe | Lock: none | Domain: bus_clk (None)
+ *
+ * +--------+
+ * | [31:0] |
+ * +--------+
+ * | WORD2  |
+ * |   RW   |
+ * +--------+
  */
 namespace reg_mission_auth_key_w2 {
     static constexpr uintptr_t kOffset       = 0xC8U;
@@ -1617,6 +1759,13 @@ namespace reg_mission_auth_key_w2 {
  * @brief Register `MISSION_AUTH_KEY_W3` at offset `0xCC` (reset `0x0`).
  * @details 128-Bit Mission Authentication Key (auto-split across 4 aligned words: 0x0C0..0x0CC) (Wide 128-bit word 3: bits [127:96])
  * Hardening: ParityEven | WriteMask: ByteStrobe | Lock: none | Domain: bus_clk (None)
+ *
+ * +--------+
+ * | [31:0] |
+ * +--------+
+ * | WORD3  |
+ * |   RW   |
+ * +--------+
  */
 namespace reg_mission_auth_key_w3 {
     static constexpr uintptr_t kOffset       = 0xCCU;
@@ -1677,6 +1826,13 @@ namespace reg_mission_auth_key_w3 {
  * @brief Register `RF_MAGIC_ID` at offset `0x100` (reset `0x52464731`).
  * @details RegForge constant identification word ('RFG1' = 0x52464731).
  * Hardening: None | WriteMask: ByteStrobe | Lock: none | Domain: bus_clk (None)
+ *
+ * +---------+
+ * | [31:0]  |
+ * +---------+
+ * |  MAGIC  |
+ * | ROCONST |
+ * +---------+
  */
 namespace reg_rf_magic_id {
     static constexpr uintptr_t kOffset       = 0x100U;
@@ -1737,6 +1893,13 @@ namespace reg_rf_magic_id {
  * @brief Register `RF_SCHEMA_HASH` at offset `0x104` (reset `0x960DD4B5`).
  * @details Deterministic CRC-32 schema hash matching .regmap.json and UART RFGP PING.
  * Hardening: None | WriteMask: ByteStrobe | Lock: none | Domain: bus_clk (None)
+ *
+ * +---------+
+ * | [31:0]  |
+ * +---------+
+ * |  HASH   |
+ * | ROCONST |
+ * +---------+
  */
 namespace reg_rf_schema_hash {
     static constexpr uintptr_t kOffset       = 0x104U;
@@ -1797,6 +1960,19 @@ namespace reg_rf_schema_hash {
  * @brief Register `RF_HEALTH_FLAGS` at offset `0x108` (reset `0x0`).
  * @details Sticky hardware safety & security fault flags (write 1 to clear).
  * Hardening: None | WriteMask: ByteStrobe | Lock: none | Domain: bus_clk (None)
+ *
+ * +--------+----------------+----------------+----------------+----------------+--------------+
+ * | [31:8] |      [7]       |      [6]       |      [5]       |      [4]       |     [3]      |
+ * +--------+----------------+----------------+----------------+----------------+--------------+
+ * |  rsvd  | BUS_DECODE_ERR | SHADOW_STG_ERR | SHADOW_UPD_ERR | LOCK_VIOLATION | TMR_MISMATCH |
+ * |   --   |      W1C       |      W1C       |      W1C       |      W1C       |     W1C      |
+ * +--------+----------------+----------------+----------------+----------------+--------------+
+ * +------------+------------+------------+
+ * |    [2]     |    [1]     |    [0]     |
+ * +------------+------------+------------+
+ * | SECDED_DBE | SECDED_SBE | PARITY_ERR |
+ * |    W1C     |    W1C     |    W1C     |
+ * +------------+------------+------------+
  */
 namespace reg_rf_health_flags {
     static constexpr uintptr_t kOffset       = 0x108U;
@@ -2019,6 +2195,13 @@ namespace reg_rf_health_flags {
  * @brief Register `RF_FAULT_ADDR` at offset `0x10C` (reset `0x0`).
  * @details Address offset of the most recent detected hardening, lock, or decode fault.
  * Hardening: None | WriteMask: ByteStrobe | Lock: none | Domain: bus_clk (None)
+ *
+ * +---------+--------+
+ * | [31:12] | [11:0] |
+ * +---------+--------+
+ * |  rsvd   |  ADDR  |
+ * |   --    |   RO   |
+ * +---------+--------+
  */
 namespace reg_rf_fault_addr {
     static constexpr uintptr_t kOffset       = 0x10CU;
@@ -2080,6 +2263,13 @@ namespace reg_rf_fault_addr {
  * @brief Register `RF_ERR_COUNTERS` at offset `0x110` (reset `0x0`).
  * @details Saturating 8-bit SEU & hardening event counters (write any value to clear).
  * Hardening: None | WriteMask: ByteStrobe | Lock: none | Domain: bus_clk (None)
+ *
+ * +---------+----------------+----------------+------------+
+ * | [31:24] |    [23:16]     |     [15:8]     |   [7:0]    |
+ * +---------+----------------+----------------+------------+
+ * | TMR_CNT | SECDED_DBE_CNT | SECDED_SBE_CNT | PARITY_CNT |
+ * |   RO    |       RO       |       RO       |     RO     |
+ * +---------+----------------+----------------+------------+
  */
 namespace reg_rf_err_counters {
     static constexpr uintptr_t kOffset       = 0x110U;
@@ -2209,6 +2399,13 @@ namespace reg_rf_err_counters {
  * @brief Register `RF_SEC_COUNTERS` at offset `0x114` (reset `0x0`).
  * @details Saturating 8-bit security & bus integrity counters.
  * Hardening: None | WriteMask: ByteStrobe | Lock: none | Domain: bus_clk (None)
+ *
+ * +---------+-------------+----------------+--------------+
+ * | [31:24] |   [23:16]   |     [15:8]     |    [7:0]     |
+ * +---------+-------------+----------------+--------------+
+ * |  rsvd   | BUS_ERR_CNT | SHADOW_ERR_CNT | LOCK_ERR_CNT |
+ * |   --    |     RO      |       RO       |      RO      |
+ * +---------+-------------+----------------+--------------+
  */
 namespace reg_rf_sec_counters {
     static constexpr uintptr_t kOffset       = 0x114U;
@@ -2316,6 +2513,13 @@ namespace reg_rf_sec_counters {
  * @brief Register `RF_SCRUB_CTRL` at offset `0x118` (reset `0x1`).
  * @details ECC (SECDED) & TMR hardware scrubber control and healed-upset counter.
  * Hardening: None | WriteMask: ByteStrobe | Lock: none | Domain: bus_clk (None)
+ *
+ * +---------+-----------+-------+---------------+-------------+----------+
+ * | [31:16] |  [15:8]   | [7:3] |      [2]      |     [1]     |   [0]    |
+ * +---------+-----------+-------+---------------+-------------+----------+
+ * |  rsvd   | SCRUB_CNT | rsvd  | SCRUB_CNT_CLR | SCRUB_FORCE | SCRUB_EN |
+ * |   --    |    RO     |  --   |      W1P      |     W1P     |    RW    |
+ * +---------+-----------+-------+---------------+-------------+----------+
  */
 namespace reg_rf_scrub_ctrl {
     static constexpr uintptr_t kOffset       = 0x118U;
@@ -2732,6 +2936,15 @@ public:
     /// Masked bit-level update of `TARGET_COMMIT` (only bits set in `mask` are modified).
     void write_target_commit_masked(Word mask, Word value) const noexcept {
         write_masked_rmw(reg_target_commit::kOffset, mask, value);
+    }
+    /// Read `TARGET_COMMIT.MAX_RATE_MDPS` directly in physical `deg/s`.
+    [[nodiscard]] double read_target_commit_max_rate_mdps_deg_s() const noexcept {
+        return reg_target_commit::MAX_RATE_MDPS::to_deg_s(reg_target_commit::MAX_RATE_MDPS::extract(read_target_commit()));
+    }
+    /// Write `TARGET_COMMIT.MAX_RATE_MDPS` directly from physical `deg/s` (auto-clamped, zero wraparound!).
+    void write_target_commit_max_rate_mdps_deg_s(double val_deg_s) const noexcept {
+        const Word raw = reg_target_commit::MAX_RATE_MDPS::from_deg_s(val_deg_s);
+        write_target_commit_masked(reg_target_commit::MAX_RATE_MDPS::kMask, reg_target_commit::MAX_RATE_MDPS::encode(raw));
     }
 
     /// Read `STAR_CATALOG_LUT` (offset 0x80).

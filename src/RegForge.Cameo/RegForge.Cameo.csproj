@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>Hermetic Cameo 1.0 scripting frontend for RegForge with SharpUnits ISO 80000 dimensional safety.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\RegForge.Core\RegForge.Core.csproj" />
+    <ProjectReference Include="$(CameoProject)" />
+    <ProjectReference Include="$(CameoRuntimeProject)" />
+    <ProjectReference Include="$(CameoUnitsProject)" />
+  </ItemGroup>
+</Project>

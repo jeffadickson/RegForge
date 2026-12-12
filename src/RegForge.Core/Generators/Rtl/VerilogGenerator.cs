@@ -451,6 +451,9 @@ public static class VerilogGenerator
                 ? $"lk_{reg.LockName.ToLowerInvariant()}_unlocked"
                 : "1'b1";
 
+            sb.AppendLine($"    // Register {reg.Name} @ 0x{reg.Offset:X} (reset=0x{reg.ResetValue:X}, hardening={reg.Hardening})");
+            sb.Append(Docs.AsciiBitfieldRenderer.Render(reg, "    // "));
+
             // Collect any alias offsets targeting this register so aliases share storage cleanly!
             var aliasMatches = block.Registers
                 .Where(a => string.Equals(a.AliasOf, reg.Name, StringComparison.OrdinalIgnoreCase))

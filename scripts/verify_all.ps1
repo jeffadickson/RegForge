@@ -25,7 +25,8 @@ $examples = @(
     @("07_custom_24bit_adc.rfg",          "adc24_ctrl"),
     @("08_bus_adapters_fifo_mem.rfg",     "io_hub"),
     @("09_startracker_flight_computer.rfg","startracker_g4"),
-    @("10_cameoreg_v2_showcase.rfg",       "v2_telemetry_hub")
+    @("10_cameoreg_v2_showcase.rfg",       "v2_telemetry_hub"),
+    @("11_cameo_script_phased_array.cameo","phased_array_dsp")
 )
 foreach ($e in $examples) {
     & $cli generate "$RepoRoot\examples\$($e[0])" -o "$RepoRoot\examples\output\$($e[1])" --emit all | Out-Null
@@ -94,7 +95,7 @@ verilator_bin --lint-only --top-module io_hub_tlul "$ioRtlDir\io_hub_tlul.sv" "$
 if ($LASTEXITCODE -ne 0) { throw "Verilator io_hub_tlul lint failed" }
 if (Get-Command wsl -ErrorAction SilentlyContinue) {
     Write-Host "=== [4b/8] GHDL IEEE 1076-2008 VHDL-2008 Analysis + LIVE Simulation (startracker_g4) ===" -ForegroundColor Cyan
-    wsl -d Ubuntu-24.04 -- bash -c "set -e && mkdir -p /tmp/rf_ghdl && cd /tmp/rf_ghdl && rm -f work-obj08.cf && ghdl -a --std=08 /mnt/j/dev/RegForge/examples/output/spacecraft_ctrl/rtl/vhdl/spacecraft_ctrl_regblock.vhd /mnt/j/dev/RegForge/examples/output/watchdog_ctrl/rtl/vhdl/watchdog_ctrl_regblock.vhd /mnt/j/dev/RegForge/examples/output/io_hub/rtl/vhdl/io_hub_regblock.vhd /mnt/j/dev/RegForge/examples/output/adc24_ctrl/rtl/vhdl/adc24_ctrl_regblock.vhd /mnt/j/dev/RegForge/examples/output/startracker_g4/rtl/vhdl/startracker_g4_regblock.vhd /mnt/j/dev/RegForge/examples/output/v2_telemetry_hub/rtl/vhdl/v2_telemetry_hub_regblock.vhd /mnt/j/dev/RegForge/tests/rtl_verify/tb_vhdl_startracker_g4.vhd && ghdl -e --std=08 tb_vhdl_startracker_g4 && ghdl -r --std=08 tb_vhdl_startracker_g4 --assert-level=error"
+    wsl -d Ubuntu-24.04 -- bash -c "set -e && mkdir -p /tmp/rf_ghdl && cd /tmp/rf_ghdl && rm -f work-obj08.cf && ghdl -a --std=08 /mnt/j/dev/RegForge/examples/output/spacecraft_ctrl/rtl/vhdl/spacecraft_ctrl_regblock.vhd /mnt/j/dev/RegForge/examples/output/watchdog_ctrl/rtl/vhdl/watchdog_ctrl_regblock.vhd /mnt/j/dev/RegForge/examples/output/io_hub/rtl/vhdl/io_hub_regblock.vhd /mnt/j/dev/RegForge/examples/output/adc24_ctrl/rtl/vhdl/adc24_ctrl_regblock.vhd /mnt/j/dev/RegForge/examples/output/startracker_g4/rtl/vhdl/startracker_g4_regblock.vhd /mnt/j/dev/RegForge/examples/output/v2_telemetry_hub/rtl/vhdl/v2_telemetry_hub_regblock.vhd /mnt/j/dev/RegForge/examples/output/phased_array_dsp/rtl/vhdl/phased_array_dsp_regblock.vhd /mnt/j/dev/RegForge/tests/rtl_verify/tb_vhdl_startracker_g4.vhd && ghdl -e --std=08 tb_vhdl_startracker_g4 && ghdl -r --std=08 tb_vhdl_startracker_g4 --assert-level=error"
     if ($LASTEXITCODE -ne 0) { throw "GHDL VHDL-2008 live simulation failed" }
 }
 Write-Host "=== [4c/8] Multi-HDL Live BlackBox Co-Simulation (Chisel 3/6, SpinalHDL, Amaranth/nMigen, Clash) ===" -ForegroundColor Cyan
@@ -108,6 +109,8 @@ if (Test-Path $rustcExe) {
     if ($LASTEXITCODE -ne 0) { throw "rustc check failed for startracker_g4_regs.rs" }
     & $rustcExe --crate-type lib --edition 2021 --deny warnings "$RepoRoot\examples\output\v2_telemetry_hub\sw\rust\v2_telemetry_hub_regs.rs" -o "$simTmp\libv2_hub_regs.rlib"
     if ($LASTEXITCODE -ne 0) { throw "rustc check failed for v2_telemetry_hub_regs.rs" }
+    & $rustcExe --crate-type lib --edition 2021 --deny warnings "$RepoRoot\examples\output\phased_array_dsp\sw\rust\phased_array_dsp_regs.rs" -o "$simTmp\libphased_array_regs.rlib"
+    if ($LASTEXITCODE -ne 0) { throw "rustc check failed for phased_array_dsp_regs.rs" }
     Write-Host "Rust #![no_std] HAL compile verification PASSED (0 warnings)!" -ForegroundColor Green
 }
 yosys -q -p "read_verilog -sv $scRtl/spacecraft_ctrl_hardening_prims.sv $scRtl/spacecraft_ctrl_cdc_prims.sv $scRtl/spacecraft_ctrl_regblock.sv $scRtl/spacecraft_ctrl_axi4_lite.sv; hierarchy -check -top spacecraft_ctrl_axi4_lite; proc; opt; check -assert"

@@ -83,15 +83,43 @@ begin
     wmask(23 downto 16) <= (others => wstrb_int(2));
 
     lk_cal_lock_unlocked <= '1' when lk_cal_lock_step = to_unsigned(3, 4) else '0';
+    -- Register ADC_CTRL @ 0x4 (reset=0x91)
+    -- +--------+-------+-------+------+--------+
+    -- | [23:9] | [8:6] | [5:2] | [1]  |  [0]   |
+    -- +--------+-------+-------+------+--------+
+    -- |  rsvd  | GAIN  |  OSR  | CONT | ENABLE |
+    -- |   --   |  RW   |  RW   |  RW  |   RW   |
+    -- +--------+-------+-------+------+--------+
     reg_adc_ctrl_q   <= (reg_adc_ctrl_a and reg_adc_ctrl_b) or (reg_adc_ctrl_b and reg_adc_ctrl_c) or (reg_adc_ctrl_a and reg_adc_ctrl_c);
     reg_adc_ctrl_err <= '1' when (reg_adc_ctrl_a /= reg_adc_ctrl_b) or (reg_adc_ctrl_b /= reg_adc_ctrl_c) else '0';
     adc_ctrl_enable_o <= reg_adc_ctrl_q(0);
     adc_ctrl_cont_o <= reg_adc_ctrl_q(1);
     adc_ctrl_osr_o <= reg_adc_ctrl_q(5 downto 2);
     adc_ctrl_gain_o <= reg_adc_ctrl_q(8 downto 6);
+    -- Register CAL_OFFSET_24 @ 0x8 (reset=0x123456)
+    -- +--------+
+    -- | [23:0] |
+    -- +--------+
+    -- |  TRIM  |
+    -- |   RW   |
+    -- +--------+
     cal_offset_24_trim_o <= reg_cal_offset_24_q(23 downto 0);
+    -- Register CAL_SCALE_24 @ 0xC (reset=0x800000)
+    -- +--------+
+    -- | [23:0] |
+    -- +--------+
+    -- | SCALE  |
+    -- |   RW   |
+    -- +--------+
     reg_cal_scale_24_err <= reg_cal_scale_24_p xor (xor_reduce(reg_cal_scale_24_q));
     cal_scale_24_scale_o <= reg_cal_scale_24_q(23 downto 0);
+    -- Register SAMPLE_DATA @ 0x10 (reset=0x0)
+    -- +--------+
+    -- | [23:0] |
+    -- +--------+
+    -- |  CODE  |
+    -- |   RO   |
+    -- +--------+
 
     p_regs : process(clk, rst_n)
         variable v_next  : std_logic_vector(23 downto 0);

@@ -1,11 +1,17 @@
 {
   "name": "cameo-reg-vscode",
-  "displayName": "RegForge Cameo-Reg (.rfg)",
-  "description": "Syntax highlighting and language support for RegForge Cameo-Reg v2 hardware register specifications (.rfg).",
-  "version": "2.0.0",
+  "displayName": "RegForge — Cameo-Reg & Cameo 1.0 Live Bitfield Preview",
+  "description": "Syntax highlighting, live side-by-side SVG register bitfield & memory map preview, ASCII bitfield hover diagrams, CodeLens jump-to-register, and real-time DRC diagnostics for RegForge (.rfg and .cameo).",
+  "version": "2.1.0",
   "publisher": "regforge",
   "engines": { "vscode": "^1.80.0" },
-  "categories": ["Programming Languages"],
+  "categories": ["Programming Languages", "Visualization", "Linters"],
+  "main": "./extension.js",
+  "activationEvents": [
+    "onLanguage:cameo-reg",
+    "onCommand:regforge.openPreview",
+    "onCommand:regforge.validateFile"
+  ],
   "contributes": {
     "languages": [
       {
@@ -21,6 +27,36 @@
         "scopeName": "source.cameo-reg",
         "path": "./syntaxes/cameo-reg.tmLanguage.json"
       }
-    ]
+    ],
+    "commands": [
+      {
+        "command": "regforge.openPreview",
+        "title": "RegForge: Open Live Register Bitfield Preview",
+        "icon": "$(open-preview)"
+      },
+      {
+        "command": "regforge.validateFile",
+        "title": "RegForge: Validate Spec (DRC)"
+      }
+    ],
+    "menus": {
+      "editor/title": [
+        {
+          "when": "resourceExtname == .rfg || resourceExtname == .cameo",
+          "command": "regforge.openPreview",
+          "group": "navigation"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "RegForge",
+      "properties": {
+        "regforge.cliPath": {
+          "type": "string",
+          "default": "",
+          "description": "Optional path to regforge executable (or 'dotnet run --project ...') for full CLI DRC & Cameo 1.0 HTML datasheet preview. Leave empty for instant built-in zero-latency preview."
+        }
+      }
+    }
   }
 }

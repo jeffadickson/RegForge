@@ -17,6 +17,14 @@ pub const DATA_MASK: u32 = 0xFFFFFFFF;
 pub const ADDR_STRIDE: usize = 4;
 
 /// Register `ADCS_SAFE_LOCK` @ `0x0` — 3-Byte Timed Sequence Safety Lock ("STA" = 0x53 -> 0x54 -> 0x41) Must complete 3 bytes within 10 ms; auto-relocks immediately after write OR after 60 seconds!
+/// ```text
+/// +---------------+
+/// |    [31:0]     |
+/// +---------------+
+/// | KEY_OR_STATUS |
+/// |      RW       |
+/// +---------------+
+/// ```
 pub mod reg_adcs_safe_lock {
     pub const OFFSET: usize = 0x0;
     pub const RESET: u32 = 0x0;
@@ -27,6 +35,14 @@ pub mod reg_adcs_safe_lock {
 }
 
 /// Register `ADCS_MODE_CTRL` @ `0x4` — Every-Cycle Self-Refreshing TMR Attitude Control Register (3-byte lock protected)
+/// ```text
+/// +--------+-----------+-------------+-------+----------+
+/// | [31:6] |    [5]    |     [4]     | [3:1] |   [0]    |
+/// +--------+-----------+-------------+-------+----------+
+/// |  rsvd  | KALMAN_EN | EXPOSE_TRIG | MODE  | WHEEL_EN |
+/// |   --   |    RW     |     W1P     |  RW   |    RW    |
+/// +--------+-----------+-------------+-------+----------+
+/// ```
 pub mod reg_adcs_mode_ctrl {
     pub const OFFSET: usize = 0x4;
     pub const RESET: u32 = 0x20;
@@ -49,6 +65,14 @@ pub mod reg_adcs_mode_ctrl {
 }
 
 /// Register `MODE_ALIAS` @ `0x8` — Zero-Flop Alias of ADCS_MODE_CTRL for Fast Telemetry Readback
+/// ```text
+/// +--------+-------+----------+
+/// | [31:4] | [3:1] |   [0]    |
+/// +--------+-------+----------+
+/// |  rsvd  | MODE  | WHEEL_EN |
+/// |   --   |  RW   |    RW    |
+/// +--------+-------+----------+
+/// ```
 pub mod reg_mode_alias {
     pub const OFFSET: usize = 0x8;
     pub const RESET: u32 = 0x0;
@@ -63,6 +87,14 @@ pub mod reg_mode_alias {
 }
 
 /// Register `POWER_SWITCHES` @ `0xC` — Atomic Upper-Half Write-Mask Power Rail Switchboard (bits [31:16] = single-cycle bit mask for [15:0])
+/// ```text
+/// +--------+-----------+--------+----------+---------+
+/// | [31:6] |    [5]    | [4:2]  |   [1]    |   [0]   |
+/// +--------+-----------+--------+----------+---------+
+/// |  rsvd  | HEATER_EN | RW_PWR | GYRO_PWR | CAM_PWR |
+/// |   --   |    RW     |   RW   |    RW    |   RW    |
+/// +--------+-----------+--------+----------+---------+
+/// ```
 pub mod reg_power_switches {
     pub const OFFSET: usize = 0xC;
     pub const RESET: u32 = 0x22;
@@ -85,6 +117,14 @@ pub mod reg_power_switches {
 }
 
 /// Register `PID_KP` @ `0x10` — Hsiao (39,32) SECDED + Immediate Auto-Scrub Attitude Proportional Gain (Q16.16)
+/// ```text
+/// +--------+
+/// | [31:0] |
+/// +--------+
+/// |   KP   |
+/// |   RW   |
+/// +--------+
+/// ```
 pub mod reg_pid_kp {
     pub const OFFSET: usize = 0x10;
     pub const RESET: u32 = 0x28000;
@@ -95,6 +135,14 @@ pub mod reg_pid_kp {
 }
 
 /// Register `PID_KD` @ `0x14` — Hsiao (39,32) SECDED + Periodic Background Scrub Attitude Derivative Gain (Q16.16)
+/// ```text
+/// +--------+
+/// | [31:0] |
+/// +--------+
+/// |   KD   |
+/// |   RW   |
+/// +--------+
+/// ```
 pub mod reg_pid_kd {
     pub const OFFSET: usize = 0x14;
     pub const RESET: u32 = 0xC000;
@@ -105,6 +153,14 @@ pub mod reg_pid_kd {
 }
 
 /// Register `THRUSTER_ARM` @ `0x18` — Shadowed Dual-Write Cold-Gas Thruster Arming Register (requires 2 identical consecutive writes!)
+/// ```text
+/// +---------+----------+---------+
+/// | [31:17] |   [16]   | [15:0]  |
+/// +---------+----------+---------+
+/// |  rsvd   | VALVE_EN | ARM_SIG |
+/// |   --    |    RW    |   RW    |
+/// +---------+----------+---------+
+/// ```
 pub mod reg_thruster_arm {
     pub const OFFSET: usize = 0x18;
     pub const RESET: u32 = 0x0;
@@ -119,6 +175,14 @@ pub mod reg_thruster_arm {
 }
 
 /// Register `STAR_CENTROID_FIFO` @ `0x1C` — RX Hardware FIFO: Star-Tracker Centroid Coordinates pushed by optical pipeline
+/// ```text
+/// +-------------+
+/// |   [31:0]    |
+/// +-------------+
+/// | CENTROID_XY |
+/// |     RO      |
+/// +-------------+
+/// ```
 pub mod reg_star_centroid_fifo {
     pub const OFFSET: usize = 0x1C;
     pub const RESET: u32 = 0x0;
@@ -129,6 +193,14 @@ pub mod reg_star_centroid_fifo {
 }
 
 /// Register `TELEM_DOWNLINK_FIFO` @ `0x20` — TX Hardware FIFO: Telemetry Downlink Packet Queue
+/// ```text
+/// +-------------+
+/// |   [31:0]    |
+/// +-------------+
+/// | PACKET_WORD |
+/// |     WO      |
+/// +-------------+
+/// ```
 pub mod reg_telem_downlink_fifo {
     pub const OFFSET: usize = 0x20;
     pub const RESET: u32 = 0x0;
@@ -139,6 +211,14 @@ pub mod reg_telem_downlink_fifo {
 }
 
 /// Register `FRAME_COUNTER` @ `0x24` — Saturating Optical Frame Counter
+/// ```text
+/// +--------+
+/// | [31:0] |
+/// +--------+
+/// | FRAMES |
+/// |   RW   |
+/// +--------+
+/// ```
 pub mod reg_frame_counter {
     pub const OFFSET: usize = 0x24;
     pub const RESET: u32 = 0x0;
@@ -149,6 +229,14 @@ pub mod reg_frame_counter {
 }
 
 /// Register `ADCS_IRQ_STATUS` @ `0x28` — Aggregated ADCS Interrupt Status Register (W1C; drives irq_o)
+/// ```text
+/// +--------+-----------+-----------+-----------+-------------+
+/// | [31:4] |    [3]    |    [2]    |    [1]    |     [0]     |
+/// +--------+-----------+-----------+-----------+-------------+
+/// |  rsvd  | WHEEL_SAT | STAR_LOST | SLEW_DONE | FRAME_READY |
+/// |   --   |    W1C    |    W1C    |    W1C    |     W1C     |
+/// +--------+-----------+-----------+-----------+-------------+
+/// ```
 pub mod reg_adcs_irq_status {
     pub const OFFSET: usize = 0x28;
     pub const RESET: u32 = 0x0;
@@ -171,6 +259,14 @@ pub mod reg_adcs_irq_status {
 }
 
 /// Register `TARGET_RA` @ `0x40` — Target Right Ascension (micro-degrees)
+/// ```text
+/// +----------+
+/// |  [31:0]  |
+/// +----------+
+/// | MICRODEG |
+/// |    RW    |
+/// +----------+
+/// ```
 pub mod reg_target_ra {
     pub const OFFSET: usize = 0x40;
     pub const RESET: u32 = 0x0;
@@ -181,6 +277,14 @@ pub mod reg_target_ra {
 }
 
 /// Register `TARGET_DEC` @ `0x44` — Target Declination (signed micro-degrees)
+/// ```text
+/// +----------+
+/// |  [31:0]  |
+/// +----------+
+/// | MICRODEG |
+/// |    RW    |
+/// +----------+
+/// ```
 pub mod reg_target_dec {
     pub const OFFSET: usize = 0x44;
     pub const RESET: u32 = 0x0;
@@ -191,6 +295,14 @@ pub mod reg_target_dec {
 }
 
 /// Register `TARGET_COMMIT` @ `0x48` — Slew Commit & Max Rate (writing launches all 96 bits coherently into adcs_clk!)
+/// ```text
+/// +---------+-------------+-----------------+
+/// | [31:24] |   [23:16]   |     [15:0]      |
+/// +---------+-------------+-----------------+
+/// |  rsvd   | MANEUVER_ID |  MAX_RATE_MDPS  |
+/// |   --    |     RW      | RW 0.01..5deg/s |
+/// +---------+-------------+-----------------+
+/// ```
 pub mod reg_target_commit {
     pub const OFFSET: usize = 0x48;
     pub const RESET: u32 = 0x1F4;
@@ -198,6 +310,8 @@ pub mod reg_target_commit {
     pub const MAX_RATE_MDPS_MASK: u32 = 0xFFFF;
     #[inline] pub const fn get_max_rate_mdps(v: u32) -> u32 { (v >> 0) & 0xFFFF }
     #[inline] pub const fn set_max_rate_mdps(reg: u32, v: u32) -> u32 { (reg & !0xFFFF) | ((v & 0xFFFF) << 0) }
+    #[inline] pub fn max_rate_mdps_to_deg_s(raw: u32) -> f64 { (((raw as u64) & 0xFFFFu64) as f64) * (0.001f64) + (0f64) }
+    #[inline] pub fn max_rate_mdps_from_deg_s(val: f64) -> u32 { let c = if val < (0.01f64) { 0.01f64 } else if val > (5f64) { 5f64 } else { val }; let sc = (c - (0f64)) / (0.001f64); let q = if sc >= 0.0 { (sc + 0.5) as i64 } else { (sc - 0.5) as i64 }; ((q as u64) & 0xFFFFu64) as u32 }
     pub const MANEUVER_ID_LSB: u32 = 16;
     pub const MANEUVER_ID_MASK: u32 = 0xFF0000;
     #[inline] pub const fn get_maneuver_id(v: u32) -> u32 { (v >> 16) & 0xFF }
@@ -205,6 +319,14 @@ pub mod reg_target_commit {
 }
 
 /// Register `STAR_CATALOG_LUT` @ `0x80` — 16-Word (64-Byte) Burst-Accessible Onboard Star Catalog Lookup Window (0x080..0x0BC)
+/// ```text
+/// +--------+
+/// | [31:0] |
+/// +--------+
+/// |  DATA  |
+/// |   RW   |
+/// +--------+
+/// ```
 pub mod reg_star_catalog_lut {
     pub const OFFSET: usize = 0x80;
     pub const RESET: u32 = 0x0;
@@ -216,6 +338,14 @@ pub mod reg_star_catalog_lut {
 }
 
 /// Register `MISSION_AUTH_KEY_W0` @ `0xC0` — 128-Bit Mission Authentication Key (auto-split across 4 aligned words: 0x0C0..0x0CC) (Wide 128-bit word 0: bits [31:0])
+/// ```text
+/// +--------+
+/// | [31:0] |
+/// +--------+
+/// | WORD0  |
+/// |   RW   |
+/// +--------+
+/// ```
 pub mod reg_mission_auth_key_w0 {
     pub const OFFSET: usize = 0xC0;
     pub const RESET: u32 = 0x0;
@@ -226,6 +356,14 @@ pub mod reg_mission_auth_key_w0 {
 }
 
 /// Register `MISSION_AUTH_KEY_W1` @ `0xC4` — 128-Bit Mission Authentication Key (auto-split across 4 aligned words: 0x0C0..0x0CC) (Wide 128-bit word 1: bits [63:32])
+/// ```text
+/// +--------+
+/// | [31:0] |
+/// +--------+
+/// | WORD1  |
+/// |   RW   |
+/// +--------+
+/// ```
 pub mod reg_mission_auth_key_w1 {
     pub const OFFSET: usize = 0xC4;
     pub const RESET: u32 = 0x0;
@@ -236,6 +374,14 @@ pub mod reg_mission_auth_key_w1 {
 }
 
 /// Register `MISSION_AUTH_KEY_W2` @ `0xC8` — 128-Bit Mission Authentication Key (auto-split across 4 aligned words: 0x0C0..0x0CC) (Wide 128-bit word 2: bits [95:64])
+/// ```text
+/// +--------+
+/// | [31:0] |
+/// +--------+
+/// | WORD2  |
+/// |   RW   |
+/// +--------+
+/// ```
 pub mod reg_mission_auth_key_w2 {
     pub const OFFSET: usize = 0xC8;
     pub const RESET: u32 = 0x0;
@@ -246,6 +392,14 @@ pub mod reg_mission_auth_key_w2 {
 }
 
 /// Register `MISSION_AUTH_KEY_W3` @ `0xCC` — 128-Bit Mission Authentication Key (auto-split across 4 aligned words: 0x0C0..0x0CC) (Wide 128-bit word 3: bits [127:96])
+/// ```text
+/// +--------+
+/// | [31:0] |
+/// +--------+
+/// | WORD3  |
+/// |   RW   |
+/// +--------+
+/// ```
 pub mod reg_mission_auth_key_w3 {
     pub const OFFSET: usize = 0xCC;
     pub const RESET: u32 = 0x0;
@@ -256,6 +410,14 @@ pub mod reg_mission_auth_key_w3 {
 }
 
 /// Register `RF_MAGIC_ID` @ `0x100` — RegForge constant identification word ('RFG1' = 0x52464731).
+/// ```text
+/// +---------+
+/// | [31:0]  |
+/// +---------+
+/// |  MAGIC  |
+/// | ROCONST |
+/// +---------+
+/// ```
 pub mod reg_rf_magic_id {
     pub const OFFSET: usize = 0x100;
     pub const RESET: u32 = 0x52464731;
@@ -266,6 +428,14 @@ pub mod reg_rf_magic_id {
 }
 
 /// Register `RF_SCHEMA_HASH` @ `0x104` — Deterministic CRC-32 schema hash matching .regmap.json and UART RFGP PING.
+/// ```text
+/// +---------+
+/// | [31:0]  |
+/// +---------+
+/// |  HASH   |
+/// | ROCONST |
+/// +---------+
+/// ```
 pub mod reg_rf_schema_hash {
     pub const OFFSET: usize = 0x104;
     pub const RESET: u32 = 0x960DD4B5;
@@ -276,6 +446,20 @@ pub mod reg_rf_schema_hash {
 }
 
 /// Register `RF_HEALTH_FLAGS` @ `0x108` — Sticky hardware safety & security fault flags (write 1 to clear).
+/// ```text
+/// +--------+----------------+----------------+----------------+----------------+--------------+
+/// | [31:8] |      [7]       |      [6]       |      [5]       |      [4]       |     [3]      |
+/// +--------+----------------+----------------+----------------+----------------+--------------+
+/// |  rsvd  | BUS_DECODE_ERR | SHADOW_STG_ERR | SHADOW_UPD_ERR | LOCK_VIOLATION | TMR_MISMATCH |
+/// |   --   |      W1C       |      W1C       |      W1C       |      W1C       |     W1C      |
+/// +--------+----------------+----------------+----------------+----------------+--------------+
+/// +------------+------------+------------+
+/// |    [2]     |    [1]     |    [0]     |
+/// +------------+------------+------------+
+/// | SECDED_DBE | SECDED_SBE | PARITY_ERR |
+/// |    W1C     |    W1C     |    W1C     |
+/// +------------+------------+------------+
+/// ```
 pub mod reg_rf_health_flags {
     pub const OFFSET: usize = 0x108;
     pub const RESET: u32 = 0x0;
@@ -314,6 +498,14 @@ pub mod reg_rf_health_flags {
 }
 
 /// Register `RF_FAULT_ADDR` @ `0x10C` — Address offset of the most recent detected hardening, lock, or decode fault.
+/// ```text
+/// +---------+--------+
+/// | [31:12] | [11:0] |
+/// +---------+--------+
+/// |  rsvd   |  ADDR  |
+/// |   --    |   RO   |
+/// +---------+--------+
+/// ```
 pub mod reg_rf_fault_addr {
     pub const OFFSET: usize = 0x10C;
     pub const RESET: u32 = 0x0;
@@ -324,6 +516,14 @@ pub mod reg_rf_fault_addr {
 }
 
 /// Register `RF_ERR_COUNTERS` @ `0x110` — Saturating 8-bit SEU & hardening event counters (write any value to clear).
+/// ```text
+/// +---------+----------------+----------------+------------+
+/// | [31:24] |    [23:16]     |     [15:8]     |   [7:0]    |
+/// +---------+----------------+----------------+------------+
+/// | TMR_CNT | SECDED_DBE_CNT | SECDED_SBE_CNT | PARITY_CNT |
+/// |   RO    |       RO       |       RO       |     RO     |
+/// +---------+----------------+----------------+------------+
+/// ```
 pub mod reg_rf_err_counters {
     pub const OFFSET: usize = 0x110;
     pub const RESET: u32 = 0x0;
@@ -346,6 +546,14 @@ pub mod reg_rf_err_counters {
 }
 
 /// Register `RF_SEC_COUNTERS` @ `0x114` — Saturating 8-bit security & bus integrity counters.
+/// ```text
+/// +---------+-------------+----------------+--------------+
+/// | [31:24] |   [23:16]   |     [15:8]     |    [7:0]     |
+/// +---------+-------------+----------------+--------------+
+/// |  rsvd   | BUS_ERR_CNT | SHADOW_ERR_CNT | LOCK_ERR_CNT |
+/// |   --    |     RO      |       RO       |      RO      |
+/// +---------+-------------+----------------+--------------+
+/// ```
 pub mod reg_rf_sec_counters {
     pub const OFFSET: usize = 0x114;
     pub const RESET: u32 = 0x0;
@@ -364,6 +572,14 @@ pub mod reg_rf_sec_counters {
 }
 
 /// Register `RF_SCRUB_CTRL` @ `0x118` — ECC (SECDED) & TMR hardware scrubber control and healed-upset counter.
+/// ```text
+/// +---------+-----------+-------+---------------+-------------+----------+
+/// | [31:16] |  [15:8]   | [7:3] |      [2]      |     [1]     |   [0]    |
+/// +---------+-----------+-------+---------------+-------------+----------+
+/// |  rsvd   | SCRUB_CNT | rsvd  | SCRUB_CNT_CLR | SCRUB_FORCE | SCRUB_EN |
+/// |   --    |    RO     |  --   |      W1P      |     W1P     |    RW    |
+/// +---------+-----------+-------+---------------+-------------+----------+
+/// ```
 pub mod reg_rf_scrub_ctrl {
     pub const OFFSET: usize = 0x118;
     pub const RESET: u32 = 0x1;

@@ -19,6 +19,12 @@ class FieldSpec:
     reset_value: int
     enum_type: Optional[str] = None
     units: Optional[str] = None
+    unit_suffix: Optional[str] = None
+    scale: Optional[float] = None
+    phys_offset: Optional[float] = None
+    phys_min: Optional[float] = None
+    phys_max: Optional[float] = None
+    signed: bool = False
     description: str = ""
 
     @property
@@ -30,6 +36,26 @@ class FieldSpec:
 
     def insert(self, reg_val: int, field_val: int) -> int:
         return (reg_val & ~self.mask) | ((field_val & self.raw_mask) << self.lsb)
+
+    def raw_to_physical(self, raw_val: int) -> float:
+        if self.scale is None or self.scale == 0.0:
+            raise ValueError(f"Field '{self.name}' does not define a physical scale.")
+        u = raw_val & self.raw_mask
+        if self.signed and (u & (1 << (self.width - 1))):
+            u -= (1 << self.width)
+        return float(u) * self.scale + (self.phys_offset or 0.0)
+
+    def physical_to_raw(self, phys_val: float) -> int:
+        if self.scale is None or self.scale == 0.0:
+            raise ValueError(f"Field '{self.name}' does not define a physical scale.")
+        val = float(phys_val)
+        if self.phys_min is not None and val < self.phys_min:
+            val = self.phys_min
+        if self.phys_max is not None and val > self.phys_max:
+            val = self.phys_max
+        scaled = (val - (self.phys_offset or 0.0)) / self.scale
+        q = int(scaled + 0.5) if scaled >= 0.0 else int(scaled - 0.5)
+        return q & self.raw_mask
 
 
 @dataclass(frozen=True)
@@ -142,6 +168,12 @@ class RegMapManifest:
                     reset_value=int(f.get("reset_value", 0)),
                     enum_type=f.get("enum_type"),
                     units=f.get("units"),
+                    unit_suffix=f.get("unit_suffix"),
+                    scale=float(f["scale"]) if f.get("scale") is not None else None,
+                    phys_offset=float(f["phys_offset"]) if f.get("phys_offset") is not None else None,
+                    phys_min=float(f["phys_min"]) if f.get("phys_min") is not None else None,
+                    phys_max=float(f["phys_max"]) if f.get("phys_max") is not None else None,
+                    signed=bool(f.get("signed", False)),
                     description=f.get("description", ""),
                 )
                 for f in r.get("fields", [])

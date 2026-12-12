@@ -1,0 +1,98 @@
+// =============================================================================
+// RegForge + Real Cameo 1.0 (Cameo-script) Flagship Register Specification
+// Phased-Array Radar Beamformer CSR Subsystem powered by:
+//   - CameoEngine.CreateHermetic (deterministic, zero host I/O, static types)
+//   - Real ISO 80000 SharpUnits literals (100MHz, 250MHz, 5ms, 30s, 25ms)
+//   - Real Cameo functions, for-in loops, if/else, and CLI -P overrides!
+// =============================================================================
+
+let numChannels: integer = rf.param("NUM_CHANNELS", 4)
+let enableEcc: boolean   = rf.param_bool("ENABLE_ECC", true)
+
+// Physical clocks & timeouts validated by SharpUnits ISO 80000 dimensions!
+let busClock  = 100MHz
+let rfDspClk  = 250MHz
+let seqWindow = 5ms
+let unlWindow = 30s
+
+rf.block(
+    "phased_array_dsp",
+    "1.0.0",
+    10,
+    32,
+    busClock,
+    "direct, axi4_lite, tlul",
+    "little",
+    "lsb0",
+    "packed_views",
+    "XILINX",
+    "async_low",
+    true,
+    "Programmatic Cameo 1.0 Phased-Array Radar Beamformer CSR Block"
+)
+
+rf.banner(
+    "Copyright (c) 2026 RegForge + Cameo-script Phased-Array Systems",
+    "SPDX-License-Identifier: MIT",
+    "RF FPGA Architecture Team",
+    "CONTROLLED ICD // CAMEO 1.0 HERMETIC SPEC",
+    "Generated from Cameo 1.0 (Cameo-script) + SharpUnits ISO 80000",
+    "Verify Schema Hash Against FPGA Bitstream"
+)
+
+rf.uart_debug(busClock, 115200, 25ms)
+rf.clock_domain("rf_dsp_clk", rfDspClk, "rf_dsp_rst_n", "250 MHz Phased-Array Digital Beamformer Clock")
+
+rf.enum_def("BeamMode", 3, "Phased-array operational modes")
+rf.enum_entry("STANDBY",  0, "RF transmitters blanked")
+rf.enum_entry("CALIB",    1, "Phase/amplitude loopback calibration")
+rf.enum_entry("TRACK",    2, "Active multi-beam target tracking")
+rf.enum_entry("SCAN",     3, "Autonomous azimuth sweep")
+rf.end_enum()
+
+// 3-Byte ASCII Timed Sequence Lock ("RDR") with SharpUnits timeouts
+rf.lock("RF_TX_LOCK", 0x00, "RDR", "auto_relock_after_write", seqWindow, unlWindow, "RF transmit safety interlock")
+
+// Every-cycle TMR master beamformer control register
+rf.reg("ARRAY_CTRL", 0x04, 32, "tmr", "auto", 0, "byte_strobe", "RF_TX_LOCK", "", "none", 2, "standard", false, "", false, false, false, "Master beamformer mode & TX enable")
+rf.field("TX_EN",     0, 0, "rw",  0, "", "", -1, -1, 0.0, "", "", false, "Master RF PA transmit enable")
+rf.field("MODE",      3, 1, "rw",  0, "", "BeamMode", -1, -1, 0.0, "", "", false, "Beamformer operating mode")
+rf.field("SYNC_TRIG", 4, 4, "w1p", 0, "", "", -1, -1, 0.0, "", "", false, "Trigger coherent phase latch")
+rf.end_reg()
+
+// Atomic upper-half write-mask T/R module power switchboard
+rf.reg("TR_POWER", 0x08, 32, "none", "none", 0, "upper_half", "", "", "none", 2, "standard", false, "", false, false, false, "Atomic T/R module rail enables")
+rf.field("LNA_EN", 3, 0, "rw", 0xF, "", "", -1, -1, 0.0, "", "", false, "Low-noise amplifier enables")
+rf.field("PA_EN",  7, 4, "rw", 0x0, "", "", -1, -1, 0.0, "", "", false, "Power amplifier enables")
+rf.end_reg()
+
+// Physical-unit calibrated DAC registers using native SharpUnits Volts!
+// Generates clamped C++20 write_dac_ctrl_vbias_V / read_dac_ctrl_vbias_V, C99 *_from_V/*_to_V, Python write_V/read_V, and C# HSE!
+rf.reg("DAC_CTRL", 0x0C, 32, "none", "none", 0, "byte_strobe", "", "", "none", 2, "standard", false, "", false, false, false, "Calibrated Unipolar Bias & Bipolar Steering DACs")
+rf.field_phys("VBIAS",  11,  0, "rw", 0,   0.0V,  3.3V, "V", false, "", "12-bit unipolar bias DAC (0.0V..3.3V)")
+rf.field_phys("VSTEER", 31, 16, "rw", 0, -10.0V, 10.0V, "V", true,  "", "16-bit bipolar two's-complement steering DAC (-10V..+10V)")
+rf.end_reg()
+
+// Reusable Register Group instantiated as a strided array CH[0..NUM_CHANNELS]!
+let chanHard = if enableEcc { "secded" } else { "none" }
+let chanScrb = if enableEcc { "auto" } else { "none" }
+rf.group("BeamChannel", "Per-element phase shifter, attenuator & RSSI channel")
+rf.reg("PHASE_GAIN", 0x00, 32, chanHard, chanScrb, 0, "byte_strobe", "", "", "none", 2, "standard", false, "", false, false, false, "Element phase shifter & attenuator")
+rf.field("PHASE_DEG", 11,  0, "rw", 0, "", "", 0, 3600, 0.1, "deg", "u12", false, "Phase shift (0.1 deg LSB)")
+rf.field("ATTEN_DB",  19, 12, "rw", 0, "", "", 0,  127, 0.5, "dB",  "u8",  false, "Digital step attenuator (0.5 dB LSB)")
+rf.field("ACTIVE",    20, 20, "rw", 0, "", "", -1, -1, 0.0, "",    "",    false, "Element active flag")
+rf.end_reg()
+rf.reg("RSSI", 0x04, 32, "none", "none", 0, "byte_strobe", "", "", "none", 2, "standard", false, "", false, false, false, "Element live RSSI detector")
+rf.field("RSSI_RAW", 15, 0, "ro", 0, "w", "", -1, -1, 0.01, "dBm", "u16", false, "Measured RF power")
+rf.end_reg()
+rf.end_group()
+
+rf.align(0x20)
+rf.instantiate("BeamChannel", "CH", numChannels, 0x20, 0x10)
+
+// 16-word burst-accessible steering weight LUT window
+rf.align(0x80)
+rf.mem_window("BEAM_WEIGHT_LUT", -1, 16, "16-word complex beam-steering weight table")
+
+// Safety invariant propagated to Formal contracts, RegMap JSON, and HTML5 Datasheet
+rf.invariant("PA forbidden in STANDBY", "!(ARRAY_CTRL.MODE == BeamMode::STANDBY && TR_POWER.PA_EN != 0)", "Prevents RF PA activation during STANDBY mode")

@@ -1,0 +1,346 @@
+// -----------------------------------------------------------------------------
+// CONTROLLED ICD // CAMEO 1.0 HERMETIC SPEC
+// Copyright (c) 2026 RegForge + Cameo-script Phased-Array Systems
+// SPDX-License-Identifier: MIT
+// Author: RF FPGA Architecture Team
+// Generated from Cameo 1.0 (Cameo-script) + SharpUnits ISO 80000
+// File: docs/phased_array_dsp_datasheet.adoc | Block: phased_array_dsp v1.0.0 | Schema: 0x7B550336
+// -----------------------------------------------------------------------------
+= phased_array_dsp — Hardware Register Datasheet
+:toc: left
+:icons: font
+:source-highlighter: highlightjs
+
+Programmatic Cameo 1.0 Phased-Array Radar Beamformer CSR Block
+
+== Block Configuration
+[cols="1,3", options="header"]
+|===
+| Property | Value
+| Version | `1.0.0`
+| Schema Hash (CRC-32) | `0x7B550336`
+| Address / Data Width | `10`-bit / `32`-bit
+| Bus Interfaces | `Direct, Axi4Lite, TileLinkUl`
+| Endianness / Bit Order | `Little` (Bus `Little`), `Lsb0`
+| Bit Packing / Vendor | `PackedViews` / `Xilinx`
+| Debug UART (RFGP v1) | Enabled (`115200` baud)
+|===
+
+== Memory Map
+[cols="1,2,1,2,1,1,3", options="header"]
+|===
+| Offset | Register | Reset | Hardening | WriteMask | Lock | Description
+| `0x0` | <<reg-rf_tx_lock,RF_TX_LOCK>> | `0x0` | — | `ByteStrobe` | — | RF transmit safety interlock
+| `0x4` | <<reg-array_ctrl,ARRAY_CTRL>> | `0x0` | Tmr+Scrub | `ByteStrobe` | RF_TX_LOCK | Master beamformer mode & TX enable
+| `0x8` | <<reg-tr_power,TR_POWER>> | `0xF` | — | `UpperHalf` | — | Atomic T/R module rail enables
+| `0xC` | <<reg-dac_ctrl,DAC_CTRL>> | `0x0` | — | `ByteStrobe` | — | Calibrated Unipolar Bias & Bipolar Steering DACs
+| `0x20` | <<reg-ch0_phase_gain,CH0_PHASE_GAIN>> | `0x0` | SecdedHsiao+Scrub | `ByteStrobe` | — | Element phase shifter & attenuator (CH[0])
+| `0x24` | <<reg-ch0_rssi,CH0_RSSI>> | `0x0` | — | `ByteStrobe` | — | Element live RSSI detector (CH[0])
+| `0x30` | <<reg-ch1_phase_gain,CH1_PHASE_GAIN>> | `0x0` | SecdedHsiao+Scrub | `ByteStrobe` | — | Element phase shifter & attenuator (CH[1])
+| `0x34` | <<reg-ch1_rssi,CH1_RSSI>> | `0x0` | — | `ByteStrobe` | — | Element live RSSI detector (CH[1])
+| `0x40` | <<reg-ch2_phase_gain,CH2_PHASE_GAIN>> | `0x0` | SecdedHsiao+Scrub | `ByteStrobe` | — | Element phase shifter & attenuator (CH[2])
+| `0x44` | <<reg-ch2_rssi,CH2_RSSI>> | `0x0` | — | `ByteStrobe` | — | Element live RSSI detector (CH[2])
+| `0x50` | <<reg-ch3_phase_gain,CH3_PHASE_GAIN>> | `0x0` | SecdedHsiao+Scrub | `ByteStrobe` | — | Element phase shifter & attenuator (CH[3])
+| `0x54` | <<reg-ch3_rssi,CH3_RSSI>> | `0x0` | — | `ByteStrobe` | — | Element live RSSI detector (CH[3])
+| `0x80` | <<reg-beam_weight_lut,BEAM_WEIGHT_LUT>> | `0x0` | — | `ByteStrobe` | — | 16-word complex beam-steering weight table
+| `0x100` | <<reg-rf_magic_id,RF_MAGIC_ID>> | `0x52464731` | — | `ByteStrobe` | — | RegForge constant identification word ('RFG1' = 0x52464731).
+| `0x104` | <<reg-rf_schema_hash,RF_SCHEMA_HASH>> | `0x7B550336` | — | `ByteStrobe` | — | Deterministic CRC-32 schema hash matching .regmap.json and UART RFGP PING.
+| `0x108` | <<reg-rf_health_flags,RF_HEALTH_FLAGS>> | `0x0` | — | `ByteStrobe` | — | Sticky hardware safety & security fault flags (write 1 to clear).
+| `0x10C` | <<reg-rf_fault_addr,RF_FAULT_ADDR>> | `0x0` | — | `ByteStrobe` | — | Address offset of the most recent detected hardening, lock, or decode fault.
+| `0x110` | <<reg-rf_err_counters,RF_ERR_COUNTERS>> | `0x0` | — | `ByteStrobe` | — | Saturating 8-bit SEU & hardening event counters (write any value to clear).
+| `0x114` | <<reg-rf_sec_counters,RF_SEC_COUNTERS>> | `0x0` | — | `ByteStrobe` | — | Saturating 8-bit security & bus integrity counters.
+| `0x118` | <<reg-rf_scrub_ctrl,RF_SCRUB_CTRL>> | `0x1` | — | `ByteStrobe` | — | ECC (SECDED) & TMR hardware scrubber control and healed-upset counter.
+|===
+
+== Register Reference
+[[reg-rf_tx_lock]]
+=== RF_TX_LOCK (`0x0`)
+
+RF transmit safety interlock
+
+image::svg/rf_tx_lock.svg[RF_TX_LOCK Bitfield Diagram]
+
+[cols="1,2,1,1,1,4", options="header"]
+|===
+| Bits | Field | SW | HW | Reset | Description
+| `[31:0]` | `KEY_OR_STATUS` | `RW` | `NONE` | `0x0` | Write unlock key sequence (3 step(s)). Reads return {step[7:1], unlocked[0]} (keys are never readable).
+|===
+
+[[reg-array_ctrl]]
+=== ARRAY_CTRL (`0x4`)
+
+Master beamformer mode & TX enable
+
+image::svg/array_ctrl.svg[ARRAY_CTRL Bitfield Diagram]
+
+[cols="1,2,1,1,1,4", options="header"]
+|===
+| Bits | Field | SW | HW | Reset | Description
+| `[4]` | `SYNC_TRIG` | `W1P` | `READ` | `0x0` | Trigger coherent phase latch
+| `[3:1]` | `MODE` | `RW` | `READ` | `0x0` | Beamformer operating mode
+| `[0]` | `TX_EN` | `RW` | `READ` | `0x0` | Master RF PA transmit enable
+|===
+
+[[reg-tr_power]]
+=== TR_POWER (`0x8`)
+
+Atomic T/R module rail enables
+
+image::svg/tr_power.svg[TR_POWER Bitfield Diagram]
+
+[cols="1,2,1,1,1,4", options="header"]
+|===
+| Bits | Field | SW | HW | Reset | Description
+| `[7:4]` | `PA_EN` | `RW` | `READ` | `0x0` | Power amplifier enables
+| `[3:0]` | `LNA_EN` | `RW` | `READ` | `0xF` | Low-noise amplifier enables
+|===
+
+[[reg-dac_ctrl]]
+=== DAC_CTRL (`0xC`)
+
+Calibrated Unipolar Bias & Bipolar Steering DACs
+
+image::svg/dac_ctrl.svg[DAC_CTRL Bitfield Diagram]
+
+[cols="1,2,1,1,1,4", options="header"]
+|===
+| Bits | Field | SW | HW | Reset | Description
+| `[31:16]` | `VSTEER` | `RW` | `READ` | `0x0` | 16-bit bipolar two's-complement steering DAC (-10V..+10V)
+| `[11:0]` | `VBIAS` | `RW` | `READ` | `0x0` | 12-bit unipolar bias DAC (0.0V..3.3V)
+|===
+
+[[reg-ch0_phase_gain]]
+=== CH0_PHASE_GAIN (`0x20`)
+
+Element phase shifter & attenuator (CH[0])
+
+image::svg/ch0_phase_gain.svg[CH0_PHASE_GAIN Bitfield Diagram]
+
+[cols="1,2,1,1,1,4", options="header"]
+|===
+| Bits | Field | SW | HW | Reset | Description
+| `[20]` | `ACTIVE` | `RW` | `READ` | `0x0` | Element active flag
+| `[19:12]` | `ATTEN_DB` | `RW` | `READ` | `0x0` | Digital step attenuator (0.5 dB LSB)
+| `[11:0]` | `PHASE_DEG` | `RW` | `READ` | `0x0` | Phase shift (0.1 deg LSB)
+|===
+
+[[reg-ch0_rssi]]
+=== CH0_RSSI (`0x24`)
+
+Element live RSSI detector (CH[0])
+
+image::svg/ch0_rssi.svg[CH0_RSSI Bitfield Diagram]
+
+[cols="1,2,1,1,1,4", options="header"]
+|===
+| Bits | Field | SW | HW | Reset | Description
+| `[15:0]` | `RSSI_RAW` | `RO` | `WRITE` | `0x0` | Measured RF power
+|===
+
+[[reg-ch1_phase_gain]]
+=== CH1_PHASE_GAIN (`0x30`)
+
+Element phase shifter & attenuator (CH[1])
+
+image::svg/ch1_phase_gain.svg[CH1_PHASE_GAIN Bitfield Diagram]
+
+[cols="1,2,1,1,1,4", options="header"]
+|===
+| Bits | Field | SW | HW | Reset | Description
+| `[20]` | `ACTIVE` | `RW` | `READ` | `0x0` | Element active flag
+| `[19:12]` | `ATTEN_DB` | `RW` | `READ` | `0x0` | Digital step attenuator (0.5 dB LSB)
+| `[11:0]` | `PHASE_DEG` | `RW` | `READ` | `0x0` | Phase shift (0.1 deg LSB)
+|===
+
+[[reg-ch1_rssi]]
+=== CH1_RSSI (`0x34`)
+
+Element live RSSI detector (CH[1])
+
+image::svg/ch1_rssi.svg[CH1_RSSI Bitfield Diagram]
+
+[cols="1,2,1,1,1,4", options="header"]
+|===
+| Bits | Field | SW | HW | Reset | Description
+| `[15:0]` | `RSSI_RAW` | `RO` | `WRITE` | `0x0` | Measured RF power
+|===
+
+[[reg-ch2_phase_gain]]
+=== CH2_PHASE_GAIN (`0x40`)
+
+Element phase shifter & attenuator (CH[2])
+
+image::svg/ch2_phase_gain.svg[CH2_PHASE_GAIN Bitfield Diagram]
+
+[cols="1,2,1,1,1,4", options="header"]
+|===
+| Bits | Field | SW | HW | Reset | Description
+| `[20]` | `ACTIVE` | `RW` | `READ` | `0x0` | Element active flag
+| `[19:12]` | `ATTEN_DB` | `RW` | `READ` | `0x0` | Digital step attenuator (0.5 dB LSB)
+| `[11:0]` | `PHASE_DEG` | `RW` | `READ` | `0x0` | Phase shift (0.1 deg LSB)
+|===
+
+[[reg-ch2_rssi]]
+=== CH2_RSSI (`0x44`)
+
+Element live RSSI detector (CH[2])
+
+image::svg/ch2_rssi.svg[CH2_RSSI Bitfield Diagram]
+
+[cols="1,2,1,1,1,4", options="header"]
+|===
+| Bits | Field | SW | HW | Reset | Description
+| `[15:0]` | `RSSI_RAW` | `RO` | `WRITE` | `0x0` | Measured RF power
+|===
+
+[[reg-ch3_phase_gain]]
+=== CH3_PHASE_GAIN (`0x50`)
+
+Element phase shifter & attenuator (CH[3])
+
+image::svg/ch3_phase_gain.svg[CH3_PHASE_GAIN Bitfield Diagram]
+
+[cols="1,2,1,1,1,4", options="header"]
+|===
+| Bits | Field | SW | HW | Reset | Description
+| `[20]` | `ACTIVE` | `RW` | `READ` | `0x0` | Element active flag
+| `[19:12]` | `ATTEN_DB` | `RW` | `READ` | `0x0` | Digital step attenuator (0.5 dB LSB)
+| `[11:0]` | `PHASE_DEG` | `RW` | `READ` | `0x0` | Phase shift (0.1 deg LSB)
+|===
+
+[[reg-ch3_rssi]]
+=== CH3_RSSI (`0x54`)
+
+Element live RSSI detector (CH[3])
+
+image::svg/ch3_rssi.svg[CH3_RSSI Bitfield Diagram]
+
+[cols="1,2,1,1,1,4", options="header"]
+|===
+| Bits | Field | SW | HW | Reset | Description
+| `[15:0]` | `RSSI_RAW` | `RO` | `WRITE` | `0x0` | Measured RF power
+|===
+
+[[reg-beam_weight_lut]]
+=== BEAM_WEIGHT_LUT (`0x80`)
+
+16-word complex beam-steering weight table
+
+image::svg/beam_weight_lut.svg[BEAM_WEIGHT_LUT Bitfield Diagram]
+
+[cols="1,2,1,1,1,4", options="header"]
+|===
+| Bits | Field | SW | HW | Reset | Description
+| `[31:0]` | `DATA` | `RW` | `READWRITE` | `0x0` | 
+|===
+
+[[reg-rf_magic_id]]
+=== RF_MAGIC_ID (`0x100`)
+
+RegForge constant identification word ('RFG1' = 0x52464731).
+
+image::svg/rf_magic_id.svg[RF_MAGIC_ID Bitfield Diagram]
+
+[cols="1,2,1,1,1,4", options="header"]
+|===
+| Bits | Field | SW | HW | Reset | Description
+| `[31:0]` | `MAGIC` | `ROCONST` | `NONE` | `0x52464731` | ASCII 'RFG1' magic identifier.
+|===
+
+[[reg-rf_schema_hash]]
+=== RF_SCHEMA_HASH (`0x104`)
+
+Deterministic CRC-32 schema hash matching .regmap.json and UART RFGP PING.
+
+image::svg/rf_schema_hash.svg[RF_SCHEMA_HASH Bitfield Diagram]
+
+[cols="1,2,1,1,1,4", options="header"]
+|===
+| Bits | Field | SW | HW | Reset | Description
+| `[31:0]` | `HASH` | `ROCONST` | `NONE` | `0x7B550336` | Compile-time register map fingerprint.
+|===
+
+[[reg-rf_health_flags]]
+=== RF_HEALTH_FLAGS (`0x108`)
+
+Sticky hardware safety & security fault flags (write 1 to clear).
+
+image::svg/rf_health_flags.svg[RF_HEALTH_FLAGS Bitfield Diagram]
+
+[cols="1,2,1,1,1,4", options="header"]
+|===
+| Bits | Field | SW | HW | Reset | Description
+| `[7]` | `BUS_DECODE_ERR` | `W1C` | `SET` | `0x0` | Sticky bus unmapped-address decode error.
+| `[6]` | `SHADOW_STG_ERR` | `W1C` | `SET` | `0x0` | Sticky shadowed register storage replica mismatch error.
+| `[5]` | `SHADOW_UPD_ERR` | `W1C` | `SET` | `0x0` | Sticky shadowed register dual-write mismatch error.
+| `[4]` | `LOCK_VIOLATION` | `W1C` | `SET` | `0x0` | Sticky lock sequence wrong-key or write-while-locked violation.
+| `[3]` | `TMR_MISMATCH` | `W1C` | `SET` | `0x0` | Sticky TMR replica voter disagreement detected.
+| `[2]` | `SECDED_DBE` | `W1C` | `SET` | `0x0` | Sticky SECDED uncorrectable double-bit error detected.
+| `[1]` | `SECDED_SBE` | `W1C` | `SET` | `0x0` | Sticky SECDED single-bit error corrected (and scrubbed if enabled).
+| `[0]` | `PARITY_ERR` | `W1C` | `SET` | `0x0` | Sticky parity check mismatch detected on a protected register.
+|===
+
+[[reg-rf_fault_addr]]
+=== RF_FAULT_ADDR (`0x10C`)
+
+Address offset of the most recent detected hardening, lock, or decode fault.
+
+image::svg/rf_fault_addr.svg[RF_FAULT_ADDR Bitfield Diagram]
+
+[cols="1,2,1,1,1,4", options="header"]
+|===
+| Bits | Field | SW | HW | Reset | Description
+| `[9:0]` | `ADDR` | `RO` | `WRITE` | `0x0` | Latched fault register byte offset.
+|===
+
+[[reg-rf_err_counters]]
+=== RF_ERR_COUNTERS (`0x110`)
+
+Saturating 8-bit SEU & hardening event counters (write any value to clear).
+
+image::svg/rf_err_counters.svg[RF_ERR_COUNTERS Bitfield Diagram]
+
+[cols="1,2,1,1,1,4", options="header"]
+|===
+| Bits | Field | SW | HW | Reset | Description
+| `[31:24]` | `TMR_CNT` | `RO` | `WRITE` | `0x0` | TMR voter disagreement count.
+| `[23:16]` | `SECDED_DBE_CNT` | `RO` | `WRITE` | `0x0` | SECDED double-bit error detection count.
+| `[15:8]` | `SECDED_SBE_CNT` | `RO` | `WRITE` | `0x0` | SECDED single-bit error correction count.
+| `[7:0]` | `PARITY_CNT` | `RO` | `WRITE` | `0x0` | Parity error count (saturates at 255).
+|===
+
+[[reg-rf_sec_counters]]
+=== RF_SEC_COUNTERS (`0x114`)
+
+Saturating 8-bit security & bus integrity counters.
+
+image::svg/rf_sec_counters.svg[RF_SEC_COUNTERS Bitfield Diagram]
+
+[cols="1,2,1,1,1,4", options="header"]
+|===
+| Bits | Field | SW | HW | Reset | Description
+| `[23:16]` | `BUS_ERR_CNT` | `RO` | `WRITE` | `0x0` | Unmapped bus address error count.
+| `[15:8]` | `SHADOW_ERR_CNT` | `RO` | `WRITE` | `0x0` | Shadow register update/storage error count.
+| `[7:0]` | `LOCK_ERR_CNT` | `RO` | `WRITE` | `0x0` | Lock sequence & write-while-locked violation count.
+|===
+
+[[reg-rf_scrub_ctrl]]
+=== RF_SCRUB_CTRL (`0x118`)
+
+ECC (SECDED) & TMR hardware scrubber control and healed-upset counter.
+
+image::svg/rf_scrub_ctrl.svg[RF_SCRUB_CTRL Bitfield Diagram]
+
+[cols="1,2,1,1,1,4", options="header"]
+|===
+| Bits | Field | SW | HW | Reset | Description
+| `[15:8]` | `SCRUB_CNT` | `RO` | `WRITE` | `0x0` | Saturating count of SEU upsets healed by hardware ECC/TMR scrubbing.
+| `[2]` | `SCRUB_CNT_CLR` | `W1P` | `NONE` | `0x0` | Write 1 to clear SCRUB_CNT.
+| `[1]` | `SCRUB_FORCE` | `W1P` | `NONE` | `0x0` | Write 1 to trigger an immediate 1-cycle scrub sweep across all SECDED & TMR registers.
+| `[0]` | `SCRUB_EN` | `RW` | `NONE` | `0x1` | Master enable for automatic/periodic ECC & TMR scrubbing.
+|===
+
+// -----------------------------------------------------------------------------
+// Verify Schema Hash Against FPGA Bitstream
+// CONTROLLED ICD // CAMEO 1.0 HERMETIC SPEC
+// -----------------------------------------------------------------------------

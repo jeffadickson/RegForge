@@ -47,6 +47,21 @@ class _FieldAccessor:
     def write(self, value: int, auto_unlock: bool = False) -> None:
         self._dev.write_field(self._reg.name, self._fld.name, value, auto_unlock=auto_unlock)
 
+    def read_physical(self) -> float:
+        return self._fld.raw_to_physical(self.read())
+
+    def write_physical(self, phys_value: float, auto_unlock: bool = False) -> None:
+        self.write(self._fld.physical_to_raw(phys_value), auto_unlock=auto_unlock)
+
+    def __getattr__(self, attr: str):
+        suf = self._fld.unit_suffix
+        if suf:
+            if attr == f"read_{suf}":
+                return self.read_physical
+            if attr == f"write_{suf}":
+                return self.write_physical
+        raise AttributeError(f"Field '{self._fld.name}' has no attribute '{attr}'")
+
 
 class _RegAccessor:
     def __init__(self, dev: "RegForgeDevice", reg: RegisterSpec):

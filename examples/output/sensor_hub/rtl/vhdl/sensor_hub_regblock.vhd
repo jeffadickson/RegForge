@@ -67,11 +67,32 @@ begin
     wmask(23 downto 16) <= (others => wstrb_int(2));
     wmask(31 downto 24) <= (others => wstrb_int(3));
 
+    -- Register CTRL @ 0x0 (reset=0x4)
+    -- +--------+------+-------+--------+
+    -- | [31:5] | [4]  | [3:1] |  [0]   |
+    -- +--------+------+-------+--------+
+    -- |  rsvd  | TRIG |  OSR  | ENABLE |
+    -- |   --   | W1P  |  RW   |   RW   |
+    -- +--------+------+-------+--------+
     reg_ctrl_err <= reg_ctrl_p xor (xor_reduce(reg_ctrl_q));
     ctrl_enable_o <= reg_ctrl_q(0);
     ctrl_osr_o <= reg_ctrl_q(3 downto 1);
     ctrl_trig_pulse_o <= pulse_ctrl_trig(0);
+    -- Register CAL_COEFF @ 0x4 (reset=0x10000)
+    -- +--------+
+    -- | [31:0] |
+    -- +--------+
+    -- |  GAIN  |
+    -- |   RW   |
+    -- +--------+
     cal_coeff_gain_o <= reg_cal_coeff_q(31 downto 0);
+    -- Register IRQ_STAT @ 0x8 (reset=0x0)
+    -- +--------+----------+----------+
+    -- | [31:2] |   [1]    |   [0]    |
+    -- +--------+----------+----------+
+    -- |  rsvd  | OVERFLOW | DATA_RDY |
+    -- |   --   |   W1C    |   W1C    |
+    -- +--------+----------+----------+
     irq_stat_data_rdy_o <= reg_irq_stat_q(0);
     irq_stat_overflow_o <= reg_irq_stat_q(1);
 

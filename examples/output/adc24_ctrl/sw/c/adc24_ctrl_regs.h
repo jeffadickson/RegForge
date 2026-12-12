@@ -29,7 +29,14 @@
 #define ADC24_CTRL_CAL_LOCK_KEY_1     0xC2U
 #define ADC24_CTRL_CAL_LOCK_KEY_2     0x40U
 
-/* CAL_LOCK @ 0x0 — 3-Byte Lock Register placed by Register Number (#0 -> 0x00) */
+/* CAL_LOCK @ 0x0 — 3-Byte Lock Register placed by Register Number (#0 -> 0x00)
+ * +---------------+
+ * |    [23:0]     |
+ * +---------------+
+ * | KEY_OR_STATUS |
+ * |      RW       |
+ * +---------------+
+ */
 #define ADC24_CTRL_CAL_LOCK_OFFSET  0x0U
 #define ADC24_CTRL_CAL_LOCK_RESET   0x0U
 #define ADC24_CTRL_CAL_LOCK_KEY_OR_STATUS_LSB    0U
@@ -38,7 +45,14 @@
 #define ADC24_CTRL_CAL_LOCK_KEY_OR_STATUS_GET(v) ((((uint32_t)(v)) >> ADC24_CTRL_CAL_LOCK_KEY_OR_STATUS_LSB) & 0xFFFFFFU)
 #define ADC24_CTRL_CAL_LOCK_KEY_OR_STATUS_SET(v) (((((uint32_t)(v)) & 0xFFFFFFU) << ADC24_CTRL_CAL_LOCK_KEY_OR_STATUS_LSB))
 
-/* ADC_CTRL @ 0x4 — Control Register placed by Register Number (#1 -> 0x04) with Auto-Bit-Packing! */
+/* ADC_CTRL @ 0x4 — Control Register placed by Register Number (#1 -> 0x04) with Auto-Bit-Packing!
+ * +--------+-------+-------+------+--------+
+ * | [23:9] | [8:6] | [5:2] | [1]  |  [0]   |
+ * +--------+-------+-------+------+--------+
+ * |  rsvd  | GAIN  |  OSR  | CONT | ENABLE |
+ * |   --   |  RW   |  RW   |  RW  |   RW   |
+ * +--------+-------+-------+------+--------+
+ */
 #define ADC24_CTRL_ADC_CTRL_OFFSET  0x4U
 #define ADC24_CTRL_ADC_CTRL_RESET   0x91U
 #define ADC24_CTRL_ADC_CTRL_ENABLE_LSB    0U
@@ -62,7 +76,14 @@
 #define ADC24_CTRL_ADC_CTRL_GAIN_GET(v) ((((uint32_t)(v)) >> ADC24_CTRL_ADC_CTRL_GAIN_LSB) & 0x7U)
 #define ADC24_CTRL_ADC_CTRL_GAIN_SET(v) (((((uint32_t)(v)) & 0x7U) << ADC24_CTRL_ADC_CTRL_GAIN_LSB))
 
-/* CAL_OFFSET_24 @ 0x8 — 24-Bit Hsiao (30,24) SECDED Protected Calibration Offset (Auto-assigned to Reg #2 -> 0x08!) */
+/* CAL_OFFSET_24 @ 0x8 — 24-Bit Hsiao (30,24) SECDED Protected Calibration Offset (Auto-assigned to Reg #2 -> 0x08!)
+ * +--------+
+ * | [23:0] |
+ * +--------+
+ * |  TRIM  |
+ * |   RW   |
+ * +--------+
+ */
 #define ADC24_CTRL_CAL_OFFSET_24_OFFSET  0x8U
 #define ADC24_CTRL_CAL_OFFSET_24_RESET   0x123456U
 #define ADC24_CTRL_CAL_OFFSET_24_TRIM_LSB    0U
@@ -71,7 +92,14 @@
 #define ADC24_CTRL_CAL_OFFSET_24_TRIM_GET(v) ((((uint32_t)(v)) >> ADC24_CTRL_CAL_OFFSET_24_TRIM_LSB) & 0xFFFFFFU)
 #define ADC24_CTRL_CAL_OFFSET_24_TRIM_SET(v) (((((uint32_t)(v)) & 0xFFFFFFU) << ADC24_CTRL_CAL_OFFSET_24_TRIM_LSB))
 
-/* CAL_SCALE_24 @ 0xC — 24-Bit Even-Parity Protected Gain Scale (Auto-assigned to Reg #3 -> 0x0C!) */
+/* CAL_SCALE_24 @ 0xC — 24-Bit Even-Parity Protected Gain Scale (Auto-assigned to Reg #3 -> 0x0C!)
+ * +--------+
+ * | [23:0] |
+ * +--------+
+ * | SCALE  |
+ * |   RW   |
+ * +--------+
+ */
 #define ADC24_CTRL_CAL_SCALE_24_OFFSET  0xCU
 #define ADC24_CTRL_CAL_SCALE_24_RESET   0x800000U
 #define ADC24_CTRL_CAL_SCALE_24_SCALE_LSB    0U
@@ -80,7 +108,14 @@
 #define ADC24_CTRL_CAL_SCALE_24_SCALE_GET(v) ((((uint32_t)(v)) >> ADC24_CTRL_CAL_SCALE_24_SCALE_LSB) & 0xFFFFFFU)
 #define ADC24_CTRL_CAL_SCALE_24_SCALE_SET(v) (((((uint32_t)(v)) & 0xFFFFFFU) << ADC24_CTRL_CAL_SCALE_24_SCALE_LSB))
 
-/* SAMPLE_DATA @ 0x10 — 24-Bit Live ADC Sample Readback (Auto-assigned to Reg #4 -> 0x10!) */
+/* SAMPLE_DATA @ 0x10 — 24-Bit Live ADC Sample Readback (Auto-assigned to Reg #4 -> 0x10!)
+ * +--------+
+ * | [23:0] |
+ * +--------+
+ * |  CODE  |
+ * |   RO   |
+ * +--------+
+ */
 #define ADC24_CTRL_SAMPLE_DATA_OFFSET  0x10U
 #define ADC24_CTRL_SAMPLE_DATA_RESET   0x0U
 #define ADC24_CTRL_SAMPLE_DATA_CODE_LSB    0U
@@ -89,7 +124,14 @@
 #define ADC24_CTRL_SAMPLE_DATA_CODE_GET(v) ((((uint32_t)(v)) >> ADC24_CTRL_SAMPLE_DATA_CODE_LSB) & 0xFFFFFFU)
 #define ADC24_CTRL_SAMPLE_DATA_CODE_SET(v) (((((uint32_t)(v)) & 0xFFFFFFU) << ADC24_CTRL_SAMPLE_DATA_CODE_LSB))
 
-/* RF_MAGIC_ID @ 0x100 — RegForge constant identification word ('RFG1' = 0x52464731). */
+/* RF_MAGIC_ID @ 0x100 — RegForge constant identification word ('RFG1' = 0x52464731).
+ * +---------+
+ * | [23:0]  |
+ * +---------+
+ * |  MAGIC  |
+ * | ROCONST |
+ * +---------+
+ */
 #define ADC24_CTRL_RF_MAGIC_ID_OFFSET  0x100U
 #define ADC24_CTRL_RF_MAGIC_ID_RESET   0x464731U
 #define ADC24_CTRL_RF_MAGIC_ID_MAGIC_LSB    0U
@@ -98,7 +140,14 @@
 #define ADC24_CTRL_RF_MAGIC_ID_MAGIC_GET(v) ((((uint32_t)(v)) >> ADC24_CTRL_RF_MAGIC_ID_MAGIC_LSB) & 0xFFFFFFU)
 #define ADC24_CTRL_RF_MAGIC_ID_MAGIC_SET(v) (((((uint32_t)(v)) & 0xFFFFFFU) << ADC24_CTRL_RF_MAGIC_ID_MAGIC_LSB))
 
-/* RF_SCHEMA_HASH @ 0x104 — Deterministic CRC-32 schema hash matching .regmap.json and UART RFGP PING. */
+/* RF_SCHEMA_HASH @ 0x104 — Deterministic CRC-32 schema hash matching .regmap.json and UART RFGP PING.
+ * +---------+
+ * | [23:0]  |
+ * +---------+
+ * |  HASH   |
+ * | ROCONST |
+ * +---------+
+ */
 #define ADC24_CTRL_RF_SCHEMA_HASH_OFFSET  0x104U
 #define ADC24_CTRL_RF_SCHEMA_HASH_RESET   0x5DE9C1U
 #define ADC24_CTRL_RF_SCHEMA_HASH_HASH_LSB    0U
@@ -107,7 +156,20 @@
 #define ADC24_CTRL_RF_SCHEMA_HASH_HASH_GET(v) ((((uint32_t)(v)) >> ADC24_CTRL_RF_SCHEMA_HASH_HASH_LSB) & 0xFFFFFFU)
 #define ADC24_CTRL_RF_SCHEMA_HASH_HASH_SET(v) (((((uint32_t)(v)) & 0xFFFFFFU) << ADC24_CTRL_RF_SCHEMA_HASH_HASH_LSB))
 
-/* RF_HEALTH_FLAGS @ 0x108 — Sticky hardware safety & security fault flags (write 1 to clear). */
+/* RF_HEALTH_FLAGS @ 0x108 — Sticky hardware safety & security fault flags (write 1 to clear).
+ * +--------+----------------+----------------+----------------+----------------+--------------+
+ * | [23:8] |      [7]       |      [6]       |      [5]       |      [4]       |     [3]      |
+ * +--------+----------------+----------------+----------------+----------------+--------------+
+ * |  rsvd  | BUS_DECODE_ERR | SHADOW_STG_ERR | SHADOW_UPD_ERR | LOCK_VIOLATION | TMR_MISMATCH |
+ * |   --   |      W1C       |      W1C       |      W1C       |      W1C       |     W1C      |
+ * +--------+----------------+----------------+----------------+----------------+--------------+
+ * +------------+------------+------------+
+ * |    [2]     |    [1]     |    [0]     |
+ * +------------+------------+------------+
+ * | SECDED_DBE | SECDED_SBE | PARITY_ERR |
+ * |    W1C     |    W1C     |    W1C     |
+ * +------------+------------+------------+
+ */
 #define ADC24_CTRL_RF_HEALTH_FLAGS_OFFSET  0x108U
 #define ADC24_CTRL_RF_HEALTH_FLAGS_RESET   0x0U
 #define ADC24_CTRL_RF_HEALTH_FLAGS_PARITY_ERR_LSB    0U
@@ -151,7 +213,14 @@
 #define ADC24_CTRL_RF_HEALTH_FLAGS_BUS_DECODE_ERR_GET(v) ((((uint32_t)(v)) >> ADC24_CTRL_RF_HEALTH_FLAGS_BUS_DECODE_ERR_LSB) & 0x1U)
 #define ADC24_CTRL_RF_HEALTH_FLAGS_BUS_DECODE_ERR_SET(v) (((((uint32_t)(v)) & 0x1U) << ADC24_CTRL_RF_HEALTH_FLAGS_BUS_DECODE_ERR_LSB))
 
-/* RF_FAULT_ADDR @ 0x10C — Address offset of the most recent detected hardening, lock, or decode fault. */
+/* RF_FAULT_ADDR @ 0x10C — Address offset of the most recent detected hardening, lock, or decode fault.
+ * +---------+-------+
+ * | [23:10] | [9:0] |
+ * +---------+-------+
+ * |  rsvd   | ADDR  |
+ * |   --    |  RO   |
+ * +---------+-------+
+ */
 #define ADC24_CTRL_RF_FAULT_ADDR_OFFSET  0x10CU
 #define ADC24_CTRL_RF_FAULT_ADDR_RESET   0x0U
 #define ADC24_CTRL_RF_FAULT_ADDR_ADDR_LSB    0U
@@ -160,7 +229,14 @@
 #define ADC24_CTRL_RF_FAULT_ADDR_ADDR_GET(v) ((((uint32_t)(v)) >> ADC24_CTRL_RF_FAULT_ADDR_ADDR_LSB) & 0x3FFU)
 #define ADC24_CTRL_RF_FAULT_ADDR_ADDR_SET(v) (((((uint32_t)(v)) & 0x3FFU) << ADC24_CTRL_RF_FAULT_ADDR_ADDR_LSB))
 
-/* RF_SCRUB_CTRL @ 0x110 — ECC (SECDED) & TMR hardware scrubber control and healed-upset counter. */
+/* RF_SCRUB_CTRL @ 0x110 — ECC (SECDED) & TMR hardware scrubber control and healed-upset counter.
+ * +---------+-----------+-------+---------------+-------------+----------+
+ * | [23:16] |  [15:8]   | [7:3] |      [2]      |     [1]     |   [0]    |
+ * +---------+-----------+-------+---------------+-------------+----------+
+ * |  rsvd   | SCRUB_CNT | rsvd  | SCRUB_CNT_CLR | SCRUB_FORCE | SCRUB_EN |
+ * |   --    |    RO     |  --   |      W1P      |     W1P     |    RW    |
+ * +---------+-----------+-------+---------------+-------------+----------+
+ */
 #define ADC24_CTRL_RF_SCRUB_CTRL_OFFSET  0x110U
 #define ADC24_CTRL_RF_SCRUB_CTRL_RESET   0x1U
 #define ADC24_CTRL_RF_SCRUB_CTRL_SCRUB_EN_LSB    0U

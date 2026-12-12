@@ -167,6 +167,22 @@ public sealed class RegForgeClient : IDisposable
         WriteRegisterMasked(regName, field.Mask, (fieldValue & field.RawMask) << field.Lsb, autoUnlock);
     }
 
+    /// <summary>Reads a calibrated field directly in physical units (e.g. Volts, deg/s, dB).</summary>
+    public double ReadFieldPhysical(string regName, string fieldName)
+    {
+        var reg = Manifest.GetRegister(regName);
+        var field = reg.GetField(fieldName);
+        return field.RawToPhysical(field.Extract(ReadRaw(reg.Offset)));
+    }
+
+    /// <summary>Writes a calibrated field from physical units with automatic saturation clamping (zero wraparound!).</summary>
+    public void WriteFieldPhysical(string regName, string fieldName, double physValue, bool autoUnlock = false)
+    {
+        var reg = Manifest.GetRegister(regName);
+        var field = reg.GetField(fieldName);
+        WriteField(regName, fieldName, field.PhysicalToRaw(physValue), autoUnlock);
+    }
+
     public void Unlock(string lockName)
     {
         var lk = Manifest.GetLock(lockName);

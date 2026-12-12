@@ -522,7 +522,7 @@ public sealed class CameoRegParser
                     block.ClockDomains.Add(dom);
                     consumedStandalone = true;
                 }
-                else if (attr.Name.Equals("lock", StringComparison.OrdinalIgnoreCase) && !CheckIdent("reg"))
+                else if (attr.Name.Equals("lock", StringComparison.OrdinalIgnoreCase))
                 {
                     var lockDef = ParseLockAttr(block, attr, doc, autoOffset);
                     block.Locks.Add(lockDef);
@@ -1252,7 +1252,20 @@ public sealed class CameoRegParser
                     field.Units = Expect(TokenKind.String, "units string").Text;
                     break;
                 case "scale":
-                    field.Scale = Check(TokenKind.Float) ? Next().FloatValue : ParseExpr(block);
+                    field.Scale = ParseSignedDouble(block);
+                    break;
+                case "phys_offset":
+                    field.PhysOffset = ParseSignedDouble(block);
+                    break;
+                case "phys_range":
+                    double pMin = ParseSignedDouble(block);
+                    Expect(TokenKind.DotDot, "'..'");
+                    double pMax = ParseSignedDouble(block);
+                    field.PhysMin = pMin;
+                    field.PhysMax = pMax;
+                    break;
+                case "signed":
+                    field.IsSigned = ParseBool();
                     break;
                 case "range":
                     ulong rMin = ParseExpr(block);
@@ -1287,6 +1300,13 @@ public sealed class CameoRegParser
 
         Match(TokenKind.Semi);
         return field;
+    }
+
+    private double ParseSignedDouble(RegisterBlock block)
+    {
+        double sign = Match(TokenKind.Minus) ? -1.0 : 1.0;
+        if (Check(TokenKind.Float)) return sign * Next().FloatValue;
+        return sign * ParseExpr(block);
     }
 
     private bool ParseBool()
@@ -1422,6 +1442,10 @@ public sealed class CameoRegParser
                 Description = f.Description,
                 Units = f.Units,
                 Scale = f.Scale,
+                PhysOffset = f.PhysOffset,
+                PhysMin = f.PhysMin,
+                PhysMax = f.PhysMax,
+                IsSigned = f.IsSigned,
                 MinValue = f.MinValue,
                 MaxValue = f.MaxValue,
                 Format = f.Format,

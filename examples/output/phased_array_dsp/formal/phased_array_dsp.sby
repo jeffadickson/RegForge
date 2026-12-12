@@ -1,0 +1,33 @@
+# -----------------------------------------------------------------------------
+# CONTROLLED ICD // CAMEO 1.0 HERMETIC SPEC
+# Copyright (c) 2026 RegForge + Cameo-script Phased-Array Systems
+# SPDX-License-Identifier: MIT
+# Author: RF FPGA Architecture Team
+# Generated from Cameo 1.0 (Cameo-script) + SharpUnits ISO 80000
+# File: formal/phased_array_dsp.sby | Block: phased_array_dsp v1.0.0 | Schema: 0x7B550336
+# -----------------------------------------------------------------------------
+[tasks]
+prove
+cover
+
+[options]
+prove: mode prove
+prove: depth 12
+cover: mode cover
+cover: depth 12
+
+[engines]
+smtbmc z3
+
+[script]
+read -formal phased_array_dsp_hardening_prims.sv phased_array_dsp_regblock.sv phased_array_dsp_sva_bind.sv
+prep -top phased_array_dsp_regblock
+
+[files]
+../rtl/phased_array_dsp_hardening_prims.sv
+../rtl/phased_array_dsp_regblock.sv
+phased_array_dsp_sva_bind.sv
+# -----------------------------------------------------------------------------
+# Verify Schema Hash Against FPGA Bitstream
+# CONTROLLED ICD // CAMEO 1.0 HERMETIC SPEC
+# -----------------------------------------------------------------------------

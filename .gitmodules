@@ -1,0 +1,3 @@
+[submodule "external/Cameo-script"]
+	path = external/Cameo-script
+	url = https://github.com/jeffadickson/Cameo-script.git

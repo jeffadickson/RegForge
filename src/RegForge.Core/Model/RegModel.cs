@@ -238,12 +238,35 @@ public sealed class FieldDef
     public string Description { get; set; } = "";
     public string? Units { get; set; }
     public double? Scale { get; set; }
+    public double? PhysOffset { get; set; }
+    public double? PhysMin { get; set; }
+    public double? PhysMax { get; set; }
+    public bool IsSigned { get; set; }
     public ulong? MinValue { get; set; }
     public ulong? MaxValue { get; set; }
     public string? Format { get; set; }
     public bool SwStrobe { get; set; }
     public bool SwPrecedence { get; set; } = true;
     public SourceSpan? Span { get; set; }
+
+    public bool HasPhysicalConversion => Scale.HasValue || (PhysMin.HasValue && PhysMax.HasValue);
+
+    public string UnitSuffix
+    {
+        get
+        {
+            if (string.IsNullOrWhiteSpace(Units)) return "phys";
+            var sb = new System.Text.StringBuilder();
+            foreach (char c in Units.Trim())
+            {
+                if (char.IsLetterOrDigit(c)) sb.Append(c);
+                else if (c is '/' or '-' or ' ') { if (sb.Length > 0 && sb[^1] != '_') sb.Append('_'); }
+            }
+            string s = sb.ToString().Trim('_');
+            if (s.Length == 0 || char.IsDigit(s[0])) return "phys";
+            return s;
+        }
+    }
 
     public bool IsSwWritable => Access is not (FieldAccess.Ro or FieldAccess.Rc or FieldAccess.Rs or FieldAccess.RoConst);
     public bool IsSwReadable => Access is not (FieldAccess.Wo or FieldAccess.W1p);

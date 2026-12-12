@@ -111,6 +111,52 @@ public static class DesignRuleChecker
         }
 
         // 5. Run strict DRC on all registers, addresses, fields, locks, CDC, hardening
+        var reservedKeywords = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "module", "endmodule", "reg", "wire", "logic", "input", "output", "inout", "always", "assign",
+            "entity", "architecture", "signal", "process", "begin", "end", "port",
+            "class", "struct", "union", "enum", "namespace", "template", "typename", "void", "int", "float",
+            "double", "bool", "return", "default", "case", "switch", "while", "for", "if", "else", "const",
+            "static", "new", "delete", "fn", "let", "mut", "pub", "mod", "match"
+        };
+
+        // Check duplicate lock names, empty lock keys, duplicate clock domains, and duplicate enums
+        var seenLocks = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var lk in block.Locks)
+        {
+            if (!seenLocks.Add(lk.Name))
+                diags.Add(new Diagnostic(DiagnosticSeverity.Error, "DRC071", $"Duplicate lock name '{lk.Name}'.", lk.Span));
+            if (reservedKeywords.Contains(lk.Name))
+                diags.Add(new Diagnostic(DiagnosticSeverity.Error, "DRC070", $"Lock name '{lk.Name}' collides with a reserved HDL/C++/Rust keyword.", lk.Span));
+            if (lk.Mode != LockMode.LockUntilReset && lk.Keys.Count == 0)
+                diags.Add(new Diagnostic(DiagnosticSeverity.Error, "DRC076", $"Lock '{lk.Name}' ({lk.Mode}) must specify at least one unlock key.", lk.Span));
+        }
+
+        var seenDomains = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var cd in block.ClockDomains)
+        {
+            if (!seenDomains.Add(cd.Name))
+                diags.Add(new Diagnostic(DiagnosticSeverity.Error, "DRC072", $"Duplicate clock_domain name '{cd.Name}'.", cd.Span));
+            if (reservedKeywords.Contains(cd.Name))
+                diags.Add(new Diagnostic(DiagnosticSeverity.Error, "DRC070", $"Clock domain name '{cd.Name}' collides with a reserved HDL/C++/Rust keyword.", cd.Span));
+        }
+
+        var seenEnums = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var ed in block.Enums)
+        {
+            if (!seenEnums.Add(ed.Name))
+                diags.Add(new Diagnostic(DiagnosticSeverity.Error, "DRC073", $"Duplicate enum name '{ed.Name}'.", ed.Span));
+            var seenEntries = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var seenVals = new HashSet<ulong>();
+            foreach (var en in ed.Entries)
+            {
+                if (!seenEntries.Add(en.Name))
+                    diags.Add(new Diagnostic(DiagnosticSeverity.Error, "DRC074", $"Duplicate enum entry '{ed.Name}::{en.Name}'.", ed.Span));
+                if (!seenVals.Add(en.Value))
+                    diags.Add(new Diagnostic(DiagnosticSeverity.Warning, "DRC075", $"Duplicate enum value {en.Value} in enum '{ed.Name}'.", ed.Span));
+            }
+        }
+
         var seenRegNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var seenOffsets = new Dictionary<ulong, string>();
         ulong addrMax = (1UL << block.AddrWidth) - 1UL;
@@ -121,6 +167,8 @@ public static class DesignRuleChecker
 
             if (!seenRegNames.Add(reg.Name))
                 diags.Add(new Diagnostic(DiagnosticSeverity.Error, "DRC020", $"Duplicate register name '{reg.Name}'.", reg.Span));
+            if (reservedKeywords.Contains(reg.Name))
+                diags.Add(new Diagnostic(DiagnosticSeverity.Error, "DRC070", $"Register name '{reg.Name}' collides with a reserved HDL/C++/Rust keyword.", reg.Span));
 
             if (reg.Offset % block.AddrStride != 0)
             {
@@ -149,10 +197,21 @@ public static class DesignRuleChecker
 
             if (!string.IsNullOrEmpty(reg.AliasOf))
             {
-                if (!block.Registers.Any(r => r.Name.Equals(reg.AliasOf, StringComparison.OrdinalIgnoreCase)))
+                var target = block.Registers.FirstOrDefault(r => r.Name.Equals(reg.AliasOf, StringComparison.OrdinalIgnoreCase));
+                if (target is null)
                     diags.Add(new Diagnostic(DiagnosticSeverity.Error, "DRC035",
                         $"Alias register '{reg.Name}' references undefined target register '{reg.AliasOf}'.", reg.Span));
+                else if (ReferenceEquals(target, reg))
+                    diags.Add(new Diagnostic(DiagnosticSeverity.Error, "DRC036",
+                        $"Alias register '{reg.Name}' cannot alias itself.", reg.Span));
+                else if (!string.IsNullOrEmpty(target.AliasOf))
+                    diags.Add(new Diagnostic(DiagnosticSeverity.Error, "DRC037",
+                        $"Alias register '{reg.Name}' cannot chain-alias another alias '{target.Name}'.", reg.Span));
             }
+
+            if (reg.Kind == RegisterKind.Counter && reg.WriteMask == WriteMaskMode.UpperHalf)
+                diags.Add(new Diagnostic(DiagnosticSeverity.Error, "DRC038",
+                    $"Counter register '{reg.Name}' cannot combine kind='counter' with write_mask='upper_half'.", reg.Span));
 
             if (!string.IsNullOrEmpty(reg.LockName) && block.FindLock(reg.LockName) is null)
                 diags.Add(new Diagnostic(DiagnosticSeverity.Error, "DRC030",
@@ -233,6 +292,48 @@ public static class DesignRuleChecker
                     if (f.ResetValue < fMin || f.ResetValue > fMax)
                         diags.Add(new Diagnostic(DiagnosticSeverity.Warning, "DRC067",
                             $"Field '{reg.Name}.{f.Name}' reset value ({f.ResetValue}) lies outside declared valid range ({fMin}..{fMax}).", f.Span));
+                }
+
+                // Elaborate exact linear physical-unit conversion (phys = raw * scale + phys_offset)
+                if (f.IsSigned && f.Width < 2)
+                    diags.Add(new Diagnostic(DiagnosticSeverity.Error, "DRC069",
+                        $"Field '{reg.Name}.{f.Name}' with signed=true requires width >= 2 bits.", f.Span));
+
+                if (f.HasPhysicalConversion)
+                {
+                    if (f.Scale is { } chkSc && (!double.IsFinite(chkSc) || chkSc == 0.0))
+                        diags.Add(new Diagnostic(DiagnosticSeverity.Error, "DRC069",
+                            $"Field '{reg.Name}.{f.Name}' scale ({chkSc}) must be finite and non-zero.", f.Span));
+                    double rawMin = f.IsSigned
+                        ? -(double)(1UL << Math.Min(62, Math.Max(0, f.Width - 1)))
+                        : (double)(f.MinValue ?? 0UL);
+                    double rawMax = f.IsSigned
+                        ? (double)((1UL << Math.Min(62, Math.Max(0, f.Width - 1))) - 1UL)
+                        : (double)(f.MaxValue ?? f.RawMask);
+                    double span = Math.Max(1.0, rawMax - rawMin);
+
+                    if (f.PhysMin is { } pMin && f.PhysMax is { } pMax)
+                    {
+                        if (pMin >= pMax)
+                        {
+                            diags.Add(new Diagnostic(DiagnosticSeverity.Error, "DRC068",
+                                $"Field '{reg.Name}.{f.Name}' phys_range must have min < max ({pMin}..{pMax}).", f.Span));
+                        }
+                        else if (!f.Scale.HasValue)
+                        {
+                            double sc = (pMax - pMin) / span;
+                            f.Scale = sc;
+                            f.PhysOffset ??= pMin - rawMin * sc;
+                        }
+                    }
+                    else if (f.Scale is { } sc)
+                    {
+                        double off = f.PhysOffset ?? 0.0;
+                        f.PhysOffset = off;
+                        f.PhysMin ??= rawMin * sc + off;
+                        f.PhysMax ??= rawMax * sc + off;
+                    }
+                    f.PhysOffset ??= 0.0;
                 }
 
                 if (!string.IsNullOrEmpty(f.EnumType))

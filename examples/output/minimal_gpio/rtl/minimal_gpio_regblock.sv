@@ -65,6 +65,13 @@ module minimal_gpio_regblock (
     reg  [7:0] cnt_scrub_r;
     wire       scrub_force_w = 1'b0;
 
+    // Register GPIO_OUT @ 0x0 (reset=0x0, hardening=None)
+    // +---------+--------+
+    // | [31:16] | [15:0] |
+    // +---------+--------+
+    // |  rsvd   |  PINS  |
+    // |   --    |   RW   |
+    // +---------+--------+
     // -------------------------------------------------------------------------
     // Register: GPIO_OUT @ 0x0 (kind=Standard, hardening=None, cdc=None)
     // -------------------------------------------------------------------------
@@ -97,6 +104,13 @@ module minimal_gpio_regblock (
     assign reg_gpio_out_rd = reg_gpio_out_rd_comb;
     assign gpio_out_pins_o = reg_gpio_out_q[15:0];
 
+    // Register GPIO_DIR @ 0x4 (reset=0xFF, hardening=None)
+    // +---------+--------+
+    // | [31:16] | [15:0] |
+    // +---------+--------+
+    // |  rsvd   |  DIR   |
+    // |   --    |   RW   |
+    // +---------+--------+
     // -------------------------------------------------------------------------
     // Register: GPIO_DIR @ 0x4 (kind=Standard, hardening=None, cdc=None)
     // -------------------------------------------------------------------------
@@ -129,6 +143,13 @@ module minimal_gpio_regblock (
     assign reg_gpio_dir_rd = reg_gpio_dir_rd_comb;
     assign gpio_dir_dir_o = reg_gpio_dir_q[15:0];
 
+    // Register GPIO_IN @ 0x8 (reset=0x0, hardening=None)
+    // +---------+--------+
+    // | [31:16] | [15:0] |
+    // +---------+--------+
+    // |  rsvd   |  PINS  |
+    // |   --    |   RO   |
+    // +---------+--------+
     // -------------------------------------------------------------------------
     // Register: GPIO_IN @ 0x8 (kind=Standard, hardening=None, cdc=None)
     // -------------------------------------------------------------------------
@@ -144,6 +165,13 @@ module minimal_gpio_regblock (
     end
     assign reg_gpio_in_rd = reg_gpio_in_rd_comb;
 
+    // Register PWM_CFG @ 0xC (reset=0x3FF8000, hardening=None)
+    // +---------+--------+-------+--------+
+    // | [31:16] | [15:8] | [7:1] |  [0]   |
+    // +---------+--------+-------+--------+
+    // | PERIOD  |  DUTY  | rsvd  | ENABLE |
+    // |   RW    |   RW   |  --   |   RW   |
+    // +---------+--------+-------+--------+
     // -------------------------------------------------------------------------
     // Register: PWM_CFG @ 0xC (kind=Standard, hardening=None, cdc=None)
     // -------------------------------------------------------------------------

@@ -128,6 +128,13 @@ module adc24_ctrl_regblock #(
     end
     wire [23:0] reg_cal_lock_rd = {21'd0, lk_cal_lock_step, lk_cal_lock_unlocked};
 
+    // Register ADC_CTRL @ 0x4 (reset=0x91, hardening=Tmr)
+    // +--------+-------+-------+------+--------+
+    // | [23:9] | [8:6] | [5:2] | [1]  |  [0]   |
+    // +--------+-------+-------+------+--------+
+    // |  rsvd  | GAIN  |  OSR  | CONT | ENABLE |
+    // |   --   |  RW   |  RW   |  RW  |   RW   |
+    // +--------+-------+-------+------+--------+
     // -------------------------------------------------------------------------
     // Register: ADC_CTRL @ 0x4 (kind=Standard, hardening=Tmr, cdc=None)
     // -------------------------------------------------------------------------
@@ -177,6 +184,13 @@ module adc24_ctrl_regblock #(
     assign adc_ctrl_osr_o = reg_adc_ctrl_q[5:2];
     assign adc_ctrl_gain_o = reg_adc_ctrl_q[8:6];
 
+    // Register CAL_OFFSET_24 @ 0x8 (reset=0x123456, hardening=SecdedHsiao)
+    // +--------+
+    // | [23:0] |
+    // +--------+
+    // |  TRIM  |
+    // |   RW   |
+    // +--------+
     // -------------------------------------------------------------------------
     // Register: CAL_OFFSET_24 @ 0x8 (kind=Standard, hardening=SecdedHsiao, cdc=None)
     // -------------------------------------------------------------------------
@@ -209,6 +223,13 @@ module adc24_ctrl_regblock #(
     assign reg_cal_offset_24_rd = reg_cal_offset_24_rd_comb;
     assign cal_offset_24_trim_o = reg_cal_offset_24_q[23:0];
 
+    // Register CAL_SCALE_24 @ 0xC (reset=0x800000, hardening=ParityEven)
+    // +--------+
+    // | [23:0] |
+    // +--------+
+    // | SCALE  |
+    // |   RW   |
+    // +--------+
     // -------------------------------------------------------------------------
     // Register: CAL_SCALE_24 @ 0xC (kind=Standard, hardening=ParityEven, cdc=None)
     // -------------------------------------------------------------------------
@@ -239,6 +260,13 @@ module adc24_ctrl_regblock #(
     assign reg_cal_scale_24_rd = reg_cal_scale_24_rd_comb;
     assign cal_scale_24_scale_o = reg_cal_scale_24_q[23:0];
 
+    // Register SAMPLE_DATA @ 0x10 (reset=0x0, hardening=None)
+    // +--------+
+    // | [23:0] |
+    // +--------+
+    // |  CODE  |
+    // |   RO   |
+    // +--------+
     // -------------------------------------------------------------------------
     // Register: SAMPLE_DATA @ 0x10 (kind=Standard, hardening=None, cdc=None)
     // -------------------------------------------------------------------------

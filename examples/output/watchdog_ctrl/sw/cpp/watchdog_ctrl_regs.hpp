@@ -198,6 +198,13 @@ private:
  * @brief Register `WDT_LOCK` at offset `0x0` (reset `0x0`).
  * @details 3-Byte Timed Sequence Lock protecting Watchdog Control: Write 0xA5 -> 0x5A -> 0xC3 within seq_timeout_cycles to unlock; auto-relocks immediately after writing WDT_CTRL OR if unlock_timeout_cycles expires! (Use seq_timeout_ms / unlock_timeout_s = 60.0 for real 1-minute hardware windows, or override LK_WDT_LOCK_SEQ_TIMEOUT / LK_WDT_LOCK_UNLOCK_TIMEOUT Verilog parameters.)
  * Hardening: None | WriteMask: ByteStrobe | Lock: none | Domain: bus_clk (None)
+ *
+ * +---------------+
+ * |    [31:0]     |
+ * +---------------+
+ * | KEY_OR_STATUS |
+ * |      RW       |
+ * +---------------+
  */
 namespace reg_wdt_lock {
     static constexpr uintptr_t kOffset       = 0x0U;
@@ -248,6 +255,13 @@ namespace reg_wdt_lock {
  * @brief Register `WDT_PRESCALE_LOCK` at offset `0x4` (reset `0x0`).
  * @details Production-Scale 60-Second (1-Minute) 3-Byte Timed Lock for Watchdog Prescaler
  * Hardening: None | WriteMask: ByteStrobe | Lock: none | Domain: bus_clk (None)
+ *
+ * +---------------+
+ * |    [31:0]     |
+ * +---------------+
+ * | KEY_OR_STATUS |
+ * |      RW       |
+ * +---------------+
  */
 namespace reg_wdt_prescale_lock {
     static constexpr uintptr_t kOffset       = 0x4U;
@@ -298,6 +312,13 @@ namespace reg_wdt_prescale_lock {
  * @brief Register `WDT_CTRL` at offset `0x10` (reset `0xB`).
  * @details Every-Cycle Self-Refreshing TMR Watchdog Control Register (3-byte timed sequence protected!)
  * Hardening: Tmr | WriteMask: ByteStrobe | Lock: WDT_LOCK | Domain: bus_clk (None)
+ *
+ * +--------+------------+-----------+----------+--------+
+ * | [31:4] |    [3]     |    [2]    |   [1]    |  [0]   |
+ * +--------+------------+-----------+----------+--------+
+ * |  rsvd  | FREEZE_DIS | WINDOW_EN | RESET_EN | ENABLE |
+ * |   --   |     RW     |    RW     |    RW    |   RW   |
+ * +--------+------------+-----------+----------+--------+
  */
 namespace reg_wdt_ctrl {
     static constexpr uintptr_t kOffset       = 0x10U;
@@ -414,6 +435,13 @@ namespace reg_wdt_ctrl {
  * @brief Register `WDT_KICK` at offset `0x14` (reset `0x0`).
  * @details Watchdog Kick / Pet Register (single-cycle pulse; no lock required for routine kicks)
  * Hardening: None | WriteMask: ByteStrobe | Lock: none | Domain: bus_clk (None)
+ *
+ * +--------+------+
+ * | [31:1] | [0]  |
+ * +--------+------+
+ * |  rsvd  | KICK |
+ * |   --   | W1P  |
+ * +--------+------+
  */
 namespace reg_wdt_kick {
     static constexpr uintptr_t kOffset       = 0x14U;
@@ -464,6 +492,13 @@ namespace reg_wdt_kick {
  * @brief Register `WDT_PERIOD` at offset `0x18` (reset `0x2FAF080`).
  * @details Hsiao SECDED + Auto-Scrub Watchdog Timeout Reload Value (60s-window 3-byte lock protected)
  * Hardening: SecdedHsiao | WriteMask: ByteStrobe | Lock: WDT_PRESCALE_LOCK | Domain: bus_clk (None)
+ *
+ * +--------+
+ * | [31:0] |
+ * +--------+
+ * | TICKS  |
+ * |   RW   |
+ * +--------+
  */
 namespace reg_wdt_period {
     static constexpr uintptr_t kOffset       = 0x18U;
@@ -514,6 +549,13 @@ namespace reg_wdt_period {
  * @brief Register `WDT_STATUS` at offset `0x1C` (reset `0x4`).
  * @details Watchdog Status & Early-Warning Interrupt Register
  * Hardening: None | WriteMask: ByteStrobe | Lock: none | Domain: bus_clk (None)
+ *
+ * +--------+--------+------------+----------+
+ * | [31:3] |  [2]   |    [1]     |   [0]    |
+ * +--------+--------+------------+----------+
+ * |  rsvd  | ACTIVE | RESET_FLAG | WARN_IRQ |
+ * |   --   |   RO   |    W1C     |   W1C    |
+ * +--------+--------+------------+----------+
  */
 namespace reg_wdt_status {
     static constexpr uintptr_t kOffset       = 0x1CU;
@@ -608,6 +650,13 @@ namespace reg_wdt_status {
  * @brief Register `RF_MAGIC_ID` at offset `0x100` (reset `0x52464731`).
  * @details RegForge constant identification word ('RFG1' = 0x52464731).
  * Hardening: None | WriteMask: ByteStrobe | Lock: none | Domain: bus_clk (None)
+ *
+ * +---------+
+ * | [31:0]  |
+ * +---------+
+ * |  MAGIC  |
+ * | ROCONST |
+ * +---------+
  */
 namespace reg_rf_magic_id {
     static constexpr uintptr_t kOffset       = 0x100U;
@@ -658,6 +707,13 @@ namespace reg_rf_magic_id {
  * @brief Register `RF_SCHEMA_HASH` at offset `0x104` (reset `0x8C864F37`).
  * @details Deterministic CRC-32 schema hash matching .regmap.json and UART RFGP PING.
  * Hardening: None | WriteMask: ByteStrobe | Lock: none | Domain: bus_clk (None)
+ *
+ * +---------+
+ * | [31:0]  |
+ * +---------+
+ * |  HASH   |
+ * | ROCONST |
+ * +---------+
  */
 namespace reg_rf_schema_hash {
     static constexpr uintptr_t kOffset       = 0x104U;
@@ -708,6 +764,19 @@ namespace reg_rf_schema_hash {
  * @brief Register `RF_HEALTH_FLAGS` at offset `0x108` (reset `0x0`).
  * @details Sticky hardware safety & security fault flags (write 1 to clear).
  * Hardening: None | WriteMask: ByteStrobe | Lock: none | Domain: bus_clk (None)
+ *
+ * +--------+----------------+----------------+----------------+----------------+--------------+
+ * | [31:8] |      [7]       |      [6]       |      [5]       |      [4]       |     [3]      |
+ * +--------+----------------+----------------+----------------+----------------+--------------+
+ * |  rsvd  | BUS_DECODE_ERR | SHADOW_STG_ERR | SHADOW_UPD_ERR | LOCK_VIOLATION | TMR_MISMATCH |
+ * |   --   |      W1C       |      W1C       |      W1C       |      W1C       |     W1C      |
+ * +--------+----------------+----------------+----------------+----------------+--------------+
+ * +------------+------------+------------+
+ * |    [2]     |    [1]     |    [0]     |
+ * +------------+------------+------------+
+ * | SECDED_DBE | SECDED_SBE | PARITY_ERR |
+ * |    W1C     |    W1C     |    W1C     |
+ * +------------+------------+------------+
  */
 namespace reg_rf_health_flags {
     static constexpr uintptr_t kOffset       = 0x108U;
@@ -912,6 +981,13 @@ namespace reg_rf_health_flags {
  * @brief Register `RF_FAULT_ADDR` at offset `0x10C` (reset `0x0`).
  * @details Address offset of the most recent detected hardening, lock, or decode fault.
  * Hardening: None | WriteMask: ByteStrobe | Lock: none | Domain: bus_clk (None)
+ *
+ * +---------+-------+
+ * | [31:10] | [9:0] |
+ * +---------+-------+
+ * |  rsvd   | ADDR  |
+ * |   --    |  RO   |
+ * +---------+-------+
  */
 namespace reg_rf_fault_addr {
     static constexpr uintptr_t kOffset       = 0x10CU;
@@ -962,6 +1038,13 @@ namespace reg_rf_fault_addr {
  * @brief Register `RF_ERR_COUNTERS` at offset `0x110` (reset `0x0`).
  * @details Saturating 8-bit SEU & hardening event counters (write any value to clear).
  * Hardening: None | WriteMask: ByteStrobe | Lock: none | Domain: bus_clk (None)
+ *
+ * +---------+----------------+----------------+------------+
+ * | [31:24] |    [23:16]     |     [15:8]     |   [7:0]    |
+ * +---------+----------------+----------------+------------+
+ * | TMR_CNT | SECDED_DBE_CNT | SECDED_SBE_CNT | PARITY_CNT |
+ * |   RO    |       RO       |       RO       |     RO     |
+ * +---------+----------------+----------------+------------+
  */
 namespace reg_rf_err_counters {
     static constexpr uintptr_t kOffset       = 0x110U;
@@ -1078,6 +1161,13 @@ namespace reg_rf_err_counters {
  * @brief Register `RF_SEC_COUNTERS` at offset `0x114` (reset `0x0`).
  * @details Saturating 8-bit security & bus integrity counters.
  * Hardening: None | WriteMask: ByteStrobe | Lock: none | Domain: bus_clk (None)
+ *
+ * +---------+-------------+----------------+--------------+
+ * | [31:24] |   [23:16]   |     [15:8]     |    [7:0]     |
+ * +---------+-------------+----------------+--------------+
+ * |  rsvd   | BUS_ERR_CNT | SHADOW_ERR_CNT | LOCK_ERR_CNT |
+ * |   --    |     RO      |       RO       |      RO      |
+ * +---------+-------------+----------------+--------------+
  */
 namespace reg_rf_sec_counters {
     static constexpr uintptr_t kOffset       = 0x114U;
@@ -1172,6 +1262,13 @@ namespace reg_rf_sec_counters {
  * @brief Register `RF_SCRUB_CTRL` at offset `0x118` (reset `0x1`).
  * @details ECC (SECDED) & TMR hardware scrubber control and healed-upset counter.
  * Hardening: None | WriteMask: ByteStrobe | Lock: none | Domain: bus_clk (None)
+ *
+ * +---------+-----------+-------+---------------+-------------+----------+
+ * | [31:16] |  [15:8]   | [7:3] |      [2]      |     [1]     |   [0]    |
+ * +---------+-----------+-------+---------------+-------------+----------+
+ * |  rsvd   | SCRUB_CNT | rsvd  | SCRUB_CNT_CLR | SCRUB_FORCE | SCRUB_EN |
+ * |   --    |    RO     |  --   |      W1P      |     W1P     |    RW    |
+ * +---------+-----------+-------+---------------+-------------+----------+
  */
 namespace reg_rf_scrub_ctrl {
     static constexpr uintptr_t kOffset       = 0x118U;

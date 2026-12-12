@@ -65,8 +65,36 @@ begin
     wmask(23 downto 16) <= (others => wstrb_int(2));
     wmask(31 downto 24) <= (others => wstrb_int(3));
 
+    -- Register GPIO_OUT @ 0x0 (reset=0x0)
+    -- +---------+--------+
+    -- | [31:16] | [15:0] |
+    -- +---------+--------+
+    -- |  rsvd   |  PINS  |
+    -- |   --    |   RW   |
+    -- +---------+--------+
     gpio_out_pins_o <= reg_gpio_out_q(15 downto 0);
+    -- Register GPIO_DIR @ 0x4 (reset=0xFF)
+    -- +---------+--------+
+    -- | [31:16] | [15:0] |
+    -- +---------+--------+
+    -- |  rsvd   |  DIR   |
+    -- |   --    |   RW   |
+    -- +---------+--------+
     gpio_dir_dir_o <= reg_gpio_dir_q(15 downto 0);
+    -- Register GPIO_IN @ 0x8 (reset=0x0)
+    -- +---------+--------+
+    -- | [31:16] | [15:0] |
+    -- +---------+--------+
+    -- |  rsvd   |  PINS  |
+    -- |   --    |   RO   |
+    -- +---------+--------+
+    -- Register PWM_CFG @ 0xC (reset=0x3FF8000)
+    -- +---------+--------+-------+--------+
+    -- | [31:16] | [15:8] | [7:1] |  [0]   |
+    -- +---------+--------+-------+--------+
+    -- | PERIOD  |  DUTY  | rsvd  | ENABLE |
+    -- |   RW    |   RW   |  --   |   RW   |
+    -- +---------+--------+-------+--------+
     pwm_cfg_enable_o <= reg_pwm_cfg_q(0);
     pwm_cfg_duty_o <= reg_pwm_cfg_q(15 downto 8);
     pwm_cfg_period_o <= reg_pwm_cfg_q(31 downto 16);

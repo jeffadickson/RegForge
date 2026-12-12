@@ -132,6 +132,19 @@ begin
     wmask(31 downto 24) <= (others => wstrb_int(3));
 
     lk_flight_lock_unlocked <= '1' when lk_flight_lock_step = to_unsigned(2, 4) else '0';
+    -- Register FLIGHT_CTRL @ 0x10 (reset=0x8000)
+    -- +---------+----------+-------+----------+----------+-------+
+    -- | [31:16] |  [15:8]  | [7:6] |   [5]    |   [4]    | [3:1] |
+    -- +---------+----------+-------+----------+----------+-------+
+    -- |  rsvd   | PWM_LIM  | rsvd  | SAFE_REQ | WDT_KICK | MODE  |
+    -- |   --    | RW (pct) |  --   |   W1S    |   W1P    |  RW   |
+    -- +---------+----------+-------+----------+----------+-------+
+    -- +--------+
+    -- |  [0]   |
+    -- +--------+
+    -- | ENABLE |
+    -- |   RW   |
+    -- +--------+
     reg_flight_ctrl_q   <= (reg_flight_ctrl_a and reg_flight_ctrl_b) or (reg_flight_ctrl_b and reg_flight_ctrl_c) or (reg_flight_ctrl_a and reg_flight_ctrl_c);
     reg_flight_ctrl_err <= '1' when (reg_flight_ctrl_a /= reg_flight_ctrl_b) or (reg_flight_ctrl_b /= reg_flight_ctrl_c) else '0';
     flight_ctrl_enable_o <= reg_flight_ctrl_q(0);
@@ -139,38 +152,164 @@ begin
     flight_ctrl_wdt_kick_pulse_o <= pulse_flight_ctrl_wdt_kick(0);
     flight_ctrl_safe_req_o <= reg_flight_ctrl_q(5);
     flight_ctrl_pwm_lim_o <= reg_flight_ctrl_q(15 downto 8);
+    -- Register NAV_GAIN @ 0x14 (reset=0x10000)
+    -- +--------+
+    -- | [31:0] |
+    -- +--------+
+    -- |   KP   |
+    -- |   RW   |
+    -- +--------+
     nav_gain_kp_o <= reg_nav_gain_q(31 downto 0);
+    -- Register ATTITUDE_REF @ 0x18 (reset=0x40000000)
+    -- +--------+
+    -- | [31:0] |
+    -- +--------+
+    -- |   Q0   |
+    -- |   RW   |
+    -- +--------+
     attitude_ref_q0_o <= reg_attitude_ref_q(31 downto 0);
+    -- Register SENSOR_CFG @ 0x1C (reset=0x50064)
+    -- +---------+----------+-----------+------------+
+    -- | [31:20] | [19:17]  |   [16]    |   [15:0]   |
+    -- +---------+----------+-----------+------------+
+    -- |  rsvd   | GAIN_SEL | FILTER_EN | SAMPLE_DIV |
+    -- |   --    |    RW    |    RW     |     RW     |
+    -- +---------+----------+-----------+------------+
     reg_sensor_cfg_err <= reg_sensor_cfg_p xor (xor_reduce(reg_sensor_cfg_q));
     sensor_cfg_sample_div_o <= reg_sensor_cfg_q(15 downto 0);
     sensor_cfg_filter_en_o <= reg_sensor_cfg_q(16);
     sensor_cfg_gain_sel_o <= reg_sensor_cfg_q(19 downto 17);
+    -- Register PYRO_ARM @ 0x20 (reset=0x0)
+    -- +---------+--------+----------+
+    -- | [31:17] |  [16]  |  [15:0]  |
+    -- +---------+--------+----------+
+    -- |  rsvd   | ARM_EN | ARM_CODE |
+    -- |   --    |   RW   |    RW    |
+    -- +---------+--------+----------+
     pyro_arm_arm_code_o <= reg_pyro_arm_q(15 downto 0);
     pyro_arm_arm_en_o <= reg_pyro_arm_q(16);
+    -- Register GPIO_ATOMIC @ 0x24 (reset=0x530)
+    -- +---------+--------+-----------+---------+
+    -- | [31:12] | [11:8] |   [7:4]   |  [3:0]  |
+    -- +---------+--------+-----------+---------+
+    -- |  rsvd   |  LEDS  | PWR_RAILS | HEATERS |
+    -- |   --    |   RW   |    RW     |   RW    |
+    -- +---------+--------+-----------+---------+
     gpio_atomic_heaters_o <= reg_gpio_atomic_q(3 downto 0);
     gpio_atomic_pwr_rails_o <= reg_gpio_atomic_q(7 downto 4);
     gpio_atomic_leds_o <= reg_gpio_atomic_q(11 downto 8);
+    -- Register ADC_CTRL @ 0x30 (reset=0x2F0)
+    -- +---------+----------+---------+-------+-------+
+    -- | [31:12] |  [11:8]  |  [7:4]  | [3:1] |  [0]  |
+    -- +---------+----------+---------+-------+-------+
+    -- |  rsvd   | AVG_LOG2 | CH_MASK | rsvd  | START |
+    -- |   --    |    RW    |   RW    |  --   |  RW   |
+    -- +---------+----------+---------+-------+-------+
     adc_ctrl_start_o <= reg_adc_ctrl_q(0);
     adc_ctrl_ch_mask_o <= reg_adc_ctrl_q(7 downto 4);
     adc_ctrl_avg_log2_o <= reg_adc_ctrl_q(11 downto 8);
+    -- Register ADC_SAMPLE_CNT @ 0x34 (reset=0x0)
+    -- +---------+--------+
+    -- | [31:16] | [15:0] |
+    -- +---------+--------+
+    -- |  rsvd   | COUNT  |
+    -- |   --    |   RO   |
+    -- +---------+--------+
+    -- Register RF_TRIGGER @ 0x38 (reset=0x0)
+    -- +--------+----------+----------+
+    -- | [31:2] |   [1]    |   [0]    |
+    -- +--------+----------+----------+
+    -- |  rsvd  | CAL_TRIG | TX_START |
+    -- |   --   |   W1P    |   W1P    |
+    -- +--------+----------+----------+
     rf_trigger_tx_start_pulse_o <= pulse_rf_trigger_tx_start(0);
     rf_trigger_cal_trig_pulse_o <= pulse_rf_trigger_cal_trig(0);
+    -- Register IRQ_STATUS @ 0x3C (reset=0x0)
+    -- +--------+-----------+------------+-----------+----------+
+    -- | [31:4] |    [3]    |    [2]     |    [1]    |   [0]    |
+    -- +--------+-----------+------------+-----------+----------+
+    -- |  rsvd  | OVER_TEMP | WDT_EXPIRE | RF_LOCKED | ADC_DONE |
+    -- |   --   |    W1C    |    W1C     |    W1C    |   W1C    |
+    -- +--------+-----------+------------+-----------+----------+
+    -- Register CH_0_THRESHOLD @ 0x40 (reset=0xFE000100)
+    -- +----------+---------+
+    -- | [31:16]  | [15:0]  |
+    -- +----------+---------+
+    -- | HIGH_LIM | LOW_LIM |
+    -- | RW (mV)  | RW (mV) |
+    -- +----------+---------+
     ch_0_threshold_low_lim_o <= reg_ch_0_threshold_q(15 downto 0);
     ch_0_threshold_high_lim_o <= reg_ch_0_threshold_q(31 downto 16);
+    -- Register CH_1_THRESHOLD @ 0x44 (reset=0xFE000100)
+    -- +----------+---------+
+    -- | [31:16]  | [15:0]  |
+    -- +----------+---------+
+    -- | HIGH_LIM | LOW_LIM |
+    -- | RW (mV)  | RW (mV) |
+    -- +----------+---------+
     ch_1_threshold_low_lim_o <= reg_ch_1_threshold_q(15 downto 0);
     ch_1_threshold_high_lim_o <= reg_ch_1_threshold_q(31 downto 16);
+    -- Register CH_2_THRESHOLD @ 0x48 (reset=0xFE000100)
+    -- +----------+---------+
+    -- | [31:16]  | [15:0]  |
+    -- +----------+---------+
+    -- | HIGH_LIM | LOW_LIM |
+    -- | RW (mV)  | RW (mV) |
+    -- +----------+---------+
     ch_2_threshold_low_lim_o <= reg_ch_2_threshold_q(15 downto 0);
     ch_2_threshold_high_lim_o <= reg_ch_2_threshold_q(31 downto 16);
+    -- Register CH_3_THRESHOLD @ 0x4C (reset=0xFE000100)
+    -- +----------+---------+
+    -- | [31:16]  | [15:0]  |
+    -- +----------+---------+
+    -- | HIGH_LIM | LOW_LIM |
+    -- | RW (mV)  | RW (mV) |
+    -- +----------+---------+
     ch_3_threshold_low_lim_o <= reg_ch_3_threshold_q(15 downto 0);
     ch_3_threshold_high_lim_o <= reg_ch_3_threshold_q(31 downto 16);
+    -- Register TELEM_FIFO @ 0x50 (reset=0x0)
+    -- +--------+
+    -- | [31:0] |
+    -- +--------+
+    -- |  DATA  |
+    -- |   RW   |
+    -- +--------+
     ext_telem_fifo_wr_o    <= '1' when bus_wr = '1' and unsigned(req_addr) = to_unsigned(80, 12) and std_logic'('1') = '1' else '0';
     ext_telem_fifo_rd_o    <= '1' when bus_rd = '1' and unsigned(req_addr) = to_unsigned(80, 12) else '0';
     ext_telem_fifo_wdata_o <= wdata_int;
+    -- Register RF_CMD_MBOX @ 0x54 (reset=0x0)
+    -- +---------+--------+--------+
+    -- | [31:24] | [23:8] | [7:0]  |
+    -- +---------+--------+--------+
+    -- |  rsvd   |  ARG   | OPCODE |
+    -- |   --    |   RW   |   RW   |
+    -- +---------+--------+--------+
     rf_cmd_mbox_opcode_o <= reg_rf_cmd_mbox_q(7 downto 0);
     rf_cmd_mbox_arg_o <= reg_rf_cmd_mbox_q(23 downto 8);
+    -- Register RF_PKT_HDR @ 0x60 (reset=0x0)
+    -- +---------+--------+--------+
+    -- | [31:16] | [15:8] | [7:0]  |
+    -- +---------+--------+--------+
+    -- |  rsvd   |  LEN   | DST_ID |
+    -- |   --    |   RW   |   RW   |
+    -- +---------+--------+--------+
     rf_pkt_hdr_dst_id_o <= reg_rf_pkt_hdr_q(7 downto 0);
     rf_pkt_hdr_len_o <= reg_rf_pkt_hdr_q(15 downto 8);
+    -- Register RF_PKT_DATA @ 0x64 (reset=0x0)
+    -- +--------+
+    -- | [31:0] |
+    -- +--------+
+    -- |  WORD  |
+    -- |   RW   |
+    -- +--------+
     rf_pkt_data_word_o <= reg_rf_pkt_data_q(31 downto 0);
+    -- Register RF_PKT_COMMIT @ 0x68 (reset=0x0)
+    -- +---------+------------+
+    -- | [31:16] |   [15:0]   |
+    -- +---------+------------+
+    -- |  rsvd   | LAUNCH_TAG |
+    -- |   --    |     RW     |
+    -- +---------+------------+
     rf_pkt_commit_launch_tag_o <= reg_rf_pkt_commit_q(15 downto 0);
 
     p_regs : process(clk, rst_n)

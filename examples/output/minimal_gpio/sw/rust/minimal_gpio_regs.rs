@@ -9,6 +9,14 @@ pub const DATA_MASK: u32 = 0xFFFFFFFF;
 pub const ADDR_STRIDE: usize = 4;
 
 /// Register `GPIO_OUT` @ `0x0` — Atomic GPIO Output Register (upper 16 bits = write enable mask for lower 16 bits)
+/// ```text
+/// +---------+--------+
+/// | [31:16] | [15:0] |
+/// +---------+--------+
+/// |  rsvd   |  PINS  |
+/// |   --    |   RW   |
+/// +---------+--------+
+/// ```
 pub mod reg_gpio_out {
     pub const OFFSET: usize = 0x0;
     pub const RESET: u32 = 0x0;
@@ -19,6 +27,14 @@ pub mod reg_gpio_out {
 }
 
 /// Register `GPIO_DIR` @ `0x4` — GPIO Direction Control (1 = output, 0 = input)
+/// ```text
+/// +---------+--------+
+/// | [31:16] | [15:0] |
+/// +---------+--------+
+/// |  rsvd   |  DIR   |
+/// |   --    |   RW   |
+/// +---------+--------+
+/// ```
 pub mod reg_gpio_dir {
     pub const OFFSET: usize = 0x4;
     pub const RESET: u32 = 0xFF;
@@ -29,6 +45,14 @@ pub mod reg_gpio_dir {
 }
 
 /// Register `GPIO_IN` @ `0x8` — Live GPIO Input Pin State
+/// ```text
+/// +---------+--------+
+/// | [31:16] | [15:0] |
+/// +---------+--------+
+/// |  rsvd   |  PINS  |
+/// |   --    |   RO   |
+/// +---------+--------+
+/// ```
 pub mod reg_gpio_in {
     pub const OFFSET: usize = 0x8;
     pub const RESET: u32 = 0x0;
@@ -39,6 +63,14 @@ pub mod reg_gpio_in {
 }
 
 /// Register `PWM_CFG` @ `0xC` — PWM Period & Duty Cycle
+/// ```text
+/// +---------+--------+-------+--------+
+/// | [31:16] | [15:8] | [7:1] |  [0]   |
+/// +---------+--------+-------+--------+
+/// | PERIOD  |  DUTY  | rsvd  | ENABLE |
+/// |   RW    |   RW   |  --   |   RW   |
+/// +---------+--------+-------+--------+
+/// ```
 pub mod reg_pwm_cfg {
     pub const OFFSET: usize = 0xC;
     pub const RESET: u32 = 0x3FF8000;

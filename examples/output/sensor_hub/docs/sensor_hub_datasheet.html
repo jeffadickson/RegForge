@@ -329,7 +329,7 @@
 </svg>
 
       </div>
-      <div class="calc" data-reg="CTRL" data-fields='[{&quot;name&quot;:&quot;ENABLE&quot;,&quot;lsb&quot;:0,&quot;msb&quot;:0,&quot;width&quot;:1,&quot;access&quot;:&quot;RW&quot;,&quot;enums&quot;:null},{&quot;name&quot;:&quot;OSR&quot;,&quot;lsb&quot;:1,&quot;msb&quot;:3,&quot;width&quot;:3,&quot;access&quot;:&quot;RW&quot;,&quot;enums&quot;:null},{&quot;name&quot;:&quot;TRIG&quot;,&quot;lsb&quot;:4,&quot;msb&quot;:4,&quot;width&quot;:1,&quot;access&quot;:&quot;W1P&quot;,&quot;enums&quot;:null}]'>
+      <div class="calc" data-reg="CTRL" data-fields='[{&quot;name&quot;:&quot;ENABLE&quot;,&quot;lsb&quot;:0,&quot;msb&quot;:0,&quot;width&quot;:1,&quot;access&quot;:&quot;RW&quot;,&quot;scale&quot;:null,&quot;phys_offset&quot;:null,&quot;signed&quot;:false,&quot;units&quot;:null,&quot;enums&quot;:null},{&quot;name&quot;:&quot;OSR&quot;,&quot;lsb&quot;:1,&quot;msb&quot;:3,&quot;width&quot;:3,&quot;access&quot;:&quot;RW&quot;,&quot;scale&quot;:null,&quot;phys_offset&quot;:null,&quot;signed&quot;:false,&quot;units&quot;:null,&quot;enums&quot;:null},{&quot;name&quot;:&quot;TRIG&quot;,&quot;lsb&quot;:4,&quot;msb&quot;:4,&quot;width&quot;:1,&quot;access&quot;:&quot;W1P&quot;,&quot;scale&quot;:null,&quot;phys_offset&quot;:null,&quot;signed&quot;:false,&quot;units&quot;:null,&quot;enums&quot;:null}]'>
         <div class="calc-row">
           <strong style="font-size:12px;color:#94a3b8;">Live Bitfield Decoder:</strong>
           <input type="text" value="0x4" oninput="decodeReg(this)" aria-label="Hex register value">
@@ -513,7 +513,7 @@
 </svg>
 
       </div>
-      <div class="calc" data-reg="CAL_COEFF" data-fields='[{&quot;name&quot;:&quot;GAIN&quot;,&quot;lsb&quot;:0,&quot;msb&quot;:31,&quot;width&quot;:32,&quot;access&quot;:&quot;RW&quot;,&quot;enums&quot;:null}]'>
+      <div class="calc" data-reg="CAL_COEFF" data-fields='[{&quot;name&quot;:&quot;GAIN&quot;,&quot;lsb&quot;:0,&quot;msb&quot;:31,&quot;width&quot;:32,&quot;access&quot;:&quot;RW&quot;,&quot;scale&quot;:null,&quot;phys_offset&quot;:null,&quot;signed&quot;:false,&quot;units&quot;:null,&quot;enums&quot;:null}]'>
         <div class="calc-row">
           <strong style="font-size:12px;color:#94a3b8;">Live Bitfield Decoder:</strong>
           <input type="text" value="0x10000" oninput="decodeReg(this)" aria-label="Hex register value">
@@ -694,7 +694,7 @@
 </svg>
 
       </div>
-      <div class="calc" data-reg="IRQ_STAT" data-fields='[{&quot;name&quot;:&quot;DATA_RDY&quot;,&quot;lsb&quot;:0,&quot;msb&quot;:0,&quot;width&quot;:1,&quot;access&quot;:&quot;W1C&quot;,&quot;enums&quot;:null},{&quot;name&quot;:&quot;OVERFLOW&quot;,&quot;lsb&quot;:1,&quot;msb&quot;:1,&quot;width&quot;:1,&quot;access&quot;:&quot;W1C&quot;,&quot;enums&quot;:null}]'>
+      <div class="calc" data-reg="IRQ_STAT" data-fields='[{&quot;name&quot;:&quot;DATA_RDY&quot;,&quot;lsb&quot;:0,&quot;msb&quot;:0,&quot;width&quot;:1,&quot;access&quot;:&quot;W1C&quot;,&quot;scale&quot;:null,&quot;phys_offset&quot;:null,&quot;signed&quot;:false,&quot;units&quot;:null,&quot;enums&quot;:null},{&quot;name&quot;:&quot;OVERFLOW&quot;,&quot;lsb&quot;:1,&quot;msb&quot;:1,&quot;width&quot;:1,&quot;access&quot;:&quot;W1C&quot;,&quot;scale&quot;:null,&quot;phys_offset&quot;:null,&quot;signed&quot;:false,&quot;units&quot;:null,&quot;enums&quot;:null}]'>
         <div class="calc-row">
           <strong style="font-size:12px;color:#94a3b8;">Live Bitfield Decoder:</strong>
           <input type="text" value="0x0" oninput="decodeReg(this)" aria-label="Hex register value">
@@ -724,7 +724,14 @@
         const mask = (1n << BigInt(f.width)) - 1n;
         const v = (raw >> BigInt(f.lsb)) & mask;
         const enumName = f.enums && f.enums[v.toString()] ? ' (' + f.enums[v.toString()] + ')' : '';
-        return `  ${f.name.padEnd(18)} [${String(f.msb).padStart(2)}:${String(f.lsb).padStart(2)}] = 0x${v.toString(16).toUpperCase()} (${v.toString()})${enumName}`;
+        let physStr = '';
+        if (f.scale !== null && f.scale !== undefined) {
+          let num = Number(v);
+          if (f.signed && v >= (1n << BigInt(f.width - 1))) num = Number(v - (1n << BigInt(f.width)));
+          const pv = num * f.scale + (f.phys_offset || 0);
+          physStr = ` => ${pv.toFixed(4)} ${f.units || ''}`.trimEnd();
+        }
+        return `  ${f.name.padEnd(18)} [${String(f.msb).padStart(2)}:${String(f.lsb).padStart(2)}] = 0x${v.toString(16).toUpperCase()} (${v.toString()})${enumName}${physStr}`;
       });
       const hex = '0x' + raw.toString(16).toUpperCase();
       const regName = box.dataset.reg;

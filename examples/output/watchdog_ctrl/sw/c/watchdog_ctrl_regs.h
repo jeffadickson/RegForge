@@ -26,7 +26,14 @@
 #define WATCHDOG_CTRL_WDT_PRESCALE_LOCK_KEY_1     0x44U
 #define WATCHDOG_CTRL_WDT_PRESCALE_LOCK_KEY_2     0x54U
 
-/* WDT_LOCK @ 0x0 — 3-Byte Timed Sequence Lock protecting Watchdog Control: Write 0xA5 -> 0x5A -> 0xC3 within seq_timeout_cycles to unlock; auto-relocks immediately after writing WDT_CTRL OR if unlock_timeout_cycles expires! (Use seq_timeout_ms / unlock_timeout_s = 60.0 for real 1-minute hardware windows, or override LK_WDT_LOCK_SEQ_TIMEOUT / LK_WDT_LOCK_UNLOCK_TIMEOUT Verilog parameters.) */
+/* WDT_LOCK @ 0x0 — 3-Byte Timed Sequence Lock protecting Watchdog Control: Write 0xA5 -> 0x5A -> 0xC3 within seq_timeout_cycles to unlock; auto-relocks immediately after writing WDT_CTRL OR if unlock_timeout_cycles expires! (Use seq_timeout_ms / unlock_timeout_s = 60.0 for real 1-minute hardware windows, or override LK_WDT_LOCK_SEQ_TIMEOUT / LK_WDT_LOCK_UNLOCK_TIMEOUT Verilog parameters.)
+ * +---------------+
+ * |    [31:0]     |
+ * +---------------+
+ * | KEY_OR_STATUS |
+ * |      RW       |
+ * +---------------+
+ */
 #define WATCHDOG_CTRL_WDT_LOCK_OFFSET  0x0U
 #define WATCHDOG_CTRL_WDT_LOCK_RESET   0x0U
 #define WATCHDOG_CTRL_WDT_LOCK_KEY_OR_STATUS_LSB    0U
@@ -35,7 +42,14 @@
 #define WATCHDOG_CTRL_WDT_LOCK_KEY_OR_STATUS_GET(v) ((((uint32_t)(v)) >> WATCHDOG_CTRL_WDT_LOCK_KEY_OR_STATUS_LSB) & 0xFFFFFFFFU)
 #define WATCHDOG_CTRL_WDT_LOCK_KEY_OR_STATUS_SET(v) (((((uint32_t)(v)) & 0xFFFFFFFFU) << WATCHDOG_CTRL_WDT_LOCK_KEY_OR_STATUS_LSB))
 
-/* WDT_PRESCALE_LOCK @ 0x4 — Production-Scale 60-Second (1-Minute) 3-Byte Timed Lock for Watchdog Prescaler */
+/* WDT_PRESCALE_LOCK @ 0x4 — Production-Scale 60-Second (1-Minute) 3-Byte Timed Lock for Watchdog Prescaler
+ * +---------------+
+ * |    [31:0]     |
+ * +---------------+
+ * | KEY_OR_STATUS |
+ * |      RW       |
+ * +---------------+
+ */
 #define WATCHDOG_CTRL_WDT_PRESCALE_LOCK_OFFSET  0x4U
 #define WATCHDOG_CTRL_WDT_PRESCALE_LOCK_RESET   0x0U
 #define WATCHDOG_CTRL_WDT_PRESCALE_LOCK_KEY_OR_STATUS_LSB    0U
@@ -44,7 +58,14 @@
 #define WATCHDOG_CTRL_WDT_PRESCALE_LOCK_KEY_OR_STATUS_GET(v) ((((uint32_t)(v)) >> WATCHDOG_CTRL_WDT_PRESCALE_LOCK_KEY_OR_STATUS_LSB) & 0xFFFFFFFFU)
 #define WATCHDOG_CTRL_WDT_PRESCALE_LOCK_KEY_OR_STATUS_SET(v) (((((uint32_t)(v)) & 0xFFFFFFFFU) << WATCHDOG_CTRL_WDT_PRESCALE_LOCK_KEY_OR_STATUS_LSB))
 
-/* WDT_CTRL @ 0x10 — Every-Cycle Self-Refreshing TMR Watchdog Control Register (3-byte timed sequence protected!) */
+/* WDT_CTRL @ 0x10 — Every-Cycle Self-Refreshing TMR Watchdog Control Register (3-byte timed sequence protected!)
+ * +--------+------------+-----------+----------+--------+
+ * | [31:4] |    [3]     |    [2]    |   [1]    |  [0]   |
+ * +--------+------------+-----------+----------+--------+
+ * |  rsvd  | FREEZE_DIS | WINDOW_EN | RESET_EN | ENABLE |
+ * |   --   |     RW     |    RW     |    RW    |   RW   |
+ * +--------+------------+-----------+----------+--------+
+ */
 #define WATCHDOG_CTRL_WDT_CTRL_OFFSET  0x10U
 #define WATCHDOG_CTRL_WDT_CTRL_RESET   0xBU
 #define WATCHDOG_CTRL_WDT_CTRL_ENABLE_LSB    0U
@@ -68,7 +89,14 @@
 #define WATCHDOG_CTRL_WDT_CTRL_FREEZE_DIS_GET(v) ((((uint32_t)(v)) >> WATCHDOG_CTRL_WDT_CTRL_FREEZE_DIS_LSB) & 0x1U)
 #define WATCHDOG_CTRL_WDT_CTRL_FREEZE_DIS_SET(v) (((((uint32_t)(v)) & 0x1U) << WATCHDOG_CTRL_WDT_CTRL_FREEZE_DIS_LSB))
 
-/* WDT_KICK @ 0x14 — Watchdog Kick / Pet Register (single-cycle pulse; no lock required for routine kicks) */
+/* WDT_KICK @ 0x14 — Watchdog Kick / Pet Register (single-cycle pulse; no lock required for routine kicks)
+ * +--------+------+
+ * | [31:1] | [0]  |
+ * +--------+------+
+ * |  rsvd  | KICK |
+ * |   --   | W1P  |
+ * +--------+------+
+ */
 #define WATCHDOG_CTRL_WDT_KICK_OFFSET  0x14U
 #define WATCHDOG_CTRL_WDT_KICK_RESET   0x0U
 #define WATCHDOG_CTRL_WDT_KICK_KICK_LSB    0U
@@ -77,7 +105,14 @@
 #define WATCHDOG_CTRL_WDT_KICK_KICK_GET(v) ((((uint32_t)(v)) >> WATCHDOG_CTRL_WDT_KICK_KICK_LSB) & 0x1U)
 #define WATCHDOG_CTRL_WDT_KICK_KICK_SET(v) (((((uint32_t)(v)) & 0x1U) << WATCHDOG_CTRL_WDT_KICK_KICK_LSB))
 
-/* WDT_PERIOD @ 0x18 — Hsiao SECDED + Auto-Scrub Watchdog Timeout Reload Value (60s-window 3-byte lock protected) */
+/* WDT_PERIOD @ 0x18 — Hsiao SECDED + Auto-Scrub Watchdog Timeout Reload Value (60s-window 3-byte lock protected)
+ * +--------+
+ * | [31:0] |
+ * +--------+
+ * | TICKS  |
+ * |   RW   |
+ * +--------+
+ */
 #define WATCHDOG_CTRL_WDT_PERIOD_OFFSET  0x18U
 #define WATCHDOG_CTRL_WDT_PERIOD_RESET   0x2FAF080U
 #define WATCHDOG_CTRL_WDT_PERIOD_TICKS_LSB    0U
@@ -86,7 +121,14 @@
 #define WATCHDOG_CTRL_WDT_PERIOD_TICKS_GET(v) ((((uint32_t)(v)) >> WATCHDOG_CTRL_WDT_PERIOD_TICKS_LSB) & 0xFFFFFFFFU)
 #define WATCHDOG_CTRL_WDT_PERIOD_TICKS_SET(v) (((((uint32_t)(v)) & 0xFFFFFFFFU) << WATCHDOG_CTRL_WDT_PERIOD_TICKS_LSB))
 
-/* WDT_STATUS @ 0x1C — Watchdog Status & Early-Warning Interrupt Register */
+/* WDT_STATUS @ 0x1C — Watchdog Status & Early-Warning Interrupt Register
+ * +--------+--------+------------+----------+
+ * | [31:3] |  [2]   |    [1]     |   [0]    |
+ * +--------+--------+------------+----------+
+ * |  rsvd  | ACTIVE | RESET_FLAG | WARN_IRQ |
+ * |   --   |   RO   |    W1C     |   W1C    |
+ * +--------+--------+------------+----------+
+ */
 #define WATCHDOG_CTRL_WDT_STATUS_OFFSET  0x1CU
 #define WATCHDOG_CTRL_WDT_STATUS_RESET   0x4U
 #define WATCHDOG_CTRL_WDT_STATUS_WARN_IRQ_LSB    0U
@@ -105,7 +147,14 @@
 #define WATCHDOG_CTRL_WDT_STATUS_ACTIVE_GET(v) ((((uint32_t)(v)) >> WATCHDOG_CTRL_WDT_STATUS_ACTIVE_LSB) & 0x1U)
 #define WATCHDOG_CTRL_WDT_STATUS_ACTIVE_SET(v) (((((uint32_t)(v)) & 0x1U) << WATCHDOG_CTRL_WDT_STATUS_ACTIVE_LSB))
 
-/* RF_MAGIC_ID @ 0x100 — RegForge constant identification word ('RFG1' = 0x52464731). */
+/* RF_MAGIC_ID @ 0x100 — RegForge constant identification word ('RFG1' = 0x52464731).
+ * +---------+
+ * | [31:0]  |
+ * +---------+
+ * |  MAGIC  |
+ * | ROCONST |
+ * +---------+
+ */
 #define WATCHDOG_CTRL_RF_MAGIC_ID_OFFSET  0x100U
 #define WATCHDOG_CTRL_RF_MAGIC_ID_RESET   0x52464731U
 #define WATCHDOG_CTRL_RF_MAGIC_ID_MAGIC_LSB    0U
@@ -114,7 +163,14 @@
 #define WATCHDOG_CTRL_RF_MAGIC_ID_MAGIC_GET(v) ((((uint32_t)(v)) >> WATCHDOG_CTRL_RF_MAGIC_ID_MAGIC_LSB) & 0xFFFFFFFFU)
 #define WATCHDOG_CTRL_RF_MAGIC_ID_MAGIC_SET(v) (((((uint32_t)(v)) & 0xFFFFFFFFU) << WATCHDOG_CTRL_RF_MAGIC_ID_MAGIC_LSB))
 
-/* RF_SCHEMA_HASH @ 0x104 — Deterministic CRC-32 schema hash matching .regmap.json and UART RFGP PING. */
+/* RF_SCHEMA_HASH @ 0x104 — Deterministic CRC-32 schema hash matching .regmap.json and UART RFGP PING.
+ * +---------+
+ * | [31:0]  |
+ * +---------+
+ * |  HASH   |
+ * | ROCONST |
+ * +---------+
+ */
 #define WATCHDOG_CTRL_RF_SCHEMA_HASH_OFFSET  0x104U
 #define WATCHDOG_CTRL_RF_SCHEMA_HASH_RESET   0x8C864F37U
 #define WATCHDOG_CTRL_RF_SCHEMA_HASH_HASH_LSB    0U
@@ -123,7 +179,20 @@
 #define WATCHDOG_CTRL_RF_SCHEMA_HASH_HASH_GET(v) ((((uint32_t)(v)) >> WATCHDOG_CTRL_RF_SCHEMA_HASH_HASH_LSB) & 0xFFFFFFFFU)
 #define WATCHDOG_CTRL_RF_SCHEMA_HASH_HASH_SET(v) (((((uint32_t)(v)) & 0xFFFFFFFFU) << WATCHDOG_CTRL_RF_SCHEMA_HASH_HASH_LSB))
 
-/* RF_HEALTH_FLAGS @ 0x108 — Sticky hardware safety & security fault flags (write 1 to clear). */
+/* RF_HEALTH_FLAGS @ 0x108 — Sticky hardware safety & security fault flags (write 1 to clear).
+ * +--------+----------------+----------------+----------------+----------------+--------------+
+ * | [31:8] |      [7]       |      [6]       |      [5]       |      [4]       |     [3]      |
+ * +--------+----------------+----------------+----------------+----------------+--------------+
+ * |  rsvd  | BUS_DECODE_ERR | SHADOW_STG_ERR | SHADOW_UPD_ERR | LOCK_VIOLATION | TMR_MISMATCH |
+ * |   --   |      W1C       |      W1C       |      W1C       |      W1C       |     W1C      |
+ * +--------+----------------+----------------+----------------+----------------+--------------+
+ * +------------+------------+------------+
+ * |    [2]     |    [1]     |    [0]     |
+ * +------------+------------+------------+
+ * | SECDED_DBE | SECDED_SBE | PARITY_ERR |
+ * |    W1C     |    W1C     |    W1C     |
+ * +------------+------------+------------+
+ */
 #define WATCHDOG_CTRL_RF_HEALTH_FLAGS_OFFSET  0x108U
 #define WATCHDOG_CTRL_RF_HEALTH_FLAGS_RESET   0x0U
 #define WATCHDOG_CTRL_RF_HEALTH_FLAGS_PARITY_ERR_LSB    0U
@@ -167,7 +236,14 @@
 #define WATCHDOG_CTRL_RF_HEALTH_FLAGS_BUS_DECODE_ERR_GET(v) ((((uint32_t)(v)) >> WATCHDOG_CTRL_RF_HEALTH_FLAGS_BUS_DECODE_ERR_LSB) & 0x1U)
 #define WATCHDOG_CTRL_RF_HEALTH_FLAGS_BUS_DECODE_ERR_SET(v) (((((uint32_t)(v)) & 0x1U) << WATCHDOG_CTRL_RF_HEALTH_FLAGS_BUS_DECODE_ERR_LSB))
 
-/* RF_FAULT_ADDR @ 0x10C — Address offset of the most recent detected hardening, lock, or decode fault. */
+/* RF_FAULT_ADDR @ 0x10C — Address offset of the most recent detected hardening, lock, or decode fault.
+ * +---------+-------+
+ * | [31:10] | [9:0] |
+ * +---------+-------+
+ * |  rsvd   | ADDR  |
+ * |   --    |  RO   |
+ * +---------+-------+
+ */
 #define WATCHDOG_CTRL_RF_FAULT_ADDR_OFFSET  0x10CU
 #define WATCHDOG_CTRL_RF_FAULT_ADDR_RESET   0x0U
 #define WATCHDOG_CTRL_RF_FAULT_ADDR_ADDR_LSB    0U
@@ -176,7 +252,14 @@
 #define WATCHDOG_CTRL_RF_FAULT_ADDR_ADDR_GET(v) ((((uint32_t)(v)) >> WATCHDOG_CTRL_RF_FAULT_ADDR_ADDR_LSB) & 0x3FFU)
 #define WATCHDOG_CTRL_RF_FAULT_ADDR_ADDR_SET(v) (((((uint32_t)(v)) & 0x3FFU) << WATCHDOG_CTRL_RF_FAULT_ADDR_ADDR_LSB))
 
-/* RF_ERR_COUNTERS @ 0x110 — Saturating 8-bit SEU & hardening event counters (write any value to clear). */
+/* RF_ERR_COUNTERS @ 0x110 — Saturating 8-bit SEU & hardening event counters (write any value to clear).
+ * +---------+----------------+----------------+------------+
+ * | [31:24] |    [23:16]     |     [15:8]     |   [7:0]    |
+ * +---------+----------------+----------------+------------+
+ * | TMR_CNT | SECDED_DBE_CNT | SECDED_SBE_CNT | PARITY_CNT |
+ * |   RO    |       RO       |       RO       |     RO     |
+ * +---------+----------------+----------------+------------+
+ */
 #define WATCHDOG_CTRL_RF_ERR_COUNTERS_OFFSET  0x110U
 #define WATCHDOG_CTRL_RF_ERR_COUNTERS_RESET   0x0U
 #define WATCHDOG_CTRL_RF_ERR_COUNTERS_PARITY_CNT_LSB    0U
@@ -200,7 +283,14 @@
 #define WATCHDOG_CTRL_RF_ERR_COUNTERS_TMR_CNT_GET(v) ((((uint32_t)(v)) >> WATCHDOG_CTRL_RF_ERR_COUNTERS_TMR_CNT_LSB) & 0xFFU)
 #define WATCHDOG_CTRL_RF_ERR_COUNTERS_TMR_CNT_SET(v) (((((uint32_t)(v)) & 0xFFU) << WATCHDOG_CTRL_RF_ERR_COUNTERS_TMR_CNT_LSB))
 
-/* RF_SEC_COUNTERS @ 0x114 — Saturating 8-bit security & bus integrity counters. */
+/* RF_SEC_COUNTERS @ 0x114 — Saturating 8-bit security & bus integrity counters.
+ * +---------+-------------+----------------+--------------+
+ * | [31:24] |   [23:16]   |     [15:8]     |    [7:0]     |
+ * +---------+-------------+----------------+--------------+
+ * |  rsvd   | BUS_ERR_CNT | SHADOW_ERR_CNT | LOCK_ERR_CNT |
+ * |   --    |     RO      |       RO       |      RO      |
+ * +---------+-------------+----------------+--------------+
+ */
 #define WATCHDOG_CTRL_RF_SEC_COUNTERS_OFFSET  0x114U
 #define WATCHDOG_CTRL_RF_SEC_COUNTERS_RESET   0x0U
 #define WATCHDOG_CTRL_RF_SEC_COUNTERS_LOCK_ERR_CNT_LSB    0U
@@ -219,7 +309,14 @@
 #define WATCHDOG_CTRL_RF_SEC_COUNTERS_BUS_ERR_CNT_GET(v) ((((uint32_t)(v)) >> WATCHDOG_CTRL_RF_SEC_COUNTERS_BUS_ERR_CNT_LSB) & 0xFFU)
 #define WATCHDOG_CTRL_RF_SEC_COUNTERS_BUS_ERR_CNT_SET(v) (((((uint32_t)(v)) & 0xFFU) << WATCHDOG_CTRL_RF_SEC_COUNTERS_BUS_ERR_CNT_LSB))
 
-/* RF_SCRUB_CTRL @ 0x118 — ECC (SECDED) & TMR hardware scrubber control and healed-upset counter. */
+/* RF_SCRUB_CTRL @ 0x118 — ECC (SECDED) & TMR hardware scrubber control and healed-upset counter.
+ * +---------+-----------+-------+---------------+-------------+----------+
+ * | [31:16] |  [15:8]   | [7:3] |      [2]      |     [1]     |   [0]    |
+ * +---------+-----------+-------+---------------+-------------+----------+
+ * |  rsvd   | SCRUB_CNT | rsvd  | SCRUB_CNT_CLR | SCRUB_FORCE | SCRUB_EN |
+ * |   --    |    RO     |  --   |      W1P      |     W1P     |    RW    |
+ * +---------+-----------+-------+---------------+-------------+----------+
+ */
 #define WATCHDOG_CTRL_RF_SCRUB_CTRL_OFFSET  0x118U
 #define WATCHDOG_CTRL_RF_SCRUB_CTRL_RESET   0x1U
 #define WATCHDOG_CTRL_RF_SCRUB_CTRL_SCRUB_EN_LSB    0U

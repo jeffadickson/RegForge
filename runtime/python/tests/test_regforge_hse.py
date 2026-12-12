@@ -130,6 +130,26 @@ class TestRegForgeHse(unittest.TestCase):
         self.assertEqual(summary["retries_recovered"], 2)
         self.assertGreater(summary["frames"], 5)
 
+    def test_physical_unit_dac_conversions_unipolar_bipolar_and_clamping(self):
+        pa_json = self.repo_root / "examples" / "output" / "phased_array_dsp" / "config" / "phased_array_dsp.regmap.json"
+        if not pa_json.exists():
+            self.skipTest("phased_array_dsp example output not generated yet")
+        pa_manifest = RegMapManifest.load(pa_json)
+        dev = RegForgeDevice(pa_manifest, InMemorySimTransport(pa_manifest))
+
+        # Unipolar 12-bit DAC (0.0V..3.3V) using unit-suffixed write_V / read_V!
+        dev.regs.DAC_CTRL.VBIAS.write_V(1.65)
+        self.assertAlmostEqual(dev.regs.DAC_CTRL.VBIAS.read_V(), 1.65, delta=0.002)
+        # Over-range clamps cleanly to 0xFFF (3.3V) instead of wrapping!
+        dev.regs.DAC_CTRL.VBIAS.write_V(99.0)
+        self.assertEqual(dev.regs.DAC_CTRL.VBIAS.read(), 0xFFF)
+
+        # Bipolar 16-bit signed DAC (-10.0V..+10.0V)
+        dev.regs.DAC_CTRL.VSTEER.write_V(-5.0)
+        self.assertAlmostEqual(dev.regs.DAC_CTRL.VSTEER.read_V(), -5.0, delta=0.01)
+        dev.regs.DAC_CTRL.VSTEER.write_V(-99.0)
+        self.assertEqual(dev.regs.DAC_CTRL.VSTEER.read(), 0x8000)
+
 
 if __name__ == "__main__":
     unittest.main()

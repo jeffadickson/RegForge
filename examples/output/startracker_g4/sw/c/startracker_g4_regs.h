@@ -28,7 +28,14 @@
 #define STARTRACKER_G4_ADCS_SAFE_LOCK_KEY_1     0x54U
 #define STARTRACKER_G4_ADCS_SAFE_LOCK_KEY_2     0x41U
 
-/* ADCS_SAFE_LOCK @ 0x0 — 3-Byte Timed Sequence Safety Lock ("STA" = 0x53 -> 0x54 -> 0x41) Must complete 3 bytes within 10 ms; auto-relocks immediately after write OR after 60 seconds! */
+/* ADCS_SAFE_LOCK @ 0x0 — 3-Byte Timed Sequence Safety Lock ("STA" = 0x53 -> 0x54 -> 0x41) Must complete 3 bytes within 10 ms; auto-relocks immediately after write OR after 60 seconds!
+ * +---------------+
+ * |    [31:0]     |
+ * +---------------+
+ * | KEY_OR_STATUS |
+ * |      RW       |
+ * +---------------+
+ */
 #define STARTRACKER_G4_ADCS_SAFE_LOCK_OFFSET  0x0U
 #define STARTRACKER_G4_ADCS_SAFE_LOCK_RESET   0x0U
 #define STARTRACKER_G4_ADCS_SAFE_LOCK_KEY_OR_STATUS_LSB    0U
@@ -37,7 +44,14 @@
 #define STARTRACKER_G4_ADCS_SAFE_LOCK_KEY_OR_STATUS_GET(v) ((((uint32_t)(v)) >> STARTRACKER_G4_ADCS_SAFE_LOCK_KEY_OR_STATUS_LSB) & 0xFFFFFFFFU)
 #define STARTRACKER_G4_ADCS_SAFE_LOCK_KEY_OR_STATUS_SET(v) (((((uint32_t)(v)) & 0xFFFFFFFFU) << STARTRACKER_G4_ADCS_SAFE_LOCK_KEY_OR_STATUS_LSB))
 
-/* ADCS_MODE_CTRL @ 0x4 — Every-Cycle Self-Refreshing TMR Attitude Control Register (3-byte lock protected) */
+/* ADCS_MODE_CTRL @ 0x4 — Every-Cycle Self-Refreshing TMR Attitude Control Register (3-byte lock protected)
+ * +--------+-----------+-------------+-------+----------+
+ * | [31:6] |    [5]    |     [4]     | [3:1] |   [0]    |
+ * +--------+-----------+-------------+-------+----------+
+ * |  rsvd  | KALMAN_EN | EXPOSE_TRIG | MODE  | WHEEL_EN |
+ * |   --   |    RW     |     W1P     |  RW   |    RW    |
+ * +--------+-----------+-------------+-------+----------+
+ */
 #define STARTRACKER_G4_ADCS_MODE_CTRL_OFFSET  0x4U
 #define STARTRACKER_G4_ADCS_MODE_CTRL_RESET   0x20U
 #define STARTRACKER_G4_ADCS_MODE_CTRL_WHEEL_EN_LSB    0U
@@ -61,7 +75,14 @@
 #define STARTRACKER_G4_ADCS_MODE_CTRL_KALMAN_EN_GET(v) ((((uint32_t)(v)) >> STARTRACKER_G4_ADCS_MODE_CTRL_KALMAN_EN_LSB) & 0x1U)
 #define STARTRACKER_G4_ADCS_MODE_CTRL_KALMAN_EN_SET(v) (((((uint32_t)(v)) & 0x1U) << STARTRACKER_G4_ADCS_MODE_CTRL_KALMAN_EN_LSB))
 
-/* MODE_ALIAS @ 0x8 — Zero-Flop Alias of ADCS_MODE_CTRL for Fast Telemetry Readback */
+/* MODE_ALIAS @ 0x8 — Zero-Flop Alias of ADCS_MODE_CTRL for Fast Telemetry Readback
+ * +--------+-------+----------+
+ * | [31:4] | [3:1] |   [0]    |
+ * +--------+-------+----------+
+ * |  rsvd  | MODE  | WHEEL_EN |
+ * |   --   |  RW   |    RW    |
+ * +--------+-------+----------+
+ */
 #define STARTRACKER_G4_MODE_ALIAS_OFFSET  0x8U
 #define STARTRACKER_G4_MODE_ALIAS_RESET   0x0U
 #define STARTRACKER_G4_MODE_ALIAS_WHEEL_EN_LSB    0U
@@ -75,7 +96,14 @@
 #define STARTRACKER_G4_MODE_ALIAS_MODE_GET(v) ((((uint32_t)(v)) >> STARTRACKER_G4_MODE_ALIAS_MODE_LSB) & 0x7U)
 #define STARTRACKER_G4_MODE_ALIAS_MODE_SET(v) (((((uint32_t)(v)) & 0x7U) << STARTRACKER_G4_MODE_ALIAS_MODE_LSB))
 
-/* POWER_SWITCHES @ 0xC — Atomic Upper-Half Write-Mask Power Rail Switchboard (bits [31:16] = single-cycle bit mask for [15:0]) */
+/* POWER_SWITCHES @ 0xC — Atomic Upper-Half Write-Mask Power Rail Switchboard (bits [31:16] = single-cycle bit mask for [15:0])
+ * +--------+-----------+--------+----------+---------+
+ * | [31:6] |    [5]    | [4:2]  |   [1]    |   [0]   |
+ * +--------+-----------+--------+----------+---------+
+ * |  rsvd  | HEATER_EN | RW_PWR | GYRO_PWR | CAM_PWR |
+ * |   --   |    RW     |   RW   |    RW    |   RW    |
+ * +--------+-----------+--------+----------+---------+
+ */
 #define STARTRACKER_G4_POWER_SWITCHES_OFFSET  0xCU
 #define STARTRACKER_G4_POWER_SWITCHES_RESET   0x22U
 #define STARTRACKER_G4_POWER_SWITCHES_WMASK_PACK(mask, val) (((((uint32_t)(mask)) & 0xFFFFU) << 16U) | (((uint32_t)(val)) & (((uint32_t)(mask)) & 0xFFFFU)))
@@ -100,7 +128,14 @@
 #define STARTRACKER_G4_POWER_SWITCHES_HEATER_EN_GET(v) ((((uint32_t)(v)) >> STARTRACKER_G4_POWER_SWITCHES_HEATER_EN_LSB) & 0x1U)
 #define STARTRACKER_G4_POWER_SWITCHES_HEATER_EN_SET(v) (((((uint32_t)(v)) & 0x1U) << STARTRACKER_G4_POWER_SWITCHES_HEATER_EN_LSB))
 
-/* PID_KP @ 0x10 — Hsiao (39,32) SECDED + Immediate Auto-Scrub Attitude Proportional Gain (Q16.16) */
+/* PID_KP @ 0x10 — Hsiao (39,32) SECDED + Immediate Auto-Scrub Attitude Proportional Gain (Q16.16)
+ * +--------+
+ * | [31:0] |
+ * +--------+
+ * |   KP   |
+ * |   RW   |
+ * +--------+
+ */
 #define STARTRACKER_G4_PID_KP_OFFSET  0x10U
 #define STARTRACKER_G4_PID_KP_RESET   0x28000U
 #define STARTRACKER_G4_PID_KP_KP_LSB    0U
@@ -109,7 +144,14 @@
 #define STARTRACKER_G4_PID_KP_KP_GET(v) ((((uint32_t)(v)) >> STARTRACKER_G4_PID_KP_KP_LSB) & 0xFFFFFFFFU)
 #define STARTRACKER_G4_PID_KP_KP_SET(v) (((((uint32_t)(v)) & 0xFFFFFFFFU) << STARTRACKER_G4_PID_KP_KP_LSB))
 
-/* PID_KD @ 0x14 — Hsiao (39,32) SECDED + Periodic Background Scrub Attitude Derivative Gain (Q16.16) */
+/* PID_KD @ 0x14 — Hsiao (39,32) SECDED + Periodic Background Scrub Attitude Derivative Gain (Q16.16)
+ * +--------+
+ * | [31:0] |
+ * +--------+
+ * |   KD   |
+ * |   RW   |
+ * +--------+
+ */
 #define STARTRACKER_G4_PID_KD_OFFSET  0x14U
 #define STARTRACKER_G4_PID_KD_RESET   0xC000U
 #define STARTRACKER_G4_PID_KD_KD_LSB    0U
@@ -118,7 +160,14 @@
 #define STARTRACKER_G4_PID_KD_KD_GET(v) ((((uint32_t)(v)) >> STARTRACKER_G4_PID_KD_KD_LSB) & 0xFFFFFFFFU)
 #define STARTRACKER_G4_PID_KD_KD_SET(v) (((((uint32_t)(v)) & 0xFFFFFFFFU) << STARTRACKER_G4_PID_KD_KD_LSB))
 
-/* THRUSTER_ARM @ 0x18 — Shadowed Dual-Write Cold-Gas Thruster Arming Register (requires 2 identical consecutive writes!) */
+/* THRUSTER_ARM @ 0x18 — Shadowed Dual-Write Cold-Gas Thruster Arming Register (requires 2 identical consecutive writes!)
+ * +---------+----------+---------+
+ * | [31:17] |   [16]   | [15:0]  |
+ * +---------+----------+---------+
+ * |  rsvd   | VALVE_EN | ARM_SIG |
+ * |   --    |    RW    |   RW    |
+ * +---------+----------+---------+
+ */
 #define STARTRACKER_G4_THRUSTER_ARM_OFFSET  0x18U
 #define STARTRACKER_G4_THRUSTER_ARM_RESET   0x0U
 #define STARTRACKER_G4_THRUSTER_ARM_ARM_SIG_LSB    0U
@@ -132,7 +181,14 @@
 #define STARTRACKER_G4_THRUSTER_ARM_VALVE_EN_GET(v) ((((uint32_t)(v)) >> STARTRACKER_G4_THRUSTER_ARM_VALVE_EN_LSB) & 0x1U)
 #define STARTRACKER_G4_THRUSTER_ARM_VALVE_EN_SET(v) (((((uint32_t)(v)) & 0x1U) << STARTRACKER_G4_THRUSTER_ARM_VALVE_EN_LSB))
 
-/* STAR_CENTROID_FIFO @ 0x1C — RX Hardware FIFO: Star-Tracker Centroid Coordinates pushed by optical pipeline */
+/* STAR_CENTROID_FIFO @ 0x1C — RX Hardware FIFO: Star-Tracker Centroid Coordinates pushed by optical pipeline
+ * +-------------+
+ * |   [31:0]    |
+ * +-------------+
+ * | CENTROID_XY |
+ * |     RO      |
+ * +-------------+
+ */
 #define STARTRACKER_G4_STAR_CENTROID_FIFO_OFFSET  0x1CU
 #define STARTRACKER_G4_STAR_CENTROID_FIFO_RESET   0x0U
 #define STARTRACKER_G4_STAR_CENTROID_FIFO_CENTROID_XY_LSB    0U
@@ -141,7 +197,14 @@
 #define STARTRACKER_G4_STAR_CENTROID_FIFO_CENTROID_XY_GET(v) ((((uint32_t)(v)) >> STARTRACKER_G4_STAR_CENTROID_FIFO_CENTROID_XY_LSB) & 0xFFFFFFFFU)
 #define STARTRACKER_G4_STAR_CENTROID_FIFO_CENTROID_XY_SET(v) (((((uint32_t)(v)) & 0xFFFFFFFFU) << STARTRACKER_G4_STAR_CENTROID_FIFO_CENTROID_XY_LSB))
 
-/* TELEM_DOWNLINK_FIFO @ 0x20 — TX Hardware FIFO: Telemetry Downlink Packet Queue */
+/* TELEM_DOWNLINK_FIFO @ 0x20 — TX Hardware FIFO: Telemetry Downlink Packet Queue
+ * +-------------+
+ * |   [31:0]    |
+ * +-------------+
+ * | PACKET_WORD |
+ * |     WO      |
+ * +-------------+
+ */
 #define STARTRACKER_G4_TELEM_DOWNLINK_FIFO_OFFSET  0x20U
 #define STARTRACKER_G4_TELEM_DOWNLINK_FIFO_RESET   0x0U
 #define STARTRACKER_G4_TELEM_DOWNLINK_FIFO_PACKET_WORD_LSB    0U
@@ -150,7 +213,14 @@
 #define STARTRACKER_G4_TELEM_DOWNLINK_FIFO_PACKET_WORD_GET(v) ((((uint32_t)(v)) >> STARTRACKER_G4_TELEM_DOWNLINK_FIFO_PACKET_WORD_LSB) & 0xFFFFFFFFU)
 #define STARTRACKER_G4_TELEM_DOWNLINK_FIFO_PACKET_WORD_SET(v) (((((uint32_t)(v)) & 0xFFFFFFFFU) << STARTRACKER_G4_TELEM_DOWNLINK_FIFO_PACKET_WORD_LSB))
 
-/* FRAME_COUNTER @ 0x24 — Saturating Optical Frame Counter */
+/* FRAME_COUNTER @ 0x24 — Saturating Optical Frame Counter
+ * +--------+
+ * | [31:0] |
+ * +--------+
+ * | FRAMES |
+ * |   RW   |
+ * +--------+
+ */
 #define STARTRACKER_G4_FRAME_COUNTER_OFFSET  0x24U
 #define STARTRACKER_G4_FRAME_COUNTER_RESET   0x0U
 #define STARTRACKER_G4_FRAME_COUNTER_FRAMES_LSB    0U
@@ -159,7 +229,14 @@
 #define STARTRACKER_G4_FRAME_COUNTER_FRAMES_GET(v) ((((uint32_t)(v)) >> STARTRACKER_G4_FRAME_COUNTER_FRAMES_LSB) & 0xFFFFFFFFU)
 #define STARTRACKER_G4_FRAME_COUNTER_FRAMES_SET(v) (((((uint32_t)(v)) & 0xFFFFFFFFU) << STARTRACKER_G4_FRAME_COUNTER_FRAMES_LSB))
 
-/* ADCS_IRQ_STATUS @ 0x28 — Aggregated ADCS Interrupt Status Register (W1C; drives irq_o) */
+/* ADCS_IRQ_STATUS @ 0x28 — Aggregated ADCS Interrupt Status Register (W1C; drives irq_o)
+ * +--------+-----------+-----------+-----------+-------------+
+ * | [31:4] |    [3]    |    [2]    |    [1]    |     [0]     |
+ * +--------+-----------+-----------+-----------+-------------+
+ * |  rsvd  | WHEEL_SAT | STAR_LOST | SLEW_DONE | FRAME_READY |
+ * |   --   |    W1C    |    W1C    |    W1C    |     W1C     |
+ * +--------+-----------+-----------+-----------+-------------+
+ */
 #define STARTRACKER_G4_ADCS_IRQ_STATUS_OFFSET  0x28U
 #define STARTRACKER_G4_ADCS_IRQ_STATUS_RESET   0x0U
 #define STARTRACKER_G4_ADCS_IRQ_STATUS_FRAME_READY_LSB    0U
@@ -183,7 +260,14 @@
 #define STARTRACKER_G4_ADCS_IRQ_STATUS_WHEEL_SAT_GET(v) ((((uint32_t)(v)) >> STARTRACKER_G4_ADCS_IRQ_STATUS_WHEEL_SAT_LSB) & 0x1U)
 #define STARTRACKER_G4_ADCS_IRQ_STATUS_WHEEL_SAT_SET(v) (((((uint32_t)(v)) & 0x1U) << STARTRACKER_G4_ADCS_IRQ_STATUS_WHEEL_SAT_LSB))
 
-/* TARGET_RA @ 0x40 — Target Right Ascension (micro-degrees) */
+/* TARGET_RA @ 0x40 — Target Right Ascension (micro-degrees)
+ * +----------+
+ * |  [31:0]  |
+ * +----------+
+ * | MICRODEG |
+ * |    RW    |
+ * +----------+
+ */
 #define STARTRACKER_G4_TARGET_RA_OFFSET  0x40U
 #define STARTRACKER_G4_TARGET_RA_RESET   0x0U
 #define STARTRACKER_G4_TARGET_RA_MICRODEG_LSB    0U
@@ -192,7 +276,14 @@
 #define STARTRACKER_G4_TARGET_RA_MICRODEG_GET(v) ((((uint32_t)(v)) >> STARTRACKER_G4_TARGET_RA_MICRODEG_LSB) & 0xFFFFFFFFU)
 #define STARTRACKER_G4_TARGET_RA_MICRODEG_SET(v) (((((uint32_t)(v)) & 0xFFFFFFFFU) << STARTRACKER_G4_TARGET_RA_MICRODEG_LSB))
 
-/* TARGET_DEC @ 0x44 — Target Declination (signed micro-degrees) */
+/* TARGET_DEC @ 0x44 — Target Declination (signed micro-degrees)
+ * +----------+
+ * |  [31:0]  |
+ * +----------+
+ * | MICRODEG |
+ * |    RW    |
+ * +----------+
+ */
 #define STARTRACKER_G4_TARGET_DEC_OFFSET  0x44U
 #define STARTRACKER_G4_TARGET_DEC_RESET   0x0U
 #define STARTRACKER_G4_TARGET_DEC_MICRODEG_LSB    0U
@@ -201,7 +292,14 @@
 #define STARTRACKER_G4_TARGET_DEC_MICRODEG_GET(v) ((((uint32_t)(v)) >> STARTRACKER_G4_TARGET_DEC_MICRODEG_LSB) & 0xFFFFFFFFU)
 #define STARTRACKER_G4_TARGET_DEC_MICRODEG_SET(v) (((((uint32_t)(v)) & 0xFFFFFFFFU) << STARTRACKER_G4_TARGET_DEC_MICRODEG_LSB))
 
-/* TARGET_COMMIT @ 0x48 — Slew Commit & Max Rate (writing launches all 96 bits coherently into adcs_clk!) */
+/* TARGET_COMMIT @ 0x48 — Slew Commit & Max Rate (writing launches all 96 bits coherently into adcs_clk!)
+ * +---------+-------------+-----------------+
+ * | [31:24] |   [23:16]   |     [15:0]      |
+ * +---------+-------------+-----------------+
+ * |  rsvd   | MANEUVER_ID |  MAX_RATE_MDPS  |
+ * |   --    |     RW      | RW 0.01..5deg/s |
+ * +---------+-------------+-----------------+
+ */
 #define STARTRACKER_G4_TARGET_COMMIT_OFFSET  0x48U
 #define STARTRACKER_G4_TARGET_COMMIT_RESET   0x1F4U
 #define STARTRACKER_G4_TARGET_COMMIT_MAX_RATE_MDPS_LSB    0U
@@ -209,13 +307,29 @@
 #define STARTRACKER_G4_TARGET_COMMIT_MAX_RATE_MDPS_MASK   0xFFFFU
 #define STARTRACKER_G4_TARGET_COMMIT_MAX_RATE_MDPS_GET(v) ((((uint32_t)(v)) >> STARTRACKER_G4_TARGET_COMMIT_MAX_RATE_MDPS_LSB) & 0xFFFFU)
 #define STARTRACKER_G4_TARGET_COMMIT_MAX_RATE_MDPS_SET(v) (((((uint32_t)(v)) & 0xFFFFU) << STARTRACKER_G4_TARGET_COMMIT_MAX_RATE_MDPS_LSB))
+static inline double startracker_g4_target_commit_max_rate_mdps_to_deg_s(uint32_t raw) {
+    return ((double)((raw) & 0xFFFFU)) * (0.001) + (0);
+}
+static inline uint32_t startracker_g4_target_commit_max_rate_mdps_from_deg_s(double phys_val) {
+    double c = (phys_val < (0.01)) ? (0.01) : ((phys_val > (5)) ? (5) : phys_val);
+    double sc = (c - (0)) / (0.001);
+    int64_t q = (sc >= 0.0) ? (int64_t)(sc + 0.5) : (int64_t)(sc - 0.5);
+    return (uint32_t)(((uint64_t)q) & 0xFFFFULL);
+}
 #define STARTRACKER_G4_TARGET_COMMIT_MANEUVER_ID_LSB    16U
 #define STARTRACKER_G4_TARGET_COMMIT_MANEUVER_ID_WIDTH  8U
 #define STARTRACKER_G4_TARGET_COMMIT_MANEUVER_ID_MASK   0xFF0000U
 #define STARTRACKER_G4_TARGET_COMMIT_MANEUVER_ID_GET(v) ((((uint32_t)(v)) >> STARTRACKER_G4_TARGET_COMMIT_MANEUVER_ID_LSB) & 0xFFU)
 #define STARTRACKER_G4_TARGET_COMMIT_MANEUVER_ID_SET(v) (((((uint32_t)(v)) & 0xFFU) << STARTRACKER_G4_TARGET_COMMIT_MANEUVER_ID_LSB))
 
-/* STAR_CATALOG_LUT @ 0x80 — 16-Word (64-Byte) Burst-Accessible Onboard Star Catalog Lookup Window (0x080..0x0BC) */
+/* STAR_CATALOG_LUT @ 0x80 — 16-Word (64-Byte) Burst-Accessible Onboard Star Catalog Lookup Window (0x080..0x0BC)
+ * +--------+
+ * | [31:0] |
+ * +--------+
+ * |  DATA  |
+ * |   RW   |
+ * +--------+
+ */
 #define STARTRACKER_G4_STAR_CATALOG_LUT_OFFSET  0x80U
 #define STARTRACKER_G4_STAR_CATALOG_LUT_RESET   0x0U
 #define STARTRACKER_G4_STAR_CATALOG_LUT_DATA_LSB    0U
@@ -224,7 +338,14 @@
 #define STARTRACKER_G4_STAR_CATALOG_LUT_DATA_GET(v) ((((uint32_t)(v)) >> STARTRACKER_G4_STAR_CATALOG_LUT_DATA_LSB) & 0xFFFFFFFFU)
 #define STARTRACKER_G4_STAR_CATALOG_LUT_DATA_SET(v) (((((uint32_t)(v)) & 0xFFFFFFFFU) << STARTRACKER_G4_STAR_CATALOG_LUT_DATA_LSB))
 
-/* MISSION_AUTH_KEY_W0 @ 0xC0 — 128-Bit Mission Authentication Key (auto-split across 4 aligned words: 0x0C0..0x0CC) (Wide 128-bit word 0: bits [31:0]) */
+/* MISSION_AUTH_KEY_W0 @ 0xC0 — 128-Bit Mission Authentication Key (auto-split across 4 aligned words: 0x0C0..0x0CC) (Wide 128-bit word 0: bits [31:0])
+ * +--------+
+ * | [31:0] |
+ * +--------+
+ * | WORD0  |
+ * |   RW   |
+ * +--------+
+ */
 #define STARTRACKER_G4_MISSION_AUTH_KEY_W0_OFFSET  0xC0U
 #define STARTRACKER_G4_MISSION_AUTH_KEY_W0_RESET   0x0U
 #define STARTRACKER_G4_MISSION_AUTH_KEY_W0_WORD0_LSB    0U
@@ -233,7 +354,14 @@
 #define STARTRACKER_G4_MISSION_AUTH_KEY_W0_WORD0_GET(v) ((((uint32_t)(v)) >> STARTRACKER_G4_MISSION_AUTH_KEY_W0_WORD0_LSB) & 0xFFFFFFFFU)
 #define STARTRACKER_G4_MISSION_AUTH_KEY_W0_WORD0_SET(v) (((((uint32_t)(v)) & 0xFFFFFFFFU) << STARTRACKER_G4_MISSION_AUTH_KEY_W0_WORD0_LSB))
 
-/* MISSION_AUTH_KEY_W1 @ 0xC4 — 128-Bit Mission Authentication Key (auto-split across 4 aligned words: 0x0C0..0x0CC) (Wide 128-bit word 1: bits [63:32]) */
+/* MISSION_AUTH_KEY_W1 @ 0xC4 — 128-Bit Mission Authentication Key (auto-split across 4 aligned words: 0x0C0..0x0CC) (Wide 128-bit word 1: bits [63:32])
+ * +--------+
+ * | [31:0] |
+ * +--------+
+ * | WORD1  |
+ * |   RW   |
+ * +--------+
+ */
 #define STARTRACKER_G4_MISSION_AUTH_KEY_W1_OFFSET  0xC4U
 #define STARTRACKER_G4_MISSION_AUTH_KEY_W1_RESET   0x0U
 #define STARTRACKER_G4_MISSION_AUTH_KEY_W1_WORD1_LSB    0U
@@ -242,7 +370,14 @@
 #define STARTRACKER_G4_MISSION_AUTH_KEY_W1_WORD1_GET(v) ((((uint32_t)(v)) >> STARTRACKER_G4_MISSION_AUTH_KEY_W1_WORD1_LSB) & 0xFFFFFFFFU)
 #define STARTRACKER_G4_MISSION_AUTH_KEY_W1_WORD1_SET(v) (((((uint32_t)(v)) & 0xFFFFFFFFU) << STARTRACKER_G4_MISSION_AUTH_KEY_W1_WORD1_LSB))
 
-/* MISSION_AUTH_KEY_W2 @ 0xC8 — 128-Bit Mission Authentication Key (auto-split across 4 aligned words: 0x0C0..0x0CC) (Wide 128-bit word 2: bits [95:64]) */
+/* MISSION_AUTH_KEY_W2 @ 0xC8 — 128-Bit Mission Authentication Key (auto-split across 4 aligned words: 0x0C0..0x0CC) (Wide 128-bit word 2: bits [95:64])
+ * +--------+
+ * | [31:0] |
+ * +--------+
+ * | WORD2  |
+ * |   RW   |
+ * +--------+
+ */
 #define STARTRACKER_G4_MISSION_AUTH_KEY_W2_OFFSET  0xC8U
 #define STARTRACKER_G4_MISSION_AUTH_KEY_W2_RESET   0x0U
 #define STARTRACKER_G4_MISSION_AUTH_KEY_W2_WORD2_LSB    0U
@@ -251,7 +386,14 @@
 #define STARTRACKER_G4_MISSION_AUTH_KEY_W2_WORD2_GET(v) ((((uint32_t)(v)) >> STARTRACKER_G4_MISSION_AUTH_KEY_W2_WORD2_LSB) & 0xFFFFFFFFU)
 #define STARTRACKER_G4_MISSION_AUTH_KEY_W2_WORD2_SET(v) (((((uint32_t)(v)) & 0xFFFFFFFFU) << STARTRACKER_G4_MISSION_AUTH_KEY_W2_WORD2_LSB))
 
-/* MISSION_AUTH_KEY_W3 @ 0xCC — 128-Bit Mission Authentication Key (auto-split across 4 aligned words: 0x0C0..0x0CC) (Wide 128-bit word 3: bits [127:96]) */
+/* MISSION_AUTH_KEY_W3 @ 0xCC — 128-Bit Mission Authentication Key (auto-split across 4 aligned words: 0x0C0..0x0CC) (Wide 128-bit word 3: bits [127:96])
+ * +--------+
+ * | [31:0] |
+ * +--------+
+ * | WORD3  |
+ * |   RW   |
+ * +--------+
+ */
 #define STARTRACKER_G4_MISSION_AUTH_KEY_W3_OFFSET  0xCCU
 #define STARTRACKER_G4_MISSION_AUTH_KEY_W3_RESET   0x0U
 #define STARTRACKER_G4_MISSION_AUTH_KEY_W3_WORD3_LSB    0U
@@ -260,7 +402,14 @@
 #define STARTRACKER_G4_MISSION_AUTH_KEY_W3_WORD3_GET(v) ((((uint32_t)(v)) >> STARTRACKER_G4_MISSION_AUTH_KEY_W3_WORD3_LSB) & 0xFFFFFFFFU)
 #define STARTRACKER_G4_MISSION_AUTH_KEY_W3_WORD3_SET(v) (((((uint32_t)(v)) & 0xFFFFFFFFU) << STARTRACKER_G4_MISSION_AUTH_KEY_W3_WORD3_LSB))
 
-/* RF_MAGIC_ID @ 0x100 — RegForge constant identification word ('RFG1' = 0x52464731). */
+/* RF_MAGIC_ID @ 0x100 — RegForge constant identification word ('RFG1' = 0x52464731).
+ * +---------+
+ * | [31:0]  |
+ * +---------+
+ * |  MAGIC  |
+ * | ROCONST |
+ * +---------+
+ */
 #define STARTRACKER_G4_RF_MAGIC_ID_OFFSET  0x100U
 #define STARTRACKER_G4_RF_MAGIC_ID_RESET   0x52464731U
 #define STARTRACKER_G4_RF_MAGIC_ID_MAGIC_LSB    0U
@@ -269,7 +418,14 @@
 #define STARTRACKER_G4_RF_MAGIC_ID_MAGIC_GET(v) ((((uint32_t)(v)) >> STARTRACKER_G4_RF_MAGIC_ID_MAGIC_LSB) & 0xFFFFFFFFU)
 #define STARTRACKER_G4_RF_MAGIC_ID_MAGIC_SET(v) (((((uint32_t)(v)) & 0xFFFFFFFFU) << STARTRACKER_G4_RF_MAGIC_ID_MAGIC_LSB))
 
-/* RF_SCHEMA_HASH @ 0x104 — Deterministic CRC-32 schema hash matching .regmap.json and UART RFGP PING. */
+/* RF_SCHEMA_HASH @ 0x104 — Deterministic CRC-32 schema hash matching .regmap.json and UART RFGP PING.
+ * +---------+
+ * | [31:0]  |
+ * +---------+
+ * |  HASH   |
+ * | ROCONST |
+ * +---------+
+ */
 #define STARTRACKER_G4_RF_SCHEMA_HASH_OFFSET  0x104U
 #define STARTRACKER_G4_RF_SCHEMA_HASH_RESET   0x960DD4B5U
 #define STARTRACKER_G4_RF_SCHEMA_HASH_HASH_LSB    0U
@@ -278,7 +434,20 @@
 #define STARTRACKER_G4_RF_SCHEMA_HASH_HASH_GET(v) ((((uint32_t)(v)) >> STARTRACKER_G4_RF_SCHEMA_HASH_HASH_LSB) & 0xFFFFFFFFU)
 #define STARTRACKER_G4_RF_SCHEMA_HASH_HASH_SET(v) (((((uint32_t)(v)) & 0xFFFFFFFFU) << STARTRACKER_G4_RF_SCHEMA_HASH_HASH_LSB))
 
-/* RF_HEALTH_FLAGS @ 0x108 — Sticky hardware safety & security fault flags (write 1 to clear). */
+/* RF_HEALTH_FLAGS @ 0x108 — Sticky hardware safety & security fault flags (write 1 to clear).
+ * +--------+----------------+----------------+----------------+----------------+--------------+
+ * | [31:8] |      [7]       |      [6]       |      [5]       |      [4]       |     [3]      |
+ * +--------+----------------+----------------+----------------+----------------+--------------+
+ * |  rsvd  | BUS_DECODE_ERR | SHADOW_STG_ERR | SHADOW_UPD_ERR | LOCK_VIOLATION | TMR_MISMATCH |
+ * |   --   |      W1C       |      W1C       |      W1C       |      W1C       |     W1C      |
+ * +--------+----------------+----------------+----------------+----------------+--------------+
+ * +------------+------------+------------+
+ * |    [2]     |    [1]     |    [0]     |
+ * +------------+------------+------------+
+ * | SECDED_DBE | SECDED_SBE | PARITY_ERR |
+ * |    W1C     |    W1C     |    W1C     |
+ * +------------+------------+------------+
+ */
 #define STARTRACKER_G4_RF_HEALTH_FLAGS_OFFSET  0x108U
 #define STARTRACKER_G4_RF_HEALTH_FLAGS_RESET   0x0U
 #define STARTRACKER_G4_RF_HEALTH_FLAGS_PARITY_ERR_LSB    0U
@@ -322,7 +491,14 @@
 #define STARTRACKER_G4_RF_HEALTH_FLAGS_BUS_DECODE_ERR_GET(v) ((((uint32_t)(v)) >> STARTRACKER_G4_RF_HEALTH_FLAGS_BUS_DECODE_ERR_LSB) & 0x1U)
 #define STARTRACKER_G4_RF_HEALTH_FLAGS_BUS_DECODE_ERR_SET(v) (((((uint32_t)(v)) & 0x1U) << STARTRACKER_G4_RF_HEALTH_FLAGS_BUS_DECODE_ERR_LSB))
 
-/* RF_FAULT_ADDR @ 0x10C — Address offset of the most recent detected hardening, lock, or decode fault. */
+/* RF_FAULT_ADDR @ 0x10C — Address offset of the most recent detected hardening, lock, or decode fault.
+ * +---------+--------+
+ * | [31:12] | [11:0] |
+ * +---------+--------+
+ * |  rsvd   |  ADDR  |
+ * |   --    |   RO   |
+ * +---------+--------+
+ */
 #define STARTRACKER_G4_RF_FAULT_ADDR_OFFSET  0x10CU
 #define STARTRACKER_G4_RF_FAULT_ADDR_RESET   0x0U
 #define STARTRACKER_G4_RF_FAULT_ADDR_ADDR_LSB    0U
@@ -331,7 +507,14 @@
 #define STARTRACKER_G4_RF_FAULT_ADDR_ADDR_GET(v) ((((uint32_t)(v)) >> STARTRACKER_G4_RF_FAULT_ADDR_ADDR_LSB) & 0xFFFU)
 #define STARTRACKER_G4_RF_FAULT_ADDR_ADDR_SET(v) (((((uint32_t)(v)) & 0xFFFU) << STARTRACKER_G4_RF_FAULT_ADDR_ADDR_LSB))
 
-/* RF_ERR_COUNTERS @ 0x110 — Saturating 8-bit SEU & hardening event counters (write any value to clear). */
+/* RF_ERR_COUNTERS @ 0x110 — Saturating 8-bit SEU & hardening event counters (write any value to clear).
+ * +---------+----------------+----------------+------------+
+ * | [31:24] |    [23:16]     |     [15:8]     |   [7:0]    |
+ * +---------+----------------+----------------+------------+
+ * | TMR_CNT | SECDED_DBE_CNT | SECDED_SBE_CNT | PARITY_CNT |
+ * |   RO    |       RO       |       RO       |     RO     |
+ * +---------+----------------+----------------+------------+
+ */
 #define STARTRACKER_G4_RF_ERR_COUNTERS_OFFSET  0x110U
 #define STARTRACKER_G4_RF_ERR_COUNTERS_RESET   0x0U
 #define STARTRACKER_G4_RF_ERR_COUNTERS_PARITY_CNT_LSB    0U
@@ -355,7 +538,14 @@
 #define STARTRACKER_G4_RF_ERR_COUNTERS_TMR_CNT_GET(v) ((((uint32_t)(v)) >> STARTRACKER_G4_RF_ERR_COUNTERS_TMR_CNT_LSB) & 0xFFU)
 #define STARTRACKER_G4_RF_ERR_COUNTERS_TMR_CNT_SET(v) (((((uint32_t)(v)) & 0xFFU) << STARTRACKER_G4_RF_ERR_COUNTERS_TMR_CNT_LSB))
 
-/* RF_SEC_COUNTERS @ 0x114 — Saturating 8-bit security & bus integrity counters. */
+/* RF_SEC_COUNTERS @ 0x114 — Saturating 8-bit security & bus integrity counters.
+ * +---------+-------------+----------------+--------------+
+ * | [31:24] |   [23:16]   |     [15:8]     |    [7:0]     |
+ * +---------+-------------+----------------+--------------+
+ * |  rsvd   | BUS_ERR_CNT | SHADOW_ERR_CNT | LOCK_ERR_CNT |
+ * |   --    |     RO      |       RO       |      RO      |
+ * +---------+-------------+----------------+--------------+
+ */
 #define STARTRACKER_G4_RF_SEC_COUNTERS_OFFSET  0x114U
 #define STARTRACKER_G4_RF_SEC_COUNTERS_RESET   0x0U
 #define STARTRACKER_G4_RF_SEC_COUNTERS_LOCK_ERR_CNT_LSB    0U
@@ -374,7 +564,14 @@
 #define STARTRACKER_G4_RF_SEC_COUNTERS_BUS_ERR_CNT_GET(v) ((((uint32_t)(v)) >> STARTRACKER_G4_RF_SEC_COUNTERS_BUS_ERR_CNT_LSB) & 0xFFU)
 #define STARTRACKER_G4_RF_SEC_COUNTERS_BUS_ERR_CNT_SET(v) (((((uint32_t)(v)) & 0xFFU) << STARTRACKER_G4_RF_SEC_COUNTERS_BUS_ERR_CNT_LSB))
 
-/* RF_SCRUB_CTRL @ 0x118 — ECC (SECDED) & TMR hardware scrubber control and healed-upset counter. */
+/* RF_SCRUB_CTRL @ 0x118 — ECC (SECDED) & TMR hardware scrubber control and healed-upset counter.
+ * +---------+-----------+-------+---------------+-------------+----------+
+ * | [31:16] |  [15:8]   | [7:3] |      [2]      |     [1]     |   [0]    |
+ * +---------+-----------+-------+---------------+-------------+----------+
+ * |  rsvd   | SCRUB_CNT | rsvd  | SCRUB_CNT_CLR | SCRUB_FORCE | SCRUB_EN |
+ * |   --    |    RO     |  --   |      W1P      |     W1P     |    RW    |
+ * +---------+-----------+-------+---------------+-------------+----------+
+ */
 #define STARTRACKER_G4_RF_SCRUB_CTRL_OFFSET  0x118U
 #define STARTRACKER_G4_RF_SCRUB_CTRL_RESET   0x1U
 #define STARTRACKER_G4_RF_SCRUB_CTRL_SCRUB_EN_LSB    0U

@@ -198,6 +198,13 @@ private:
  * @brief Register `CTRL` at offset `0x0` (reset `0x4`).
  * @details Main sensor hub control with parity check enabled
  * Hardening: ParityEven | WriteMask: ByteStrobe | Lock: none | Domain: bus_clk (None)
+ *
+ * +--------+------+-------+--------+
+ * | [31:5] | [4]  | [3:1] |  [0]   |
+ * +--------+------+-------+--------+
+ * |  rsvd  | TRIG |  OSR  | ENABLE |
+ * |   --   | W1P  |  RW   |   RW   |
+ * +--------+------+-------+--------+
  */
 namespace reg_ctrl {
     static constexpr uintptr_t kOffset       = 0x0U;
@@ -292,6 +299,13 @@ namespace reg_ctrl {
  * @brief Register `CAL_COEFF` at offset `0x4` (reset `0x10000`).
  * @details SECDED protected calibration factor
  * Hardening: SecdedHsiao | WriteMask: ByteStrobe | Lock: none | Domain: bus_clk (None)
+ *
+ * +--------+
+ * | [31:0] |
+ * +--------+
+ * |  GAIN  |
+ * |   RW   |
+ * +--------+
  */
 namespace reg_cal_coeff {
     static constexpr uintptr_t kOffset       = 0x4U;
@@ -342,6 +356,13 @@ namespace reg_cal_coeff {
  * @brief Register `IRQ_STAT` at offset `0x8` (reset `0x0`).
  * @details Write-1-to-clear interrupt flags
  * Hardening: None | WriteMask: ByteStrobe | Lock: none | Domain: bus_clk (None)
+ *
+ * +--------+----------+----------+
+ * | [31:2] |   [1]    |   [0]    |
+ * +--------+----------+----------+
+ * |  rsvd  | OVERFLOW | DATA_RDY |
+ * |   --   |   W1C    |   W1C    |
+ * +--------+----------+----------+
  */
 namespace reg_irq_stat {
     static constexpr uintptr_t kOffset       = 0x8U;

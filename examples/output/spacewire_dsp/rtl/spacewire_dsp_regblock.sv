@@ -103,6 +103,13 @@ module spacewire_dsp_regblock (
     end
     wire [31:0] reg_link_lock_rd = {29'd0, lk_link_lock_step, lk_link_lock_unlocked};
 
+    // Register LINK_CTRL @ 0x4 (reset=0x400A1234, hardening=ParityOdd)
+    // +------------+------------+----------+---------+---------+---------+
+    // |    [31]    |    [30]    |   [29]   | [28:24] | [23:16] | [15:0]  |
+    // +------------+------------+----------+---------+---------+---------+
+    // | LINK_START | AUTO_START | LINK_DIS |  rsvd   | TX_DIV  | PKT_TAG |
+    // |     RW     |     RW     |    RW    |   --    |   RW    |   RW    |
+    // +------------+------------+----------+---------+---------+---------+
     // -------------------------------------------------------------------------
     // Register: LINK_CTRL @ 0x4 (kind=Standard, hardening=ParityOdd, cdc=None)
     // -------------------------------------------------------------------------
@@ -157,6 +164,13 @@ module spacewire_dsp_regblock (
     assign link_ctrl_auto_start_o = reg_link_ctrl_q[30:30];
     assign link_ctrl_link_start_o = reg_link_ctrl_q[31:31];
 
+    // Register ROUTE_KEY @ 0x8 (reset=0xABCD0102, hardening=SecdedHsiao)
+    // +----------+
+    // |  [31:0]  |
+    // +----------+
+    // | KEY_WORD |
+    // |    RW    |
+    // +----------+
     // -------------------------------------------------------------------------
     // Register: ROUTE_KEY @ 0x8 (kind=Standard, hardening=SecdedHsiao, cdc=None)
     // -------------------------------------------------------------------------
@@ -189,6 +203,13 @@ module spacewire_dsp_regblock (
     assign reg_route_key_rd = reg_route_key_rd_comb;
     assign route_key_key_word_o = reg_route_key_q[31:0];
 
+    // Register LINK_STATUS @ 0xC (reset=0x0, hardening=None)
+    // +---------+--------+--------+---------+
+    // | [31:28] |  [27]  | [26:8] |  [7:0]  |
+    // +---------+--------+--------+---------+
+    // |  STATE  | RX_ERR |  rsvd  | TX_CRED |
+    // |   RO    |  W1C   |   --   |   RO    |
+    // +---------+--------+--------+---------+
     // -------------------------------------------------------------------------
     // Register: LINK_STATUS @ 0xC (kind=Standard, hardening=None, cdc=None)
     // -------------------------------------------------------------------------

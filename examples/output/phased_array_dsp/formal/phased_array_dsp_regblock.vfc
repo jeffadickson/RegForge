@@ -1,0 +1,60 @@
+// -----------------------------------------------------------------------------
+// CONTROLLED ICD // CAMEO 1.0 HERMETIC SPEC
+// Copyright (c) 2026 RegForge + Cameo-script Phased-Array Systems
+// SPDX-License-Identifier: MIT
+// Author: RF FPGA Architecture Team
+// Generated from Cameo 1.0 (Cameo-script) + SharpUnits ISO 80000
+// File: formal/phased_array_dsp_regblock.vfc | Block: phased_array_dsp v1.0.0 | Schema: 0x7B550336
+// -----------------------------------------------------------------------------
+// RegForge Auto-Generated VeloFormal Contract (.vfc v1.0) for phased_array_dsp_regblock
+// Run: veloformal contract phased_array_dsp_regblock.sv --top phased_array_dsp_regblock --spec phased_array_dsp_regblock.vfc --vacuity
+// Spec Safety Invariant [PA forbidden in STANDBY]: !(ARRAY_CTRL.MODE == BeamMode::STANDBY && TR_POWER.PA_EN != 0)
+contract RegForgeSafety for phased_array_dsp_regblock {
+    clock posedge clk;
+    reset when !rst_n;
+
+    // Direct register bus is always ready (single-cycle non-blocking acceptance)
+    invariant direct_always_ready: req_ready == 1'b1;
+
+    // Every accepted bus transaction returns resp_valid on the very next cycle
+    operation bus_request when req_valid {
+        ensure responds_next_cycle after 1 cycles:
+            resp_valid == 1'b1;
+    }
+
+    // No spurious responses when bus is idle
+    operation bus_idle when !req_valid {
+        ensure no_spurious_resp after 1 cycles:
+            resp_valid == 1'b0;
+    }
+
+    // Unmapped address MUST raise resp_err on the next cycle
+    operation unmapped_access when (req_valid && req_addr == 10'h3FC) {
+        ensure unmapped_err after 1 cycles:
+            resp_valid && resp_err;
+    }
+
+    // Magic ID and Schema Hash are immutable read-only constants
+    operation read_magic when (req_valid && !req_write && req_addr == 10'h100) {
+        ensure magic_ok after 1 cycles:
+            resp_valid && !resp_err;
+    }
+
+    operation write_magic_rejected when (req_valid && req_write && req_addr == 10'h100) {
+        ensure magic_ro_err after 1 cycles:
+            resp_valid && resp_err;
+    }
+
+    operation read_schema_hash when (req_valid && !req_write && req_addr == 10'h104) {
+        ensure schema_hash_ok after 1 cycles:
+            resp_valid && !resp_err;
+    }
+
+    // Reachability covers (non-vacuity witness)
+    cover can_read:  req_valid && !req_write;
+    cover can_write: req_valid && req_write;
+}
+// -----------------------------------------------------------------------------
+// Verify Schema Hash Against FPGA Bitstream
+// CONTROLLED ICD // CAMEO 1.0 HERMETIC SPEC
+// -----------------------------------------------------------------------------

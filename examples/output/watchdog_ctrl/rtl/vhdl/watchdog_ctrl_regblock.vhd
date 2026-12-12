@@ -81,14 +81,42 @@ begin
 
     lk_wdt_lock_unlocked <= '1' when lk_wdt_lock_step = to_unsigned(3, 4) else '0';
     lk_wdt_prescale_lock_unlocked <= '1' when lk_wdt_prescale_lock_step = to_unsigned(3, 4) else '0';
+    -- Register WDT_CTRL @ 0x10 (reset=0xB)
+    -- +--------+------------+-----------+----------+--------+
+    -- | [31:4] |    [3]     |    [2]    |   [1]    |  [0]   |
+    -- +--------+------------+-----------+----------+--------+
+    -- |  rsvd  | FREEZE_DIS | WINDOW_EN | RESET_EN | ENABLE |
+    -- |   --   |     RW     |    RW     |    RW    |   RW   |
+    -- +--------+------------+-----------+----------+--------+
     reg_wdt_ctrl_q   <= (reg_wdt_ctrl_a and reg_wdt_ctrl_b) or (reg_wdt_ctrl_b and reg_wdt_ctrl_c) or (reg_wdt_ctrl_a and reg_wdt_ctrl_c);
     reg_wdt_ctrl_err <= '1' when (reg_wdt_ctrl_a /= reg_wdt_ctrl_b) or (reg_wdt_ctrl_b /= reg_wdt_ctrl_c) else '0';
     wdt_ctrl_enable_o <= reg_wdt_ctrl_q(0);
     wdt_ctrl_reset_en_o <= reg_wdt_ctrl_q(1);
     wdt_ctrl_window_en_o <= reg_wdt_ctrl_q(2);
     wdt_ctrl_freeze_dis_o <= reg_wdt_ctrl_q(3);
+    -- Register WDT_KICK @ 0x14 (reset=0x0)
+    -- +--------+------+
+    -- | [31:1] | [0]  |
+    -- +--------+------+
+    -- |  rsvd  | KICK |
+    -- |   --   | W1P  |
+    -- +--------+------+
     wdt_kick_kick_pulse_o <= pulse_wdt_kick_kick(0);
+    -- Register WDT_PERIOD @ 0x18 (reset=0x2FAF080)
+    -- +--------+
+    -- | [31:0] |
+    -- +--------+
+    -- | TICKS  |
+    -- |   RW   |
+    -- +--------+
     wdt_period_ticks_o <= reg_wdt_period_q(31 downto 0);
+    -- Register WDT_STATUS @ 0x1C (reset=0x4)
+    -- +--------+--------+------------+----------+
+    -- | [31:3] |  [2]   |    [1]     |   [0]    |
+    -- +--------+--------+------------+----------+
+    -- |  rsvd  | ACTIVE | RESET_FLAG | WARN_IRQ |
+    -- |   --   |   RO   |    W1C     |   W1C    |
+    -- +--------+--------+------------+----------+
 
     p_regs : process(clk, rst_n)
         variable v_next  : std_logic_vector(31 downto 0);

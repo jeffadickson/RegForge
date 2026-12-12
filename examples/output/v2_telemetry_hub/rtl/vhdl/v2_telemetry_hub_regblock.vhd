@@ -85,16 +85,58 @@ begin
     wmask(31 downto 24) <= (others => wstrb_int(3));
 
     lk_arm_lock_unlocked <= '1' when lk_arm_lock_step = to_unsigned(3, 4) else '0';
+    -- Register MASTER_CTRL @ 0x4 (reset=0x6402)
+    -- +---------+--------------+-------+-----------+--------+
+    -- | [31:16] |    [15:8]    | [7:2] |    [1]    |  [0]   |
+    -- +---------+--------------+-------+-----------+--------+
+    -- |  rsvd   |   RATE_HZ    | rsvd  | SAFE_MODE | ENABLE |
+    -- |   --    | RW 10..250Hz |  --   |    RW     |   RW   |
+    -- +---------+--------------+-------+-----------+--------+
     reg_master_ctrl_q   <= (reg_master_ctrl_a and reg_master_ctrl_b) or (reg_master_ctrl_b and reg_master_ctrl_c) or (reg_master_ctrl_a and reg_master_ctrl_c);
     reg_master_ctrl_err <= '1' when (reg_master_ctrl_a /= reg_master_ctrl_b) or (reg_master_ctrl_b /= reg_master_ctrl_c) else '0';
     master_ctrl_enable_o <= reg_master_ctrl_q(0);
     master_ctrl_safe_mode_o <= reg_master_ctrl_q(1);
     master_ctrl_rate_hz_o <= reg_master_ctrl_q(15 downto 8);
+    -- Register CAL_SCALE @ 0x8 (reset=0x10000)
+    -- +---------------------+
+    -- |       [31:0]        |
+    -- +---------------------+
+    -- |        COEFF        |
+    -- | RW 0..6.554E+04gain |
+    -- +---------------------+
     cal_scale_coeff_o <= reg_cal_scale_q(31 downto 0);
+    -- Register CH0_CTRL @ 0x40 (reset=0xA00)
+    -- +---------+---------------+-------+-------+
+    -- | [31:16] |    [15:8]     | [7:2] | [1:0] |
+    -- +---------+---------------+-------+-------+
+    -- |  rsvd   |     GAIN      | rsvd  | STATE |
+    -- |   --    | RW 0.05..10dB |  --   |  RW   |
+    -- +---------+---------------+-------+-------+
     ch0_ctrl_state_o <= reg_ch0_ctrl_q(1 downto 0);
     ch0_ctrl_gain_o <= reg_ch0_ctrl_q(15 downto 8);
+    -- Register CH0_DATA @ 0x44 (reset=0x0)
+    -- +--------+
+    -- | [31:0] |
+    -- +--------+
+    -- | SAMPLE |
+    -- |   RO   |
+    -- +--------+
+    -- Register CH1_CTRL @ 0x50 (reset=0xA00)
+    -- +---------+---------------+-------+-------+
+    -- | [31:16] |    [15:8]     | [7:2] | [1:0] |
+    -- +---------+---------------+-------+-------+
+    -- |  rsvd   |     GAIN      | rsvd  | STATE |
+    -- |   --    | RW 0.05..10dB |  --   |  RW   |
+    -- +---------+---------------+-------+-------+
     ch1_ctrl_state_o <= reg_ch1_ctrl_q(1 downto 0);
     ch1_ctrl_gain_o <= reg_ch1_ctrl_q(15 downto 8);
+    -- Register CH1_DATA @ 0x54 (reset=0x0)
+    -- +--------+
+    -- | [31:0] |
+    -- +--------+
+    -- | SAMPLE |
+    -- |   RO   |
+    -- +--------+
 
     p_regs : process(clk, rst_n)
         variable v_next  : std_logic_vector(31 downto 0);

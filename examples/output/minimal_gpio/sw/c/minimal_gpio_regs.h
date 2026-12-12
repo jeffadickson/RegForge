@@ -14,7 +14,14 @@
 #define MINIMAL_GPIO_ADDR_WIDTH   8U
 #define MINIMAL_GPIO_ADDR_STRIDE  4U
 
-/* GPIO_OUT @ 0x0 — Atomic GPIO Output Register (upper 16 bits = write enable mask for lower 16 bits) */
+/* GPIO_OUT @ 0x0 — Atomic GPIO Output Register (upper 16 bits = write enable mask for lower 16 bits)
+ * +---------+--------+
+ * | [31:16] | [15:0] |
+ * +---------+--------+
+ * |  rsvd   |  PINS  |
+ * |   --    |   RW   |
+ * +---------+--------+
+ */
 #define MINIMAL_GPIO_GPIO_OUT_OFFSET  0x0U
 #define MINIMAL_GPIO_GPIO_OUT_RESET   0x0U
 #define MINIMAL_GPIO_GPIO_OUT_WMASK_PACK(mask, val) (((((uint32_t)(mask)) & 0xFFFFU) << 16U) | (((uint32_t)(val)) & (((uint32_t)(mask)) & 0xFFFFU)))
@@ -24,7 +31,14 @@
 #define MINIMAL_GPIO_GPIO_OUT_PINS_GET(v) ((((uint32_t)(v)) >> MINIMAL_GPIO_GPIO_OUT_PINS_LSB) & 0xFFFFU)
 #define MINIMAL_GPIO_GPIO_OUT_PINS_SET(v) (((((uint32_t)(v)) & 0xFFFFU) << MINIMAL_GPIO_GPIO_OUT_PINS_LSB))
 
-/* GPIO_DIR @ 0x4 — GPIO Direction Control (1 = output, 0 = input) */
+/* GPIO_DIR @ 0x4 — GPIO Direction Control (1 = output, 0 = input)
+ * +---------+--------+
+ * | [31:16] | [15:0] |
+ * +---------+--------+
+ * |  rsvd   |  DIR   |
+ * |   --    |   RW   |
+ * +---------+--------+
+ */
 #define MINIMAL_GPIO_GPIO_DIR_OFFSET  0x4U
 #define MINIMAL_GPIO_GPIO_DIR_RESET   0xFFU
 #define MINIMAL_GPIO_GPIO_DIR_WMASK_PACK(mask, val) (((((uint32_t)(mask)) & 0xFFFFU) << 16U) | (((uint32_t)(val)) & (((uint32_t)(mask)) & 0xFFFFU)))
@@ -34,7 +48,14 @@
 #define MINIMAL_GPIO_GPIO_DIR_DIR_GET(v) ((((uint32_t)(v)) >> MINIMAL_GPIO_GPIO_DIR_DIR_LSB) & 0xFFFFU)
 #define MINIMAL_GPIO_GPIO_DIR_DIR_SET(v) (((((uint32_t)(v)) & 0xFFFFU) << MINIMAL_GPIO_GPIO_DIR_DIR_LSB))
 
-/* GPIO_IN @ 0x8 — Live GPIO Input Pin State */
+/* GPIO_IN @ 0x8 — Live GPIO Input Pin State
+ * +---------+--------+
+ * | [31:16] | [15:0] |
+ * +---------+--------+
+ * |  rsvd   |  PINS  |
+ * |   --    |   RO   |
+ * +---------+--------+
+ */
 #define MINIMAL_GPIO_GPIO_IN_OFFSET  0x8U
 #define MINIMAL_GPIO_GPIO_IN_RESET   0x0U
 #define MINIMAL_GPIO_GPIO_IN_PINS_LSB    0U
@@ -43,7 +64,14 @@
 #define MINIMAL_GPIO_GPIO_IN_PINS_GET(v) ((((uint32_t)(v)) >> MINIMAL_GPIO_GPIO_IN_PINS_LSB) & 0xFFFFU)
 #define MINIMAL_GPIO_GPIO_IN_PINS_SET(v) (((((uint32_t)(v)) & 0xFFFFU) << MINIMAL_GPIO_GPIO_IN_PINS_LSB))
 
-/* PWM_CFG @ 0xC — PWM Period & Duty Cycle */
+/* PWM_CFG @ 0xC — PWM Period & Duty Cycle
+ * +---------+--------+-------+--------+
+ * | [31:16] | [15:8] | [7:1] |  [0]   |
+ * +---------+--------+-------+--------+
+ * | PERIOD  |  DUTY  | rsvd  | ENABLE |
+ * |   RW    |   RW   |  --   |   RW   |
+ * +---------+--------+-------+--------+
+ */
 #define MINIMAL_GPIO_PWM_CFG_OFFSET  0xCU
 #define MINIMAL_GPIO_PWM_CFG_RESET   0x3FF8000U
 #define MINIMAL_GPIO_PWM_CFG_ENABLE_LSB    0U

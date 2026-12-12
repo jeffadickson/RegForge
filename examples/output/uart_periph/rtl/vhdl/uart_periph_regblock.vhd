@@ -71,13 +71,34 @@ begin
     wmask(23 downto 16) <= (others => wstrb_int(2));
     wmask(31 downto 24) <= (others => wstrb_int(3));
 
+    -- Register CTRL @ 0x0 (reset=0x3)
+    -- +--------+-------------+-------+-------+
+    -- | [31:4] |    [3:2]    |  [1]  |  [0]  |
+    -- +--------+-------------+-------+-------+
+    -- |  rsvd  | PARITY_MODE | RX_EN | TX_EN |
+    -- |   --   |     RW      |  RW   |  RW   |
+    -- +--------+-------------+-------+-------+
     reg_ctrl_q   <= (reg_ctrl_a and reg_ctrl_b) or (reg_ctrl_b and reg_ctrl_c) or (reg_ctrl_a and reg_ctrl_c);
     reg_ctrl_err <= '1' when (reg_ctrl_a /= reg_ctrl_b) or (reg_ctrl_b /= reg_ctrl_c) else '0';
     ctrl_tx_en_o <= reg_ctrl_q(0);
     ctrl_rx_en_o <= reg_ctrl_q(1);
     ctrl_parity_mode_o <= reg_ctrl_q(3 downto 2);
+    -- Register BAUD_DIV @ 0x4 (reset=0x1B2)
+    -- +---------+--------+
+    -- | [31:16] | [15:0] |
+    -- +---------+--------+
+    -- |  rsvd   |  DIV   |
+    -- |   --    |   RW   |
+    -- +---------+--------+
     reg_baud_div_err <= reg_baud_div_p xor (xor_reduce(reg_baud_div_q));
     baud_div_div_o <= reg_baud_div_q(15 downto 0);
+    -- Register STATUS @ 0x8 (reset=0x0)
+    -- +--------+-----------+----------+---------+
+    -- | [31:3] |    [2]    |   [1]    |   [0]   |
+    -- +--------+-----------+----------+---------+
+    -- |  rsvd  | FRAME_ERR | RX_VALID | TX_FULL |
+    -- |   --   |    W1C    |    RO    |   RO    |
+    -- +--------+-----------+----------+---------+
 
     p_regs : process(clk, rst_n)
         variable v_next  : std_logic_vector(31 downto 0);

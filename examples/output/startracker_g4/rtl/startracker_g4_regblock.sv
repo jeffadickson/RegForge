@@ -188,6 +188,13 @@ module startracker_g4_regblock #(
     wire [95:0] mbox_slew_target_dst_word;
     wire              mbox_slew_target_src_ready;
 
+    // Register ADCS_MODE_CTRL @ 0x4 (reset=0x20, hardening=Tmr)
+    // +--------+-----------+-------------+-------+----------+
+    // | [31:6] |    [5]    |     [4]     | [3:1] |   [0]    |
+    // +--------+-----------+-------------+-------+----------+
+    // |  rsvd  | KALMAN_EN | EXPOSE_TRIG | MODE  | WHEEL_EN |
+    // |   --   |    RW     |     W1P     |  RW   |    RW    |
+    // +--------+-----------+-------------+-------+----------+
     // -------------------------------------------------------------------------
     // Register: ADCS_MODE_CTRL @ 0x4 (kind=Standard, hardening=Tmr, cdc=None)
     // -------------------------------------------------------------------------
@@ -239,6 +246,13 @@ module startracker_g4_regblock #(
     assign adcs_mode_ctrl_expose_trig_pulse_o = adcs_mode_ctrl_expose_trig_pulse_r;
     assign adcs_mode_ctrl_kalman_en_o = reg_adcs_mode_ctrl_q[5:5];
 
+    // Register POWER_SWITCHES @ 0xC (reset=0x22, hardening=None)
+    // +--------+-----------+--------+----------+---------+
+    // | [31:6] |    [5]    | [4:2]  |   [1]    |   [0]   |
+    // +--------+-----------+--------+----------+---------+
+    // |  rsvd  | HEATER_EN | RW_PWR | GYRO_PWR | CAM_PWR |
+    // |   --   |    RW     |   RW   |    RW    |   RW    |
+    // +--------+-----------+--------+----------+---------+
     // -------------------------------------------------------------------------
     // Register: POWER_SWITCHES @ 0xC (kind=Standard, hardening=None, cdc=None)
     // -------------------------------------------------------------------------
@@ -289,6 +303,13 @@ module startracker_g4_regblock #(
     assign power_switches_rw_pwr_o = reg_power_switches_q[4:2];
     assign power_switches_heater_en_o = reg_power_switches_q[5:5];
 
+    // Register PID_KP @ 0x10 (reset=0x28000, hardening=SecdedHsiao)
+    // +--------+
+    // | [31:0] |
+    // +--------+
+    // |   KP   |
+    // |   RW   |
+    // +--------+
     // -------------------------------------------------------------------------
     // Register: PID_KP @ 0x10 (kind=Standard, hardening=SecdedHsiao, cdc=None)
     // -------------------------------------------------------------------------
@@ -321,6 +342,13 @@ module startracker_g4_regblock #(
     assign reg_pid_kp_rd = reg_pid_kp_rd_comb;
     assign pid_kp_kp_o = reg_pid_kp_q[31:0];
 
+    // Register PID_KD @ 0x14 (reset=0xC000, hardening=SecdedHsiao)
+    // +--------+
+    // | [31:0] |
+    // +--------+
+    // |   KD   |
+    // |   RW   |
+    // +--------+
     // -------------------------------------------------------------------------
     // Register: PID_KD @ 0x14 (kind=Standard, hardening=SecdedHsiao, cdc=None)
     // -------------------------------------------------------------------------
@@ -353,6 +381,13 @@ module startracker_g4_regblock #(
     assign reg_pid_kd_rd = reg_pid_kd_rd_comb;
     assign pid_kd_kd_o = reg_pid_kd_q[31:0];
 
+    // Register THRUSTER_ARM @ 0x18 (reset=0x0, hardening=Shadow)
+    // +---------+----------+---------+
+    // | [31:17] |   [16]   | [15:0]  |
+    // +---------+----------+---------+
+    // |  rsvd   | VALVE_EN | ARM_SIG |
+    // |   --    |    RW    |   RW    |
+    // +---------+----------+---------+
     // -------------------------------------------------------------------------
     // Register: THRUSTER_ARM @ 0x18 (kind=Standard, hardening=Shadow, cdc=None)
     // -------------------------------------------------------------------------
@@ -390,6 +425,13 @@ module startracker_g4_regblock #(
     assign thruster_arm_arm_sig_o = reg_thruster_arm_q[15:0];
     assign thruster_arm_valve_en_o = reg_thruster_arm_q[16:16];
 
+    // Register STAR_CENTROID_FIFO @ 0x1C (reset=0x0, hardening=None)
+    // +-------------+
+    // |   [31:0]    |
+    // +-------------+
+    // | CENTROID_XY |
+    // |     RO      |
+    // +-------------+
     // -------------------------------------------------------------------------
     // Register: STAR_CENTROID_FIFO @ 0x1C (kind=FifoRx, hardening=None, cdc=None)
     // -------------------------------------------------------------------------
@@ -398,6 +440,13 @@ module startracker_g4_regblock #(
     assign fifo_star_centroid_fifo_pop_o   = reg_star_centroid_fifo_sel_rd & (~fifo_star_centroid_fifo_empty_i);
     wire [31:0] reg_star_centroid_fifo_rd = fifo_star_centroid_fifo_empty_i ? 32'd0 : fifo_star_centroid_fifo_rdata_i;
 
+    // Register TELEM_DOWNLINK_FIFO @ 0x20 (reset=0x0, hardening=None)
+    // +-------------+
+    // |   [31:0]    |
+    // +-------------+
+    // | PACKET_WORD |
+    // |     WO      |
+    // +-------------+
     // -------------------------------------------------------------------------
     // Register: TELEM_DOWNLINK_FIFO @ 0x20 (kind=FifoTx, hardening=None, cdc=None)
     // -------------------------------------------------------------------------
@@ -407,6 +456,13 @@ module startracker_g4_regblock #(
     assign fifo_telem_downlink_fifo_wdata_o = wdata_int;
     wire [31:0] reg_telem_downlink_fifo_rd = 32'd0;
 
+    // Register FRAME_COUNTER @ 0x24 (reset=0x0, hardening=None)
+    // +--------+
+    // | [31:0] |
+    // +--------+
+    // | FRAMES |
+    // |   RW   |
+    // +--------+
     // -------------------------------------------------------------------------
     // Register: FRAME_COUNTER @ 0x24 (kind=Counter, hardening=None, cdc=None)
     // -------------------------------------------------------------------------
@@ -431,6 +487,13 @@ module startracker_g4_regblock #(
     assign cnt_frame_counter_val_o      = reg_frame_counter_r;
     assign cnt_frame_counter_overflow_o = cnt_frame_counter_ovf_r;
 
+    // Register ADCS_IRQ_STATUS @ 0x28 (reset=0x0, hardening=None)
+    // +--------+-----------+-----------+-----------+-------------+
+    // | [31:4] |    [3]    |    [2]    |    [1]    |     [0]     |
+    // +--------+-----------+-----------+-----------+-------------+
+    // |  rsvd  | WHEEL_SAT | STAR_LOST | SLEW_DONE | FRAME_READY |
+    // |   --   |    W1C    |    W1C    |    W1C    |     W1C     |
+    // +--------+-----------+-----------+-----------+-------------+
     // -------------------------------------------------------------------------
     // Register: ADCS_IRQ_STATUS @ 0x28 (kind=Standard, hardening=None, cdc=None)
     // -------------------------------------------------------------------------
@@ -493,6 +556,13 @@ module startracker_g4_regblock #(
     end
     assign reg_adcs_irq_status_rd = reg_adcs_irq_status_rd_comb;
 
+    // Register TARGET_RA @ 0x40 (reset=0x0, hardening=None)
+    // +----------+
+    // |  [31:0]  |
+    // +----------+
+    // | MICRODEG |
+    // |    RW    |
+    // +----------+
     // -------------------------------------------------------------------------
     // Register: TARGET_RA @ 0x40 (kind=Standard, hardening=None, cdc=Mailbox, mbox_grp=SLEW_TARGET)
     // -------------------------------------------------------------------------
@@ -525,6 +595,13 @@ module startracker_g4_regblock #(
     assign reg_target_ra_rd = reg_target_ra_rd_comb;
     assign target_ra_microdeg_o = mbox_slew_target_dst_word[31:0];
 
+    // Register TARGET_DEC @ 0x44 (reset=0x0, hardening=None)
+    // +----------+
+    // |  [31:0]  |
+    // +----------+
+    // | MICRODEG |
+    // |    RW    |
+    // +----------+
     // -------------------------------------------------------------------------
     // Register: TARGET_DEC @ 0x44 (kind=Standard, hardening=None, cdc=Mailbox, mbox_grp=SLEW_TARGET)
     // -------------------------------------------------------------------------
@@ -557,6 +634,13 @@ module startracker_g4_regblock #(
     assign reg_target_dec_rd = reg_target_dec_rd_comb;
     assign target_dec_microdeg_o = mbox_slew_target_dst_word[63:32];
 
+    // Register TARGET_COMMIT @ 0x48 (reset=0x1F4, hardening=None)
+    // +---------+-------------+-----------------+
+    // | [31:24] |   [23:16]   |     [15:0]      |
+    // +---------+-------------+-----------------+
+    // |  rsvd   | MANEUVER_ID |  MAX_RATE_MDPS  |
+    // |   --    |     RW      | RW 0.01..5deg/s |
+    // +---------+-------------+-----------------+
     // -------------------------------------------------------------------------
     // Register: TARGET_COMMIT @ 0x48 (kind=Standard, hardening=None, cdc=Mailbox, mbox_grp=SLEW_TARGET)
     // -------------------------------------------------------------------------
@@ -595,6 +679,13 @@ module startracker_g4_regblock #(
     assign target_commit_max_rate_mdps_o = mbox_slew_target_dst_word[79:64];
     assign target_commit_maneuver_id_o = mbox_slew_target_dst_word[87:80];
 
+    // Register STAR_CATALOG_LUT @ 0x80 (reset=0x0, hardening=None)
+    // +--------+
+    // | [31:0] |
+    // +--------+
+    // |  DATA  |
+    // |   RW   |
+    // +--------+
     // -------------------------------------------------------------------------
     // Register: STAR_CATALOG_LUT @ 0x80 (kind=MemWindow, hardening=None, cdc=None)
     // -------------------------------------------------------------------------
@@ -609,6 +700,13 @@ module startracker_g4_regblock #(
     assign mem_star_catalog_lut_wstrb_o = wstrb_int;
     wire [31:0] reg_star_catalog_lut_rd = mem_star_catalog_lut_rdata_i;
 
+    // Register MISSION_AUTH_KEY_W0 @ 0xC0 (reset=0x0, hardening=ParityEven)
+    // +--------+
+    // | [31:0] |
+    // +--------+
+    // | WORD0  |
+    // |   RW   |
+    // +--------+
     // -------------------------------------------------------------------------
     // Register: MISSION_AUTH_KEY_W0 @ 0xC0 (kind=Standard, hardening=ParityEven, cdc=None)
     // -------------------------------------------------------------------------
@@ -639,6 +737,13 @@ module startracker_g4_regblock #(
     assign reg_mission_auth_key_w0_rd = reg_mission_auth_key_w0_rd_comb;
     assign mission_auth_key_w0_word0_o = reg_mission_auth_key_w0_q[31:0];
 
+    // Register MISSION_AUTH_KEY_W1 @ 0xC4 (reset=0x0, hardening=ParityEven)
+    // +--------+
+    // | [31:0] |
+    // +--------+
+    // | WORD1  |
+    // |   RW   |
+    // +--------+
     // -------------------------------------------------------------------------
     // Register: MISSION_AUTH_KEY_W1 @ 0xC4 (kind=Standard, hardening=ParityEven, cdc=None)
     // -------------------------------------------------------------------------
@@ -669,6 +774,13 @@ module startracker_g4_regblock #(
     assign reg_mission_auth_key_w1_rd = reg_mission_auth_key_w1_rd_comb;
     assign mission_auth_key_w1_word1_o = reg_mission_auth_key_w1_q[31:0];
 
+    // Register MISSION_AUTH_KEY_W2 @ 0xC8 (reset=0x0, hardening=ParityEven)
+    // +--------+
+    // | [31:0] |
+    // +--------+
+    // | WORD2  |
+    // |   RW   |
+    // +--------+
     // -------------------------------------------------------------------------
     // Register: MISSION_AUTH_KEY_W2 @ 0xC8 (kind=Standard, hardening=ParityEven, cdc=None)
     // -------------------------------------------------------------------------
@@ -699,6 +811,13 @@ module startracker_g4_regblock #(
     assign reg_mission_auth_key_w2_rd = reg_mission_auth_key_w2_rd_comb;
     assign mission_auth_key_w2_word2_o = reg_mission_auth_key_w2_q[31:0];
 
+    // Register MISSION_AUTH_KEY_W3 @ 0xCC (reset=0x0, hardening=ParityEven)
+    // +--------+
+    // | [31:0] |
+    // +--------+
+    // | WORD3  |
+    // |   RW   |
+    // +--------+
     // -------------------------------------------------------------------------
     // Register: MISSION_AUTH_KEY_W3 @ 0xCC (kind=Standard, hardening=ParityEven, cdc=None)
     // -------------------------------------------------------------------------

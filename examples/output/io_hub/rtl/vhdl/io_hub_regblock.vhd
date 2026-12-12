@@ -96,27 +96,97 @@ begin
     wmask(23 downto 16) <= (others => wstrb_int(2));
     wmask(31 downto 24) <= (others => wstrb_int(3));
 
+    -- Register HUB_CTRL @ 0x0 (reset=0x1)
+    -- +--------+------+----------+--------+
+    -- | [31:3] | [2]  |   [1]    |  [0]   |
+    -- +--------+------+----------+--------+
+    -- |  rsvd  |  GO  | LOOPBACK | ENABLE |
+    -- |   --   | W1P  |    RW    |   RW   |
+    -- +--------+------+----------+--------+
     reg_hub_ctrl_q   <= (reg_hub_ctrl_a and reg_hub_ctrl_b) or (reg_hub_ctrl_b and reg_hub_ctrl_c) or (reg_hub_ctrl_a and reg_hub_ctrl_c);
     reg_hub_ctrl_err <= '1' when (reg_hub_ctrl_a /= reg_hub_ctrl_b) or (reg_hub_ctrl_b /= reg_hub_ctrl_c) else '0';
     hub_ctrl_enable_o <= reg_hub_ctrl_q(0);
     hub_ctrl_loopback_o <= reg_hub_ctrl_q(1);
     hub_ctrl_go_pulse_o <= pulse_hub_ctrl_go(0);
+    -- Register CMD_FIFO @ 0x4 (reset=0x0)
+    -- +--------+
+    -- | [31:0] |
+    -- +--------+
+    -- |  DATA  |
+    -- |   WO   |
+    -- +--------+
     fifo_cmd_fifo_push_o  <= '1' when bus_wr = '1' and unsigned(req_addr) = to_unsigned(4, 10) and std_logic'('1') = '1' and fifo_cmd_fifo_full_i = '0' else '0';
     fifo_cmd_fifo_wdata_o <= wdata_int;
+    -- Register RESP_FIFO @ 0x8 (reset=0x0)
+    -- +--------+
+    -- | [31:0] |
+    -- +--------+
+    -- |  DATA  |
+    -- |   RO   |
+    -- +--------+
     fifo_resp_fifo_pop_o   <= '1' when bus_rd = '1' and unsigned(req_addr) = to_unsigned(8, 10) and fifo_resp_fifo_empty_i = '0' else '0';
+    -- Register STREAM_FIFO @ 0xC (reset=0x0)
+    -- +--------+
+    -- | [31:0] |
+    -- +--------+
+    -- |  DATA  |
+    -- |   RW   |
+    -- +--------+
     fifo_stream_fifo_push_o  <= '1' when bus_wr = '1' and unsigned(req_addr) = to_unsigned(12, 10) and std_logic'('1') = '1' and fifo_stream_fifo_full_i = '0' else '0';
     fifo_stream_fifo_wdata_o <= wdata_int;
     fifo_stream_fifo_pop_o   <= '1' when bus_rd = '1' and unsigned(req_addr) = to_unsigned(12, 10) and fifo_stream_fifo_empty_i = '0' else '0';
+    -- Register WAVE_RAM @ 0x40 (reset=0x0)
+    -- +--------+
+    -- | [31:0] |
+    -- +--------+
+    -- |  DATA  |
+    -- |   RW   |
+    -- +--------+
     mem_wave_ram_hit <= '1' when req_valid = '1' and unsigned(req_addr) >= to_unsigned(64, 10) and unsigned(req_addr) < to_unsigned(128, 10) else '0';
     mem_wave_ram_en_o <= mem_wave_ram_hit and ((not req_write) or std_logic'('1'));
     mem_wave_ram_we_o <= mem_wave_ram_hit and req_write and std_logic'('1');
     mem_wave_ram_addr_o <= std_logic_vector(resize(shift_right(unsigned(req_addr) - to_unsigned(64, 10), 2), 4));
     mem_wave_ram_wdata_o <= wdata_int;
+    -- Register PKT_COUNTER @ 0x80 (reset=0x0)
+    -- +--------+
+    -- | [31:0] |
+    -- +--------+
+    -- | COUNT  |
+    -- |   RW   |
+    -- +--------+
     cnt_pkt_counter_val_o      <= reg_pkt_counter_q;
     cnt_pkt_counter_overflow_o <= cnt_pkt_counter_ovf;
+    -- Register AES_KEY_128_W0 @ 0x90 (reset=0x0)
+    -- +--------+
+    -- | [31:0] |
+    -- +--------+
+    -- | WORD0  |
+    -- |   RW   |
+    -- +--------+
     aes_key_128_w0_word0_o <= reg_aes_key_128_w0_q(31 downto 0);
+    -- Register AES_KEY_128_W1 @ 0x94 (reset=0x0)
+    -- +--------+
+    -- | [31:0] |
+    -- +--------+
+    -- | WORD1  |
+    -- |   RW   |
+    -- +--------+
     aes_key_128_w1_word1_o <= reg_aes_key_128_w1_q(31 downto 0);
+    -- Register AES_KEY_128_W2 @ 0x98 (reset=0x0)
+    -- +--------+
+    -- | [31:0] |
+    -- +--------+
+    -- | WORD2  |
+    -- |   RW   |
+    -- +--------+
     aes_key_128_w2_word2_o <= reg_aes_key_128_w2_q(31 downto 0);
+    -- Register AES_KEY_128_W3 @ 0x9C (reset=0x0)
+    -- +--------+
+    -- | [31:0] |
+    -- +--------+
+    -- | WORD3  |
+    -- |   RW   |
+    -- +--------+
     aes_key_128_w3_word3_o <= reg_aes_key_128_w3_q(31 downto 0);
 
     p_regs : process(clk, rst_n)

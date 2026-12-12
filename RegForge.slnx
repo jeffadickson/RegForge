@@ -1,6 +1,7 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/RegForge.Core/RegForge.Core.csproj" />
+    <Project Path="src/RegForge.Cameo/RegForge.Cameo.csproj" />
     <Project Path="src/RegForge.Hse/RegForge.Hse.csproj" />
     <Project Path="src/RegForge.Cli/RegForge.Cli.csproj" />
   </Folder>

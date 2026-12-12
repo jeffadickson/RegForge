@@ -15,6 +15,14 @@ pub const DATA_MASK: u32 = 0xFFFFFFFF;
 pub const ADDR_STRIDE: usize = 4;
 
 /// Register `ARM_LOCK` @ `0x0` — 3-Byte ASCII Timed Sequence Lock ("ARM" = 0x41 -> 0x52 -> 0x4D)
+/// ```text
+/// +---------------+
+/// |    [31:0]     |
+/// +---------------+
+/// | KEY_OR_STATUS |
+/// |      RW       |
+/// +---------------+
+/// ```
 pub mod reg_arm_lock {
     pub const OFFSET: usize = 0x0;
     pub const RESET: u32 = 0x0;
@@ -25,6 +33,14 @@ pub mod reg_arm_lock {
 }
 
 /// Register `MASTER_CTRL` @ `0x4` — Master Control Register
+/// ```text
+/// +---------+--------------+-------+-----------+--------+
+/// | [31:16] |    [15:8]    | [7:2] |    [1]    |  [0]   |
+/// +---------+--------------+-------+-----------+--------+
+/// |  rsvd   |   RATE_HZ    | rsvd  | SAFE_MODE | ENABLE |
+/// |   --    | RW 10..250Hz |  --   |    RW     |   RW   |
+/// +---------+--------------+-------+-----------+--------+
+/// ```
 pub mod reg_master_ctrl {
     pub const OFFSET: usize = 0x4;
     pub const RESET: u32 = 0x6402;
@@ -40,9 +56,19 @@ pub mod reg_master_ctrl {
     pub const RATE_HZ_MASK: u32 = 0xFF00;
     #[inline] pub const fn get_rate_hz(v: u32) -> u32 { (v >> 8) & 0xFF }
     #[inline] pub const fn set_rate_hz(reg: u32, v: u32) -> u32 { (reg & !0xFF00) | ((v & 0xFF) << 8) }
+    #[inline] pub fn rate_hz_to_hz(raw: u32) -> f64 { (((raw as u64) & 0xFFu64) as f64) * (1f64) + (0f64) }
+    #[inline] pub fn rate_hz_from_hz(val: f64) -> u32 { let c = if val < (10f64) { 10f64 } else if val > (250f64) { 250f64 } else { val }; let sc = (c - (0f64)) / (1f64); let q = if sc >= 0.0 { (sc + 0.5) as i64 } else { (sc - 0.5) as i64 }; ((q as u64) & 0xFFu64) as u32 }
 }
 
 /// Register `CAL_SCALE` @ `0x8` — Conditionally included Hsiao SECDED calibration register (controlled by param ENABLE_ECC)
+/// ```text
+/// +---------------------+
+/// |       [31:0]        |
+/// +---------------------+
+/// |        COEFF        |
+/// | RW 0..6.554E+04gain |
+/// +---------------------+
+/// ```
 pub mod reg_cal_scale {
     pub const OFFSET: usize = 0x8;
     pub const RESET: u32 = 0x10000;
@@ -50,9 +76,19 @@ pub mod reg_cal_scale {
     pub const COEFF_MASK: u32 = 0xFFFFFFFF;
     #[inline] pub const fn get_coeff(v: u32) -> u32 { (v >> 0) & 0xFFFFFFFF }
     #[inline] pub const fn set_coeff(reg: u32, v: u32) -> u32 { (reg & !0xFFFFFFFF) | ((v & 0xFFFFFFFF) << 0) }
+    #[inline] pub fn coeff_to_gain(raw: u32) -> f64 { (((raw as u64) & 0xFFFFFFFFu64) as f64) * (1.52587890625E-05f64) + (0f64) }
+    #[inline] pub fn coeff_from_gain(val: f64) -> u32 { let c = if val < (0f64) { 0f64 } else if val > (65535.999984741211f64) { 65535.999984741211f64 } else { val }; let sc = (c - (0f64)) / (1.52587890625E-05f64); let q = if sc >= 0.0 { (sc + 0.5) as i64 } else { (sc - 0.5) as i64 }; ((q as u64) & 0xFFFFFFFFu64) as u32 }
 }
 
 /// Register `CH0_CTRL` @ `0x40` — Channel Control Register (CH[0])
+/// ```text
+/// +---------+---------------+-------+-------+
+/// | [31:16] |    [15:8]     | [7:2] | [1:0] |
+/// +---------+---------------+-------+-------+
+/// |  rsvd   |     GAIN      | rsvd  | STATE |
+/// |   --    | RW 0.05..10dB |  --   |  RW   |
+/// +---------+---------------+-------+-------+
+/// ```
 pub mod reg_ch0_ctrl {
     pub const OFFSET: usize = 0x40;
     pub const RESET: u32 = 0xA00;
@@ -64,9 +100,19 @@ pub mod reg_ch0_ctrl {
     pub const GAIN_MASK: u32 = 0xFF00;
     #[inline] pub const fn get_gain(v: u32) -> u32 { (v >> 8) & 0xFF }
     #[inline] pub const fn set_gain(reg: u32, v: u32) -> u32 { (reg & !0xFF00) | ((v & 0xFF) << 8) }
+    #[inline] pub fn gain_to_db(raw: u32) -> f64 { (((raw as u64) & 0xFFu64) as f64) * (0.050000000000000003f64) + (0f64) }
+    #[inline] pub fn gain_from_db(val: f64) -> u32 { let c = if val < (0.050000000000000003f64) { 0.050000000000000003f64 } else if val > (10f64) { 10f64 } else { val }; let sc = (c - (0f64)) / (0.050000000000000003f64); let q = if sc >= 0.0 { (sc + 0.5) as i64 } else { (sc - 0.5) as i64 }; ((q as u64) & 0xFFu64) as u32 }
 }
 
 /// Register `CH0_DATA` @ `0x44` — Channel Sample Data Register (CH[0])
+/// ```text
+/// +--------+
+/// | [31:0] |
+/// +--------+
+/// | SAMPLE |
+/// |   RO   |
+/// +--------+
+/// ```
 pub mod reg_ch0_data {
     pub const OFFSET: usize = 0x44;
     pub const RESET: u32 = 0x0;
@@ -77,6 +123,14 @@ pub mod reg_ch0_data {
 }
 
 /// Register `CH1_CTRL` @ `0x50` — Channel Control Register (CH[1])
+/// ```text
+/// +---------+---------------+-------+-------+
+/// | [31:16] |    [15:8]     | [7:2] | [1:0] |
+/// +---------+---------------+-------+-------+
+/// |  rsvd   |     GAIN      | rsvd  | STATE |
+/// |   --    | RW 0.05..10dB |  --   |  RW   |
+/// +---------+---------------+-------+-------+
+/// ```
 pub mod reg_ch1_ctrl {
     pub const OFFSET: usize = 0x50;
     pub const RESET: u32 = 0xA00;
@@ -88,9 +142,19 @@ pub mod reg_ch1_ctrl {
     pub const GAIN_MASK: u32 = 0xFF00;
     #[inline] pub const fn get_gain(v: u32) -> u32 { (v >> 8) & 0xFF }
     #[inline] pub const fn set_gain(reg: u32, v: u32) -> u32 { (reg & !0xFF00) | ((v & 0xFF) << 8) }
+    #[inline] pub fn gain_to_db(raw: u32) -> f64 { (((raw as u64) & 0xFFu64) as f64) * (0.050000000000000003f64) + (0f64) }
+    #[inline] pub fn gain_from_db(val: f64) -> u32 { let c = if val < (0.050000000000000003f64) { 0.050000000000000003f64 } else if val > (10f64) { 10f64 } else { val }; let sc = (c - (0f64)) / (0.050000000000000003f64); let q = if sc >= 0.0 { (sc + 0.5) as i64 } else { (sc - 0.5) as i64 }; ((q as u64) & 0xFFu64) as u32 }
 }
 
 /// Register `CH1_DATA` @ `0x54` — Channel Sample Data Register (CH[1])
+/// ```text
+/// +--------+
+/// | [31:0] |
+/// +--------+
+/// | SAMPLE |
+/// |   RO   |
+/// +--------+
+/// ```
 pub mod reg_ch1_data {
     pub const OFFSET: usize = 0x54;
     pub const RESET: u32 = 0x0;
@@ -101,6 +165,14 @@ pub mod reg_ch1_data {
 }
 
 /// Register `RF_MAGIC_ID` @ `0x100` — RegForge constant identification word ('RFG1' = 0x52464731).
+/// ```text
+/// +---------+
+/// | [31:0]  |
+/// +---------+
+/// |  MAGIC  |
+/// | ROCONST |
+/// +---------+
+/// ```
 pub mod reg_rf_magic_id {
     pub const OFFSET: usize = 0x100;
     pub const RESET: u32 = 0x52464731;
@@ -111,6 +183,14 @@ pub mod reg_rf_magic_id {
 }
 
 /// Register `RF_SCHEMA_HASH` @ `0x104` — Deterministic CRC-32 schema hash matching .regmap.json and UART RFGP PING.
+/// ```text
+/// +---------+
+/// | [31:0]  |
+/// +---------+
+/// |  HASH   |
+/// | ROCONST |
+/// +---------+
+/// ```
 pub mod reg_rf_schema_hash {
     pub const OFFSET: usize = 0x104;
     pub const RESET: u32 = 0xF450C57F;
@@ -121,6 +201,20 @@ pub mod reg_rf_schema_hash {
 }
 
 /// Register `RF_HEALTH_FLAGS` @ `0x108` — Sticky hardware safety & security fault flags (write 1 to clear).
+/// ```text
+/// +--------+----------------+----------------+----------------+----------------+--------------+
+/// | [31:8] |      [7]       |      [6]       |      [5]       |      [4]       |     [3]      |
+/// +--------+----------------+----------------+----------------+----------------+--------------+
+/// |  rsvd  | BUS_DECODE_ERR | SHADOW_STG_ERR | SHADOW_UPD_ERR | LOCK_VIOLATION | TMR_MISMATCH |
+/// |   --   |      W1C       |      W1C       |      W1C       |      W1C       |     W1C      |
+/// +--------+----------------+----------------+----------------+----------------+--------------+
+/// +------------+------------+------------+
+/// |    [2]     |    [1]     |    [0]     |
+/// +------------+------------+------------+
+/// | SECDED_DBE | SECDED_SBE | PARITY_ERR |
+/// |    W1C     |    W1C     |    W1C     |
+/// +------------+------------+------------+
+/// ```
 pub mod reg_rf_health_flags {
     pub const OFFSET: usize = 0x108;
     pub const RESET: u32 = 0x0;
@@ -159,6 +253,14 @@ pub mod reg_rf_health_flags {
 }
 
 /// Register `RF_FAULT_ADDR` @ `0x10C` — Address offset of the most recent detected hardening, lock, or decode fault.
+/// ```text
+/// +---------+-------+
+/// | [31:10] | [9:0] |
+/// +---------+-------+
+/// |  rsvd   | ADDR  |
+/// |   --    |  RO   |
+/// +---------+-------+
+/// ```
 pub mod reg_rf_fault_addr {
     pub const OFFSET: usize = 0x10C;
     pub const RESET: u32 = 0x0;
@@ -169,6 +271,14 @@ pub mod reg_rf_fault_addr {
 }
 
 /// Register `RF_ERR_COUNTERS` @ `0x110` — Saturating 8-bit SEU & hardening event counters (write any value to clear).
+/// ```text
+/// +---------+----------------+----------------+------------+
+/// | [31:24] |    [23:16]     |     [15:8]     |   [7:0]    |
+/// +---------+----------------+----------------+------------+
+/// | TMR_CNT | SECDED_DBE_CNT | SECDED_SBE_CNT | PARITY_CNT |
+/// |   RO    |       RO       |       RO       |     RO     |
+/// +---------+----------------+----------------+------------+
+/// ```
 pub mod reg_rf_err_counters {
     pub const OFFSET: usize = 0x110;
     pub const RESET: u32 = 0x0;
@@ -191,6 +301,14 @@ pub mod reg_rf_err_counters {
 }
 
 /// Register `RF_SEC_COUNTERS` @ `0x114` — Saturating 8-bit security & bus integrity counters.
+/// ```text
+/// +---------+-------------+----------------+--------------+
+/// | [31:24] |   [23:16]   |     [15:8]     |    [7:0]     |
+/// +---------+-------------+----------------+--------------+
+/// |  rsvd   | BUS_ERR_CNT | SHADOW_ERR_CNT | LOCK_ERR_CNT |
+/// |   --    |     RO      |       RO       |      RO      |
+/// +---------+-------------+----------------+--------------+
+/// ```
 pub mod reg_rf_sec_counters {
     pub const OFFSET: usize = 0x114;
     pub const RESET: u32 = 0x0;
@@ -209,6 +327,14 @@ pub mod reg_rf_sec_counters {
 }
 
 /// Register `RF_SCRUB_CTRL` @ `0x118` — ECC (SECDED) & TMR hardware scrubber control and healed-upset counter.
+/// ```text
+/// +---------+-----------+-------+---------------+-------------+----------+
+/// | [31:16] |  [15:8]   | [7:3] |      [2]      |     [1]     |   [0]    |
+/// +---------+-----------+-------+---------------+-------------+----------+
+/// |  rsvd   | SCRUB_CNT | rsvd  | SCRUB_CNT_CLR | SCRUB_FORCE | SCRUB_EN |
+/// |   --    |    RO     |  --   |      W1P      |     W1P     |    RW    |
+/// +---------+-----------+-------+---------------+-------------+----------+
+/// ```
 pub mod reg_rf_scrub_ctrl {
     pub const OFFSET: usize = 0x118;
     pub const RESET: u32 = 0x1;

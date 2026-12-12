@@ -198,6 +198,10 @@ public static class HtmlDocGenerator
                 msb = f.Msb,
                 width = f.Width,
                 access = f.Access.ToString().ToUpperInvariant(),
+                scale = f.HasPhysicalConversion ? f.Scale : null,
+                phys_offset = f.HasPhysicalConversion ? (f.PhysOffset ?? 0.0) : (double?)null,
+                signed = f.IsSigned,
+                units = f.Units,
                 enums = !string.IsNullOrEmpty(f.EnumType) && block.FindEnum(f.EnumType) is { } ed
                     ? ed.Entries.ToDictionary(e => e.Value.ToString(), e => e.Name)
                     : null
@@ -240,6 +244,8 @@ public static class HtmlDocGenerator
                 string bits = f.Width == 1 ? $"[{f.DeclaredHigh}]" : $"[{f.DeclaredHigh}:{f.DeclaredLow}]";
                 var descSb = new StringBuilder(H(f.Description));
                 if (!string.IsNullOrEmpty(f.Units)) descSb.Append($" <span class=\"badge\">Units: {H(f.Units)}</span>");
+                if (f.PhysMin is { } pMin && f.PhysMax is { } pMax) descSb.Append($" <span class=\"badge\">Phys: {pMin.ToString("G6", System.Globalization.CultureInfo.InvariantCulture)}..{pMax.ToString("G6", System.Globalization.CultureInfo.InvariantCulture)} {H(f.Units ?? "")}</span>");
+                if (f.IsSigned) descSb.Append(" <span class=\"badge\">Signed 2's Comp</span>");
                 if (f.MinValue is { } fMin && f.MaxValue is { } fMax) descSb.Append($" <span class=\"badge\">Range: {fMin}..{fMax}</span>");
                 if (f.Scale is { } fSc) descSb.Append($" <span class=\"badge\">Scale: {fSc.ToString("G", System.Globalization.CultureInfo.InvariantCulture)}</span>");
                 if (!string.IsNullOrEmpty(f.Format)) descSb.Append($" <span class=\"badge\">Format: {H(f.Format)}</span>");
@@ -287,7 +293,14 @@ public static class HtmlDocGenerator
         const mask = (1n << BigInt(f.width)) - 1n;
         const v = (raw >> BigInt(f.lsb)) & mask;
         const enumName = f.enums && f.enums[v.toString()] ? ' (' + f.enums[v.toString()] + ')' : '';
-        return `  ${f.name.padEnd(18)} [${String(f.msb).padStart(2)}:${String(f.lsb).padStart(2)}] = 0x${v.toString(16).toUpperCase()} (${v.toString()})${enumName}`;
+        let physStr = '';
+        if (f.scale !== null && f.scale !== undefined) {
+          let num = Number(v);
+          if (f.signed && v >= (1n << BigInt(f.width - 1))) num = Number(v - (1n << BigInt(f.width)));
+          const pv = num * f.scale + (f.phys_offset || 0);
+          physStr = ` => ${pv.toFixed(4)} ${f.units || ''}`.trimEnd();
+        }
+        return `  ${f.name.padEnd(18)} [${String(f.msb).padStart(2)}:${String(f.lsb).padStart(2)}] = 0x${v.toString(16).toUpperCase()} (${v.toString()})${enumName}${physStr}`;
       });
       const hex = '0x' + raw.toString(16).toUpperCase();
       const regName = box.dataset.reg;

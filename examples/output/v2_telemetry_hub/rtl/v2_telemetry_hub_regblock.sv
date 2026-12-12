@@ -133,6 +133,13 @@ module v2_telemetry_hub_regblock #(
     end
     wire [31:0] reg_arm_lock_rd = {29'd0, lk_arm_lock_step, lk_arm_lock_unlocked};
 
+    // Register MASTER_CTRL @ 0x4 (reset=0x6402, hardening=Tmr)
+    // +---------+--------------+-------+-----------+--------+
+    // | [31:16] |    [15:8]    | [7:2] |    [1]    |  [0]   |
+    // +---------+--------------+-------+-----------+--------+
+    // |  rsvd   |   RATE_HZ    | rsvd  | SAFE_MODE | ENABLE |
+    // |   --    | RW 10..250Hz |  --   |    RW     |   RW   |
+    // +---------+--------------+-------+-----------+--------+
     // -------------------------------------------------------------------------
     // Register: MASTER_CTRL @ 0x4 (kind=Standard, hardening=Tmr, cdc=None)
     // -------------------------------------------------------------------------
@@ -176,6 +183,13 @@ module v2_telemetry_hub_regblock #(
     assign master_ctrl_safe_mode_o = reg_master_ctrl_q[1:1];
     assign master_ctrl_rate_hz_o = reg_master_ctrl_q[15:8];
 
+    // Register CAL_SCALE @ 0x8 (reset=0x10000, hardening=SecdedHsiao)
+    // +---------------------+
+    // |       [31:0]        |
+    // +---------------------+
+    // |        COEFF        |
+    // | RW 0..6.554E+04gain |
+    // +---------------------+
     // -------------------------------------------------------------------------
     // Register: CAL_SCALE @ 0x8 (kind=Standard, hardening=SecdedHsiao, cdc=None)
     // -------------------------------------------------------------------------
@@ -208,6 +222,13 @@ module v2_telemetry_hub_regblock #(
     assign reg_cal_scale_rd = reg_cal_scale_rd_comb;
     assign cal_scale_coeff_o = reg_cal_scale_q[31:0];
 
+    // Register CH0_CTRL @ 0x40 (reset=0xA00, hardening=None)
+    // +---------+---------------+-------+-------+
+    // | [31:16] |    [15:8]     | [7:2] | [1:0] |
+    // +---------+---------------+-------+-------+
+    // |  rsvd   |     GAIN      | rsvd  | STATE |
+    // |   --    | RW 0.05..10dB |  --   |  RW   |
+    // +---------+---------------+-------+-------+
     // -------------------------------------------------------------------------
     // Register: CH0_CTRL @ 0x40 (kind=Standard, hardening=None, cdc=None)
     // -------------------------------------------------------------------------
@@ -246,6 +267,13 @@ module v2_telemetry_hub_regblock #(
     assign ch0_ctrl_state_o = reg_ch0_ctrl_q[1:0];
     assign ch0_ctrl_gain_o = reg_ch0_ctrl_q[15:8];
 
+    // Register CH0_DATA @ 0x44 (reset=0x0, hardening=None)
+    // +--------+
+    // | [31:0] |
+    // +--------+
+    // | SAMPLE |
+    // |   RO   |
+    // +--------+
     // -------------------------------------------------------------------------
     // Register: CH0_DATA @ 0x44 (kind=Standard, hardening=None, cdc=None)
     // -------------------------------------------------------------------------
@@ -261,6 +289,13 @@ module v2_telemetry_hub_regblock #(
     end
     assign reg_ch0_data_rd = reg_ch0_data_rd_comb;
 
+    // Register CH1_CTRL @ 0x50 (reset=0xA00, hardening=None)
+    // +---------+---------------+-------+-------+
+    // | [31:16] |    [15:8]     | [7:2] | [1:0] |
+    // +---------+---------------+-------+-------+
+    // |  rsvd   |     GAIN      | rsvd  | STATE |
+    // |   --    | RW 0.05..10dB |  --   |  RW   |
+    // +---------+---------------+-------+-------+
     // -------------------------------------------------------------------------
     // Register: CH1_CTRL @ 0x50 (kind=Standard, hardening=None, cdc=None)
     // -------------------------------------------------------------------------
@@ -299,6 +334,13 @@ module v2_telemetry_hub_regblock #(
     assign ch1_ctrl_state_o = reg_ch1_ctrl_q[1:0];
     assign ch1_ctrl_gain_o = reg_ch1_ctrl_q[15:8];
 
+    // Register CH1_DATA @ 0x54 (reset=0x0, hardening=None)
+    // +--------+
+    // | [31:0] |
+    // +--------+
+    // | SAMPLE |
+    // |   RO   |
+    // +--------+
     // -------------------------------------------------------------------------
     // Register: CH1_DATA @ 0x54 (kind=Standard, hardening=None, cdc=None)
     // -------------------------------------------------------------------------

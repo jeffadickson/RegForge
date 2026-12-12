@@ -9,6 +9,14 @@ pub const DATA_MASK: u32 = 0xFFFFFFFF;
 pub const ADDR_STRIDE: usize = 4;
 
 /// Register `CTRL` @ `0x0` — UART control register (TMR hardened)
+/// ```text
+/// +--------+-------------+-------+-------+
+/// | [31:4] |    [3:2]    |  [1]  |  [0]  |
+/// +--------+-------------+-------+-------+
+/// |  rsvd  | PARITY_MODE | RX_EN | TX_EN |
+/// |   --   |     RW      |  RW   |  RW   |
+/// +--------+-------------+-------+-------+
+/// ```
 pub mod reg_ctrl {
     pub const OFFSET: usize = 0x0;
     pub const RESET: u32 = 0x3;
@@ -27,6 +35,14 @@ pub mod reg_ctrl {
 }
 
 /// Register `BAUD_DIV` @ `0x4` — Baud rate clock divisor
+/// ```text
+/// +---------+--------+
+/// | [31:16] | [15:0] |
+/// +---------+--------+
+/// |  rsvd   |  DIV   |
+/// |   --    |   RW   |
+/// +---------+--------+
+/// ```
 pub mod reg_baud_div {
     pub const OFFSET: usize = 0x4;
     pub const RESET: u32 = 0x1B2;
@@ -37,6 +53,14 @@ pub mod reg_baud_div {
 }
 
 /// Register `STATUS` @ `0x8` — Live UART status flags
+/// ```text
+/// +--------+-----------+----------+---------+
+/// | [31:3] |    [2]    |   [1]    |   [0]   |
+/// +--------+-----------+----------+---------+
+/// |  rsvd  | FRAME_ERR | RX_VALID | TX_FULL |
+/// |   --   |    W1C    |    RO    |   RO    |
+/// +--------+-----------+----------+---------+
+/// ```
 pub mod reg_status {
     pub const OFFSET: usize = 0x8;
     pub const RESET: u32 = 0x0;
@@ -55,6 +79,14 @@ pub mod reg_status {
 }
 
 /// Register `RF_MAGIC_ID` @ `0xC` — RegForge constant identification word ('RFG1' = 0x52464731).
+/// ```text
+/// +---------+
+/// | [31:0]  |
+/// +---------+
+/// |  MAGIC  |
+/// | ROCONST |
+/// +---------+
+/// ```
 pub mod reg_rf_magic_id {
     pub const OFFSET: usize = 0xC;
     pub const RESET: u32 = 0x52464731;
@@ -65,6 +97,14 @@ pub mod reg_rf_magic_id {
 }
 
 /// Register `RF_SCHEMA_HASH` @ `0x10` — Deterministic CRC-32 schema hash matching .regmap.json and UART RFGP PING.
+/// ```text
+/// +---------+
+/// | [31:0]  |
+/// +---------+
+/// |  HASH   |
+/// | ROCONST |
+/// +---------+
+/// ```
 pub mod reg_rf_schema_hash {
     pub const OFFSET: usize = 0x10;
     pub const RESET: u32 = 0xACA6297F;
@@ -75,6 +115,20 @@ pub mod reg_rf_schema_hash {
 }
 
 /// Register `RF_HEALTH_FLAGS` @ `0x14` — Sticky hardware safety & security fault flags (write 1 to clear).
+/// ```text
+/// +--------+----------------+----------------+----------------+----------------+--------------+
+/// | [31:8] |      [7]       |      [6]       |      [5]       |      [4]       |     [3]      |
+/// +--------+----------------+----------------+----------------+----------------+--------------+
+/// |  rsvd  | BUS_DECODE_ERR | SHADOW_STG_ERR | SHADOW_UPD_ERR | LOCK_VIOLATION | TMR_MISMATCH |
+/// |   --   |      W1C       |      W1C       |      W1C       |      W1C       |     W1C      |
+/// +--------+----------------+----------------+----------------+----------------+--------------+
+/// +------------+------------+------------+
+/// |    [2]     |    [1]     |    [0]     |
+/// +------------+------------+------------+
+/// | SECDED_DBE | SECDED_SBE | PARITY_ERR |
+/// |    W1C     |    W1C     |    W1C     |
+/// +------------+------------+------------+
+/// ```
 pub mod reg_rf_health_flags {
     pub const OFFSET: usize = 0x14;
     pub const RESET: u32 = 0x0;
@@ -113,6 +167,14 @@ pub mod reg_rf_health_flags {
 }
 
 /// Register `RF_FAULT_ADDR` @ `0x18` — Address offset of the most recent detected hardening, lock, or decode fault.
+/// ```text
+/// +--------+-------+
+/// | [31:8] | [7:0] |
+/// +--------+-------+
+/// |  rsvd  | ADDR  |
+/// |   --   |  RO   |
+/// +--------+-------+
+/// ```
 pub mod reg_rf_fault_addr {
     pub const OFFSET: usize = 0x18;
     pub const RESET: u32 = 0x0;
@@ -123,6 +185,14 @@ pub mod reg_rf_fault_addr {
 }
 
 /// Register `RF_ERR_COUNTERS` @ `0x1C` — Saturating 8-bit SEU & hardening event counters (write any value to clear).
+/// ```text
+/// +---------+----------------+----------------+------------+
+/// | [31:24] |    [23:16]     |     [15:8]     |   [7:0]    |
+/// +---------+----------------+----------------+------------+
+/// | TMR_CNT | SECDED_DBE_CNT | SECDED_SBE_CNT | PARITY_CNT |
+/// |   RO    |       RO       |       RO       |     RO     |
+/// +---------+----------------+----------------+------------+
+/// ```
 pub mod reg_rf_err_counters {
     pub const OFFSET: usize = 0x1C;
     pub const RESET: u32 = 0x0;
@@ -145,6 +215,14 @@ pub mod reg_rf_err_counters {
 }
 
 /// Register `RF_SEC_COUNTERS` @ `0x20` — Saturating 8-bit security & bus integrity counters.
+/// ```text
+/// +---------+-------------+----------------+--------------+
+/// | [31:24] |   [23:16]   |     [15:8]     |    [7:0]     |
+/// +---------+-------------+----------------+--------------+
+/// |  rsvd   | BUS_ERR_CNT | SHADOW_ERR_CNT | LOCK_ERR_CNT |
+/// |   --    |     RO      |       RO       |      RO      |
+/// +---------+-------------+----------------+--------------+
+/// ```
 pub mod reg_rf_sec_counters {
     pub const OFFSET: usize = 0x20;
     pub const RESET: u32 = 0x0;
@@ -163,6 +241,14 @@ pub mod reg_rf_sec_counters {
 }
 
 /// Register `RF_SCRUB_CTRL` @ `0x24` — ECC (SECDED) & TMR hardware scrubber control and healed-upset counter.
+/// ```text
+/// +---------+-----------+-------+---------------+-------------+----------+
+/// | [31:16] |  [15:8]   | [7:3] |      [2]      |     [1]     |   [0]    |
+/// +---------+-----------+-------+---------------+-------------+----------+
+/// |  rsvd   | SCRUB_CNT | rsvd  | SCRUB_CNT_CLR | SCRUB_FORCE | SCRUB_EN |
+/// |   --    |    RO     |  --   |      W1P      |     W1P     |    RW    |
+/// +---------+-----------+-------+---------------+-------------+----------+
+/// ```
 pub mod reg_rf_scrub_ctrl {
     pub const OFFSET: usize = 0x24;
     pub const RESET: u32 = 0x1;

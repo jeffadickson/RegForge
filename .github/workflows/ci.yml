@@ -11,6 +11,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: recursive
 
       - name: Install HDL & C++ tools
         run: |
@@ -30,7 +32,7 @@ jobs:
 
       - name: Simulate All 6 Generated RTL Examples & 5 Exhaustive Directed Testers (Icarus Verilog)
         run: |
-          for ex in spacecraft_ctrl spacewire_dsp minimal_gpio sensor_hub uart_periph watchdog_ctrl adc24_ctrl io_hub startracker_g4 v2_telemetry_hub; do
+          for ex in spacecraft_ctrl spacewire_dsp minimal_gpio sensor_hub uart_periph watchdog_ctrl adc24_ctrl io_hub startracker_g4 v2_telemetry_hub phased_array_dsp; do
             echo "=== Simulating $ex ==="
             iverilog -g2012 -Wall -o /tmp/${ex}.vvp examples/output/${ex}/rtl/*.sv examples/output/${ex}/tb/${ex}_tb.sv
             vvp /tmp/${ex}.vvp

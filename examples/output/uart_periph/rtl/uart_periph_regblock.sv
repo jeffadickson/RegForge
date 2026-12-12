@@ -72,6 +72,13 @@ module uart_periph_regblock (
     reg  [7:0] cnt_scrub_r;
     wire       scrub_force_w = bus_wr && (req_addr == ADDR_RF_SCRUB_CTRL) && wmask[1] && wdata_int[1];
 
+    // Register CTRL @ 0x0 (reset=0x3, hardening=Tmr)
+    // +--------+-------------+-------+-------+
+    // | [31:4] |    [3:2]    |  [1]  |  [0]  |
+    // +--------+-------------+-------+-------+
+    // |  rsvd  | PARITY_MODE | RX_EN | TX_EN |
+    // |   --   |     RW      |  RW   |  RW   |
+    // +--------+-------------+-------+-------+
     // -------------------------------------------------------------------------
     // Register: CTRL @ 0x0 (kind=Standard, hardening=Tmr, cdc=None)
     // -------------------------------------------------------------------------
@@ -115,6 +122,13 @@ module uart_periph_regblock (
     assign ctrl_rx_en_o = reg_ctrl_q[1:1];
     assign ctrl_parity_mode_o = reg_ctrl_q[3:2];
 
+    // Register BAUD_DIV @ 0x4 (reset=0x1B2, hardening=ParityEven)
+    // +---------+--------+
+    // | [31:16] | [15:0] |
+    // +---------+--------+
+    // |  rsvd   |  DIV   |
+    // |   --    |   RW   |
+    // +---------+--------+
     // -------------------------------------------------------------------------
     // Register: BAUD_DIV @ 0x4 (kind=Standard, hardening=ParityEven, cdc=None)
     // -------------------------------------------------------------------------
@@ -145,6 +159,13 @@ module uart_periph_regblock (
     assign reg_baud_div_rd = reg_baud_div_rd_comb;
     assign baud_div_div_o = reg_baud_div_q[15:0];
 
+    // Register STATUS @ 0x8 (reset=0x0, hardening=None)
+    // +--------+-----------+----------+---------+
+    // | [31:3] |    [2]    |   [1]    |   [0]   |
+    // +--------+-----------+----------+---------+
+    // |  rsvd  | FRAME_ERR | RX_VALID | TX_FULL |
+    // |   --   |    W1C    |    RO    |   RO    |
+    // +--------+-----------+----------+---------+
     // -------------------------------------------------------------------------
     // Register: STATUS @ 0x8 (kind=Standard, hardening=None, cdc=None)
     // -------------------------------------------------------------------------

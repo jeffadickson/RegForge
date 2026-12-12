@@ -183,6 +183,9 @@ public static class EcosystemGenerators
         {
             string rMod = r.Name.ToLowerInvariant();
             sb.AppendLine($"/// Register `{r.Name}` @ `0x{r.Offset:X}` — {r.Description}");
+            sb.AppendLine("/// ```text");
+            sb.Append(Docs.AsciiBitfieldRenderer.Render(r, "/// "));
+            sb.AppendLine("/// ```");
             sb.AppendLine($"pub mod reg_{rMod} {{");
             sb.AppendLine($"    pub const OFFSET: usize = 0x{r.Offset:X};");
             sb.AppendLine($"    pub const RESET: {wordT} = 0x{r.ResetValue:X};");
@@ -191,10 +194,28 @@ public static class EcosystemGenerators
             foreach (var f in r.Fields.OrderBy(x => x.Lsb))
             {
                 string fn = f.Name.ToUpperInvariant();
+                string fl = f.Name.ToLowerInvariant();
                 sb.AppendLine($"    pub const {fn}_LSB: u32 = {f.Lsb};");
                 sb.AppendLine($"    pub const {fn}_MASK: {wordT} = 0x{f.Mask:X};");
-                sb.AppendLine($"    #[inline] pub const fn get_{f.Name.ToLowerInvariant()}(v: {wordT}) -> {wordT} {{ (v >> {f.Lsb}) & 0x{f.RawMask:X} }}");
-                sb.AppendLine($"    #[inline] pub const fn set_{f.Name.ToLowerInvariant()}(reg: {wordT}, v: {wordT}) -> {wordT} {{ (reg & !0x{f.Mask:X}) | ((v & 0x{f.RawMask:X}) << {f.Lsb}) }}");
+                sb.AppendLine($"    #[inline] pub const fn get_{fl}(v: {wordT}) -> {wordT} {{ (v >> {f.Lsb}) & 0x{f.RawMask:X} }}");
+                sb.AppendLine($"    #[inline] pub const fn set_{fl}(reg: {wordT}, v: {wordT}) -> {wordT} {{ (reg & !0x{f.Mask:X}) | ((v & 0x{f.RawMask:X}) << {f.Lsb}) }}");
+                if (f.HasPhysicalConversion && f.Scale is { } fSc && fSc != 0.0)
+                {
+                    string uSuf = f.UnitSuffix.ToLowerInvariant();
+                    string sSc = fSc.ToString("G17", System.Globalization.CultureInfo.InvariantCulture);
+                    string sOff = (f.PhysOffset ?? 0.0).ToString("G17", System.Globalization.CultureInfo.InvariantCulture);
+                    string sMin = (f.PhysMin ?? 0.0).ToString("G17", System.Globalization.CultureInfo.InvariantCulture);
+                    string sMax = (f.PhysMax ?? 0.0).ToString("G17", System.Globalization.CultureInfo.InvariantCulture);
+                    if (f.IsSigned)
+                    {
+                        sb.AppendLine($"    #[inline] pub fn {fl}_to_{uSuf}(raw: {wordT}) -> f64 {{ let u = (raw as u64) & 0x{f.RawMask:X}u64; let s = if (u & (1u64 << {f.Width - 1})) != 0 {{ (u | !0x{f.RawMask:X}u64) as i64 }} else {{ u as i64 }}; (s as f64) * ({sSc}f64) + ({sOff}f64) }}");
+                    }
+                    else
+                    {
+                        sb.AppendLine($"    #[inline] pub fn {fl}_to_{uSuf}(raw: {wordT}) -> f64 {{ (((raw as u64) & 0x{f.RawMask:X}u64) as f64) * ({sSc}f64) + ({sOff}f64) }}");
+                    }
+                    sb.AppendLine($"    #[inline] pub fn {fl}_from_{uSuf}(val: f64) -> {wordT} {{ let c = if val < ({sMin}f64) {{ {sMin}f64 }} else if val > ({sMax}f64) {{ {sMax}f64 }} else {{ val }}; let sc = (c - ({sOff}f64)) / ({sSc}f64); let q = if sc >= 0.0 {{ (sc + 0.5) as i64 }} else {{ (sc - 0.5) as i64 }}; ((q as u64) & 0x{f.RawMask:X}u64) as {wordT} }}");
+                }
             }
             sb.AppendLine("}");
             sb.AppendLine();

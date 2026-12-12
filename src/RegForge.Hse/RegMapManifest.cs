@@ -108,9 +108,38 @@ public sealed class FieldManifest
     [JsonPropertyName("reset_value")] public ulong ResetValue { get; set; }
     [JsonPropertyName("enum_type")] public string? EnumType { get; set; }
     [JsonPropertyName("units")] public string? Units { get; set; }
+    [JsonPropertyName("unit_suffix")] public string? UnitSuffix { get; set; }
+    [JsonPropertyName("scale")] public double? Scale { get; set; }
+    [JsonPropertyName("phys_offset")] public double? PhysOffset { get; set; }
+    [JsonPropertyName("phys_min")] public double? PhysMin { get; set; }
+    [JsonPropertyName("phys_max")] public double? PhysMax { get; set; }
+    [JsonPropertyName("signed")] public bool IsSigned { get; set; }
     [JsonPropertyName("description")] public string Description { get; set; } = "";
 
     public ulong RawMask => Width >= 64 ? ulong.MaxValue : (1UL << Width) - 1UL;
     public ulong Extract(ulong regVal) => (regVal >> Lsb) & RawMask;
     public ulong Insert(ulong regVal, ulong fieldVal) => (regVal & ~Mask) | ((fieldVal & RawMask) << Lsb);
+
+    public double RawToPhysical(ulong rawVal)
+    {
+        if (Scale is not { } sc || sc == 0.0)
+            throw new InvalidOperationException($"Field '{Name}' does not define a physical conversion scale.");
+        ulong u = rawVal & RawMask;
+        double numeric = (IsSigned && Width > 1 && (u & (1UL << (Width - 1))) != 0)
+            ? (double)(long)(u | ~RawMask)
+            : (double)u;
+        return numeric * sc + (PhysOffset ?? 0.0);
+    }
+
+    public ulong PhysicalToRaw(double physVal)
+    {
+        if (Scale is not { } sc || sc == 0.0)
+            throw new InvalidOperationException($"Field '{Name}' does not define a physical conversion scale.");
+        double c = physVal;
+        if (PhysMin is { } mn && c < mn) c = mn;
+        if (PhysMax is { } mx && c > mx) c = mx;
+        double scaled = (c - (PhysOffset ?? 0.0)) / sc;
+        long q = scaled >= 0.0 ? (long)(scaled + 0.5) : (long)(scaled - 0.5);
+        return unchecked((ulong)q) & RawMask;
+    }
 }

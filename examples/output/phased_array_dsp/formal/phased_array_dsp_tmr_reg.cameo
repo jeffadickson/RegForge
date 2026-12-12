@@ -1,0 +1,30 @@
+// -----------------------------------------------------------------------------
+// CONTROLLED ICD // CAMEO 1.0 HERMETIC SPEC
+// Copyright (c) 2026 RegForge + Cameo-script Phased-Array Systems
+// SPDX-License-Identifier: MIT
+// Author: RF FPGA Architecture Team
+// Generated from Cameo 1.0 (Cameo-script) + SharpUnits ISO 80000
+// File: formal/phased_array_dsp_tmr_reg.cameo | Block: phased_array_dsp v1.0.0 | Schema: 0x7B550336
+// -----------------------------------------------------------------------------
+// Cameo.Formal contract for every-cycle self-refreshing TMR register `phased_array_dsp_tmr_reg`
+@contract(module = "phased_array_dsp_tmr_reg", clock = "posedge clk", reset = "!rst_n")
+fn TmrMajoritySafety() {
+    @operation(when = "we")
+    fn write_coherent() {
+        @ensure(after = 1)
+        let coherent_next_cycle = (q == at_trigger(d)) && !tmr_err
+    }
+
+    @operation(when = "!we && !tmr_err")
+    fn self_refresh_preserves_state() {
+        @ensure(after = 1)
+        let stays_coherent = !tmr_err && (q == at_trigger(q))
+    }
+
+    @cover
+    let can_write = we
+}
+// -----------------------------------------------------------------------------
+// Verify Schema Hash Against FPGA Bitstream
+// CONTROLLED ICD // CAMEO 1.0 HERMETIC SPEC
+// -----------------------------------------------------------------------------
