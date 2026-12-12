@@ -6,6 +6,8 @@ The canonical files are `docs/compiler.sdoc` and `docs/review.sdoc`. New contrac
 
 The frontends produce the shared register model. Design rule checks elaborate the calibration and the schema identity before any file is emitted. The pipeline selects generators. Their outputs feed downstream tools, drivers and manifests. The selector test compares combined and isolated outputs against the reviewed examples, with the documented difference for Markdown links to SVGs.
 
+RF-BUS-ORDER and RF-BUS-STEP trace to the SpaceWire model. RF-BUS-W1C uses both that model and the masked event truth table. MaskedEventSlicesRespectTheDataBoundary checks legal and malformed 16-, 32- and 64-bit layouts. The executable bus tests cover 32-bit designs.
+
 ## Output inventory
 
 - RF-EMIT-VERILOG covers SystemVerilog block and applicable hardening and clock crossing primitives in `Rtl/VerilogGenerator.cs`.

@@ -1,10 +1,21 @@
 # Verification evidence
 
-## Tested revision
+## Extended RTL and routing verification
+
+On 2026-12-12 the extended checks used source tree `7772e774fb6916989ff492f6668a2be3067aecfb` on base `87458d7`. That tree includes the regenerated examples, tests and requirements. Manual pages are separate. All eight local verification gates passed, including 78 .NET and 11 Python tests. Use the commands below with the same tool versions. Run the full routing campaign without `-NativeOnly`. Finish regenerating the examples before starting the campaign and leave its reference files unchanged until it finishes.
+
+- RF-BUS-ORDER reproduced read 1 of the SpaceWire trace returning 0x400A1234 instead of bus-ordered 0x34120A40. RF-BUS-STEP checks step 1 and the unlocked bit at row 11. RF-BUS-W1C reproduced row 13 returning 0x550000A8 instead of 0x550000A0 after read order was corrected.
+- Icarus and GHDL each passed all 17,437 direct transactions on freshly generated code. GPIO contributed 8,197 (seed 31831), SpaceWire 8,215 (seed 74129) and masked events 1,025 (deterministic). See [bus replay](rtl.md) for the exhaustive single-bit truth table and the limits of this simulation. GHDL also analyzed the eleven example register blocks with `ghdl -a --std=08` in an isolated work library.
+- MaskedEventSlicesRespectTheDataBoundary compiled 56 legal slices and required DRC053 without artifacts for 56 invalid extensions into the mask. Only 32-bit transactions were simulated. The 27 shared numeric cases passed again on each of the five clients.
+- Coverlet 10.1.1 measured 11,971/13,383 lines (89.44%) and 5,736/8,224 branches (69.74%) for Core, Cameo, HSE and the CLI with 78 tests passed, zero failures and zero skips. VhdlGenerator itself measured 99.73% lines and 98.18% branches. This measures generator execution. The CLI still reports zero in this in-process scope and no HDL coverage metric was collected.
+- Stryker.NET 5.2.0 with early cancellation disabled completed the previously interrupted routing scope on `87458d7`. Of 226 selected mutations, 187 were detected and 39 survived. Some removed a file from both individual and combined output. The new contract uses independent counts of 74, 57, 66 and 56 for the four reviewed example directories, checks each path and its content, exercises each storage protection separately and requires the static allocation diagnostic on both C++ files. The second run detected 226/226 with zero survivors and zero timeouts. The two JSON reports matched on selected IDs, lines and replacements. Both classified 42 compile errors and 170 ignored mutations outside the score. This score covers routing, not all generator internals. The separate empty-return campaign detected 55/55 replacements across eight inputs.
+- StrictDoc 0.33.1 exported 55 inferred compiler contracts and eight review contracts. The three new contracts remain drafts. The DocForge manual uses the same six-page configuration.
+
+## Earlier verification
 
 The 2026-12-12 Windows run tested the RegForge source represented by Git tree `5b9164ca77cfbbe79128a22eaaa49e0a9b77b80d` in commit `cc7b2d3` on base `87f0aaa`. The tree includes regenerated examples, test sources, the CI step and compiler requirements. Manual pages, README and the focused mutation runner option were added separately. Use the .NET 11.0.100 SDK, initialized submodules and the repository's normal tool setup. Keep raw reports outside the checkout.
 
-## Results and scope
+## Earlier results and scope
 
 All eight local verification gates passed. The run included 71 .NET tests and 11 Python runtime tests, regeneration, simulation, synthesis checks and the native and generated host suites. Existing tool warnings included GHDL startup metavalues and Yosys replacing sync_pipe with registers. [Linux CI run 20](https://github.com/jeffadickson/RegForge/actions/runs/49036372468) passed on the same revision.
 
@@ -15,7 +26,7 @@ All eight local verification gates passed. The run included 71 .NET tests and 11
 - RF-LOG passed offline ingestion with LogForge.Core from LogForge `2fc016c`. The parser accepted 56 records grouped into four runs, including the rejected validation. The HTTP sink was outside this check.
 - StrictDoc 0.33.1 exported both requirement documents, including 52 new draft contracts and eight earlier review contracts. The selector inventory checks 37 emitter IDs. Requirements remain subject to engineering acceptance.
 
-## Coverage
+## Earlier coverage
 
 Coverlet 10.1.1 recorded 71 passed, 0 failed and 0 skipped. Across Core, Cameo, HSE and the CLI it reported 11,956/13,368 lines (89.43%) and 5,719/8,212 branches (69.64%). The in-process breakdown was as follows.
 
@@ -30,11 +41,11 @@ Coverlet 10.1.1 recorded 71 passed, 0 failed and 0 skipped. Across Core, Cameo, 
 
 The CLI runs separately during conformance and event ingestion. The adapter does not record these executions, including native lookup-table emission. Native libraries, Python, F# drivers and HDL were exercised separately and have no coverage percentage here. A separate run limited to Core and Cameo reported 11,434/12,393 lines (92.26%) and 5,473/7,517 branches (72.80%).
 
-## Mutation campaigns
+## Earlier mutation campaigns
 
 The supplemental F# driver injected an empty return at the entry of each public block-bodied Generate, Render or Wrap method in a disposable copy. It checked the unmodified baseline against committed artifacts before activating one fault at a time. All 55 replacements were detected across eight RFG inputs. This catches gross output loss. A golden file may share a semantic error with its generator.
 
-Stryker.NET 5.2.0 selected 226 pipeline routing mutants. Repeated VSTest cancellation and session failures left eight console processes for two workers. The run was stopped after about 22 minutes. No overall score is available. The focused retry disables early cancellation and restricts mutation to the C99 and Rust selection and path construction statements. The first focused run caught six of eight mutations. Empty category strings at lines 222 and 225 survived because isolated and combined output were equally wrong. The test now verifies each category against its artifact directory, with a specific mapping from tb to testbench. The repeat caught all eight selected mutations, with zero survivors or timeouts. Stryker classified 388 as ignored and 42 as compile errors. Neither group contributes to the score. The rerun used Git blobs `3d7ef6ced9980ba5ebb0d65628e8a4ba34b4b7ac` for GeneratorContractTests.cs and `95488283bef4d03c79e64e7f17286b1b06bc35f3` for mutate_generators.ps1.
+Stryker.NET 5.2.0 selected 226 pipeline routing mutants. Repeated VSTest cancellation and session failures left eight console processes for two workers. The run was stopped after about 22 minutes. That interrupted attempt produced no score. The subsequent full results are recorded above. The focused retry disables early cancellation and restricts mutation to the C99 and Rust selection and path construction statements. The first focused run caught six of eight mutations. Empty category strings at lines 222 and 225 survived because isolated and combined output were equally wrong. The test now verifies each category against its artifact directory, with a specific mapping from tb to testbench. The repeat caught all eight selected mutations, with zero survivors or timeouts. Stryker classified 388 as ignored and 42 as compile errors. Neither group contributes to the score. The rerun used Git blobs `3d7ef6ced9980ba5ebb0d65628e8a4ba34b4b7ac` for GeneratorContractTests.cs and `95488283bef4d03c79e64e7f17286b1b06bc35f3` for mutate_generators.ps1.
 
 Omit `-NativeOnly` to run the full routing campaign in a new results directory. Neither campaign enumerates every possible change inside every template.
 

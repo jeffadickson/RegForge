@@ -1,6 +1,6 @@
 # RegForge verification manual
 
-This manual follows a register from source text through a generated driver to a bus transaction. The examples use the checked-in calibration probe and minimal GPIO specification. Each check answers a different engineering question.
+This manual follows a register from source text through a generated driver to a bus transaction. The examples use the calibration probe, GPIO and SpaceWire examples and masked event fixture. Each check answers a different engineering question.
 
 ## Reproduce the checks
 
@@ -19,7 +19,7 @@ if ($LASTEXITCODE) { throw 'Release tests failed' }
 ./scripts/check_conformance.ps1 -Results $out
 ```
 
-The xUnit suite exercises the C# client and checks selected files against the reviewed examples. The conformance script compiles the probe for the other software targets and replays the GPIO trace. Regenerate examples deliberately after a generator change and inspect the patch before accepting new reference output.
+The xUnit suite exercises the C# client and checks selected files against the reviewed examples. The conformance script compiles the probe for the other software targets and replays three independent traces on both HDL backends. Regenerate examples deliberately after a generator change and inspect the patch before accepting new reference output.
 
 ## Reading failures
 
