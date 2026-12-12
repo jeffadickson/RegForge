@@ -413,6 +413,8 @@ public static class VhdlGenerator
                 else
                 {
                     int cmpW = (lk.KeyWidth > 0 && lk.KeyWidth < dw) ? lk.KeyWidth : dw;
+                    // Keyed lock readback packs the completed step count above bit zero.
+                    sb.AppendLine($"                    v_rdata := std_logic_vector(shift_left(resize(lk_{ln}_step, {dw}), 1));");
                     sb.AppendLine($"                    v_rdata(0) := lk_{ln}_unlocked;");
                     sb.AppendLine("                    if bus_wr = '1' then");
                     for (int s = 0; s < lk.Keys.Count; s++)
@@ -476,6 +478,24 @@ public static class VhdlGenerator
                     else
                         sb.AppendLine($"                            v_next := (reg_{trn}_q and (not wmask)) or (wdata_int and wmask);");
                     sb.AppendLine($"                            v_next := (v_next and {VhdlLit(writable, dw)}) or (reg_{trn}_q and {VhdlLit(~writable, dw)});");
+                    // W1C consumes enabled ones as clear requests, never as replacement data.
+                    // A simultaneous hardware set must survive the later whole-word assignment.
+                    foreach (var f in target.Fields.Where(f => f.Access == FieldAccess.W1c))
+                    {
+                        string slice = $"{f.Msb} downto {f.Lsb}";
+                        string clear = $"wdata_int({slice}) and wmask({slice})";
+                        if (target.WriteMask == WriteMaskMode.UpperHalf)
+                        {
+                            string upper = $"{f.Msb + dw / 2} downto {f.Lsb + dw / 2}";
+                            clear += $" and wdata_int({upper}) and wmask({upper})";
+                        }
+                        sb.AppendLine($"                            v_next({slice}) := reg_{trn}_q({slice}) and not ({clear});");
+                    }
+                    foreach (var f in target.Fields.Where(f => f.HwAccess == HwAccess.Set))
+                    {
+                        string slice = f.Width == 1 ? $"{f.Lsb}" : $"{f.Msb} downto {f.Lsb}";
+                        sb.AppendLine($"                            v_next({slice}) := v_next({slice}) or {trn}_{f.Name.ToLowerInvariant()}_set_i;");
+                    }
                     if (target.Hardening == HardeningKind.Tmr)
                         sb.AppendLine($"                            reg_{trn}_a <= v_next; reg_{trn}_b <= v_next; reg_{trn}_c <= v_next;");
                     else if (target.Hardening is HardeningKind.ParityEven or HardeningKind.ParityOdd)
@@ -501,7 +521,17 @@ public static class VhdlGenerator
         }
         sb.AppendLine("                if not v_matched then v_err := '1'; health_flags_r(7) <= '1'; fault_addr_r <= req_addr; end if;");
         sb.AppendLine("            end if;");
-        sb.AppendLine("            resp_rdata <= v_rdata;");
+        // Decode uses logical field positions. Reverse each read lane exactly once
+        // at the bus boundary, including status, lock and identification words.
+        if (block.NeedsByteSwap)
+        {
+            for (int lane = 0; lane < bw; ++lane)
+            {
+                int src = (bw - 1 - lane) * 8;
+                sb.AppendLine($"            resp_rdata({lane * 8 + 7} downto {lane * 8}) <= v_rdata({src + 7} downto {src});");
+            }
+        }
+        else sb.AppendLine("            resp_rdata <= v_rdata;");
         sb.AppendLine("            resp_err   <= v_err;");
         sb.AppendLine(asyncRst ? "        end if;" : "            end if;\n        end if;");
         sb.AppendLine("    end process;");

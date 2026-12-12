@@ -163,6 +163,8 @@ begin
                             v_next := reg_status_q;
                             v_next := (reg_status_q and (not wmask)) or (wdata_int and wmask);
                             v_next := (v_next and "00000000000000000000000000000100") or (reg_status_q and "11111111111111111111111111111011");
+                            v_next(2 downto 2) := reg_status_q(2 downto 2) and not (wdata_int(2 downto 2) and wmask(2 downto 2));
+                            v_next(2) := v_next(2) or status_frame_err_set_i;
                             reg_status_q <= v_next;
                         end if;
                     end if;

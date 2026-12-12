@@ -1,0 +1,8 @@
+/// Two byte lanes of independently set events. Both mask and data strobes must participate.
+@regblock(name = "masked_events", addr_width = 8, data_width = 32, bus = "direct", auto_health = false)
+block masked_events {
+    @reg(offset = 0, write_mask = "upper_half")
+    reg STATUS {
+        field FLAGS [15:0] : w1c = 0x1234, hw = set
+    }
+}

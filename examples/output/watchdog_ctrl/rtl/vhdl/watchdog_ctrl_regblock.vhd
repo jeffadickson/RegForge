@@ -153,6 +153,7 @@ begin
             if req_valid = '1' then
                 if unsigned(req_addr) = to_unsigned(0, 10) then
                     v_matched := true;
+                    v_rdata := std_logic_vector(shift_left(resize(lk_wdt_lock_step, 32), 1));
                     v_rdata(0) := lk_wdt_lock_unlocked;
                     if bus_wr = '1' then
                         if lk_wdt_lock_step = to_unsigned(0, 4) and wdata_int(7 downto 0) = "10100101" then lk_wdt_lock_step <= to_unsigned(1, 4);
@@ -163,6 +164,7 @@ begin
                 end if;
                 if unsigned(req_addr) = to_unsigned(4, 10) then
                     v_matched := true;
+                    v_rdata := std_logic_vector(shift_left(resize(lk_wdt_prescale_lock_step, 32), 1));
                     v_rdata(0) := lk_wdt_prescale_lock_unlocked;
                     if bus_wr = '1' then
                         if lk_wdt_prescale_lock_step = to_unsigned(0, 4) and wdata_int(7 downto 0) = "01010111" then lk_wdt_prescale_lock_step <= to_unsigned(1, 4);
@@ -227,6 +229,10 @@ begin
                             v_next := reg_wdt_status_q;
                             v_next := (reg_wdt_status_q and (not wmask)) or (wdata_int and wmask);
                             v_next := (v_next and "00000000000000000000000000000011") or (reg_wdt_status_q and "11111111111111111111111111111100");
+                            v_next(0 downto 0) := reg_wdt_status_q(0 downto 0) and not (wdata_int(0 downto 0) and wmask(0 downto 0));
+                            v_next(1 downto 1) := reg_wdt_status_q(1 downto 1) and not (wdata_int(1 downto 1) and wmask(1 downto 1));
+                            v_next(0) := v_next(0) or wdt_status_warn_irq_set_i;
+                            v_next(1) := v_next(1) or wdt_status_reset_flag_set_i;
                             reg_wdt_status_q <= v_next;
                         end if;
                     end if;

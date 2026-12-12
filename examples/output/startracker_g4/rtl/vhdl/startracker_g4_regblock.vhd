@@ -342,6 +342,7 @@ begin
             if req_valid = '1' then
                 if unsigned(req_addr) = to_unsigned(0, 12) then
                     v_matched := true;
+                    v_rdata := std_logic_vector(shift_left(resize(lk_adcs_safe_lock_step, 32), 1));
                     v_rdata(0) := lk_adcs_safe_lock_unlocked;
                     if bus_wr = '1' then
                         if lk_adcs_safe_lock_step = to_unsigned(0, 4) and wdata_int(7 downto 0) = "01010011" then lk_adcs_safe_lock_step <= to_unsigned(1, 4);
@@ -476,6 +477,14 @@ begin
                             v_next := reg_adcs_irq_status_q;
                             v_next := (reg_adcs_irq_status_q and (not wmask)) or (wdata_int and wmask);
                             v_next := (v_next and "00000000000000000000000000001111") or (reg_adcs_irq_status_q and "11111111111111111111111111110000");
+                            v_next(0 downto 0) := reg_adcs_irq_status_q(0 downto 0) and not (wdata_int(0 downto 0) and wmask(0 downto 0));
+                            v_next(1 downto 1) := reg_adcs_irq_status_q(1 downto 1) and not (wdata_int(1 downto 1) and wmask(1 downto 1));
+                            v_next(2 downto 2) := reg_adcs_irq_status_q(2 downto 2) and not (wdata_int(2 downto 2) and wmask(2 downto 2));
+                            v_next(3 downto 3) := reg_adcs_irq_status_q(3 downto 3) and not (wdata_int(3 downto 3) and wmask(3 downto 3));
+                            v_next(0) := v_next(0) or adcs_irq_status_frame_ready_set_i;
+                            v_next(1) := v_next(1) or adcs_irq_status_slew_done_set_i;
+                            v_next(2) := v_next(2) or adcs_irq_status_star_lost_set_i;
+                            v_next(3) := v_next(3) or adcs_irq_status_wheel_sat_set_i;
                             reg_adcs_irq_status_q <= v_next;
                         end if;
                     end if;

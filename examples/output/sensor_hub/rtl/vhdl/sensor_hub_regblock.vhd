@@ -158,6 +158,8 @@ begin
                             v_next := reg_irq_stat_q;
                             v_next := (reg_irq_stat_q and (not wmask)) or (wdata_int and wmask);
                             v_next := (v_next and "00000000000000000000000000000011") or (reg_irq_stat_q and "11111111111111111111111111111100");
+                            v_next(0 downto 0) := reg_irq_stat_q(0 downto 0) and not (wdata_int(0 downto 0) and wmask(0 downto 0));
+                            v_next(1 downto 1) := reg_irq_stat_q(1 downto 1) and not (wdata_int(1 downto 1) and wmask(1 downto 1));
                             reg_irq_stat_q <= v_next;
                         end if;
                     end if;

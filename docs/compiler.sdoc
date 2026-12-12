@@ -134,6 +134,42 @@ Verification via tests/conformance/Oracle.fsx and replay.sh, GitHub #10. Evidenc
 <<<
 
 [REQUIREMENT]
+UID: RF-BUS-ORDER
+STATUS: Draft
+TITLE: Bus order on mixed-endian designs
+STATEMENT: >>>
+When logical and bus byte order differ, both generated RTL implementations shall map each byte and its write strobe to the matching logical lane and return reads in bus order.
+<<<
+COMMENT: >>>
+Inferred contract. Implementation in src/RegForge.Core/Generators/Rtl/VhdlGenerator.cs and VerilogGenerator.cs.
+Verification via tests/conformance/SpaceWire.fsx replayed by replay.sh, GitHub #12. Evidence in docs/engineering/pages/evidence.md.
+<<<
+
+[REQUIREMENT]
+UID: RF-BUS-STEP
+STATUS: Draft
+TITLE: Keyed lock readback
+STATEMENT: >>>
+On the SpaceWire direct interface a locked control write or incorrect key shall report an error. A successful key shall expose the completed step count above the unlocked bit and permit control writes.
+<<<
+COMMENT: >>>
+Inferred contract. Implementation in src/RegForge.Core/Generators/Rtl/VhdlGenerator.cs and VerilogGenerator.cs.
+Verification via tests/conformance/SpaceWire.fsx replayed by replay.sh, GitHub #13. Evidence in docs/engineering/pages/evidence.md.
+<<<
+
+[REQUIREMENT]
+UID: RF-BUS-W1C
+STATUS: Draft
+TITLE: Masked event clearing
+STATEMENT: >>>
+A write-one-to-clear bit shall clear only on an enabled one. Upper-half masking shall require both corresponding strobes and the mask bit. A concurrent hardware set shall take precedence over a software clear.
+<<<
+COMMENT: >>>
+Inferred contract. Implementation in src/RegForge.Core/Generators/Rtl/VhdlGenerator.cs and VerilogGenerator.cs.
+Verification via tests/conformance/Events.fsx and SpaceWire.fsx replayed by replay.sh, GitHub #14. Evidence in docs/engineering/pages/evidence.md.
+<<<
+
+[REQUIREMENT]
 UID: RF-LOG
 STATUS: Draft
 TITLE: Structured diagnostics

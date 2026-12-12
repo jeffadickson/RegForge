@@ -136,6 +136,7 @@ begin
             if req_valid = '1' then
                 if unsigned(req_addr) = to_unsigned(0, 10) then
                     v_matched := true;
+                    v_rdata := std_logic_vector(shift_left(resize(lk_link_lock_step, 32), 1));
                     v_rdata(0) := lk_link_lock_unlocked;
                     if bus_wr = '1' then
                         if lk_link_lock_step = to_unsigned(0, 4) and wdata_int(31 downto 0) = "01010011010100000101011101010010" then lk_link_lock_step <= to_unsigned(1, 4);
@@ -182,6 +183,8 @@ begin
                             v_next := reg_link_status_q;
                             v_next := (reg_link_status_q and (not wmask)) or (wdata_int and wmask);
                             v_next := (v_next and "00001000000000000000000000000000") or (reg_link_status_q and "11110111111111111111111111111111");
+                            v_next(27 downto 27) := reg_link_status_q(27 downto 27) and not (wdata_int(27 downto 27) and wmask(27 downto 27));
+                            v_next(27) := v_next(27) or link_status_rx_err_set_i;
                             reg_link_status_q <= v_next;
                         end if;
                     end if;
@@ -217,7 +220,10 @@ begin
                 end if;
                 if not v_matched then v_err := '1'; health_flags_r(7) <= '1'; fault_addr_r <= req_addr; end if;
             end if;
-            resp_rdata <= v_rdata;
+            resp_rdata(7 downto 0) <= v_rdata(31 downto 24);
+            resp_rdata(15 downto 8) <= v_rdata(23 downto 16);
+            resp_rdata(23 downto 16) <= v_rdata(15 downto 8);
+            resp_rdata(31 downto 24) <= v_rdata(7 downto 0);
             resp_err   <= v_err;
             end if;
         end if;

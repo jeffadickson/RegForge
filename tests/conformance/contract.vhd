@@ -2,7 +2,9 @@
 library ieee;
 use ieee.std_logic_1164.all;
 use std.textio.all;
-entity contract is end entity;
+entity contract is
+    generic (fixture : natural range 0 to 2 := 0; trace_name : string := "transactions.txt"; total : natural := 8197);
+end entity;
 architecture replay of contract is
     signal clk, rst_n, valid, wr, ready, response, err : std_logic := '0';
     signal addr : std_logic_vector(7 downto 0) := (others => '0');
@@ -11,11 +13,23 @@ architecture replay of contract is
     signal pins : std_logic_vector(15 downto 0);
 begin
     clk <= not clk after 5 ns;
-    dut: entity work.minimal_gpio_regblock port map (
-        clk, rst_n, valid, ready, wr, addr, data, strb, response, result, err,
-        open, open, open, open, pins, open, open, open);
+    events: if fixture=2 generate
+        dut: entity work.masked_events_regblock port map (
+            clk, rst_n, valid, ready, wr, addr, data, strb, response, result, err,
+            open, open, pins);
+    end generate;
+    spacewire: if fixture=1 generate
+        dut: entity work.spacewire_dsp_regblock port map (
+            clk, rst_n, valid, ready, wr, "00" & addr, data, strb, response, result, err,
+            open, open, open, open, open, open, open, open, pins(7 downto 0), pins(12), pins(11 downto 8));
+    end generate;
+    gpio: if fixture=0 generate
+        dut: entity work.minimal_gpio_regblock port map (
+            clk, rst_n, valid, ready, wr, addr, data, strb, response, result, err,
+            open, open, open, open, pins, open, open, open);
+    end generate;
     process
-        file trace : text open read_mode is "transactions.txt";
+        file trace : text open read_mode is trace_name;
         variable row : line;
         variable w, e : std_logic;
         variable a : std_logic_vector(addr'range);
@@ -41,8 +55,8 @@ begin
                   " err=" & std_logic'image(err) & " expected=" & std_logic'image(e) severity failure;
             wait until falling_edge(clk);
         end loop;
-        assert n=8197 report "Incomplete replay" severity failure;
-        report "VHDL: 8197 transactions passed";
+        assert n=total report "Incomplete replay" severity failure;
+        report "VHDL: " & natural'image(n) & " transactions passed";
         std.env.finish;
     end process;
 end architecture;

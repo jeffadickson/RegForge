@@ -167,6 +167,7 @@ begin
             if req_valid = '1' then
                 if unsigned(req_addr) = to_unsigned(0, 10) then
                     v_matched := true;
+                    v_rdata := std_logic_vector(shift_left(resize(lk_arm_lock_step, 32), 1));
                     v_rdata(0) := lk_arm_lock_unlocked;
                     if bus_wr = '1' then
                         if lk_arm_lock_step = to_unsigned(0, 4) and wdata_int(7 downto 0) = "01000001" then lk_arm_lock_step <= to_unsigned(1, 4);
