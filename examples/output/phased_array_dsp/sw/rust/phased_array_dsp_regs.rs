@@ -4,14 +4,14 @@
 // SPDX-License-Identifier: MIT
 // Author: RF FPGA Architecture Team
 // Generated from Cameo 1.0 (Cameo-script) + SharpUnits ISO 80000
-// File: sw/rust/phased_array_dsp_regs.rs | Block: phased_array_dsp v1.0.0 | Schema: 0x7B550336
+// File: sw/rust/phased_array_dsp_regs.rs | Block: phased_array_dsp v1.0.0 | Schema: 0xF0BA1CA9
 // -----------------------------------------------------------------------------
 //! Auto-generated `#![no_std]` Rust Register HAL for `phased_array_dsp`.
-//! Version: 1.0.0 | Schema Hash: 0x7B550336 | Width: 32-bit (Little)
+//! Version: 1.0.0 | Schema Hash: 0xF0BA1CA9 | Width: 32-bit (Little)
 #![allow(dead_code, non_camel_case_types)]
 
 pub const MAGIC_ID: u32 = 0x52464731;
-pub const SCHEMA_HASH: u32 = 0x7B550336;
+pub const SCHEMA_HASH: u32 = 0xF0BA1CA9;
 pub const DATA_WIDTH: usize = 32;
 pub const DATA_MASK: u32 = 0xFFFFFFFF;
 pub const ADDR_STRIDE: usize = 4;
@@ -106,6 +106,24 @@ pub mod reg_dac_ctrl {
     #[inline] pub const fn set_vsteer(reg: u32, v: u32) -> u32 { (reg & !0xFFFF0000) | ((v & 0xFFFF) << 16) }
     #[inline] pub fn vsteer_to_v(raw: u32) -> f64 { let u = (raw as u64) & 0xFFFFu64; let s = if (u & (1u64 << 15)) != 0 { (u | !0xFFFFu64) as i64 } else { u as i64 }; (s as f64) * (0.00030518043793392844f64) + (0.00015259021896696368f64) }
     #[inline] pub fn vsteer_from_v(val: f64) -> u32 { let c = if val < (-10f64) { -10f64 } else if val > (10f64) { 10f64 } else { val }; let sc = (c - (0.00015259021896696368f64)) / (0.00030518043793392844f64); let q = if sc >= 0.0 { (sc + 0.5) as i64 } else { (sc - 0.5) as i64 }; ((q as u64) & 0xFFFFu64) as u32 }
+}
+
+/// Register `TEMP_SNS` @ `0x10` — Non-linear NTC PA Thermistor Calibration Register
+/// ```text
+/// +---------+--------------+
+/// | [31:12] |    [11:0]    |
+/// +---------+--------------+
+/// |  rsvd   |   PA_TEMP    |
+/// |   --    | RW -40..125C |
+/// +---------+--------------+
+/// ```
+pub mod reg_temp_sns {
+    pub const OFFSET: usize = 0x10;
+    pub const RESET: u32 = 0x800;
+    pub const PA_TEMP_LSB: u32 = 0;
+    pub const PA_TEMP_MASK: u32 = 0xFFF;
+    #[inline] pub const fn get_pa_temp(v: u32) -> u32 { (v >> 0) & 0xFFF }
+    #[inline] pub const fn set_pa_temp(reg: u32, v: u32) -> u32 { (reg & !0xFFF) | ((v & 0xFFF) << 0) }
 }
 
 /// Register `CH0_PHASE_GAIN` @ `0x20` — Element phase shifter & attenuator (CH[0])
@@ -356,7 +374,7 @@ pub mod reg_rf_magic_id {
 /// ```
 pub mod reg_rf_schema_hash {
     pub const OFFSET: usize = 0x104;
-    pub const RESET: u32 = 0x7B550336;
+    pub const RESET: u32 = 0xF0BA1CA9;
     pub const HASH_LSB: u32 = 0;
     pub const HASH_MASK: u32 = 0xFFFFFFFF;
     #[inline] pub const fn get_hash(v: u32) -> u32 { (v >> 0) & 0xFFFFFFFF }

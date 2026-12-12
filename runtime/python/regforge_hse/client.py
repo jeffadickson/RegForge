@@ -47,19 +47,20 @@ class _FieldAccessor:
     def write(self, value: int, auto_unlock: bool = False) -> None:
         self._dev.write_field(self._reg.name, self._fld.name, value, auto_unlock=auto_unlock)
 
-    def read_physical(self) -> float:
-        return self._fld.raw_to_physical(self.read())
+    def read_physical(self, unit: str | None = None) -> float:
+        return self._fld.raw_to_physical(self.read(), target_unit=unit)
 
-    def write_physical(self, phys_value: float, auto_unlock: bool = False) -> None:
-        self.write(self._fld.physical_to_raw(phys_value), auto_unlock=auto_unlock)
+    def write_physical(self, phys_value: float, unit: str | None = None, auto_unlock: bool = False) -> None:
+        self.write(self._fld.physical_to_raw(phys_value, source_unit=unit), auto_unlock=auto_unlock)
 
     def __getattr__(self, attr: str):
-        suf = self._fld.unit_suffix
-        if suf:
-            if attr == f"read_{suf}":
-                return self.read_physical
-            if attr == f"write_{suf}":
-                return self.write_physical
+        if self._fld.units:
+            if attr.startswith("read_") and len(attr) > 5:
+                target_u = attr[5:]
+                return lambda: self.read_physical(unit=target_u)
+            if attr.startswith("write_") and len(attr) > 6:
+                src_u = attr[6:]
+                return lambda v, auto_unlock=False: self.write_physical(v, unit=src_u, auto_unlock=auto_unlock)
         raise AttributeError(f"Field '{self._fld.name}' has no attribute '{attr}'")
 
 

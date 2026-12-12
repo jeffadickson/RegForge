@@ -26,6 +26,8 @@ public static class Program
                 "validate" or "check" => RunValidate(args[1..]),
                 "inspect" or "info" => RunInspect(args[1..]),
                 "hse" => RunHse(args[1..]),
+                "diff" => RunDiff(args[1..]),
+                "soc" => RunSoc(args[1..]),
                 "translate" or "tr" => RunTranslate(args[1..]),
                 "llm-guide" or "llm" => RunLlmGuide(),
                 "init" => RunInit(args[1..]),
@@ -266,6 +268,48 @@ public static class Program
     {
         Console.Error.WriteLine($"Unknown command '{cmd}'. Run 'regforge --help'.");
         return 1;
+    }
+
+    private static int RunDiff(string[] args)
+    {
+        if (args.Length < 2) { Console.Error.WriteLine("Usage: regforge diff <old_spec> <new_spec> [--md]"); return 1; }
+        bool asMd = args.Any(a => a is "--md" or "--markdown");
+        var oldRes = CameoRegScriptHost.RunFromFile(args[0], EmitTargets.None);
+        var newRes = CameoRegScriptHost.RunFromFile(args[1], EmitTargets.None);
+        PrintDiagnostics(oldRes.Diagnostics);
+        PrintDiagnostics(newRes.Diagnostics);
+        if (oldRes.HasErrors || newRes.HasErrors) return 2;
+
+        var report = RegForge.Core.Analysis.SpecDiffAnalyzer.Compare(oldRes.Block, newRes.Block);
+        if (asMd)
+            Console.WriteLine(RegForge.Core.Analysis.SpecDiffAnalyzer.FormatMarkdown(report));
+        else
+        {
+            Console.WriteLine($"RegForge ABI Diff: {report.OldBlock} (0x{report.OldSchemaHash:X8}) -> {report.NewBlock} (0x{report.NewSchemaHash:X8})");
+            Console.WriteLine($"Breaking: {report.BreakingCount} | Non-Breaking: {report.NonBreakingCount}");
+            foreach (var c in report.Changes)
+                Console.WriteLine($"  [{c.Severity.ToString().ToUpperInvariant(),-11}] {c.Category,-10} {c.Target,-24} {c.Message}");
+        }
+        return report.HasBreakingChanges ? 3 : 0;
+    }
+
+    private static int RunSoc(string[] args)
+    {
+        if (args.Length == 0) { Console.Error.WriteLine("Usage: regforge soc <soc.json> [-o <outdir>]"); return 1; }
+        string outDir = "generated_soc";
+        for (int i = 1; i < args.Length; i++)
+            if (args[i] is "-o" or "--out" or "--output" && i + 1 < args.Length) outDir = args[++i];
+
+        var res = RegForge.Core.Analysis.SocComposer.ComposeFromJson(args[0], path =>
+        {
+            var r = CameoRegScriptHost.RunFromFile(path, EmitTargets.None);
+            return (r.Block, r.Diagnostics);
+        });
+        PrintDiagnostics(res.Diagnostics);
+        if (res.HasErrors) return 2;
+        RegForgePipeline.WriteFiles(outDir, res.Files);
+        Console.WriteLine($"RegForge composed SoC '{res.Manifest.Name}' ({res.Instances.Count} peripherals, {res.Files.Count} files) -> {Path.GetFullPath(outDir)}");
+        return 0;
     }
 
     private static int RunTranslate(string[] args)

@@ -4,11 +4,11 @@
 // SPDX-License-Identifier: MIT
 // Author: RF FPGA Architecture Team
 // Generated from Cameo 1.0 (Cameo-script) + SharpUnits ISO 80000
-// File: uvm/phased_array_dsp_uvm_ral.sv | Block: phased_array_dsp v1.0.0 | Schema: 0x7B550336
+// File: uvm/phased_array_dsp_uvm_ral.sv | Block: phased_array_dsp v1.0.0 | Schema: 0xF0BA1CA9
 // -----------------------------------------------------------------------------
 // =============================================================================
 // RegForge Auto-Generated IEEE 1800 UVM Register Abstraction Layer (phased_array_dsp_ral_pkg)
-// Schema Hash: 0x7B550336 | Data Width: 32 | Endian: Little
+// Schema Hash: 0xF0BA1CA9 | Data Width: 32 | Endian: Little
 // =============================================================================
 package phased_array_dsp_ral_pkg;
     import uvm_pkg::*;
@@ -71,6 +71,18 @@ package phased_array_dsp_ral_pkg;
             vbias.configure(this, 12, 0, "RW", 0, 32'h0, 1, 1, 0);
             vsteer = uvm_reg_field::type_id::create("vsteer");
             vsteer.configure(this, 16, 16, "RW", 0, 32'h0, 1, 1, 0);
+        endfunction
+    endclass
+
+    class phased_array_dsp_reg_temp_sns extends uvm_reg;
+        `uvm_object_utils(phased_array_dsp_reg_temp_sns)
+        rand uvm_reg_field pa_temp;
+        function new(string name = "TEMP_SNS");
+            super.new(name, 32, UVM_NO_COVERAGE);
+        endfunction
+        virtual function void build();
+            pa_temp = uvm_reg_field::type_id::create("pa_temp");
+            pa_temp.configure(this, 12, 0, "RW", 0, 32'h800, 1, 1, 0);
         endfunction
     endclass
 
@@ -214,7 +226,7 @@ package phased_array_dsp_ral_pkg;
         endfunction
         virtual function void build();
             hash = uvm_reg_field::type_id::create("hash");
-            hash.configure(this, 32, 0, "RO", 0, 32'h7B550336, 1, 1, 0);
+            hash.configure(this, 32, 0, "RO", 0, 32'hF0BA1CA9, 1, 1, 0);
         endfunction
     endclass
 
@@ -329,6 +341,7 @@ package phased_array_dsp_ral_pkg;
         rand phased_array_dsp_reg_array_ctrl array_ctrl;
         rand phased_array_dsp_reg_tr_power tr_power;
         rand phased_array_dsp_reg_dac_ctrl dac_ctrl;
+        rand phased_array_dsp_reg_temp_sns temp_sns;
         rand phased_array_dsp_reg_ch0_phase_gain ch0_phase_gain;
         rand phased_array_dsp_reg_ch0_rssi ch0_rssi;
         rand phased_array_dsp_reg_ch1_phase_gain ch1_phase_gain;
@@ -368,6 +381,10 @@ package phased_array_dsp_ral_pkg;
             dac_ctrl.configure(this);
             dac_ctrl.build();
             default_map.add_reg(dac_ctrl, 'hC, "RW");
+            temp_sns = phased_array_dsp_reg_temp_sns::type_id::create("temp_sns");
+            temp_sns.configure(this);
+            temp_sns.build();
+            default_map.add_reg(temp_sns, 'h10, "RW");
             ch0_phase_gain = phased_array_dsp_reg_ch0_phase_gain::type_id::create("ch0_phase_gain");
             ch0_phase_gain.configure(this);
             ch0_phase_gain.build();

@@ -4,7 +4,7 @@
   SPDX-License-Identifier: MIT
   Author: RF FPGA Architecture Team
   Generated from Cameo 1.0 (Cameo-script) + SharpUnits ISO 80000
-  File: docs/phased_array_dsp_datasheet.md | Block: phased_array_dsp v1.0.0 | Schema: 0x7B550336
+  File: docs/phased_array_dsp_datasheet.md | Block: phased_array_dsp v1.0.0 | Schema: 0xF0BA1CA9
 -->
 # `phased_array_dsp` — Hardware Register Datasheet
 
@@ -15,7 +15,7 @@ Programmatic Cameo 1.0 Phased-Array Radar Beamformer CSR Block
 | Property | Value |
 | :--- | :--- |
 | Version | `1.0.0` |
-| Schema Hash (CRC-32) | `0x7B550336` |
+| Schema Hash (CRC-32) | `0xF0BA1CA9` |
 | Address / Data Width | `10`-bit / `32`-bit |
 | Bus Interfaces | `Direct, Axi4Lite, TileLinkUl` |
 | Endianness / Bit Order | Logical `Little`, Bus `Little`, BitOrder `Lsb0` |
@@ -30,6 +30,7 @@ Programmatic Cameo 1.0 Phased-Array Radar Beamformer CSR Block
 | `0x4` | [`ARRAY_CTRL`](#array_ctrl) | `0x0` | Tmr+Scrub | `ByteStrobe` | RF_TX_LOCK | `bus_clk` | Master beamformer mode & TX enable |
 | `0x8` | [`TR_POWER`](#tr_power) | `0xF` | — | `UpperHalf` | — | `bus_clk` | Atomic T/R module rail enables |
 | `0xC` | [`DAC_CTRL`](#dac_ctrl) | `0x0` | — | `ByteStrobe` | — | `bus_clk` | Calibrated Unipolar Bias & Bipolar Steering DACs |
+| `0x10` | [`TEMP_SNS`](#temp_sns) | `0x800` | — | `ByteStrobe` | — | `bus_clk` | Non-linear NTC PA Thermistor Calibration Register |
 | `0x20` | [`CH0_PHASE_GAIN`](#ch0_phase_gain) | `0x0` | SecdedHsiao+Scrub | `ByteStrobe` | — | `bus_clk` | Element phase shifter & attenuator (CH[0]) |
 | `0x24` | [`CH0_RSSI`](#ch0_rssi) | `0x0` | — | `ByteStrobe` | — | `bus_clk` | Element live RSSI detector (CH[0]) |
 | `0x30` | [`CH1_PHASE_GAIN`](#ch1_phase_gain) | `0x0` | SecdedHsiao+Scrub | `ByteStrobe` | — | `bus_clk` | Element phase shifter & attenuator (CH[1]) |
@@ -40,7 +41,7 @@ Programmatic Cameo 1.0 Phased-Array Radar Beamformer CSR Block
 | `0x54` | [`CH3_RSSI`](#ch3_rssi) | `0x0` | — | `ByteStrobe` | — | `bus_clk` | Element live RSSI detector (CH[3]) |
 | `0x80` | [`BEAM_WEIGHT_LUT`](#beam_weight_lut) | `0x0` | — | `ByteStrobe` | — | `bus_clk` | 16-word complex beam-steering weight table |
 | `0x100` | [`RF_MAGIC_ID`](#rf_magic_id) | `0x52464731` | — | `ByteStrobe` | — | `bus_clk` | RegForge constant identification word ('RFG1' = 0x52464731). |
-| `0x104` | [`RF_SCHEMA_HASH`](#rf_schema_hash) | `0x7B550336` | — | `ByteStrobe` | — | `bus_clk` | Deterministic CRC-32 schema hash matching .regmap.json and UART RFGP PING. |
+| `0x104` | [`RF_SCHEMA_HASH`](#rf_schema_hash) | `0xF0BA1CA9` | — | `ByteStrobe` | — | `bus_clk` | Deterministic CRC-32 schema hash matching .regmap.json and UART RFGP PING. |
 | `0x108` | [`RF_HEALTH_FLAGS`](#rf_health_flags) | `0x0` | — | `ByteStrobe` | — | `bus_clk` | Sticky hardware safety & security fault flags (write 1 to clear). |
 | `0x10C` | [`RF_FAULT_ADDR`](#rf_fault_addr) | `0x0` | — | `ByteStrobe` | — | `bus_clk` | Address offset of the most recent detected hardening, lock, or decode fault. |
 | `0x110` | [`RF_ERR_COUNTERS`](#rf_err_counters) | `0x0` | — | `ByteStrobe` | — | `bus_clk` | Saturating 8-bit SEU & hardening event counters (write any value to clear). |
@@ -107,6 +108,18 @@ Calibrated Unipolar Bias & Bipolar Steering DACs
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | `[31:16]` | `VSTEER` | `RW` | `READ` | `0x0` | 16-bit bipolar two's-complement steering DAC (-10V..+10V) |
 | `[11:0]` | `VBIAS` | `RW` | `READ` | `0x0` | 12-bit unipolar bias DAC (0.0V..3.3V) |
+
+### `TEMP_SNS`
+
+- **Offset:** `0x10` | **Reset:** `0x800` | **Hardening:** `None` | **Write Mask:** `ByteStrobe`
+
+Non-linear NTC PA Thermistor Calibration Register
+
+![TEMP_SNS Bitfield](svg/temp_sns.svg)
+
+| Bits | Field | SW | HW | Reset | Description |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `[11:0]` | `PA_TEMP` | `RW` | `READ` | `0x800` | Non-linear NTC thermistor curve (-40..125 C) |
 
 ### `CH0_PHASE_GAIN`
 
@@ -238,7 +251,7 @@ RegForge constant identification word ('RFG1' = 0x52464731).
 
 ### `RF_SCHEMA_HASH`
 
-- **Offset:** `0x104` | **Reset:** `0x7B550336` | **Hardening:** `None` | **Write Mask:** `ByteStrobe`
+- **Offset:** `0x104` | **Reset:** `0xF0BA1CA9` | **Hardening:** `None` | **Write Mask:** `ByteStrobe`
 
 Deterministic CRC-32 schema hash matching .regmap.json and UART RFGP PING.
 
@@ -246,7 +259,7 @@ Deterministic CRC-32 schema hash matching .regmap.json and UART RFGP PING.
 
 | Bits | Field | SW | HW | Reset | Description |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `[31:0]` | `HASH` | `ROCONST` | `NONE` | `0x7B550336` | Compile-time register map fingerprint. |
+| `[31:0]` | `HASH` | `ROCONST` | `NONE` | `0xF0BA1CA9` | Compile-time register map fingerprint. |
 
 ### `RF_HEALTH_FLAGS`
 

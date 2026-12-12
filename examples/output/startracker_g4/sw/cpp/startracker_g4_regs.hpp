@@ -37,6 +37,54 @@
 
 namespace regforge::startracker_g4 {
 
+// =============================================================================
+// Zero-Overhead Strongly Typed Physical Units (Compile-Time Dimensional Safety)
+// Usage: using namespace units; dev.write_dac_ctrl_vbias(1650.0_mV);
+// =============================================================================
+namespace units {
+template <typename DimTag>
+struct Quantity {
+    double value{0.0};
+    [[nodiscard]] constexpr Quantity operator+(Quantity rhs) const noexcept { return {value + rhs.value}; }
+    [[nodiscard]] constexpr Quantity operator-(Quantity rhs) const noexcept { return {value - rhs.value}; }
+    [[nodiscard]] constexpr Quantity operator-() const noexcept { return {-value}; }
+    [[nodiscard]] constexpr bool operator<(Quantity rhs) const noexcept { return value < rhs.value; }
+    [[nodiscard]] constexpr bool operator>(Quantity rhs) const noexcept { return value > rhs.value; }
+    [[nodiscard]] constexpr bool operator<=(Quantity rhs) const noexcept { return value <= rhs.value; }
+    [[nodiscard]] constexpr bool operator>=(Quantity rhs) const noexcept { return value >= rhs.value; }
+};
+struct VoltageTag {}; struct CurrentTag {}; struct FreqTag {}; struct TimeTag {};
+struct AngleTag {}; struct AngularRateTag {}; struct TempTag {}; struct PowerDbTag {}; struct OhmTag {};
+using Volts     = Quantity<VoltageTag>;
+using Amps      = Quantity<CurrentTag>;
+using Hertz     = Quantity<FreqTag>;
+using Seconds   = Quantity<TimeTag>;
+using Degrees   = Quantity<AngleTag>;
+using DegPerSec = Quantity<AngularRateTag>;
+using Celsius   = Quantity<TempTag>;
+using Decibels  = Quantity<PowerDbTag>;
+using Ohms      = Quantity<OhmTag>;
+static_assert(sizeof(Volts) == sizeof(double), "Zero-overhead unit wrapper");
+[[nodiscard]] constexpr Volts     operator""_V(long double v)      noexcept { return {static_cast<double>(v)}; }
+[[nodiscard]] constexpr Volts     operator""_mV(long double v)     noexcept { return {static_cast<double>(v) * 1e-3}; }
+[[nodiscard]] constexpr Volts     operator""_uV(long double v)     noexcept { return {static_cast<double>(v) * 1e-6}; }
+[[nodiscard]] constexpr Amps      operator""_A(long double v)      noexcept { return {static_cast<double>(v)}; }
+[[nodiscard]] constexpr Amps      operator""_mA(long double v)     noexcept { return {static_cast<double>(v) * 1e-3}; }
+[[nodiscard]] constexpr Hertz     operator""_Hz(long double v)     noexcept { return {static_cast<double>(v)}; }
+[[nodiscard]] constexpr Hertz     operator""_kHz(long double v)    noexcept { return {static_cast<double>(v) * 1e3}; }
+[[nodiscard]] constexpr Hertz     operator""_MHz(long double v)    noexcept { return {static_cast<double>(v) * 1e6}; }
+[[nodiscard]] constexpr Seconds   operator""_s(long double v)      noexcept { return {static_cast<double>(v)}; }
+[[nodiscard]] constexpr Seconds   operator""_ms(long double v)     noexcept { return {static_cast<double>(v) * 1e-3}; }
+[[nodiscard]] constexpr Seconds   operator""_us(long double v)     noexcept { return {static_cast<double>(v) * 1e-6}; }
+[[nodiscard]] constexpr Degrees   operator""_deg(long double v)    noexcept { return {static_cast<double>(v)}; }
+[[nodiscard]] constexpr DegPerSec operator""_deg_s(long double v)  noexcept { return {static_cast<double>(v)}; }
+[[nodiscard]] constexpr DegPerSec operator""_mdeg_s(long double v) noexcept { return {static_cast<double>(v) * 1e-3}; }
+[[nodiscard]] constexpr Celsius   operator""_C(long double v)      noexcept { return {static_cast<double>(v)}; }
+[[nodiscard]] constexpr Decibels  operator""_dB(long double v)     noexcept { return {static_cast<double>(v)}; }
+[[nodiscard]] constexpr Decibels  operator""_dBm(long double v)    noexcept { return {static_cast<double>(v)}; }
+[[nodiscard]] constexpr Ohms      operator""_Ohm(long double v)    noexcept { return {static_cast<double>(v)}; }
+} // namespace units
+
 /// Native register word type for this block.
 using Word = uint32_t;
 
@@ -1423,6 +1471,9 @@ namespace reg_target_commit {
         }
         [[nodiscard]] static constexpr double to_physical(Word raw) noexcept { return to_deg_s(raw); }
         [[nodiscard]] static constexpr Word   from_physical(double v) noexcept { return from_deg_s(v); }
+        /// Strongly typed dimensional quantity conversion (compile-time unit safety!).
+        [[nodiscard]] static constexpr units::DegPerSec to_qty(Word raw) noexcept { return units::DegPerSec{to_deg_s(raw) * (1)}; }
+        [[nodiscard]] static constexpr Word from_qty(units::DegPerSec q) noexcept { return from_deg_s(q.value / (1)); }
         [[nodiscard]] static constexpr Word extract(Word reg_val) noexcept {
             return static_cast<Word>((reg_val >> kLsb) & kRawMask);
         }
@@ -2941,9 +2992,18 @@ public:
     [[nodiscard]] double read_target_commit_max_rate_mdps_deg_s() const noexcept {
         return reg_target_commit::MAX_RATE_MDPS::to_deg_s(reg_target_commit::MAX_RATE_MDPS::extract(read_target_commit()));
     }
+    /// Read `TARGET_COMMIT.MAX_RATE_MDPS` as a strongly typed `units::DegPerSec` quantity.
+    [[nodiscard]] units::DegPerSec read_target_commit_max_rate_mdps_qty() const noexcept {
+        return reg_target_commit::MAX_RATE_MDPS::to_qty(reg_target_commit::MAX_RATE_MDPS::extract(read_target_commit()));
+    }
     /// Write `TARGET_COMMIT.MAX_RATE_MDPS` directly from physical `deg/s` (auto-clamped, zero wraparound!).
     void write_target_commit_max_rate_mdps_deg_s(double val_deg_s) const noexcept {
         const Word raw = reg_target_commit::MAX_RATE_MDPS::from_deg_s(val_deg_s);
+        write_target_commit_masked(reg_target_commit::MAX_RATE_MDPS::kMask, reg_target_commit::MAX_RATE_MDPS::encode(raw));
+    }
+    /// Write `TARGET_COMMIT.MAX_RATE_MDPS` from strongly typed `units::DegPerSec` (compile-time dimensional safety!).
+    void write_target_commit_max_rate_mdps(units::DegPerSec qty) const noexcept {
+        const Word raw = reg_target_commit::MAX_RATE_MDPS::from_qty(qty);
         write_target_commit_masked(reg_target_commit::MAX_RATE_MDPS::kMask, reg_target_commit::MAX_RATE_MDPS::encode(raw));
     }
 

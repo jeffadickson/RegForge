@@ -1,0 +1,223 @@
+using System.Globalization;
+using System.Security;
+using System.Text;
+using System.Text.Json;
+using RegForge.Core.Model;
+
+namespace RegForge.Core.Analysis;
+
+public sealed record SocInstanceSpec(
+    string InstanceName,
+    string SpecPath,
+    ulong BaseAddress,
+    ulong? WindowSizeBytes = null);
+
+public sealed record SocManifest(
+    string Name,
+    string Version,
+    string Description,
+    List<SocInstanceSpec> Peripherals);
+
+public sealed record SocComposedInstance(
+    SocInstanceSpec Spec,
+    RegisterBlock Block,
+    ulong SizeBytes);
+
+public sealed record SocComposeResult(
+    SocManifest Manifest,
+    List<SocComposedInstance> Instances,
+    List<Diagnostic> Diagnostics,
+    List<GeneratedFile> Files)
+{
+    public bool HasErrors => Diagnostics.Any(d => d.Severity == DiagnosticSeverity.Error);
+}
+
+/// <summary>
+/// Chip-Level SoC Address-Map Composer: places multiple independent RegForge peripheral blocks
+/// at SoC base addresses, runs cross-peripheral address-space overlap DRC, and generates:
+/// - Unified Chip-Level CMSIS-SVD ({soc}.svd)
+/// - Unified Static-Allocation C++20 &amp; C99 SoC Base-Address Headers ({soc}_soc.hpp / .h)
+/// - Unified Chip-Level HTML5 SoC Reference Manual ({soc}_soc_manual.html)
+/// </summary>
+public static class SocComposer
+{
+    public static SocComposeResult ComposeFromJson(
+        string socJsonPath,
+        Func<string, (RegisterBlock Block, List<Diagnostic> Diags)> blockLoader)
+    {
+        var diags = new List<Diagnostic>();
+        using var doc = JsonDocument.Parse(File.ReadAllText(socJsonPath));
+        var root = doc.RootElement;
+        string name = root.TryGetProperty("name", out var n) ? n.GetString() ?? "soc" : "soc";
+        string ver = root.TryGetProperty("version", out var v) ? v.GetString() ?? "1.0.0" : "1.0.0";
+        string desc = root.TryGetProperty("description", out var d) ? d.GetString() ?? "" : "";
+
+        string baseDir = Path.GetDirectoryName(Path.GetFullPath(socJsonPath)) ?? ".";
+        var periphSpecs = new List<SocInstanceSpec>();
+        if (root.TryGetProperty("peripherals", out var parr))
+        {
+            foreach (var p in parr.EnumerateArray())
+            {
+                string inst = p.GetProperty("instance").GetString() ?? "PERIPH";
+                string rel = p.GetProperty("spec").GetString() ?? "";
+                string rawBase = p.GetProperty("base_address").ValueKind == JsonValueKind.String
+                    ? p.GetProperty("base_address").GetString()!
+                    : p.GetProperty("base_address").GetUInt64().ToString(CultureInfo.InvariantCulture);
+                ulong baseAddr = rawBase.StartsWith("0x", StringComparison.OrdinalIgnoreCase)
+                    ? ulong.Parse(rawBase[2..].Replace("_", ""), NumberStyles.HexNumber, CultureInfo.InvariantCulture)
+                    : ulong.Parse(rawBase.Replace("_", ""), CultureInfo.InvariantCulture);
+                ulong? win = p.TryGetProperty("size_bytes", out var sb) ? sb.GetUInt64() : null;
+                periphSpecs.Add(new SocInstanceSpec(inst, Path.GetFullPath(Path.Combine(baseDir, rel)), baseAddr, win));
+            }
+        }
+
+        var manifest = new SocManifest(name, ver, desc, periphSpecs);
+        var instances = new List<SocComposedInstance>();
+        var seenInstNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var sp in periphSpecs)
+        {
+            if (!seenInstNames.Add(sp.InstanceName))
+                diags.Add(new Diagnostic(DiagnosticSeverity.Error, "SOC001", $"Duplicate SoC peripheral instance name '{sp.InstanceName}'."));
+            if (!File.Exists(sp.SpecPath))
+            {
+                diags.Add(new Diagnostic(DiagnosticSeverity.Error, "SOC002", $"Peripheral spec file not found: '{sp.SpecPath}'."));
+                continue;
+            }
+            var (blk, bDiags) = blockLoader(sp.SpecPath);
+            diags.AddRange(bDiags);
+            ulong naturalSpan = 1UL << Math.Min(31, blk.AddrWidth);
+            ulong size = sp.WindowSizeBytes ?? naturalSpan;
+            instances.Add(new SocComposedInstance(sp, blk, size));
+        }
+
+        // Cross-peripheral address-space overlap DRC!
+        var sorted = instances.OrderBy(i => i.Spec.BaseAddress).ToList();
+        for (int i = 0; i + 1 < sorted.Count; i++)
+        {
+            var a = sorted[i];
+            var b = sorted[i + 1];
+            ulong aEnd = a.Spec.BaseAddress + a.SizeBytes - 1;
+            if (aEnd >= b.Spec.BaseAddress)
+            {
+                diags.Add(new Diagnostic(DiagnosticSeverity.Error, "SOC003",
+                    $"SoC address overlap: '{a.Spec.InstanceName}' [0x{a.Spec.BaseAddress:X8}..0x{aEnd:X8}] overlaps '{b.Spec.InstanceName}' [0x{b.Spec.BaseAddress:X8}..0x{b.Spec.BaseAddress + b.SizeBytes - 1:X8}]."));
+            }
+        }
+
+        var files = new List<GeneratedFile>();
+        if (!diags.Any(x => x.Severity == DiagnosticSeverity.Error))
+        {
+            string pfx = manifest.Name.ToLowerInvariant();
+            files.Add(new GeneratedFile($"soc/{pfx}.svd", EmitUnifiedSvd(manifest, sorted), "docs"));
+            files.Add(new GeneratedFile($"soc/{pfx}_soc.hpp", EmitSocCppHeader(manifest, sorted), "cpp"));
+            files.Add(new GeneratedFile($"soc/{pfx}_soc.h", EmitSocCHeader(manifest, sorted), "c"));
+            files.Add(new GeneratedFile($"soc/{pfx}_soc_manual.html", EmitSocHtml(manifest, sorted), "docs"));
+        }
+
+        return new SocComposeResult(manifest, sorted, diags, files);
+    }
+
+    private static string EmitUnifiedSvd(SocManifest m, List<SocComposedInstance> insts)
+    {
+        var sb = new StringBuilder();
+        sb.AppendLine("<?xml version=\"1.0\" encoding=\"utf-8\"?>");
+        sb.AppendLine("<device schemaVersion=\"1.3\" xmlns:xs=\"http://www.w3.org/2001/XMLSchema-instance\">");
+        sb.AppendLine($"  <name>{Xml(m.Name)}</name>");
+        sb.AppendLine($"  <version>{Xml(m.Version)}</version>");
+        sb.AppendLine($"  <description>{Xml(m.Description)}</description>");
+        sb.AppendLine("  <addressUnitBits>8</addressUnitBits>");
+        sb.AppendLine("  <width>32</width>");
+        sb.AppendLine("  <peripherals>");
+        foreach (var inst in insts)
+        {
+            sb.AppendLine("    <peripheral>");
+            sb.AppendLine($"      <name>{Xml(inst.Spec.InstanceName)}</name>");
+            sb.AppendLine($"      <description>{Xml(inst.Block.Description)} (Block {inst.Block.Name} v{inst.Block.Version}, Schema 0x{inst.Block.SchemaHash:X8})</description>");
+            sb.AppendLine($"      <baseAddress>0x{inst.Spec.BaseAddress:X8}</baseAddress>");
+            sb.AppendLine("      <addressBlock>");
+            sb.AppendLine("        <offset>0x0</offset>");
+            sb.AppendLine($"        <size>0x{inst.SizeBytes:X}</size>");
+            sb.AppendLine("        <usage>registers</usage>");
+            sb.AppendLine("      </addressBlock>");
+            sb.AppendLine("      <registers>");
+            foreach (var r in inst.Block.Registers)
+            {
+                sb.AppendLine("        <register>");
+                sb.AppendLine($"          <name>{Xml(r.Name)}</name>");
+                sb.AppendLine($"          <description>{Xml(r.Description)}</description>");
+                sb.AppendLine($"          <addressOffset>0x{r.Offset:X}</addressOffset>");
+                sb.AppendLine($"          <size>{r.Width}</size>");
+                sb.AppendLine($"          <resetValue>0x{r.ResetValue:X}</resetValue>");
+                sb.AppendLine("        </register>");
+            }
+            sb.AppendLine("      </registers>");
+            sb.AppendLine("    </peripheral>");
+        }
+        sb.AppendLine("  </peripherals>");
+        sb.AppendLine("</device>");
+        return sb.ToString();
+    }
+
+    private static string EmitSocCppHeader(SocManifest m, List<SocComposedInstance> insts)
+    {
+        var sb = new StringBuilder();
+        string guard = $"REGFORGE_SOC_{m.Name.ToUpperInvariant()}_HPP";
+        sb.AppendLine($"// Auto-generated Static-Allocation Chip-Level SoC Memory Map: {m.Name} v{m.Version}");
+        sb.AppendLine($"#ifndef {guard}");
+        sb.AppendLine($"#define {guard}");
+        sb.AppendLine("#include <cstdint>");
+        sb.AppendLine();
+        sb.AppendLine($"namespace regforge::soc::{m.Name.ToLowerInvariant()} {{");
+        foreach (var inst in insts)
+        {
+            string id = inst.Spec.InstanceName.ToUpperInvariant();
+            sb.AppendLine($"static constexpr uintptr_t kBase_{id} = 0x{inst.Spec.BaseAddress:X8}UL; // {inst.Block.Name} (Schema 0x{inst.Block.SchemaHash:X8}, {inst.SizeBytes} bytes)");
+            sb.AppendLine($"static constexpr uint32_t  kHash_{id} = 0x{inst.Block.SchemaHash:X8}U;");
+        }
+        sb.AppendLine($"}} // namespace regforge::soc::{m.Name.ToLowerInvariant()}");
+        sb.AppendLine($"#endif // {guard}");
+        return sb.ToString();
+    }
+
+    private static string EmitSocCHeader(SocManifest m, List<SocComposedInstance> insts)
+    {
+        var sb = new StringBuilder();
+        string guard = $"REGFORGE_SOC_{m.Name.ToUpperInvariant()}_H";
+        string pfx = m.Name.ToUpperInvariant();
+        sb.AppendLine($"/* Auto-generated Chip-Level SoC Memory Map: {m.Name} v{m.Version} */");
+        sb.AppendLine($"#ifndef {guard}");
+        sb.AppendLine($"#define {guard}");
+        sb.AppendLine("#include <stdint.h>");
+        foreach (var inst in insts)
+        {
+            string id = inst.Spec.InstanceName.ToUpperInvariant();
+            sb.AppendLine($"#define {pfx}_{id}_BASE 0x{inst.Spec.BaseAddress:X8}UL");
+            sb.AppendLine($"#define {pfx}_{id}_SIZE 0x{inst.SizeBytes:X}UL");
+            sb.AppendLine($"#define {pfx}_{id}_HASH 0x{inst.Block.SchemaHash:X8}U");
+        }
+        sb.AppendLine($"#endif /* {guard} */");
+        return sb.ToString();
+    }
+
+    private static string EmitSocHtml(SocManifest m, List<SocComposedInstance> insts)
+    {
+        var sb = new StringBuilder();
+        sb.AppendLine("<!DOCTYPE html><html><head><meta charset=\"utf-8\">");
+        sb.AppendLine($"<title>{Xml(m.Name)} v{Xml(m.Version)} — SoC Memory Map Manual</title>");
+        sb.AppendLine("<style>body{background:#0b1120;color:#e2e8f0;font-family:'Segoe UI',system-ui,sans-serif;margin:0;padding:28px 40px;}table{width:100%;border-collapse:collapse;margin-top:16px;}th,td{text-align:left;padding:10px;border-bottom:1px solid #1e293b;}th{color:#94a3b8;font-size:12px;text-transform:uppercase;}code{color:#38bdf8;font-family:monospace;}</style>");
+        sb.AppendLine("</head><body>");
+        sb.AppendLine($"<h1>{Xml(m.Name)} v{Xml(m.Version)} — Chip-Level SoC Reference Manual</h1>");
+        sb.AppendLine($"<p style=\"color:#94a3b8;\">{Xml(m.Description)}</p>");
+        sb.AppendLine("<table><thead><tr><th>Instance</th><th>Base Address</th><th>End Address</th><th>Size</th><th>Block</th><th>Registers</th><th>Schema Hash</th></tr></thead><tbody>");
+        foreach (var inst in insts)
+        {
+            ulong end = inst.Spec.BaseAddress + inst.SizeBytes - 1;
+            sb.AppendLine($"<tr><td><strong>{Xml(inst.Spec.InstanceName)}</strong></td><td><code>0x{inst.Spec.BaseAddress:X8}</code></td><td><code>0x{end:X8}</code></td><td>{inst.SizeBytes} B</td><td><code>{Xml(inst.Block.Name)}</code></td><td>{inst.Block.Registers.Count}</td><td><code>0x{inst.Block.SchemaHash:X8}</code></td></tr>");
+        }
+        sb.AppendLine("</tbody></table></body></html>");
+        return sb.ToString();
+    }
+
+    private static string Xml(string s) => SecurityElement.Escape(s) ?? "";
+}

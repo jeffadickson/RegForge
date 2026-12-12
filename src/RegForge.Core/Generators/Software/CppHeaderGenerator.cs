@@ -57,6 +57,10 @@ public static class CppHeaderGenerator
         sb.AppendLine();
         sb.AppendLine($"namespace regforge::{ns} {{");
         sb.AppendLine();
+        if (block.Registers.Any(r => r.Fields.Any(f => f.HasPhysicalConversion)))
+        {
+            EmitUnitsNamespace(sb);
+        }
         sb.AppendLine("/// Native register word type for this block.");
         sb.AppendLine($"using Word = {wordT};");
         sb.AppendLine();
@@ -296,47 +300,96 @@ public static class CppHeaderGenerator
                     sb.AppendLine($"        static constexpr Word     kMax   = 0x{fMax:X}{litSuffix};");
                     sb.AppendLine("        [[nodiscard]] static constexpr bool in_range(Word v) noexcept { return (v >= kMin) && (v <= kMax); }");
                 }
-                if (f.HasPhysicalConversion && f.Scale is { } fScale && fScale != 0.0)
+                if (f.HasPhysicalConversion && (f.CalibrationLut.Count >= 2 || (f.Scale is { } chkSc && chkSc != 0.0)))
                 {
                     string uSuf = f.UnitSuffix;
-                    double pOff = f.PhysOffset ?? 0.0;
-                    double pMin = f.PhysMin ?? 0.0;
-                    double pMax = f.PhysMax ?? 0.0;
-                    string sScale = fScale.ToString("G17", System.Globalization.CultureInfo.InvariantCulture);
-                    string sOff = pOff.ToString("G17", System.Globalization.CultureInfo.InvariantCulture);
-                    string sMin = pMin.ToString("G17", System.Globalization.CultureInfo.InvariantCulture);
-                    string sMax = pMax.ToString("G17", System.Globalization.CultureInfo.InvariantCulture);
+                    string qtyType = MapCppQuantityType(f.Units);
+                    double unitMult = MapCppBaseUnitMultiplier(f.Units);
+                    string sMult = unitMult.ToString("G17", System.Globalization.CultureInfo.InvariantCulture);
 
-                    sb.AppendLine($"        static constexpr double   kScale      = {sScale};");
-                    sb.AppendLine($"        static constexpr double   kPhysOffset = {sOff};");
-                    sb.AppendLine($"        static constexpr double   kPhysMin    = {sMin};");
-                    sb.AppendLine($"        static constexpr double   kPhysMax    = {sMax};");
-                    sb.AppendLine($"        static constexpr bool     kIsSigned   = {(f.IsSigned ? "true" : "false")};");
-                    sb.AppendLine($"        /// Convert raw register field bits to physical value in `{f.Units ?? "units"}`{(f.IsSigned ? " (signed two's complement)" : "")}.");
-                    sb.AppendLine($"        [[nodiscard]] static constexpr double to_{uSuf}(Word raw) noexcept {{");
-                    if (f.IsSigned)
+                    if (f.CalibrationLut.Count >= 2)
                     {
-                        sb.AppendLine($"            const uint64_t u = static_cast<uint64_t>(raw & kRawMask);");
-                        sb.AppendLine($"            const uint64_t sign_bit = uint64_t{{1}} << {f.Width - 1}U;");
-                        sb.AppendLine($"            const int64_t  s = (u & sign_bit) ? static_cast<int64_t>(u | (~static_cast<uint64_t>(kRawMask))) : static_cast<int64_t>(u);");
-                        sb.AppendLine("            return static_cast<double>(s) * kScale + kPhysOffset;");
+                        sb.AppendLine("        struct LutPoint { Word raw; double phys; };");
+                        sb.AppendLine($"        static constexpr size_t   kLutSize = {f.CalibrationLut.Count}U;");
+                        sb.AppendLine("        static constexpr LutPoint kLut[kLutSize] = {");
+                        foreach (var (rPt, pPt) in f.CalibrationLut)
+                            sb.AppendLine($"            {{0x{rPt:X}{litSuffix}, {pPt.ToString("G17", System.Globalization.CultureInfo.InvariantCulture)}}},");
+                        sb.AppendLine("        };");
+                        sb.AppendLine($"        /// Convert raw bits to physical `{f.Units ?? "units"}` via `.rodata` piecewise-linear calibration LUT.");
+                        sb.AppendLine($"        [[nodiscard]] static constexpr double to_{uSuf}(Word raw) noexcept {{");
+                        sb.AppendLine("            const Word r = static_cast<Word>(raw & kRawMask);");
+                        sb.AppendLine("            if (r <= kLut[0].raw) return kLut[0].phys;");
+                        sb.AppendLine("            if (r >= kLut[kLutSize - 1U].raw) return kLut[kLutSize - 1U].phys;");
+                        sb.AppendLine("            for (size_t i = 0; i + 1U < kLutSize; ++i) {");
+                        sb.AppendLine("                if (r >= kLut[i].raw && r <= kLut[i + 1U].raw) {");
+                        sb.AppendLine("                    const double t = static_cast<double>(r - kLut[i].raw) / static_cast<double>(kLut[i + 1U].raw - kLut[i].raw);");
+                        sb.AppendLine("                    return kLut[i].phys + t * (kLut[i + 1U].phys - kLut[i].phys);");
+                        sb.AppendLine("                }");
+                        sb.AppendLine("            }");
+                        sb.AppendLine("            return kLut[kLutSize - 1U].phys;");
+                        sb.AppendLine("        }");
+                        sb.AppendLine($"        /// Convert physical `{f.Units ?? "units"}` to raw bits via inverse piecewise-linear LUT (clamped!).");
+                        sb.AppendLine($"        [[nodiscard]] static constexpr Word from_{uSuf}(double phys_val) noexcept {{");
+                        sb.AppendLine("            for (size_t i = 0; i + 1U < kLutSize; ++i) {");
+                        sb.AppendLine("                const double y0 = kLut[i].phys, y1 = kLut[i + 1U].phys;");
+                        sb.AppendLine("                if ((phys_val >= y0 && phys_val <= y1) || (phys_val <= y0 && phys_val >= y1)) {");
+                        sb.AppendLine("                    const double t = (y1 == y0) ? 0.0 : ((phys_val - y0) / (y1 - y0));");
+                        sb.AppendLine("                    const double rv = static_cast<double>(kLut[i].raw) + t * static_cast<double>(kLut[i + 1U].raw - kLut[i].raw);");
+                        sb.AppendLine("                    return static_cast<Word>(static_cast<uint64_t>(rv + 0.5) & static_cast<uint64_t>(kRawMask));");
+                        sb.AppendLine("                }");
+                        sb.AppendLine("            }");
+                        sb.AppendLine("            const bool inc = kLut[kLutSize - 1U].phys >= kLut[0].phys;");
+                        sb.AppendLine("            return ((phys_val < kLut[0].phys) == inc) ? kLut[0].raw : kLut[kLutSize - 1U].raw;");
+                        sb.AppendLine("        }");
                     }
                     else
                     {
-                        sb.AppendLine("            return static_cast<double>(raw & kRawMask) * kScale + kPhysOffset;");
+                        double fScale = f.Scale!.Value;
+                        double pOff = f.PhysOffset ?? 0.0;
+                        double pMin = f.PhysMin ?? 0.0;
+                        double pMax = f.PhysMax ?? 0.0;
+                        string sScale = fScale.ToString("G17", System.Globalization.CultureInfo.InvariantCulture);
+                        string sOff = pOff.ToString("G17", System.Globalization.CultureInfo.InvariantCulture);
+                        string sMin = pMin.ToString("G17", System.Globalization.CultureInfo.InvariantCulture);
+                        string sMax = pMax.ToString("G17", System.Globalization.CultureInfo.InvariantCulture);
+
+                        sb.AppendLine($"        static constexpr double   kScale      = {sScale};");
+                        sb.AppendLine($"        static constexpr double   kPhysOffset = {sOff};");
+                        sb.AppendLine($"        static constexpr double   kPhysMin    = {sMin};");
+                        sb.AppendLine($"        static constexpr double   kPhysMax    = {sMax};");
+                        sb.AppendLine($"        static constexpr bool     kIsSigned   = {(f.IsSigned ? "true" : "false")};");
+                        sb.AppendLine($"        /// Convert raw register field bits to physical value in `{f.Units ?? "units"}`{(f.IsSigned ? " (signed two's complement)" : "")}.");
+                        sb.AppendLine($"        [[nodiscard]] static constexpr double to_{uSuf}(Word raw) noexcept {{");
+                        if (f.IsSigned)
+                        {
+                            sb.AppendLine($"            const uint64_t u = static_cast<uint64_t>(raw & kRawMask);");
+                            sb.AppendLine($"            const uint64_t sign_bit = uint64_t{{1}} << {f.Width - 1}U;");
+                            sb.AppendLine($"            const int64_t  s = (u & sign_bit) ? static_cast<int64_t>(u | (~static_cast<uint64_t>(kRawMask))) : static_cast<int64_t>(u);");
+                            sb.AppendLine("            return static_cast<double>(s) * kScale + kPhysOffset;");
+                        }
+                        else
+                        {
+                            sb.AppendLine("            return static_cast<double>(raw & kRawMask) * kScale + kPhysOffset;");
+                        }
+                        sb.AppendLine("        }");
+                        sb.AppendLine($"        /// Convert physical `{f.Units ?? "units"}` value to raw field bits with strict saturation clamping (zero wraparound!).");
+                        sb.AppendLine($"        [[nodiscard]] static constexpr Word from_{uSuf}(double phys_val) noexcept {{");
+                        sb.AppendLine("            const double clamped = (phys_val < kPhysMin) ? kPhysMin : ((phys_val > kPhysMax) ? kPhysMax : phys_val);");
+                        sb.AppendLine("            const double scaled  = (clamped - kPhysOffset) / kScale;");
+                        sb.AppendLine("            const int64_t q      = (scaled >= 0.0) ? static_cast<int64_t>(scaled + 0.5) : static_cast<int64_t>(scaled - 0.5);");
+                        sb.AppendLine("            return static_cast<Word>(static_cast<uint64_t>(q) & static_cast<uint64_t>(kRawMask));");
+                        sb.AppendLine("        }");
                     }
-                    sb.AppendLine("        }");
-                    sb.AppendLine($"        /// Convert physical `{f.Units ?? "units"}` value to raw field bits with strict saturation clamping (zero wraparound!).");
-                    sb.AppendLine($"        [[nodiscard]] static constexpr Word from_{uSuf}(double phys_val) noexcept {{");
-                    sb.AppendLine("            const double clamped = (phys_val < kPhysMin) ? kPhysMin : ((phys_val > kPhysMax) ? kPhysMax : phys_val);");
-                    sb.AppendLine("            const double scaled  = (clamped - kPhysOffset) / kScale;");
-                    sb.AppendLine("            const int64_t q      = (scaled >= 0.0) ? static_cast<int64_t>(scaled + 0.5) : static_cast<int64_t>(scaled - 0.5);");
-                    sb.AppendLine("            return static_cast<Word>(static_cast<uint64_t>(q) & static_cast<uint64_t>(kRawMask));");
-                    sb.AppendLine("        }");
                     if (!uSuf.Equals("physical", StringComparison.Ordinal))
                     {
                         sb.AppendLine($"        [[nodiscard]] static constexpr double to_physical(Word raw) noexcept {{ return to_{uSuf}(raw); }}");
                         sb.AppendLine($"        [[nodiscard]] static constexpr Word   from_physical(double v) noexcept {{ return from_{uSuf}(v); }}");
+                    }
+                    if (!string.IsNullOrEmpty(qtyType))
+                    {
+                        sb.AppendLine($"        /// Strongly typed dimensional quantity conversion (compile-time unit safety!).");
+                        sb.AppendLine($"        [[nodiscard]] static constexpr units::{qtyType} to_qty(Word raw) noexcept {{ return units::{qtyType}{{to_{uSuf}(raw) * ({sMult})}}; }}");
+                        sb.AppendLine($"        [[nodiscard]] static constexpr Word from_qty(units::{qtyType} q) noexcept {{ return from_{uSuf}(q.value / ({sMult})); }}");
                     }
                 }
                 if (reg.WriteMask == WriteMaskMode.UpperHalf)
@@ -672,19 +725,27 @@ public static class CppHeaderGenerator
                     sb.AppendLine("    }");
                 }
 
-                // Unit-suffixed physical-value convenience accessors (e.g. write_dac_ctrl_vbias_V(1.65) / read_dac_ctrl_vbias_V())
+                // Unit-suffixed + strongly typed dimensional physical-value accessors!
                 foreach (var f in reg.Fields.OrderBy(x => x.Lsb))
                 {
-                    if (!f.HasPhysicalConversion || f.Scale is not { } || f.Scale == 0.0) continue;
+                    if (!f.HasPhysicalConversion || (f.CalibrationLut.Count < 2 && (f.Scale is not { } || f.Scale == 0.0))) continue;
                     string fn = ToIdent(f.Name);
                     string fl = fn.ToLowerInvariant();
                     string uSuf = f.UnitSuffix;
+                    string qtyType = MapCppQuantityType(f.Units);
                     if (f.IsSwReadable)
                     {
                         sb.AppendLine($"    /// Read `{reg.Name}.{f.Name}` directly in physical `{f.Units ?? "units"}`.");
                         sb.AppendLine($"    [[nodiscard]] double read_{rn}_{fl}_{uSuf}() const noexcept {{");
                         sb.AppendLine($"        return {rns}::{fn}::to_{uSuf}({rns}::{fn}::extract(read_{rn}()));");
                         sb.AppendLine("    }");
+                        if (!string.IsNullOrEmpty(qtyType))
+                        {
+                            sb.AppendLine($"    /// Read `{reg.Name}.{f.Name}` as a strongly typed `units::{qtyType}` quantity.");
+                            sb.AppendLine($"    [[nodiscard]] units::{qtyType} read_{rn}_{fl}_qty() const noexcept {{");
+                            sb.AppendLine($"        return {rns}::{fn}::to_qty({rns}::{fn}::extract(read_{rn}()));");
+                            sb.AppendLine("    }");
+                        }
                     }
                     if (f.IsSwWritable)
                     {
@@ -698,6 +759,19 @@ public static class CppHeaderGenerator
                         else
                             sb.AppendLine($"        write_{rn}_masked({rns}::{fn}::kMask, {rns}::{fn}::encode(raw));");
                         sb.AppendLine("    }");
+                        if (!string.IsNullOrEmpty(qtyType))
+                        {
+                            sb.AppendLine($"    /// Write `{reg.Name}.{f.Name}` from strongly typed `units::{qtyType}` (compile-time dimensional safety!).");
+                            sb.AppendLine($"    void write_{rn}_{fl}(units::{qtyType} qty) const noexcept {{");
+                            sb.AppendLine($"        const Word raw = {rns}::{fn}::from_qty(qty);");
+                            if (reg.Fields.Count == 1 && f.Lsb == 0 && f.Width == reg.Width)
+                                sb.AppendLine($"        write_{rn}(raw);");
+                            else if (reg.WriteMask == WriteMaskMode.UpperHalf)
+                                sb.AppendLine($"        write_{rn}({rns}::{fn}::make_atomic_write(raw));");
+                            else
+                                sb.AppendLine($"        write_{rn}_masked({rns}::{fn}::kMask, {rns}::{fn}::encode(raw));");
+                            sb.AppendLine("    }");
+                        }
                     }
                 }
             }
@@ -781,12 +855,195 @@ public static class CppHeaderGenerator
         return sb.ToString();
     }
 
+    private static void EmitUnitsNamespace(StringBuilder sb)
+    {
+        sb.AppendLine("// =============================================================================");
+        sb.AppendLine("// Zero-Overhead Strongly Typed Physical Units (Compile-Time Dimensional Safety)");
+        sb.AppendLine("// Usage: using namespace units; dev.write_dac_ctrl_vbias(1650.0_mV);");
+        sb.AppendLine("// =============================================================================");
+        sb.AppendLine("namespace units {");
+        sb.AppendLine("template <typename DimTag>");
+        sb.AppendLine("struct Quantity {");
+        sb.AppendLine("    double value{0.0};");
+        sb.AppendLine("    [[nodiscard]] constexpr Quantity operator+(Quantity rhs) const noexcept { return {value + rhs.value}; }");
+        sb.AppendLine("    [[nodiscard]] constexpr Quantity operator-(Quantity rhs) const noexcept { return {value - rhs.value}; }");
+        sb.AppendLine("    [[nodiscard]] constexpr Quantity operator-() const noexcept { return {-value}; }");
+        sb.AppendLine("    [[nodiscard]] constexpr bool operator<(Quantity rhs) const noexcept { return value < rhs.value; }");
+        sb.AppendLine("    [[nodiscard]] constexpr bool operator>(Quantity rhs) const noexcept { return value > rhs.value; }");
+        sb.AppendLine("    [[nodiscard]] constexpr bool operator<=(Quantity rhs) const noexcept { return value <= rhs.value; }");
+        sb.AppendLine("    [[nodiscard]] constexpr bool operator>=(Quantity rhs) const noexcept { return value >= rhs.value; }");
+        sb.AppendLine("};");
+        sb.AppendLine("struct VoltageTag {}; struct CurrentTag {}; struct FreqTag {}; struct TimeTag {};");
+        sb.AppendLine("struct AngleTag {}; struct AngularRateTag {}; struct TempTag {}; struct PowerDbTag {}; struct OhmTag {};");
+        sb.AppendLine("using Volts     = Quantity<VoltageTag>;");
+        sb.AppendLine("using Amps      = Quantity<CurrentTag>;");
+        sb.AppendLine("using Hertz     = Quantity<FreqTag>;");
+        sb.AppendLine("using Seconds   = Quantity<TimeTag>;");
+        sb.AppendLine("using Degrees   = Quantity<AngleTag>;");
+        sb.AppendLine("using DegPerSec = Quantity<AngularRateTag>;");
+        sb.AppendLine("using Celsius   = Quantity<TempTag>;");
+        sb.AppendLine("using Decibels  = Quantity<PowerDbTag>;");
+        sb.AppendLine("using Ohms      = Quantity<OhmTag>;");
+        sb.AppendLine("static_assert(sizeof(Volts) == sizeof(double), \"Zero-overhead unit wrapper\");");
+        sb.AppendLine("[[nodiscard]] constexpr Volts     operator\"\"_V(long double v)      noexcept { return {static_cast<double>(v)}; }");
+        sb.AppendLine("[[nodiscard]] constexpr Volts     operator\"\"_mV(long double v)     noexcept { return {static_cast<double>(v) * 1e-3}; }");
+        sb.AppendLine("[[nodiscard]] constexpr Volts     operator\"\"_uV(long double v)     noexcept { return {static_cast<double>(v) * 1e-6}; }");
+        sb.AppendLine("[[nodiscard]] constexpr Amps      operator\"\"_A(long double v)      noexcept { return {static_cast<double>(v)}; }");
+        sb.AppendLine("[[nodiscard]] constexpr Amps      operator\"\"_mA(long double v)     noexcept { return {static_cast<double>(v) * 1e-3}; }");
+        sb.AppendLine("[[nodiscard]] constexpr Hertz     operator\"\"_Hz(long double v)     noexcept { return {static_cast<double>(v)}; }");
+        sb.AppendLine("[[nodiscard]] constexpr Hertz     operator\"\"_kHz(long double v)    noexcept { return {static_cast<double>(v) * 1e3}; }");
+        sb.AppendLine("[[nodiscard]] constexpr Hertz     operator\"\"_MHz(long double v)    noexcept { return {static_cast<double>(v) * 1e6}; }");
+        sb.AppendLine("[[nodiscard]] constexpr Seconds   operator\"\"_s(long double v)      noexcept { return {static_cast<double>(v)}; }");
+        sb.AppendLine("[[nodiscard]] constexpr Seconds   operator\"\"_ms(long double v)     noexcept { return {static_cast<double>(v) * 1e-3}; }");
+        sb.AppendLine("[[nodiscard]] constexpr Seconds   operator\"\"_us(long double v)     noexcept { return {static_cast<double>(v) * 1e-6}; }");
+        sb.AppendLine("[[nodiscard]] constexpr Degrees   operator\"\"_deg(long double v)    noexcept { return {static_cast<double>(v)}; }");
+        sb.AppendLine("[[nodiscard]] constexpr DegPerSec operator\"\"_deg_s(long double v)  noexcept { return {static_cast<double>(v)}; }");
+        sb.AppendLine("[[nodiscard]] constexpr DegPerSec operator\"\"_mdeg_s(long double v) noexcept { return {static_cast<double>(v) * 1e-3}; }");
+        sb.AppendLine("[[nodiscard]] constexpr Celsius   operator\"\"_C(long double v)      noexcept { return {static_cast<double>(v)}; }");
+        sb.AppendLine("[[nodiscard]] constexpr Decibels  operator\"\"_dB(long double v)     noexcept { return {static_cast<double>(v)}; }");
+        sb.AppendLine("[[nodiscard]] constexpr Decibels  operator\"\"_dBm(long double v)    noexcept { return {static_cast<double>(v)}; }");
+        sb.AppendLine("[[nodiscard]] constexpr Ohms      operator\"\"_Ohm(long double v)    noexcept { return {static_cast<double>(v)}; }");
+        sb.AppendLine("} // namespace units");
+        sb.AppendLine();
+    }
+
+    private static string MapCppQuantityType(string? units) => (units ?? "").Trim() switch
+    {
+        "V" or "mV" or "uV" or "kV" => "Volts",
+        "A" or "mA" or "uA" => "Amps",
+        "Hz" or "kHz" or "MHz" or "GHz" => "Hertz",
+        "s" or "ms" or "us" or "ns" => "Seconds",
+        "deg" or "mdeg" => "Degrees",
+        "deg/s" or "mdeg/s" => "DegPerSec",
+        "C" or "°C" or "degC" => "Celsius",
+        "dB" or "dBm" => "Decibels",
+        "Ohm" or "kOhm" or "MOhm" => "Ohms",
+        _ => ""
+    };
+
+    private static double MapCppBaseUnitMultiplier(string? units) => (units ?? "").Trim() switch
+    {
+        "mV" or "mA" or "ms" or "mdeg" or "mdeg/s" => 1e-3,
+        "uV" or "uA" or "us" => 1e-6,
+        "ns" => 1e-9,
+        "kV" or "kHz" or "kOhm" => 1e3,
+        "MHz" or "MOhm" => 1e6,
+        "GHz" => 1e9,
+        _ => 1.0
+    };
+
     private static string ToIdent(string raw)
     {
         var sb = new StringBuilder(raw.Length);
         foreach (char c in raw)
             sb.Append(char.IsLetterOrDigit(c) || c == '_' ? c : '_');
         if (sb.Length == 0 || char.IsDigit(sb[0])) sb.Insert(0, '_');
+        return sb.ToString();
+    }
+
+    /// <summary>
+    /// Generates a freestanding, 100% static-allocation-only C++20 unit test verifying EVERY
+    /// calibrated physical-unit field (midpoint round-trip, saturation clamping, signed two's complement,
+    /// piecewise-linear LUT interpolation, and strongly typed `units::` conversions).
+    /// </summary>
+    public static string GenerateUnitTests(RegisterBlock block)
+    {
+        var sb = new StringBuilder();
+        string ns = ToIdent(block.Name);
+        sb.AppendLine($"// Auto-generated freestanding C++20 static-allocation physical-unit & HAL test for `{block.Name}`");
+        sb.AppendLine("// Compile: g++ -std=c++20 -O2 -Wall -Wextra -Werror -pedantic -fno-exceptions -fno-rtti -DREGFORGE_FORBID_DYNAMIC_ALLOCATION");
+        sb.AppendLine("#include <array>");
+        sb.AppendLine("#include <cassert>");
+        sb.AppendLine("#include <cstdint>");
+        sb.AppendLine("#include <cstdio>");
+        sb.AppendLine($"#include \"{block.Name}_regs.hpp\"");
+        sb.AppendLine();
+        sb.AppendLine($"using namespace regforge::{ns};");
+        sb.AppendLine();
+        sb.AppendLine("struct StaticTestMem {");
+        sb.AppendLine("    static constexpr size_t kSlots = 64U;");
+        sb.AppendLine("    struct Slot { uintptr_t off; Word val; bool used; };");
+        sb.AppendLine("    std::array<Slot, kSlots> slots{};");
+        sb.AppendLine("    [[nodiscard]] Word read(uintptr_t off) const noexcept {");
+        sb.AppendLine("        for (const auto& s : slots) if (s.used && s.off == off) return s.val;");
+        sb.AppendLine("        return 0U;");
+        sb.AppendLine("    }");
+        sb.AppendLine("    void write(uintptr_t off, Word v) noexcept {");
+        sb.AppendLine("        for (auto& s : slots) if (s.used && s.off == off) { s.val = v; return; }");
+        sb.AppendLine("        for (auto& s : slots) if (!s.used) { s = {off, v, true}; return; }");
+        sb.AppendLine("    }");
+        sb.AppendLine("};");
+        sb.AppendLine("struct StaticTestBus {");
+        sb.AppendLine("    StaticTestMem* mem;");
+        sb.AppendLine("    [[nodiscard]] Word read(uintptr_t off) const noexcept { return mem->read(off); }");
+        sb.AppendLine("    void write(uintptr_t off, Word v) const noexcept { mem->write(off, v); }");
+        sb.AppendLine("};");
+        sb.AppendLine("static constexpr double abs_d(double x) noexcept { return x < 0.0 ? -x : x; }");
+        sb.AppendLine();
+        sb.AppendLine("int main() {");
+        sb.AppendLine("    static StaticTestMem mem{};");
+        if (block.AutoHealth)
+        {
+            sb.AppendLine("    mem.write(reg_rf_magic_id::kOffset, BlockInfo::kMagicId);");
+            sb.AppendLine("    mem.write(reg_rf_schema_hash::kOffset, BlockInfo::kSchemaHash);");
+        }
+        sb.AppendLine("    Device<StaticTestBus> dev{StaticTestBus{&mem}};");
+        if (block.AutoHealth)
+            sb.AppendLine("    assert(dev.verify_fingerprint());");
+        sb.AppendLine("    unsigned checks = 0U;");
+
+        int physCount = 0;
+        foreach (var reg in block.Registers)
+        {
+            if (reg.IsAutoGenerated || reg.IsLockRegister || !string.IsNullOrEmpty(reg.AliasOf)) continue;
+            string rns = $"reg_{ToIdent(reg.Name).ToLowerInvariant()}";
+            string rn = ToIdent(reg.Name).ToLowerInvariant();
+            foreach (var f in reg.Fields)
+            {
+                if (!f.HasPhysicalConversion || (f.CalibrationLut.Count < 2 && (f.Scale is not { } || f.Scale == 0.0))) continue;
+                physCount++;
+                string fn = ToIdent(f.Name);
+                string fl = fn.ToLowerInvariant();
+                string uSuf = f.UnitSuffix;
+                double pMin = f.PhysMin ?? 0.0;
+                double pMax = f.PhysMax ?? 1.0;
+                double mid = 0.5 * (pMin + pMax);
+                double tol = Math.Max(1e-3, Math.Abs(pMax - pMin) * 0.02);
+                string sMin = pMin.ToString("G17", System.Globalization.CultureInfo.InvariantCulture);
+                string sMax = pMax.ToString("G17", System.Globalization.CultureInfo.InvariantCulture);
+                string sMid = mid.ToString("G17", System.Globalization.CultureInfo.InvariantCulture);
+                string sTol = tol.ToString("G17", System.Globalization.CultureInfo.InvariantCulture);
+
+                sb.AppendLine($"    {{ // Physical unit test: {reg.Name}.{f.Name} ({f.Units ?? "units"})");
+                sb.AppendLine($"        const Word raw_mid = {rns}::{fn}::from_{uSuf}({sMid});");
+                sb.AppendLine($"        const double rt_mid = {rns}::{fn}::to_{uSuf}(raw_mid);");
+                sb.AppendLine($"        assert(abs_d(rt_mid - ({sMid})) <= ({sTol})); ++checks;");
+                sb.AppendLine($"        const Word raw_hi = {rns}::{fn}::from_{uSuf}(({sMax}) + 10000.0);");
+                sb.AppendLine($"        const double rt_hi = {rns}::{fn}::to_{uSuf}(raw_hi);");
+                sb.AppendLine($"        assert(abs_d(rt_hi - ({sMax})) <= ({sTol})); ++checks;");
+                sb.AppendLine($"        const Word raw_lo = {rns}::{fn}::from_{uSuf}(({sMin}) - 10000.0);");
+                sb.AppendLine($"        const double rt_lo = {rns}::{fn}::to_{uSuf}(raw_lo);");
+                sb.AppendLine($"        assert(abs_d(rt_lo - ({sMin})) <= ({sTol})); ++checks;");
+                if (f.IsSwWritable && f.IsSwReadable && reg.WriteMask != WriteMaskMode.UpperHalf)
+                {
+                    sb.AppendLine($"        dev.write_{rn}_{fl}_{uSuf}({sMid});");
+                    sb.AppendLine($"        assert(abs_d(dev.read_{rn}_{fl}_{uSuf}() - ({sMid})) <= ({sTol})); ++checks;");
+                    string qtyType = MapCppQuantityType(f.Units);
+                    if (!string.IsNullOrEmpty(qtyType))
+                    {
+                        double mult = MapCppBaseUnitMultiplier(f.Units);
+                        string sMidBase = (mid * mult).ToString("G17", System.Globalization.CultureInfo.InvariantCulture);
+                        string sTolBase = (tol * mult).ToString("G17", System.Globalization.CultureInfo.InvariantCulture);
+                        sb.AppendLine($"        dev.write_{rn}_{fl}(units::{qtyType}{{{sMidBase}}});");
+                        sb.AppendLine($"        assert(abs_d(dev.read_{rn}_{fl}_qty().value - ({sMidBase})) <= ({sTolBase})); ++checks;");
+                    }
+                }
+                sb.AppendLine("    }");
+            }
+        }
+        sb.AppendLine($"    std::printf(\"Auto-generated C++20 unit test `{block.Name}` PASSED (%u checks across {physCount} physical field(s))\\n\", checks);");
+        sb.AppendLine("    return 0;");
+        sb.AppendLine("}");
         return sb.ToString();
     }
 

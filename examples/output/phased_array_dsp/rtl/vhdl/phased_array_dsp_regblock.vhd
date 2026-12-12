@@ -4,11 +4,11 @@
 -- SPDX-License-Identifier: MIT
 -- Author: RF FPGA Architecture Team
 -- Generated from Cameo 1.0 (Cameo-script) + SharpUnits ISO 80000
--- File: rtl/vhdl/phased_array_dsp_regblock.vhd | Block: phased_array_dsp v1.0.0 | Schema: 0x7B550336
+-- File: rtl/vhdl/phased_array_dsp_regblock.vhd | Block: phased_array_dsp v1.0.0 | Schema: 0xF0BA1CA9
 -- -----------------------------------------------------------------------------
 -- =============================================================================
 -- RegForge Auto-Generated VHDL-2008 Register Block: phased_array_dsp_regblock
--- Version: 1.0.0 | Schema Hash: 0x7B550336
+-- Version: 1.0.0 | Schema Hash: 0xF0BA1CA9
 -- Addr Width: 10 | Data Width: 32 | Endian: Little (Bus: Little) | BitOrder: Lsb0
 -- IEEE 1076-2008 Synthesizable | Zero Latches | GHDL --std=08 Verified
 -- =============================================================================
@@ -38,6 +38,7 @@ entity phased_array_dsp_regblock is
         tr_power_pa_en_o : out std_logic_vector(3 downto 0);
         dac_ctrl_vbias_o : out std_logic_vector(11 downto 0);
         dac_ctrl_vsteer_o : out std_logic_vector(15 downto 0);
+        temp_sns_pa_temp_o : out std_logic_vector(11 downto 0);
         ch0_phase_gain_phase_deg_o : out std_logic_vector(11 downto 0);
         ch0_phase_gain_atten_db_o : out std_logic_vector(7 downto 0);
         ch0_phase_gain_active_o : out std_logic;
@@ -91,6 +92,7 @@ architecture rtl of phased_array_dsp_regblock is
     signal pulse_array_ctrl_sync_trig : std_logic_vector(0 downto 0) := (others => '0');
     signal reg_tr_power_q   : std_logic_vector(31 downto 0);
     signal reg_dac_ctrl_q   : std_logic_vector(31 downto 0);
+    signal reg_temp_sns_q   : std_logic_vector(31 downto 0);
     signal reg_ch0_phase_gain_q   : std_logic_vector(31 downto 0);
     signal reg_ch0_rssi_q   : std_logic_vector(31 downto 0);
     signal reg_ch1_phase_gain_q   : std_logic_vector(31 downto 0);
@@ -142,6 +144,14 @@ begin
     -- +-------------+---------+------------+
     dac_ctrl_vbias_o <= reg_dac_ctrl_q(11 downto 0);
     dac_ctrl_vsteer_o <= reg_dac_ctrl_q(31 downto 16);
+    -- Register TEMP_SNS @ 0x10 (reset=0x800)
+    -- +---------+--------------+
+    -- | [31:12] |    [11:0]    |
+    -- +---------+--------------+
+    -- |  rsvd   |   PA_TEMP    |
+    -- |   --    | RW -40..125C |
+    -- +---------+--------------+
+    temp_sns_pa_temp_o <= reg_temp_sns_q(11 downto 0);
     -- Register CH0_PHASE_GAIN @ 0x20 (reset=0x0)
     -- +---------+--------+--------------+--------------+
     -- | [31:21] |  [20]  |   [19:12]    |    [11:0]    |
@@ -241,6 +251,7 @@ begin
             pulse_array_ctrl_sync_trig <= (others => '0');
             reg_tr_power_q <= "00000000000000000000000000001111";
             reg_dac_ctrl_q <= "00000000000000000000000000000000";
+            reg_temp_sns_q <= "00000000000000000000100000000000";
             reg_ch0_phase_gain_q <= "00000000000000000000000000000000";
             reg_ch0_rssi_q <= "00000000000000000000000000000000";
             reg_ch1_phase_gain_q <= "00000000000000000000000000000000";
@@ -305,6 +316,18 @@ begin
                         else
                             v_next := (reg_dac_ctrl_q and (not wmask)) or (wdata_int and wmask);
                             reg_dac_ctrl_q <= v_next;
+                        end if;
+                    end if;
+                end if;
+                if unsigned(req_addr) = to_unsigned(16, 10) then
+                    v_matched := true;
+                    v_rdata := reg_temp_sns_q;
+                    if bus_wr = '1' then
+                        if std_logic'('1') = '0' then
+                            v_err := '1';
+                        else
+                            v_next := (reg_temp_sns_q and (not wmask)) or (wdata_int and wmask);
+                            reg_temp_sns_q <= v_next;
                         end if;
                     end if;
                 end if;
@@ -383,7 +406,7 @@ begin
                 end if;
                 if unsigned(req_addr) = to_unsigned(260, 10) then
                     v_matched := true;
-                    v_rdata := "01111011010101010000001100110110"; if bus_wr = '1' then v_err := '1'; end if;
+                    v_rdata := "11110000101110100001110010101001"; if bus_wr = '1' then v_err := '1'; end if;
                 end if;
                 if unsigned(req_addr) = to_unsigned(264, 10) then
                     v_matched := true;

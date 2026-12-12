@@ -301,39 +301,60 @@ public static class DesignRuleChecker
 
                 if (f.HasPhysicalConversion)
                 {
-                    if (f.Scale is { } chkSc && (!double.IsFinite(chkSc) || chkSc == 0.0))
-                        diags.Add(new Diagnostic(DiagnosticSeverity.Error, "DRC069",
-                            $"Field '{reg.Name}.{f.Name}' scale ({chkSc}) must be finite and non-zero.", f.Span));
-                    double rawMin = f.IsSigned
-                        ? -(double)(1UL << Math.Min(62, Math.Max(0, f.Width - 1)))
-                        : (double)(f.MinValue ?? 0UL);
-                    double rawMax = f.IsSigned
-                        ? (double)((1UL << Math.Min(62, Math.Max(0, f.Width - 1))) - 1UL)
-                        : (double)(f.MaxValue ?? f.RawMask);
-                    double span = Math.Max(1.0, rawMax - rawMin);
-
-                    if (f.PhysMin is { } pMin && f.PhysMax is { } pMax)
+                    if (f.CalibrationLut.Count > 0)
                     {
-                        if (pMin >= pMax)
-                        {
+                        if (f.CalibrationLut.Count < 2)
                             diags.Add(new Diagnostic(DiagnosticSeverity.Error, "DRC068",
-                                $"Field '{reg.Name}.{f.Name}' phys_range must have min < max ({pMin}..{pMax}).", f.Span));
-                        }
-                        else if (!f.Scale.HasValue)
+                                $"Field '{reg.Name}.{f.Name}' calibration LUT must have at least 2 (raw, phys) points.", f.Span));
+                        else
                         {
-                            double sc = (pMax - pMin) / span;
-                            f.Scale = sc;
-                            f.PhysOffset ??= pMin - rawMin * sc;
+                            f.CalibrationLut.Sort((a, b) => a.Raw.CompareTo(b.Raw));
+                            for (int li = 1; li < f.CalibrationLut.Count; li++)
+                            {
+                                if (f.CalibrationLut[li].Raw == f.CalibrationLut[li - 1].Raw)
+                                    diags.Add(new Diagnostic(DiagnosticSeverity.Error, "DRC068",
+                                        $"Field '{reg.Name}.{f.Name}' calibration LUT has duplicate raw point {f.CalibrationLut[li].Raw}.", f.Span));
+                            }
+                            f.PhysMin ??= f.CalibrationLut.Min(p => p.Phys);
+                            f.PhysMax ??= f.CalibrationLut.Max(p => p.Phys);
                         }
                     }
-                    else if (f.Scale is { } sc)
+                    else
                     {
-                        double off = f.PhysOffset ?? 0.0;
-                        f.PhysOffset = off;
-                        f.PhysMin ??= rawMin * sc + off;
-                        f.PhysMax ??= rawMax * sc + off;
+                        if (f.Scale is { } chkSc && (!double.IsFinite(chkSc) || chkSc == 0.0))
+                            diags.Add(new Diagnostic(DiagnosticSeverity.Error, "DRC069",
+                                $"Field '{reg.Name}.{f.Name}' scale ({chkSc}) must be finite and non-zero.", f.Span));
+                        double rawMin = f.IsSigned
+                            ? -(double)(1UL << Math.Min(62, Math.Max(0, f.Width - 1)))
+                            : (double)(f.MinValue ?? 0UL);
+                        double rawMax = f.IsSigned
+                            ? (double)((1UL << Math.Min(62, Math.Max(0, f.Width - 1))) - 1UL)
+                            : (double)(f.MaxValue ?? f.RawMask);
+                        double span = Math.Max(1.0, rawMax - rawMin);
+
+                        if (f.PhysMin is { } pMin && f.PhysMax is { } pMax)
+                        {
+                            if (pMin >= pMax)
+                            {
+                                diags.Add(new Diagnostic(DiagnosticSeverity.Error, "DRC068",
+                                    $"Field '{reg.Name}.{f.Name}' phys_range must have min < max ({pMin}..{pMax}).", f.Span));
+                            }
+                            else if (!f.Scale.HasValue)
+                            {
+                                double sc = (pMax - pMin) / span;
+                                f.Scale = sc;
+                                f.PhysOffset ??= pMin - rawMin * sc;
+                            }
+                        }
+                        else if (f.Scale is { } sc)
+                        {
+                            double off = f.PhysOffset ?? 0.0;
+                            f.PhysOffset = off;
+                            f.PhysMin ??= rawMin * sc + off;
+                            f.PhysMax ??= rawMax * sc + off;
+                        }
+                        f.PhysOffset ??= 0.0;
                     }
-                    f.PhysOffset ??= 0.0;
                 }
 
                 if (!string.IsNullOrEmpty(f.EnumType))

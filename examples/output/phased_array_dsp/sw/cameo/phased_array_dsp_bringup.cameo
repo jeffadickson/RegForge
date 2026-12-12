@@ -1,0 +1,49 @@
+// -----------------------------------------------------------------------------
+// CONTROLLED ICD // CAMEO 1.0 HERMETIC SPEC
+// Copyright (c) 2026 RegForge + Cameo-script Phased-Array Systems
+// SPDX-License-Identifier: MIT
+// Author: RF FPGA Architecture Team
+// Generated from Cameo 1.0 (Cameo-script) + SharpUnits ISO 80000
+// File: sw/cameo/phased_array_dsp_bringup.cameo | Block: phased_array_dsp v1.0.0 | Schema: 0xF0BA1CA9
+// -----------------------------------------------------------------------------
+// =============================================================================
+// RegForge Auto-Generated Cameo.Embed On-Target Bring-Up Script: phased_array_dsp
+// Schema Hash: 0xF0BA1CA9 | Compatible with Cameo.Embed StaticVm & NexRT
+// Compile: cameo embed --boot-only-closures --out-header bringup.hpp ...
+// =============================================================================
+
+let BASE: integer = 0x40000000
+let EXPECTED_MAGIC: integer = 0x52464731
+let EXPECTED_HASH: integer  = 0xF0BA1CA9
+
+fn verify_bringup() -> integer {
+    var errs: integer = 0
+    if axi.read32(BASE + 0x100) != EXPECTED_MAGIC { errs = errs + 1 }
+    if axi.read32(BASE + 0x104) != EXPECTED_HASH { errs = errs + 1 }
+    if (axi.read32(BASE + 0x108) & 0x7F) != 0 { errs = errs + 1 }
+    // Calibrated physical midpoint check on DAC_CTRL.VBIAS (V)
+    axi.write32(BASE + 0xC, 0x7FF)
+    if ((axi.read32(BASE + 0xC) >> 0) & 0xFFF) != 0x7FF { errs = errs + 1 }
+    // Calibrated physical midpoint check on TEMP_SNS.PA_TEMP (C)
+    axi.write32(BASE + 0x10, 0x800)
+    if ((axi.read32(BASE + 0x10) >> 0) & 0xFFF) != 0x800 { errs = errs + 1 }
+    // Calibrated physical midpoint check on CH0_PHASE_GAIN.PHASE_DEG (deg)
+    axi.write32(BASE + 0x20, 0x708)
+    if ((axi.read32(BASE + 0x20) >> 0) & 0xFFF) != 0x708 { errs = errs + 1 }
+    // Calibrated physical midpoint check on CH1_PHASE_GAIN.PHASE_DEG (deg)
+    axi.write32(BASE + 0x30, 0x708)
+    if ((axi.read32(BASE + 0x30) >> 0) & 0xFFF) != 0x708 { errs = errs + 1 }
+    // Calibrated physical midpoint check on CH2_PHASE_GAIN.PHASE_DEG (deg)
+    axi.write32(BASE + 0x40, 0x708)
+    if ((axi.read32(BASE + 0x40) >> 0) & 0xFFF) != 0x708 { errs = errs + 1 }
+    // Calibrated physical midpoint check on CH3_PHASE_GAIN.PHASE_DEG (deg)
+    axi.write32(BASE + 0x50, 0x708)
+    if ((axi.read32(BASE + 0x50) >> 0) & 0xFFF) != 0x708 { errs = errs + 1 }
+    return errs
+}
+
+return verify_bringup()
+// -----------------------------------------------------------------------------
+// Verify Schema Hash Against FPGA Bitstream
+// CONTROLLED ICD // CAMEO 1.0 HERMETIC SPEC
+// -----------------------------------------------------------------------------

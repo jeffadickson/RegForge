@@ -4,11 +4,11 @@
 -- SPDX-License-Identifier: MIT
 -- Author: RF FPGA Architecture Team
 -- Generated from Cameo 1.0 (Cameo-script) + SharpUnits ISO 80000
--- File: rtl/clash/PhasedArrayDspRegBlock.hs | Block: phased_array_dsp v1.0.0 | Schema: 0x7B550336
+-- File: rtl/clash/PhasedArrayDspRegBlock.hs | Block: phased_array_dsp v1.0.0 | Schema: 0xF0BA1CA9
 -- -----------------------------------------------------------------------------
 -- =============================================================================
 -- RegForge Auto-Generated Clash (Haskell HDL) Wrapper for `phased_array_dsp`
--- Schema Hash: 0x7B550336 | Data Width: 32 | Addr Width: 10
+-- Schema Hash: 0xF0BA1CA9 | Data Width: 32 | Addr Width: 10
 -- =============================================================================
 {-# LANGUAGE DataKinds, DeriveGeneric, DeriveAnyClass, TemplateHaskell #-}
 module RegForge.PhasedArrayDspRegBlock where
@@ -24,7 +24,7 @@ magicId :: BitVector 32
 magicId = 0x52464731
 
 schemaHash :: BitVector 32
-schemaHash = 0x7B550336
+schemaHash = 0xF0BA1CA9
 
 addrRFTXLOCK :: RegAddr
 addrRFTXLOCK = 0x0
@@ -34,6 +34,8 @@ addrTRPOWER :: RegAddr
 addrTRPOWER = 0x8
 addrDACCTRL :: RegAddr
 addrDACCTRL = 0xC
+addrTEMPSNS :: RegAddr
+addrTEMPSNS = 0x10
 addrCH0PHASEGAIN :: RegAddr
 addrCH0PHASEGAIN = 0x20
 addrCH0RSSI :: RegAddr

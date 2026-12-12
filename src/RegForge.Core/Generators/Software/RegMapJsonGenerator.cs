@@ -132,6 +132,9 @@ public static class RegMapJsonGenerator
                     phys_min = f.PhysMin,
                     phys_max = f.PhysMax,
                     signed = f.IsSigned,
+                    lut = f.CalibrationLut.Count >= 2
+                        ? f.CalibrationLut.Select(p => new { raw = p.Raw, phys = p.Phys }).ToArray()
+                        : null,
                     min = f.MinValue,
                     max = f.MaxValue,
                     format = f.Format,

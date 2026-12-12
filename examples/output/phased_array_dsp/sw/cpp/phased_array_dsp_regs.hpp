@@ -4,7 +4,7 @@
 // SPDX-License-Identifier: MIT
 // Author: RF FPGA Architecture Team
 // Generated from Cameo 1.0 (Cameo-script) + SharpUnits ISO 80000
-// File: sw/cpp/phased_array_dsp_regs.hpp | Block: phased_array_dsp v1.0.0 | Schema: 0x7B550336
+// File: sw/cpp/phased_array_dsp_regs.hpp | Block: phased_array_dsp v1.0.0 | Schema: 0xF0BA1CA9
 // -----------------------------------------------------------------------------
 /**
  * @file phased_array_dsp_regs.hpp
@@ -12,7 +12,7 @@
  *
  * @details
  * - Version       : 1.0.0
- * - Schema Hash   : 0x7B550336 (matches FPGA RF_SCHEMA_HASH & UART RFGP PING)
+ * - Schema Hash   : 0xF0BA1CA9 (matches FPGA RF_SCHEMA_HASH & UART RFGP PING)
  * - Address Width : 10 bits | Data Width: 32 bits
  * - Endianness    : Logical=Little, Bus=Little, BitOrder=Lsb0
  * - Bit Packing   : PackedViews
@@ -36,6 +36,54 @@
 
 namespace regforge::phased_array_dsp {
 
+// =============================================================================
+// Zero-Overhead Strongly Typed Physical Units (Compile-Time Dimensional Safety)
+// Usage: using namespace units; dev.write_dac_ctrl_vbias(1650.0_mV);
+// =============================================================================
+namespace units {
+template <typename DimTag>
+struct Quantity {
+    double value{0.0};
+    [[nodiscard]] constexpr Quantity operator+(Quantity rhs) const noexcept { return {value + rhs.value}; }
+    [[nodiscard]] constexpr Quantity operator-(Quantity rhs) const noexcept { return {value - rhs.value}; }
+    [[nodiscard]] constexpr Quantity operator-() const noexcept { return {-value}; }
+    [[nodiscard]] constexpr bool operator<(Quantity rhs) const noexcept { return value < rhs.value; }
+    [[nodiscard]] constexpr bool operator>(Quantity rhs) const noexcept { return value > rhs.value; }
+    [[nodiscard]] constexpr bool operator<=(Quantity rhs) const noexcept { return value <= rhs.value; }
+    [[nodiscard]] constexpr bool operator>=(Quantity rhs) const noexcept { return value >= rhs.value; }
+};
+struct VoltageTag {}; struct CurrentTag {}; struct FreqTag {}; struct TimeTag {};
+struct AngleTag {}; struct AngularRateTag {}; struct TempTag {}; struct PowerDbTag {}; struct OhmTag {};
+using Volts     = Quantity<VoltageTag>;
+using Amps      = Quantity<CurrentTag>;
+using Hertz     = Quantity<FreqTag>;
+using Seconds   = Quantity<TimeTag>;
+using Degrees   = Quantity<AngleTag>;
+using DegPerSec = Quantity<AngularRateTag>;
+using Celsius   = Quantity<TempTag>;
+using Decibels  = Quantity<PowerDbTag>;
+using Ohms      = Quantity<OhmTag>;
+static_assert(sizeof(Volts) == sizeof(double), "Zero-overhead unit wrapper");
+[[nodiscard]] constexpr Volts     operator""_V(long double v)      noexcept { return {static_cast<double>(v)}; }
+[[nodiscard]] constexpr Volts     operator""_mV(long double v)     noexcept { return {static_cast<double>(v) * 1e-3}; }
+[[nodiscard]] constexpr Volts     operator""_uV(long double v)     noexcept { return {static_cast<double>(v) * 1e-6}; }
+[[nodiscard]] constexpr Amps      operator""_A(long double v)      noexcept { return {static_cast<double>(v)}; }
+[[nodiscard]] constexpr Amps      operator""_mA(long double v)     noexcept { return {static_cast<double>(v) * 1e-3}; }
+[[nodiscard]] constexpr Hertz     operator""_Hz(long double v)     noexcept { return {static_cast<double>(v)}; }
+[[nodiscard]] constexpr Hertz     operator""_kHz(long double v)    noexcept { return {static_cast<double>(v) * 1e3}; }
+[[nodiscard]] constexpr Hertz     operator""_MHz(long double v)    noexcept { return {static_cast<double>(v) * 1e6}; }
+[[nodiscard]] constexpr Seconds   operator""_s(long double v)      noexcept { return {static_cast<double>(v)}; }
+[[nodiscard]] constexpr Seconds   operator""_ms(long double v)     noexcept { return {static_cast<double>(v) * 1e-3}; }
+[[nodiscard]] constexpr Seconds   operator""_us(long double v)     noexcept { return {static_cast<double>(v) * 1e-6}; }
+[[nodiscard]] constexpr Degrees   operator""_deg(long double v)    noexcept { return {static_cast<double>(v)}; }
+[[nodiscard]] constexpr DegPerSec operator""_deg_s(long double v)  noexcept { return {static_cast<double>(v)}; }
+[[nodiscard]] constexpr DegPerSec operator""_mdeg_s(long double v) noexcept { return {static_cast<double>(v) * 1e-3}; }
+[[nodiscard]] constexpr Celsius   operator""_C(long double v)      noexcept { return {static_cast<double>(v)}; }
+[[nodiscard]] constexpr Decibels  operator""_dB(long double v)     noexcept { return {static_cast<double>(v)}; }
+[[nodiscard]] constexpr Decibels  operator""_dBm(long double v)    noexcept { return {static_cast<double>(v)}; }
+[[nodiscard]] constexpr Ohms      operator""_Ohm(long double v)    noexcept { return {static_cast<double>(v)}; }
+} // namespace units
+
 /// Native register word type for this block.
 using Word = uint32_t;
 
@@ -44,7 +92,7 @@ struct BlockInfo {
     static constexpr const char* kName        = "phased_array_dsp";
     static constexpr const char* kVersion     = "1.0.0";
     static constexpr uint32_t    kMagicId     = 0x52464731U;
-    static constexpr uint32_t    kSchemaHash  = 0x7B550336U;
+    static constexpr uint32_t    kSchemaHash  = 0xF0BA1CA9U;
     static constexpr unsigned    kAddrWidth   = 10U;
     static constexpr unsigned    kDataWidth   = 32U;
     static constexpr unsigned    kByteWidth   = 4U;
@@ -511,6 +559,9 @@ namespace reg_dac_ctrl {
         }
         [[nodiscard]] static constexpr double to_physical(Word raw) noexcept { return to_V(raw); }
         [[nodiscard]] static constexpr Word   from_physical(double v) noexcept { return from_V(v); }
+        /// Strongly typed dimensional quantity conversion (compile-time unit safety!).
+        [[nodiscard]] static constexpr units::Volts to_qty(Word raw) noexcept { return units::Volts{to_V(raw) * (1)}; }
+        [[nodiscard]] static constexpr Word from_qty(units::Volts q) noexcept { return from_V(q.value / (1)); }
         [[nodiscard]] static constexpr Word extract(Word reg_val) noexcept {
             return static_cast<Word>((reg_val >> kLsb) & kRawMask);
         }
@@ -550,6 +601,9 @@ namespace reg_dac_ctrl {
         }
         [[nodiscard]] static constexpr double to_physical(Word raw) noexcept { return to_V(raw); }
         [[nodiscard]] static constexpr Word   from_physical(double v) noexcept { return from_V(v); }
+        /// Strongly typed dimensional quantity conversion (compile-time unit safety!).
+        [[nodiscard]] static constexpr units::Volts to_qty(Word raw) noexcept { return units::Volts{to_V(raw) * (1)}; }
+        [[nodiscard]] static constexpr Word from_qty(units::Volts q) noexcept { return from_V(q.value / (1)); }
         [[nodiscard]] static constexpr Word extract(Word reg_val) noexcept {
             return static_cast<Word>((reg_val >> kLsb) & kRawMask);
         }
@@ -583,6 +637,102 @@ namespace reg_dac_ctrl {
     };
     static_assert(sizeof(Packed) == sizeof(Word), "Packed view must match register word size");
 } // namespace reg_dac_ctrl
+
+/**
+ * @brief Register `TEMP_SNS` at offset `0x10` (reset `0x800`).
+ * @details Non-linear NTC PA Thermistor Calibration Register
+ * Hardening: None | WriteMask: ByteStrobe | Lock: none | Domain: bus_clk (None)
+ *
+ * +---------+--------------+
+ * | [31:12] |    [11:0]    |
+ * +---------+--------------+
+ * |  rsvd   |   PA_TEMP    |
+ * |   --    | RW -40..125C |
+ * +---------+--------------+
+ */
+namespace reg_temp_sns {
+    static constexpr uintptr_t kOffset       = 0x10U;
+    static constexpr unsigned  kRegNum       = 4U;
+    static constexpr Word      kResetValue   = 0x800U;
+    static constexpr bool      kUpperHalfMask= false;
+    static constexpr bool      kIsShadowed   = false;
+
+    /// Field `PA_TEMP` [11:0] (Rw, reset=0x800) — Non-linear NTC thermistor curve (-40..125 C)
+    struct PA_TEMP {
+        static constexpr unsigned kLsb   = 0U;
+        static constexpr unsigned kMsb   = 11U;
+        static constexpr unsigned kWidth = 12U;
+        static constexpr Word     kRawMask = 0xFFFU;
+        static constexpr Word     kMask  = 0xFFFU;
+        static constexpr Word     kReset = 0x800U;
+        struct LutPoint { Word raw; double phys; };
+        static constexpr size_t   kLutSize = 4U;
+        static constexpr LutPoint kLut[kLutSize] = {
+            {0x0U, -40},
+            {0x400U, 0},
+            {0x800U, 25},
+            {0xFFFU, 125},
+        };
+        /// Convert raw bits to physical `C` via `.rodata` piecewise-linear calibration LUT.
+        [[nodiscard]] static constexpr double to_C(Word raw) noexcept {
+            const Word r = static_cast<Word>(raw & kRawMask);
+            if (r <= kLut[0].raw) return kLut[0].phys;
+            if (r >= kLut[kLutSize - 1U].raw) return kLut[kLutSize - 1U].phys;
+            for (size_t i = 0; i + 1U < kLutSize; ++i) {
+                if (r >= kLut[i].raw && r <= kLut[i + 1U].raw) {
+                    const double t = static_cast<double>(r - kLut[i].raw) / static_cast<double>(kLut[i + 1U].raw - kLut[i].raw);
+                    return kLut[i].phys + t * (kLut[i + 1U].phys - kLut[i].phys);
+                }
+            }
+            return kLut[kLutSize - 1U].phys;
+        }
+        /// Convert physical `C` to raw bits via inverse piecewise-linear LUT (clamped!).
+        [[nodiscard]] static constexpr Word from_C(double phys_val) noexcept {
+            for (size_t i = 0; i + 1U < kLutSize; ++i) {
+                const double y0 = kLut[i].phys, y1 = kLut[i + 1U].phys;
+                if ((phys_val >= y0 && phys_val <= y1) || (phys_val <= y0 && phys_val >= y1)) {
+                    const double t = (y1 == y0) ? 0.0 : ((phys_val - y0) / (y1 - y0));
+                    const double rv = static_cast<double>(kLut[i].raw) + t * static_cast<double>(kLut[i + 1U].raw - kLut[i].raw);
+                    return static_cast<Word>(static_cast<uint64_t>(rv + 0.5) & static_cast<uint64_t>(kRawMask));
+                }
+            }
+            const bool inc = kLut[kLutSize - 1U].phys >= kLut[0].phys;
+            return ((phys_val < kLut[0].phys) == inc) ? kLut[0].raw : kLut[kLutSize - 1U].raw;
+        }
+        [[nodiscard]] static constexpr double to_physical(Word raw) noexcept { return to_C(raw); }
+        [[nodiscard]] static constexpr Word   from_physical(double v) noexcept { return from_C(v); }
+        /// Strongly typed dimensional quantity conversion (compile-time unit safety!).
+        [[nodiscard]] static constexpr units::Celsius to_qty(Word raw) noexcept { return units::Celsius{to_C(raw) * (1)}; }
+        [[nodiscard]] static constexpr Word from_qty(units::Celsius q) noexcept { return from_C(q.value / (1)); }
+        [[nodiscard]] static constexpr Word extract(Word reg_val) noexcept {
+            return static_cast<Word>((reg_val >> kLsb) & kRawMask);
+        }
+        [[nodiscard]] static constexpr Word encode(Word v) noexcept {
+            return (static_cast<Word>(v) & kRawMask) << kLsb;
+        }
+        [[nodiscard]] static constexpr Word insert(Word reg_val, Word v) noexcept {
+            return (reg_val & static_cast<Word>(~kMask)) | encode(v);
+        }
+    };
+
+    /**
+     * @brief Bit-packed value wrapper for `TEMP_SNS` (mode=PackedViews).
+     * @details Provides zero-overhead, portable shift/mask field packing with fluent setters.
+     */
+    struct Packed {
+        Word value{kResetValue};
+
+        constexpr Packed() noexcept = default;
+        explicit constexpr Packed(Word raw) noexcept : value(raw) {}
+        [[nodiscard]] constexpr Word raw() const noexcept { return value; }
+
+        /// Get field `PA_TEMP` [11:0].
+        [[nodiscard]] constexpr Word get_pa_temp() const noexcept { return PA_TEMP::extract(value); }
+        /// Set field `PA_TEMP` [11:0] and return *this for fluent chaining.
+        constexpr Packed& set_pa_temp(Word v) noexcept { value = PA_TEMP::insert(value, v); return *this; }
+    };
+    static_assert(sizeof(Packed) == sizeof(Word), "Packed view must match register word size");
+} // namespace reg_temp_sns
 
 /**
  * @brief Register `CH0_PHASE_GAIN` at offset `0x20` (reset `0x0`).
@@ -632,6 +782,9 @@ namespace reg_ch0_phase_gain {
         }
         [[nodiscard]] static constexpr double to_physical(Word raw) noexcept { return to_deg(raw); }
         [[nodiscard]] static constexpr Word   from_physical(double v) noexcept { return from_deg(v); }
+        /// Strongly typed dimensional quantity conversion (compile-time unit safety!).
+        [[nodiscard]] static constexpr units::Degrees to_qty(Word raw) noexcept { return units::Degrees{to_deg(raw) * (1)}; }
+        [[nodiscard]] static constexpr Word from_qty(units::Degrees q) noexcept { return from_deg(q.value / (1)); }
         [[nodiscard]] static constexpr Word extract(Word reg_val) noexcept {
             return static_cast<Word>((reg_val >> kLsb) & kRawMask);
         }
@@ -671,6 +824,9 @@ namespace reg_ch0_phase_gain {
         }
         [[nodiscard]] static constexpr double to_physical(Word raw) noexcept { return to_dB(raw); }
         [[nodiscard]] static constexpr Word   from_physical(double v) noexcept { return from_dB(v); }
+        /// Strongly typed dimensional quantity conversion (compile-time unit safety!).
+        [[nodiscard]] static constexpr units::Decibels to_qty(Word raw) noexcept { return units::Decibels{to_dB(raw) * (1)}; }
+        [[nodiscard]] static constexpr Word from_qty(units::Decibels q) noexcept { return from_dB(q.value / (1)); }
         [[nodiscard]] static constexpr Word extract(Word reg_val) noexcept {
             return static_cast<Word>((reg_val >> kLsb) & kRawMask);
         }
@@ -772,6 +928,9 @@ namespace reg_ch0_rssi {
         }
         [[nodiscard]] static constexpr double to_physical(Word raw) noexcept { return to_dBm(raw); }
         [[nodiscard]] static constexpr Word   from_physical(double v) noexcept { return from_dBm(v); }
+        /// Strongly typed dimensional quantity conversion (compile-time unit safety!).
+        [[nodiscard]] static constexpr units::Decibels to_qty(Word raw) noexcept { return units::Decibels{to_dBm(raw) * (1)}; }
+        [[nodiscard]] static constexpr Word from_qty(units::Decibels q) noexcept { return from_dBm(q.value / (1)); }
         [[nodiscard]] static constexpr Word extract(Word reg_val) noexcept {
             return static_cast<Word>((reg_val >> kLsb) & kRawMask);
         }
@@ -850,6 +1009,9 @@ namespace reg_ch1_phase_gain {
         }
         [[nodiscard]] static constexpr double to_physical(Word raw) noexcept { return to_deg(raw); }
         [[nodiscard]] static constexpr Word   from_physical(double v) noexcept { return from_deg(v); }
+        /// Strongly typed dimensional quantity conversion (compile-time unit safety!).
+        [[nodiscard]] static constexpr units::Degrees to_qty(Word raw) noexcept { return units::Degrees{to_deg(raw) * (1)}; }
+        [[nodiscard]] static constexpr Word from_qty(units::Degrees q) noexcept { return from_deg(q.value / (1)); }
         [[nodiscard]] static constexpr Word extract(Word reg_val) noexcept {
             return static_cast<Word>((reg_val >> kLsb) & kRawMask);
         }
@@ -889,6 +1051,9 @@ namespace reg_ch1_phase_gain {
         }
         [[nodiscard]] static constexpr double to_physical(Word raw) noexcept { return to_dB(raw); }
         [[nodiscard]] static constexpr Word   from_physical(double v) noexcept { return from_dB(v); }
+        /// Strongly typed dimensional quantity conversion (compile-time unit safety!).
+        [[nodiscard]] static constexpr units::Decibels to_qty(Word raw) noexcept { return units::Decibels{to_dB(raw) * (1)}; }
+        [[nodiscard]] static constexpr Word from_qty(units::Decibels q) noexcept { return from_dB(q.value / (1)); }
         [[nodiscard]] static constexpr Word extract(Word reg_val) noexcept {
             return static_cast<Word>((reg_val >> kLsb) & kRawMask);
         }
@@ -990,6 +1155,9 @@ namespace reg_ch1_rssi {
         }
         [[nodiscard]] static constexpr double to_physical(Word raw) noexcept { return to_dBm(raw); }
         [[nodiscard]] static constexpr Word   from_physical(double v) noexcept { return from_dBm(v); }
+        /// Strongly typed dimensional quantity conversion (compile-time unit safety!).
+        [[nodiscard]] static constexpr units::Decibels to_qty(Word raw) noexcept { return units::Decibels{to_dBm(raw) * (1)}; }
+        [[nodiscard]] static constexpr Word from_qty(units::Decibels q) noexcept { return from_dBm(q.value / (1)); }
         [[nodiscard]] static constexpr Word extract(Word reg_val) noexcept {
             return static_cast<Word>((reg_val >> kLsb) & kRawMask);
         }
@@ -1068,6 +1236,9 @@ namespace reg_ch2_phase_gain {
         }
         [[nodiscard]] static constexpr double to_physical(Word raw) noexcept { return to_deg(raw); }
         [[nodiscard]] static constexpr Word   from_physical(double v) noexcept { return from_deg(v); }
+        /// Strongly typed dimensional quantity conversion (compile-time unit safety!).
+        [[nodiscard]] static constexpr units::Degrees to_qty(Word raw) noexcept { return units::Degrees{to_deg(raw) * (1)}; }
+        [[nodiscard]] static constexpr Word from_qty(units::Degrees q) noexcept { return from_deg(q.value / (1)); }
         [[nodiscard]] static constexpr Word extract(Word reg_val) noexcept {
             return static_cast<Word>((reg_val >> kLsb) & kRawMask);
         }
@@ -1107,6 +1278,9 @@ namespace reg_ch2_phase_gain {
         }
         [[nodiscard]] static constexpr double to_physical(Word raw) noexcept { return to_dB(raw); }
         [[nodiscard]] static constexpr Word   from_physical(double v) noexcept { return from_dB(v); }
+        /// Strongly typed dimensional quantity conversion (compile-time unit safety!).
+        [[nodiscard]] static constexpr units::Decibels to_qty(Word raw) noexcept { return units::Decibels{to_dB(raw) * (1)}; }
+        [[nodiscard]] static constexpr Word from_qty(units::Decibels q) noexcept { return from_dB(q.value / (1)); }
         [[nodiscard]] static constexpr Word extract(Word reg_val) noexcept {
             return static_cast<Word>((reg_val >> kLsb) & kRawMask);
         }
@@ -1208,6 +1382,9 @@ namespace reg_ch2_rssi {
         }
         [[nodiscard]] static constexpr double to_physical(Word raw) noexcept { return to_dBm(raw); }
         [[nodiscard]] static constexpr Word   from_physical(double v) noexcept { return from_dBm(v); }
+        /// Strongly typed dimensional quantity conversion (compile-time unit safety!).
+        [[nodiscard]] static constexpr units::Decibels to_qty(Word raw) noexcept { return units::Decibels{to_dBm(raw) * (1)}; }
+        [[nodiscard]] static constexpr Word from_qty(units::Decibels q) noexcept { return from_dBm(q.value / (1)); }
         [[nodiscard]] static constexpr Word extract(Word reg_val) noexcept {
             return static_cast<Word>((reg_val >> kLsb) & kRawMask);
         }
@@ -1286,6 +1463,9 @@ namespace reg_ch3_phase_gain {
         }
         [[nodiscard]] static constexpr double to_physical(Word raw) noexcept { return to_deg(raw); }
         [[nodiscard]] static constexpr Word   from_physical(double v) noexcept { return from_deg(v); }
+        /// Strongly typed dimensional quantity conversion (compile-time unit safety!).
+        [[nodiscard]] static constexpr units::Degrees to_qty(Word raw) noexcept { return units::Degrees{to_deg(raw) * (1)}; }
+        [[nodiscard]] static constexpr Word from_qty(units::Degrees q) noexcept { return from_deg(q.value / (1)); }
         [[nodiscard]] static constexpr Word extract(Word reg_val) noexcept {
             return static_cast<Word>((reg_val >> kLsb) & kRawMask);
         }
@@ -1325,6 +1505,9 @@ namespace reg_ch3_phase_gain {
         }
         [[nodiscard]] static constexpr double to_physical(Word raw) noexcept { return to_dB(raw); }
         [[nodiscard]] static constexpr Word   from_physical(double v) noexcept { return from_dB(v); }
+        /// Strongly typed dimensional quantity conversion (compile-time unit safety!).
+        [[nodiscard]] static constexpr units::Decibels to_qty(Word raw) noexcept { return units::Decibels{to_dB(raw) * (1)}; }
+        [[nodiscard]] static constexpr Word from_qty(units::Decibels q) noexcept { return from_dB(q.value / (1)); }
         [[nodiscard]] static constexpr Word extract(Word reg_val) noexcept {
             return static_cast<Word>((reg_val >> kLsb) & kRawMask);
         }
@@ -1426,6 +1609,9 @@ namespace reg_ch3_rssi {
         }
         [[nodiscard]] static constexpr double to_physical(Word raw) noexcept { return to_dBm(raw); }
         [[nodiscard]] static constexpr Word   from_physical(double v) noexcept { return from_dBm(v); }
+        /// Strongly typed dimensional quantity conversion (compile-time unit safety!).
+        [[nodiscard]] static constexpr units::Decibels to_qty(Word raw) noexcept { return units::Decibels{to_dBm(raw) * (1)}; }
+        [[nodiscard]] static constexpr Word from_qty(units::Decibels q) noexcept { return from_dBm(q.value / (1)); }
         [[nodiscard]] static constexpr Word extract(Word reg_val) noexcept {
             return static_cast<Word>((reg_val >> kLsb) & kRawMask);
         }
@@ -1571,7 +1757,7 @@ namespace reg_rf_magic_id {
 } // namespace reg_rf_magic_id
 
 /**
- * @brief Register `RF_SCHEMA_HASH` at offset `0x104` (reset `0x7B550336`).
+ * @brief Register `RF_SCHEMA_HASH` at offset `0x104` (reset `0xF0BA1CA9`).
  * @details Deterministic CRC-32 schema hash matching .regmap.json and UART RFGP PING.
  * Hardening: None | WriteMask: ByteStrobe | Lock: none | Domain: bus_clk (None)
  *
@@ -1585,18 +1771,18 @@ namespace reg_rf_magic_id {
 namespace reg_rf_schema_hash {
     static constexpr uintptr_t kOffset       = 0x104U;
     static constexpr unsigned  kRegNum       = 65U;
-    static constexpr Word      kResetValue   = 0x7B550336U;
+    static constexpr Word      kResetValue   = 0xF0BA1CA9U;
     static constexpr bool      kUpperHalfMask= false;
     static constexpr bool      kIsShadowed   = false;
 
-    /// Field `HASH` [31:0] (RoConst, reset=0x7B550336) — Compile-time register map fingerprint.
+    /// Field `HASH` [31:0] (RoConst, reset=0xF0BA1CA9) — Compile-time register map fingerprint.
     struct HASH {
         static constexpr unsigned kLsb   = 0U;
         static constexpr unsigned kMsb   = 31U;
         static constexpr unsigned kWidth = 32U;
         static constexpr Word     kRawMask = 0xFFFFFFFFU;
         static constexpr Word     kMask  = 0xFFFFFFFFU;
-        static constexpr Word     kReset = 0x7B550336U;
+        static constexpr Word     kReset = 0xF0BA1CA9U;
         [[nodiscard]] static constexpr Word extract(Word reg_val) noexcept {
             return static_cast<Word>((reg_val >> kLsb) & kRawMask);
         }
@@ -2404,19 +2590,68 @@ public:
     [[nodiscard]] double read_dac_ctrl_vbias_V() const noexcept {
         return reg_dac_ctrl::VBIAS::to_V(reg_dac_ctrl::VBIAS::extract(read_dac_ctrl()));
     }
+    /// Read `DAC_CTRL.VBIAS` as a strongly typed `units::Volts` quantity.
+    [[nodiscard]] units::Volts read_dac_ctrl_vbias_qty() const noexcept {
+        return reg_dac_ctrl::VBIAS::to_qty(reg_dac_ctrl::VBIAS::extract(read_dac_ctrl()));
+    }
     /// Write `DAC_CTRL.VBIAS` directly from physical `V` (auto-clamped, zero wraparound!).
     void write_dac_ctrl_vbias_V(double val_V) const noexcept {
         const Word raw = reg_dac_ctrl::VBIAS::from_V(val_V);
+        write_dac_ctrl_masked(reg_dac_ctrl::VBIAS::kMask, reg_dac_ctrl::VBIAS::encode(raw));
+    }
+    /// Write `DAC_CTRL.VBIAS` from strongly typed `units::Volts` (compile-time dimensional safety!).
+    void write_dac_ctrl_vbias(units::Volts qty) const noexcept {
+        const Word raw = reg_dac_ctrl::VBIAS::from_qty(qty);
         write_dac_ctrl_masked(reg_dac_ctrl::VBIAS::kMask, reg_dac_ctrl::VBIAS::encode(raw));
     }
     /// Read `DAC_CTRL.VSTEER` directly in physical `V`.
     [[nodiscard]] double read_dac_ctrl_vsteer_V() const noexcept {
         return reg_dac_ctrl::VSTEER::to_V(reg_dac_ctrl::VSTEER::extract(read_dac_ctrl()));
     }
+    /// Read `DAC_CTRL.VSTEER` as a strongly typed `units::Volts` quantity.
+    [[nodiscard]] units::Volts read_dac_ctrl_vsteer_qty() const noexcept {
+        return reg_dac_ctrl::VSTEER::to_qty(reg_dac_ctrl::VSTEER::extract(read_dac_ctrl()));
+    }
     /// Write `DAC_CTRL.VSTEER` directly from physical `V` (auto-clamped, zero wraparound!).
     void write_dac_ctrl_vsteer_V(double val_V) const noexcept {
         const Word raw = reg_dac_ctrl::VSTEER::from_V(val_V);
         write_dac_ctrl_masked(reg_dac_ctrl::VSTEER::kMask, reg_dac_ctrl::VSTEER::encode(raw));
+    }
+    /// Write `DAC_CTRL.VSTEER` from strongly typed `units::Volts` (compile-time dimensional safety!).
+    void write_dac_ctrl_vsteer(units::Volts qty) const noexcept {
+        const Word raw = reg_dac_ctrl::VSTEER::from_qty(qty);
+        write_dac_ctrl_masked(reg_dac_ctrl::VSTEER::kMask, reg_dac_ctrl::VSTEER::encode(raw));
+    }
+
+    /// Read `TEMP_SNS` (offset 0x10).
+    [[nodiscard]] Word read_temp_sns() const noexcept { return bus_.read(reg_temp_sns::kOffset); }
+    /// Read `TEMP_SNS` as a bit-packed `reg_temp_sns::Packed` view.
+    [[nodiscard]] reg_temp_sns::Packed read_temp_sns_packed() const noexcept { return reg_temp_sns::Packed{bus_.read(reg_temp_sns::kOffset)}; }
+    /// Write `TEMP_SNS` (offset 0x10).
+    void write_temp_sns(Word v) const noexcept { bus_.write(reg_temp_sns::kOffset, v); }
+    /// Write `TEMP_SNS` from a bit-packed `reg_temp_sns::Packed` view.
+    void write_temp_sns(const reg_temp_sns::Packed& p) const noexcept { write_temp_sns(p.raw()); }
+    /// Masked bit-level update of `TEMP_SNS` (only bits set in `mask` are modified).
+    void write_temp_sns_masked(Word mask, Word value) const noexcept {
+        write_masked_rmw(reg_temp_sns::kOffset, mask, value);
+    }
+    /// Read `TEMP_SNS.PA_TEMP` directly in physical `C`.
+    [[nodiscard]] double read_temp_sns_pa_temp_C() const noexcept {
+        return reg_temp_sns::PA_TEMP::to_C(reg_temp_sns::PA_TEMP::extract(read_temp_sns()));
+    }
+    /// Read `TEMP_SNS.PA_TEMP` as a strongly typed `units::Celsius` quantity.
+    [[nodiscard]] units::Celsius read_temp_sns_pa_temp_qty() const noexcept {
+        return reg_temp_sns::PA_TEMP::to_qty(reg_temp_sns::PA_TEMP::extract(read_temp_sns()));
+    }
+    /// Write `TEMP_SNS.PA_TEMP` directly from physical `C` (auto-clamped, zero wraparound!).
+    void write_temp_sns_pa_temp_C(double val_C) const noexcept {
+        const Word raw = reg_temp_sns::PA_TEMP::from_C(val_C);
+        write_temp_sns_masked(reg_temp_sns::PA_TEMP::kMask, reg_temp_sns::PA_TEMP::encode(raw));
+    }
+    /// Write `TEMP_SNS.PA_TEMP` from strongly typed `units::Celsius` (compile-time dimensional safety!).
+    void write_temp_sns_pa_temp(units::Celsius qty) const noexcept {
+        const Word raw = reg_temp_sns::PA_TEMP::from_qty(qty);
+        write_temp_sns_masked(reg_temp_sns::PA_TEMP::kMask, reg_temp_sns::PA_TEMP::encode(raw));
     }
 
     /// Read `CH0_PHASE_GAIN` (offset 0x20).
@@ -2435,18 +2670,36 @@ public:
     [[nodiscard]] double read_ch0_phase_gain_phase_deg_deg() const noexcept {
         return reg_ch0_phase_gain::PHASE_DEG::to_deg(reg_ch0_phase_gain::PHASE_DEG::extract(read_ch0_phase_gain()));
     }
+    /// Read `CH0_PHASE_GAIN.PHASE_DEG` as a strongly typed `units::Degrees` quantity.
+    [[nodiscard]] units::Degrees read_ch0_phase_gain_phase_deg_qty() const noexcept {
+        return reg_ch0_phase_gain::PHASE_DEG::to_qty(reg_ch0_phase_gain::PHASE_DEG::extract(read_ch0_phase_gain()));
+    }
     /// Write `CH0_PHASE_GAIN.PHASE_DEG` directly from physical `deg` (auto-clamped, zero wraparound!).
     void write_ch0_phase_gain_phase_deg_deg(double val_deg) const noexcept {
         const Word raw = reg_ch0_phase_gain::PHASE_DEG::from_deg(val_deg);
+        write_ch0_phase_gain_masked(reg_ch0_phase_gain::PHASE_DEG::kMask, reg_ch0_phase_gain::PHASE_DEG::encode(raw));
+    }
+    /// Write `CH0_PHASE_GAIN.PHASE_DEG` from strongly typed `units::Degrees` (compile-time dimensional safety!).
+    void write_ch0_phase_gain_phase_deg(units::Degrees qty) const noexcept {
+        const Word raw = reg_ch0_phase_gain::PHASE_DEG::from_qty(qty);
         write_ch0_phase_gain_masked(reg_ch0_phase_gain::PHASE_DEG::kMask, reg_ch0_phase_gain::PHASE_DEG::encode(raw));
     }
     /// Read `CH0_PHASE_GAIN.ATTEN_DB` directly in physical `dB`.
     [[nodiscard]] double read_ch0_phase_gain_atten_db_dB() const noexcept {
         return reg_ch0_phase_gain::ATTEN_DB::to_dB(reg_ch0_phase_gain::ATTEN_DB::extract(read_ch0_phase_gain()));
     }
+    /// Read `CH0_PHASE_GAIN.ATTEN_DB` as a strongly typed `units::Decibels` quantity.
+    [[nodiscard]] units::Decibels read_ch0_phase_gain_atten_db_qty() const noexcept {
+        return reg_ch0_phase_gain::ATTEN_DB::to_qty(reg_ch0_phase_gain::ATTEN_DB::extract(read_ch0_phase_gain()));
+    }
     /// Write `CH0_PHASE_GAIN.ATTEN_DB` directly from physical `dB` (auto-clamped, zero wraparound!).
     void write_ch0_phase_gain_atten_db_dB(double val_dB) const noexcept {
         const Word raw = reg_ch0_phase_gain::ATTEN_DB::from_dB(val_dB);
+        write_ch0_phase_gain_masked(reg_ch0_phase_gain::ATTEN_DB::kMask, reg_ch0_phase_gain::ATTEN_DB::encode(raw));
+    }
+    /// Write `CH0_PHASE_GAIN.ATTEN_DB` from strongly typed `units::Decibels` (compile-time dimensional safety!).
+    void write_ch0_phase_gain_atten_db(units::Decibels qty) const noexcept {
+        const Word raw = reg_ch0_phase_gain::ATTEN_DB::from_qty(qty);
         write_ch0_phase_gain_masked(reg_ch0_phase_gain::ATTEN_DB::kMask, reg_ch0_phase_gain::ATTEN_DB::encode(raw));
     }
 
@@ -2471,18 +2724,36 @@ public:
     [[nodiscard]] double read_ch1_phase_gain_phase_deg_deg() const noexcept {
         return reg_ch1_phase_gain::PHASE_DEG::to_deg(reg_ch1_phase_gain::PHASE_DEG::extract(read_ch1_phase_gain()));
     }
+    /// Read `CH1_PHASE_GAIN.PHASE_DEG` as a strongly typed `units::Degrees` quantity.
+    [[nodiscard]] units::Degrees read_ch1_phase_gain_phase_deg_qty() const noexcept {
+        return reg_ch1_phase_gain::PHASE_DEG::to_qty(reg_ch1_phase_gain::PHASE_DEG::extract(read_ch1_phase_gain()));
+    }
     /// Write `CH1_PHASE_GAIN.PHASE_DEG` directly from physical `deg` (auto-clamped, zero wraparound!).
     void write_ch1_phase_gain_phase_deg_deg(double val_deg) const noexcept {
         const Word raw = reg_ch1_phase_gain::PHASE_DEG::from_deg(val_deg);
+        write_ch1_phase_gain_masked(reg_ch1_phase_gain::PHASE_DEG::kMask, reg_ch1_phase_gain::PHASE_DEG::encode(raw));
+    }
+    /// Write `CH1_PHASE_GAIN.PHASE_DEG` from strongly typed `units::Degrees` (compile-time dimensional safety!).
+    void write_ch1_phase_gain_phase_deg(units::Degrees qty) const noexcept {
+        const Word raw = reg_ch1_phase_gain::PHASE_DEG::from_qty(qty);
         write_ch1_phase_gain_masked(reg_ch1_phase_gain::PHASE_DEG::kMask, reg_ch1_phase_gain::PHASE_DEG::encode(raw));
     }
     /// Read `CH1_PHASE_GAIN.ATTEN_DB` directly in physical `dB`.
     [[nodiscard]] double read_ch1_phase_gain_atten_db_dB() const noexcept {
         return reg_ch1_phase_gain::ATTEN_DB::to_dB(reg_ch1_phase_gain::ATTEN_DB::extract(read_ch1_phase_gain()));
     }
+    /// Read `CH1_PHASE_GAIN.ATTEN_DB` as a strongly typed `units::Decibels` quantity.
+    [[nodiscard]] units::Decibels read_ch1_phase_gain_atten_db_qty() const noexcept {
+        return reg_ch1_phase_gain::ATTEN_DB::to_qty(reg_ch1_phase_gain::ATTEN_DB::extract(read_ch1_phase_gain()));
+    }
     /// Write `CH1_PHASE_GAIN.ATTEN_DB` directly from physical `dB` (auto-clamped, zero wraparound!).
     void write_ch1_phase_gain_atten_db_dB(double val_dB) const noexcept {
         const Word raw = reg_ch1_phase_gain::ATTEN_DB::from_dB(val_dB);
+        write_ch1_phase_gain_masked(reg_ch1_phase_gain::ATTEN_DB::kMask, reg_ch1_phase_gain::ATTEN_DB::encode(raw));
+    }
+    /// Write `CH1_PHASE_GAIN.ATTEN_DB` from strongly typed `units::Decibels` (compile-time dimensional safety!).
+    void write_ch1_phase_gain_atten_db(units::Decibels qty) const noexcept {
+        const Word raw = reg_ch1_phase_gain::ATTEN_DB::from_qty(qty);
         write_ch1_phase_gain_masked(reg_ch1_phase_gain::ATTEN_DB::kMask, reg_ch1_phase_gain::ATTEN_DB::encode(raw));
     }
 
@@ -2507,18 +2778,36 @@ public:
     [[nodiscard]] double read_ch2_phase_gain_phase_deg_deg() const noexcept {
         return reg_ch2_phase_gain::PHASE_DEG::to_deg(reg_ch2_phase_gain::PHASE_DEG::extract(read_ch2_phase_gain()));
     }
+    /// Read `CH2_PHASE_GAIN.PHASE_DEG` as a strongly typed `units::Degrees` quantity.
+    [[nodiscard]] units::Degrees read_ch2_phase_gain_phase_deg_qty() const noexcept {
+        return reg_ch2_phase_gain::PHASE_DEG::to_qty(reg_ch2_phase_gain::PHASE_DEG::extract(read_ch2_phase_gain()));
+    }
     /// Write `CH2_PHASE_GAIN.PHASE_DEG` directly from physical `deg` (auto-clamped, zero wraparound!).
     void write_ch2_phase_gain_phase_deg_deg(double val_deg) const noexcept {
         const Word raw = reg_ch2_phase_gain::PHASE_DEG::from_deg(val_deg);
+        write_ch2_phase_gain_masked(reg_ch2_phase_gain::PHASE_DEG::kMask, reg_ch2_phase_gain::PHASE_DEG::encode(raw));
+    }
+    /// Write `CH2_PHASE_GAIN.PHASE_DEG` from strongly typed `units::Degrees` (compile-time dimensional safety!).
+    void write_ch2_phase_gain_phase_deg(units::Degrees qty) const noexcept {
+        const Word raw = reg_ch2_phase_gain::PHASE_DEG::from_qty(qty);
         write_ch2_phase_gain_masked(reg_ch2_phase_gain::PHASE_DEG::kMask, reg_ch2_phase_gain::PHASE_DEG::encode(raw));
     }
     /// Read `CH2_PHASE_GAIN.ATTEN_DB` directly in physical `dB`.
     [[nodiscard]] double read_ch2_phase_gain_atten_db_dB() const noexcept {
         return reg_ch2_phase_gain::ATTEN_DB::to_dB(reg_ch2_phase_gain::ATTEN_DB::extract(read_ch2_phase_gain()));
     }
+    /// Read `CH2_PHASE_GAIN.ATTEN_DB` as a strongly typed `units::Decibels` quantity.
+    [[nodiscard]] units::Decibels read_ch2_phase_gain_atten_db_qty() const noexcept {
+        return reg_ch2_phase_gain::ATTEN_DB::to_qty(reg_ch2_phase_gain::ATTEN_DB::extract(read_ch2_phase_gain()));
+    }
     /// Write `CH2_PHASE_GAIN.ATTEN_DB` directly from physical `dB` (auto-clamped, zero wraparound!).
     void write_ch2_phase_gain_atten_db_dB(double val_dB) const noexcept {
         const Word raw = reg_ch2_phase_gain::ATTEN_DB::from_dB(val_dB);
+        write_ch2_phase_gain_masked(reg_ch2_phase_gain::ATTEN_DB::kMask, reg_ch2_phase_gain::ATTEN_DB::encode(raw));
+    }
+    /// Write `CH2_PHASE_GAIN.ATTEN_DB` from strongly typed `units::Decibels` (compile-time dimensional safety!).
+    void write_ch2_phase_gain_atten_db(units::Decibels qty) const noexcept {
+        const Word raw = reg_ch2_phase_gain::ATTEN_DB::from_qty(qty);
         write_ch2_phase_gain_masked(reg_ch2_phase_gain::ATTEN_DB::kMask, reg_ch2_phase_gain::ATTEN_DB::encode(raw));
     }
 
@@ -2543,18 +2832,36 @@ public:
     [[nodiscard]] double read_ch3_phase_gain_phase_deg_deg() const noexcept {
         return reg_ch3_phase_gain::PHASE_DEG::to_deg(reg_ch3_phase_gain::PHASE_DEG::extract(read_ch3_phase_gain()));
     }
+    /// Read `CH3_PHASE_GAIN.PHASE_DEG` as a strongly typed `units::Degrees` quantity.
+    [[nodiscard]] units::Degrees read_ch3_phase_gain_phase_deg_qty() const noexcept {
+        return reg_ch3_phase_gain::PHASE_DEG::to_qty(reg_ch3_phase_gain::PHASE_DEG::extract(read_ch3_phase_gain()));
+    }
     /// Write `CH3_PHASE_GAIN.PHASE_DEG` directly from physical `deg` (auto-clamped, zero wraparound!).
     void write_ch3_phase_gain_phase_deg_deg(double val_deg) const noexcept {
         const Word raw = reg_ch3_phase_gain::PHASE_DEG::from_deg(val_deg);
+        write_ch3_phase_gain_masked(reg_ch3_phase_gain::PHASE_DEG::kMask, reg_ch3_phase_gain::PHASE_DEG::encode(raw));
+    }
+    /// Write `CH3_PHASE_GAIN.PHASE_DEG` from strongly typed `units::Degrees` (compile-time dimensional safety!).
+    void write_ch3_phase_gain_phase_deg(units::Degrees qty) const noexcept {
+        const Word raw = reg_ch3_phase_gain::PHASE_DEG::from_qty(qty);
         write_ch3_phase_gain_masked(reg_ch3_phase_gain::PHASE_DEG::kMask, reg_ch3_phase_gain::PHASE_DEG::encode(raw));
     }
     /// Read `CH3_PHASE_GAIN.ATTEN_DB` directly in physical `dB`.
     [[nodiscard]] double read_ch3_phase_gain_atten_db_dB() const noexcept {
         return reg_ch3_phase_gain::ATTEN_DB::to_dB(reg_ch3_phase_gain::ATTEN_DB::extract(read_ch3_phase_gain()));
     }
+    /// Read `CH3_PHASE_GAIN.ATTEN_DB` as a strongly typed `units::Decibels` quantity.
+    [[nodiscard]] units::Decibels read_ch3_phase_gain_atten_db_qty() const noexcept {
+        return reg_ch3_phase_gain::ATTEN_DB::to_qty(reg_ch3_phase_gain::ATTEN_DB::extract(read_ch3_phase_gain()));
+    }
     /// Write `CH3_PHASE_GAIN.ATTEN_DB` directly from physical `dB` (auto-clamped, zero wraparound!).
     void write_ch3_phase_gain_atten_db_dB(double val_dB) const noexcept {
         const Word raw = reg_ch3_phase_gain::ATTEN_DB::from_dB(val_dB);
+        write_ch3_phase_gain_masked(reg_ch3_phase_gain::ATTEN_DB::kMask, reg_ch3_phase_gain::ATTEN_DB::encode(raw));
+    }
+    /// Write `CH3_PHASE_GAIN.ATTEN_DB` from strongly typed `units::Decibels` (compile-time dimensional safety!).
+    void write_ch3_phase_gain_atten_db(units::Decibels qty) const noexcept {
+        const Word raw = reg_ch3_phase_gain::ATTEN_DB::from_qty(qty);
         write_ch3_phase_gain_masked(reg_ch3_phase_gain::ATTEN_DB::kMask, reg_ch3_phase_gain::ATTEN_DB::encode(raw));
     }
 
@@ -2661,12 +2968,13 @@ public:
         bool        is_writable;
         bool        is_hardened;
     };
-    static constexpr size_t kRegisterCount = 20U;
+    static constexpr size_t kRegisterCount = 21U;
     static constexpr RegisterMeta kRegisterTable[kRegisterCount] = {
         {"RF_TX_LOCK", 0x0U, 0x0U, true, false},
         {"ARRAY_CTRL", 0x4U, 0x0U, true, true},
         {"TR_POWER", 0x8U, 0xFU, true, false},
         {"DAC_CTRL", 0xCU, 0x0U, true, false},
+        {"TEMP_SNS", 0x10U, 0x800U, true, false},
         {"CH0_PHASE_GAIN", 0x20U, 0x0U, true, true},
         {"CH0_RSSI", 0x24U, 0x0U, false, false},
         {"CH1_PHASE_GAIN", 0x30U, 0x0U, true, true},
@@ -2677,7 +2985,7 @@ public:
         {"CH3_RSSI", 0x54U, 0x0U, false, false},
         {"BEAM_WEIGHT_LUT", 0x80U, 0x0U, true, false},
         {"RF_MAGIC_ID", 0x100U, 0x52464731U, false, false},
-        {"RF_SCHEMA_HASH", 0x104U, 0x7B550336U, false, false},
+        {"RF_SCHEMA_HASH", 0x104U, 0xF0BA1CA9U, false, false},
         {"RF_HEALTH_FLAGS", 0x108U, 0x0U, true, false},
         {"RF_FAULT_ADDR", 0x10CU, 0x0U, false, false},
         {"RF_ERR_COUNTERS", 0x110U, 0x0U, false, false},

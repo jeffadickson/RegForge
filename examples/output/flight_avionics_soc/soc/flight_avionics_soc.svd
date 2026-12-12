@@ -1,0 +1,501 @@
+<?xml version="1.0" encoding="utf-8"?>
+<device schemaVersion="1.3" xmlns:xs="http://www.w3.org/2001/XMLSchema-instance">
+  <name>flight_avionics_soc</name>
+  <version>1.0.0</version>
+  <description>Integrated Flight Avionics SoC combining StarTracker-G4 ADCS, Phased-Array Radar Beamformer (Cameo 1.0 + SharpUnits), and Multi-Bus I/O Hub</description>
+  <addressUnitBits>8</addressUnitBits>
+  <width>32</width>
+  <peripherals>
+    <peripheral>
+      <name>STARTRACKER_ADCS</name>
+      <description>StarTracker-G4 Autonomous Attitude Determination &amp; Control (ADCS) Flight Computer Killer Flagship End-to-End Example demonstrating EVERY RegForge feature together: - Controlled DO-254 DAL-B per-file-type @banner headers &amp; footers - 3-Byte Timed Sequence Lock (ADCS_SAFE_LOCK: 0x53-&gt;0x54-&gt;0x41, 10ms seq, 60s unlock, auto-relock) - Every-Cycle Self-Refreshing TMR (ADCS_MODE_CTRL) + Hsiao (39,32) SECDED + Scrub (PID_KP, PID_KD) - Shadowed Dual-Write (THRUSTER_ARM) + Atomic Upper-Half Write-Mask (POWER_SWITCHES) - 96-Bit 3-Register Atomic CDC Mailbox (SLEW_TARGET) + Universal Whole-Block CDC Bus Bridge - Hardware FIFOs (STAR_CENTROID_FIFO RX, TELEM_DOWNLINK_FIFO TX), 16-Word Burst Memory Window (STAR_CATALOG_LUT) - Saturating Hardware Counter (FRAME_COUNTER), Zero-Flop Alias (MODE_ALIAS), 128-Bit Wide Key (MISSION_AUTH_KEY) - Direct + AXI4-Lite + AXI4-Full + APB4 + RISC + Wishbone + TileLink-UL + SPI Slave + Ext-Chip SPI + Debug UART + VHDL-2008! (Block startracker_g4 v2.4.0, Schema 0x960DD4B5)</description>
+      <baseAddress>0x40000000</baseAddress>
+      <addressBlock>
+        <offset>0x0</offset>
+        <size>0x1000</size>
+        <usage>registers</usage>
+      </addressBlock>
+      <registers>
+        <register>
+          <name>ADCS_SAFE_LOCK</name>
+          <description>3-Byte Timed Sequence Safety Lock (&quot;STA&quot; = 0x53 -&gt; 0x54 -&gt; 0x41) Must complete 3 bytes within 10 ms; auto-relocks immediately after write OR after 60 seconds!</description>
+          <addressOffset>0x0</addressOffset>
+          <size>32</size>
+          <resetValue>0x0</resetValue>
+        </register>
+        <register>
+          <name>ADCS_MODE_CTRL</name>
+          <description>Every-Cycle Self-Refreshing TMR Attitude Control Register (3-byte lock protected)</description>
+          <addressOffset>0x4</addressOffset>
+          <size>32</size>
+          <resetValue>0x20</resetValue>
+        </register>
+        <register>
+          <name>MODE_ALIAS</name>
+          <description>Zero-Flop Alias of ADCS_MODE_CTRL for Fast Telemetry Readback</description>
+          <addressOffset>0x8</addressOffset>
+          <size>32</size>
+          <resetValue>0x0</resetValue>
+        </register>
+        <register>
+          <name>POWER_SWITCHES</name>
+          <description>Atomic Upper-Half Write-Mask Power Rail Switchboard (bits [31:16] = single-cycle bit mask for [15:0])</description>
+          <addressOffset>0xC</addressOffset>
+          <size>32</size>
+          <resetValue>0x22</resetValue>
+        </register>
+        <register>
+          <name>PID_KP</name>
+          <description>Hsiao (39,32) SECDED + Immediate Auto-Scrub Attitude Proportional Gain (Q16.16)</description>
+          <addressOffset>0x10</addressOffset>
+          <size>32</size>
+          <resetValue>0x28000</resetValue>
+        </register>
+        <register>
+          <name>PID_KD</name>
+          <description>Hsiao (39,32) SECDED + Periodic Background Scrub Attitude Derivative Gain (Q16.16)</description>
+          <addressOffset>0x14</addressOffset>
+          <size>32</size>
+          <resetValue>0xC000</resetValue>
+        </register>
+        <register>
+          <name>THRUSTER_ARM</name>
+          <description>Shadowed Dual-Write Cold-Gas Thruster Arming Register (requires 2 identical consecutive writes!)</description>
+          <addressOffset>0x18</addressOffset>
+          <size>32</size>
+          <resetValue>0x0</resetValue>
+        </register>
+        <register>
+          <name>STAR_CENTROID_FIFO</name>
+          <description>RX Hardware FIFO: Star-Tracker Centroid Coordinates pushed by optical pipeline</description>
+          <addressOffset>0x1C</addressOffset>
+          <size>32</size>
+          <resetValue>0x0</resetValue>
+        </register>
+        <register>
+          <name>TELEM_DOWNLINK_FIFO</name>
+          <description>TX Hardware FIFO: Telemetry Downlink Packet Queue</description>
+          <addressOffset>0x20</addressOffset>
+          <size>32</size>
+          <resetValue>0x0</resetValue>
+        </register>
+        <register>
+          <name>FRAME_COUNTER</name>
+          <description>Saturating Optical Frame Counter</description>
+          <addressOffset>0x24</addressOffset>
+          <size>32</size>
+          <resetValue>0x0</resetValue>
+        </register>
+        <register>
+          <name>ADCS_IRQ_STATUS</name>
+          <description>Aggregated ADCS Interrupt Status Register (W1C; drives irq_o)</description>
+          <addressOffset>0x28</addressOffset>
+          <size>32</size>
+          <resetValue>0x0</resetValue>
+        </register>
+        <register>
+          <name>TARGET_RA</name>
+          <description>Target Right Ascension (micro-degrees)</description>
+          <addressOffset>0x40</addressOffset>
+          <size>32</size>
+          <resetValue>0x0</resetValue>
+        </register>
+        <register>
+          <name>TARGET_DEC</name>
+          <description>Target Declination (signed micro-degrees)</description>
+          <addressOffset>0x44</addressOffset>
+          <size>32</size>
+          <resetValue>0x0</resetValue>
+        </register>
+        <register>
+          <name>TARGET_COMMIT</name>
+          <description>Slew Commit &amp; Max Rate (writing launches all 96 bits coherently into adcs_clk!)</description>
+          <addressOffset>0x48</addressOffset>
+          <size>32</size>
+          <resetValue>0x1F4</resetValue>
+        </register>
+        <register>
+          <name>STAR_CATALOG_LUT</name>
+          <description>16-Word (64-Byte) Burst-Accessible Onboard Star Catalog Lookup Window (0x080..0x0BC)</description>
+          <addressOffset>0x80</addressOffset>
+          <size>32</size>
+          <resetValue>0x0</resetValue>
+        </register>
+        <register>
+          <name>MISSION_AUTH_KEY_W0</name>
+          <description>128-Bit Mission Authentication Key (auto-split across 4 aligned words: 0x0C0..0x0CC) (Wide 128-bit word 0: bits [31:0])</description>
+          <addressOffset>0xC0</addressOffset>
+          <size>32</size>
+          <resetValue>0x0</resetValue>
+        </register>
+        <register>
+          <name>MISSION_AUTH_KEY_W1</name>
+          <description>128-Bit Mission Authentication Key (auto-split across 4 aligned words: 0x0C0..0x0CC) (Wide 128-bit word 1: bits [63:32])</description>
+          <addressOffset>0xC4</addressOffset>
+          <size>32</size>
+          <resetValue>0x0</resetValue>
+        </register>
+        <register>
+          <name>MISSION_AUTH_KEY_W2</name>
+          <description>128-Bit Mission Authentication Key (auto-split across 4 aligned words: 0x0C0..0x0CC) (Wide 128-bit word 2: bits [95:64])</description>
+          <addressOffset>0xC8</addressOffset>
+          <size>32</size>
+          <resetValue>0x0</resetValue>
+        </register>
+        <register>
+          <name>MISSION_AUTH_KEY_W3</name>
+          <description>128-Bit Mission Authentication Key (auto-split across 4 aligned words: 0x0C0..0x0CC) (Wide 128-bit word 3: bits [127:96])</description>
+          <addressOffset>0xCC</addressOffset>
+          <size>32</size>
+          <resetValue>0x0</resetValue>
+        </register>
+        <register>
+          <name>RF_MAGIC_ID</name>
+          <description>RegForge constant identification word (&apos;RFG1&apos; = 0x52464731).</description>
+          <addressOffset>0x100</addressOffset>
+          <size>32</size>
+          <resetValue>0x52464731</resetValue>
+        </register>
+        <register>
+          <name>RF_SCHEMA_HASH</name>
+          <description>Deterministic CRC-32 schema hash matching .regmap.json and UART RFGP PING.</description>
+          <addressOffset>0x104</addressOffset>
+          <size>32</size>
+          <resetValue>0x960DD4B5</resetValue>
+        </register>
+        <register>
+          <name>RF_HEALTH_FLAGS</name>
+          <description>Sticky hardware safety &amp; security fault flags (write 1 to clear).</description>
+          <addressOffset>0x108</addressOffset>
+          <size>32</size>
+          <resetValue>0x0</resetValue>
+        </register>
+        <register>
+          <name>RF_FAULT_ADDR</name>
+          <description>Address offset of the most recent detected hardening, lock, or decode fault.</description>
+          <addressOffset>0x10C</addressOffset>
+          <size>32</size>
+          <resetValue>0x0</resetValue>
+        </register>
+        <register>
+          <name>RF_ERR_COUNTERS</name>
+          <description>Saturating 8-bit SEU &amp; hardening event counters (write any value to clear).</description>
+          <addressOffset>0x110</addressOffset>
+          <size>32</size>
+          <resetValue>0x0</resetValue>
+        </register>
+        <register>
+          <name>RF_SEC_COUNTERS</name>
+          <description>Saturating 8-bit security &amp; bus integrity counters.</description>
+          <addressOffset>0x114</addressOffset>
+          <size>32</size>
+          <resetValue>0x0</resetValue>
+        </register>
+        <register>
+          <name>RF_SCRUB_CTRL</name>
+          <description>ECC (SECDED) &amp; TMR hardware scrubber control and healed-upset counter.</description>
+          <addressOffset>0x118</addressOffset>
+          <size>32</size>
+          <resetValue>0x1</resetValue>
+        </register>
+      </registers>
+    </peripheral>
+    <peripheral>
+      <name>PHASED_ARRAY_DSP</name>
+      <description>Programmatic Cameo 1.0 Phased-Array Radar Beamformer CSR Block (Block phased_array_dsp v1.0.0, Schema 0xF0BA1CA9)</description>
+      <baseAddress>0x40010000</baseAddress>
+      <addressBlock>
+        <offset>0x0</offset>
+        <size>0x1000</size>
+        <usage>registers</usage>
+      </addressBlock>
+      <registers>
+        <register>
+          <name>RF_TX_LOCK</name>
+          <description>RF transmit safety interlock</description>
+          <addressOffset>0x0</addressOffset>
+          <size>32</size>
+          <resetValue>0x0</resetValue>
+        </register>
+        <register>
+          <name>ARRAY_CTRL</name>
+          <description>Master beamformer mode &amp; TX enable</description>
+          <addressOffset>0x4</addressOffset>
+          <size>32</size>
+          <resetValue>0x0</resetValue>
+        </register>
+        <register>
+          <name>TR_POWER</name>
+          <description>Atomic T/R module rail enables</description>
+          <addressOffset>0x8</addressOffset>
+          <size>32</size>
+          <resetValue>0xF</resetValue>
+        </register>
+        <register>
+          <name>DAC_CTRL</name>
+          <description>Calibrated Unipolar Bias &amp; Bipolar Steering DACs</description>
+          <addressOffset>0xC</addressOffset>
+          <size>32</size>
+          <resetValue>0x0</resetValue>
+        </register>
+        <register>
+          <name>TEMP_SNS</name>
+          <description>Non-linear NTC PA Thermistor Calibration Register</description>
+          <addressOffset>0x10</addressOffset>
+          <size>32</size>
+          <resetValue>0x800</resetValue>
+        </register>
+        <register>
+          <name>CH0_PHASE_GAIN</name>
+          <description>Element phase shifter &amp; attenuator (CH[0])</description>
+          <addressOffset>0x20</addressOffset>
+          <size>32</size>
+          <resetValue>0x0</resetValue>
+        </register>
+        <register>
+          <name>CH0_RSSI</name>
+          <description>Element live RSSI detector (CH[0])</description>
+          <addressOffset>0x24</addressOffset>
+          <size>32</size>
+          <resetValue>0x0</resetValue>
+        </register>
+        <register>
+          <name>CH1_PHASE_GAIN</name>
+          <description>Element phase shifter &amp; attenuator (CH[1])</description>
+          <addressOffset>0x30</addressOffset>
+          <size>32</size>
+          <resetValue>0x0</resetValue>
+        </register>
+        <register>
+          <name>CH1_RSSI</name>
+          <description>Element live RSSI detector (CH[1])</description>
+          <addressOffset>0x34</addressOffset>
+          <size>32</size>
+          <resetValue>0x0</resetValue>
+        </register>
+        <register>
+          <name>CH2_PHASE_GAIN</name>
+          <description>Element phase shifter &amp; attenuator (CH[2])</description>
+          <addressOffset>0x40</addressOffset>
+          <size>32</size>
+          <resetValue>0x0</resetValue>
+        </register>
+        <register>
+          <name>CH2_RSSI</name>
+          <description>Element live RSSI detector (CH[2])</description>
+          <addressOffset>0x44</addressOffset>
+          <size>32</size>
+          <resetValue>0x0</resetValue>
+        </register>
+        <register>
+          <name>CH3_PHASE_GAIN</name>
+          <description>Element phase shifter &amp; attenuator (CH[3])</description>
+          <addressOffset>0x50</addressOffset>
+          <size>32</size>
+          <resetValue>0x0</resetValue>
+        </register>
+        <register>
+          <name>CH3_RSSI</name>
+          <description>Element live RSSI detector (CH[3])</description>
+          <addressOffset>0x54</addressOffset>
+          <size>32</size>
+          <resetValue>0x0</resetValue>
+        </register>
+        <register>
+          <name>BEAM_WEIGHT_LUT</name>
+          <description>16-word complex beam-steering weight table</description>
+          <addressOffset>0x80</addressOffset>
+          <size>32</size>
+          <resetValue>0x0</resetValue>
+        </register>
+        <register>
+          <name>RF_MAGIC_ID</name>
+          <description>RegForge constant identification word (&apos;RFG1&apos; = 0x52464731).</description>
+          <addressOffset>0x100</addressOffset>
+          <size>32</size>
+          <resetValue>0x52464731</resetValue>
+        </register>
+        <register>
+          <name>RF_SCHEMA_HASH</name>
+          <description>Deterministic CRC-32 schema hash matching .regmap.json and UART RFGP PING.</description>
+          <addressOffset>0x104</addressOffset>
+          <size>32</size>
+          <resetValue>0xF0BA1CA9</resetValue>
+        </register>
+        <register>
+          <name>RF_HEALTH_FLAGS</name>
+          <description>Sticky hardware safety &amp; security fault flags (write 1 to clear).</description>
+          <addressOffset>0x108</addressOffset>
+          <size>32</size>
+          <resetValue>0x0</resetValue>
+        </register>
+        <register>
+          <name>RF_FAULT_ADDR</name>
+          <description>Address offset of the most recent detected hardening, lock, or decode fault.</description>
+          <addressOffset>0x10C</addressOffset>
+          <size>32</size>
+          <resetValue>0x0</resetValue>
+        </register>
+        <register>
+          <name>RF_ERR_COUNTERS</name>
+          <description>Saturating 8-bit SEU &amp; hardening event counters (write any value to clear).</description>
+          <addressOffset>0x110</addressOffset>
+          <size>32</size>
+          <resetValue>0x0</resetValue>
+        </register>
+        <register>
+          <name>RF_SEC_COUNTERS</name>
+          <description>Saturating 8-bit security &amp; bus integrity counters.</description>
+          <addressOffset>0x114</addressOffset>
+          <size>32</size>
+          <resetValue>0x0</resetValue>
+        </register>
+        <register>
+          <name>RF_SCRUB_CTRL</name>
+          <description>ECC (SECDED) &amp; TMR hardware scrubber control and healed-upset counter.</description>
+          <addressOffset>0x118</addressOffset>
+          <size>32</size>
+          <resetValue>0x1</resetValue>
+        </register>
+      </registers>
+    </peripheral>
+    <peripheral>
+      <name>IO_HUB</name>
+      <description>Multi-Bus Adapter, Hardware FIFO &amp; Burst Memory Window Showcase Demonstrates: - AXI4-Lite -&gt; RISC / OBI Native Bus Adapter + RISC Slave + Wishbone B4 Slave - 4-Wire SPI Mode 0 Slave Register Bridge (@spi_slave) - Off-Chip External SPI Master Device Adapter (@ext_chip) - First-class Hardware FIFO registers (fifo_tx, fifo_rx, fifo_bi) with full/empty SLVERR - Contiguous 16-word Burst Memory Window (WAVE_RAM @ 0x040..0x07C) - CMSIS-SVD, UVM RAL, and Rust #![no_std] ecosystem exports! (Block io_hub v1.0.0, Schema 0x63F717C3)</description>
+      <baseAddress>0x40020000</baseAddress>
+      <addressBlock>
+        <offset>0x0</offset>
+        <size>0x1000</size>
+        <usage>registers</usage>
+      </addressBlock>
+      <registers>
+        <register>
+          <name>HUB_CTRL</name>
+          <description>Control Register (Reg #0 -&gt; 0x00)</description>
+          <addressOffset>0x0</addressOffset>
+          <size>32</size>
+          <resetValue>0x1</resetValue>
+        </register>
+        <register>
+          <name>CMD_FIFO</name>
+          <description>TX-Only Hardware FIFO Register (SW writes push; full returns bus SLVERR!)</description>
+          <addressOffset>0x4</addressOffset>
+          <size>32</size>
+          <resetValue>0x0</resetValue>
+        </register>
+        <register>
+          <name>RESP_FIFO</name>
+          <description>RX-Only Hardware FIFO Register (SW reads pop; empty returns bus SLVERR!)</description>
+          <addressOffset>0x8</addressOffset>
+          <size>32</size>
+          <resetValue>0x0</resetValue>
+        </register>
+        <register>
+          <name>STREAM_FIFO</name>
+          <description>Bidirectional Hardware FIFO Data Port (writes push TX FIFO, reads pop RX FIFO)</description>
+          <addressOffset>0xC</addressOffset>
+          <size>32</size>
+          <resetValue>0x0</resetValue>
+        </register>
+        <register>
+          <name>WAVE_RAM</name>
+          <description>16-Word (64-Byte) Contiguous Burst Memory Window at 0x040..0x07C</description>
+          <addressOffset>0x40</addressOffset>
+          <size>32</size>
+          <resetValue>0x0</resetValue>
+        </register>
+        <register>
+          <name>PKT_COUNTER</name>
+          <description>Hardware Event Counter (saturating; increments via cnt_pkt_counter_incr_i)</description>
+          <addressOffset>0x80</addressOffset>
+          <size>32</size>
+          <resetValue>0x0</resetValue>
+        </register>
+        <register>
+          <name>HUB_CTRL_ALIAS</name>
+          <description>Zero-Flop Register Alias sharing HUB_CTRL storage at offset 0x084</description>
+          <addressOffset>0x84</addressOffset>
+          <size>32</size>
+          <resetValue>0x1</resetValue>
+        </register>
+        <register>
+          <name>AES_KEY_128_W0</name>
+          <description>Wide 128-Bit AES Key Auto-Split into 4 Consecutive 32-Bit Words (0x090..0x09C) (Wide 128-bit word 0: bits [31:0])</description>
+          <addressOffset>0x90</addressOffset>
+          <size>32</size>
+          <resetValue>0x0</resetValue>
+        </register>
+        <register>
+          <name>AES_KEY_128_W1</name>
+          <description>Wide 128-Bit AES Key Auto-Split into 4 Consecutive 32-Bit Words (0x090..0x09C) (Wide 128-bit word 1: bits [63:32])</description>
+          <addressOffset>0x94</addressOffset>
+          <size>32</size>
+          <resetValue>0x0</resetValue>
+        </register>
+        <register>
+          <name>AES_KEY_128_W2</name>
+          <description>Wide 128-Bit AES Key Auto-Split into 4 Consecutive 32-Bit Words (0x090..0x09C) (Wide 128-bit word 2: bits [95:64])</description>
+          <addressOffset>0x98</addressOffset>
+          <size>32</size>
+          <resetValue>0x0</resetValue>
+        </register>
+        <register>
+          <name>AES_KEY_128_W3</name>
+          <description>Wide 128-Bit AES Key Auto-Split into 4 Consecutive 32-Bit Words (0x090..0x09C) (Wide 128-bit word 3: bits [127:96])</description>
+          <addressOffset>0x9C</addressOffset>
+          <size>32</size>
+          <resetValue>0x0</resetValue>
+        </register>
+        <register>
+          <name>RF_MAGIC_ID</name>
+          <description>RegForge constant identification word (&apos;RFG1&apos; = 0x52464731).</description>
+          <addressOffset>0x100</addressOffset>
+          <size>32</size>
+          <resetValue>0x52464731</resetValue>
+        </register>
+        <register>
+          <name>RF_SCHEMA_HASH</name>
+          <description>Deterministic CRC-32 schema hash matching .regmap.json and UART RFGP PING.</description>
+          <addressOffset>0x104</addressOffset>
+          <size>32</size>
+          <resetValue>0x63F717C3</resetValue>
+        </register>
+        <register>
+          <name>RF_HEALTH_FLAGS</name>
+          <description>Sticky hardware safety &amp; security fault flags (write 1 to clear).</description>
+          <addressOffset>0x108</addressOffset>
+          <size>32</size>
+          <resetValue>0x0</resetValue>
+        </register>
+        <register>
+          <name>RF_FAULT_ADDR</name>
+          <description>Address offset of the most recent detected hardening, lock, or decode fault.</description>
+          <addressOffset>0x10C</addressOffset>
+          <size>32</size>
+          <resetValue>0x0</resetValue>
+        </register>
+        <register>
+          <name>RF_ERR_COUNTERS</name>
+          <description>Saturating 8-bit SEU &amp; hardening event counters (write any value to clear).</description>
+          <addressOffset>0x110</addressOffset>
+          <size>32</size>
+          <resetValue>0x0</resetValue>
+        </register>
+        <register>
+          <name>RF_SEC_COUNTERS</name>
+          <description>Saturating 8-bit security &amp; bus integrity counters.</description>
+          <addressOffset>0x114</addressOffset>
+          <size>32</size>
+          <resetValue>0x0</resetValue>
+        </register>
+        <register>
+          <name>RF_SCRUB_CTRL</name>
+          <description>ECC (SECDED) &amp; TMR hardware scrubber control and healed-upset counter.</description>
+          <addressOffset>0x118</addressOffset>
+          <size>32</size>
+          <resetValue>0x1</resetValue>
+        </register>
+      </registers>
+    </peripheral>
+  </peripherals>
+</device>

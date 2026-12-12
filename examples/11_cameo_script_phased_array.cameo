@@ -73,6 +73,11 @@ rf.field_phys("VBIAS",  11,  0, "rw", 0,   0.0V,  3.3V, "V", false, "", "12-bit 
 rf.field_phys("VSTEER", 31, 16, "rw", 0, -10.0V, 10.0V, "V", true,  "", "16-bit bipolar two's-complement steering DAC (-10V..+10V)")
 rf.end_reg()
 
+// Non-linear NTC PA Temperature Sensor using piecewise-linear calibration LUT (.rodata constexpr in C++20!)
+rf.reg("TEMP_SNS", 0x10, 32, "none", "none", 0, "byte_strobe", "", "", "none", 2, "standard", false, "", false, false, false, "Non-linear NTC PA Thermistor Calibration Register")
+rf.field_lut("PA_TEMP", 11, 0, "rw", 2048, "0:-40.0, 1024:0.0, 2048:25.0, 4095:125.0", "C", "", "Non-linear NTC thermistor curve (-40..125 C)")
+rf.end_reg()
+
 // Reusable Register Group instantiated as a strided array CH[0..NUM_CHANNELS]!
 let chanHard = if enableEcc { "secded" } else { "none" }
 let chanScrb = if enableEcc { "auto" } else { "none" }

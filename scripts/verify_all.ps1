@@ -161,11 +161,44 @@ if (Get-Command wsl -ErrorAction SilentlyContinue) {
     if ($LASTEXITCODE -ne 0) { throw "C++20 embedded test or static-allocation audit failed" }
 }
 
-Write-Host "=== [8/8] MISRA-Clean C99 Header Verification (WSL gcc -std=c99 -Wall -Wextra -Werror -pedantic) ===" -ForegroundColor Cyan
+Write-Host "=== [8/8] MISRA-Clean C99 Header Verification + Chip-Level SoC Composition ===" -ForegroundColor Cyan
 if (Get-Command wsl -ErrorAction SilentlyContinue) {
     wsl -d Ubuntu-24.04 -- bash -c "gcc -std=c99 -Wall -Wextra -Werror -pedantic -I/mnt/j/dev/RegForge/examples/output/spacecraft_ctrl/sw/c /mnt/j/dev/RegForge/tests/cpp_verify/test_spacecraft_regs_c99.c -o /tmp/test_c99 && /tmp/test_c99"
     if ($LASTEXITCODE -ne 0) { throw "C99 header test failed" }
 }
+& $cli soc "$RepoRoot\examples\12_flight_soc.soc.json" -o "$RepoRoot\examples\output\flight_avionics_soc"
+if ($LASTEXITCODE -ne 0) { throw "SoC composition failed" }
+
+Write-Host "=== [8b/8] Compile & LIVE Execute Auto-Generated C# HSE Physical-Unit Test Suites ===" -ForegroundColor Cyan
+$hseTmp = Join-Path $env:TEMP "regforge_hse_unit_verify"
+if (Test-Path $hseTmp) { Remove-Item -Recurse -Force $hseTmp }
+New-Item -ItemType Directory -Force -Path $hseTmp | Out-Null
+Copy-Item "$RepoRoot\examples\output\phased_array_dsp\tb\phased_array_dsp_HseUnitTests.cs" "$hseTmp\phased_array_dsp_HseUnitTests.cs"
+Copy-Item "$RepoRoot\examples\output\startracker_g4\tb\startracker_g4_HseUnitTests.cs" "$hseTmp\startracker_g4_HseUnitTests.cs"
+@"
+using RegForge.GeneratedTests;
+using RegForge.Hse;
+int c1 = PhasedArrayDspHseUnitTests.RunAll(RegMapManifest.LoadFromFile(@"$RepoRoot\examples\output\phased_array_dsp\config\phased_array_dsp.regmap.json"));
+int c2 = StartrackerG4HseUnitTests.RunAll(RegMapManifest.LoadFromFile(@"$RepoRoot\examples\output\startracker_g4\config\startracker_g4.regmap.json"));
+Console.WriteLine($"Auto-generated C# HSE physical-unit suites PASSED ({c1} phased_array + {c2} startracker checks)!");
+"@ | Set-Content "$hseTmp\Program.cs"
+@"
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net11.0</TargetFramework>
+    <LangVersion>15</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="$RepoRoot\src\RegForge.Hse\RegForge.Hse.csproj" />
+  </ItemGroup>
+</Project>
+"@ | Set-Content "$hseTmp\HseUnitRunner.csproj"
+dotnet run --project "$hseTmp\HseUnitRunner.csproj" -c Release -v quiet
+if ($LASTEXITCODE -ne 0) { throw "Auto-generated C# HSE physical-unit tests failed" }
 
 $stbProj = "J:\dev\SharpTestBench\src\SharpTestBench\SharpTestBench.csproj"
 if (Test-Path $stbProj) {

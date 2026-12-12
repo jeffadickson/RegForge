@@ -4,11 +4,11 @@
 // SPDX-License-Identifier: MIT
 // Author: RF FPGA Architecture Team
 // Generated from Cameo 1.0 (Cameo-script) + SharpUnits ISO 80000
-// File: sw/c/phased_array_dsp_regs.h | Block: phased_array_dsp v1.0.0 | Schema: 0x7B550336
+// File: sw/c/phased_array_dsp_regs.h | Block: phased_array_dsp v1.0.0 | Schema: 0xF0BA1CA9
 // -----------------------------------------------------------------------------
 /**
  * @file phased_array_dsp_regs.h
- * @brief Auto-generated C99 Register Map Header for `phased_array_dsp` (Schema 0x7B550336).
+ * @brief Auto-generated C99 Register Map Header for `phased_array_dsp` (Schema 0xF0BA1CA9).
  */
 #ifndef REGFORGE_PHASED_ARRAY_DSP_REGS_H
 #define REGFORGE_PHASED_ARRAY_DSP_REGS_H
@@ -16,7 +16,7 @@
 #include <stdint.h>
 
 #define PHASED_ARRAY_DSP_MAGIC_ID     0x52464731U
-#define PHASED_ARRAY_DSP_SCHEMA_HASH  0x7B550336U
+#define PHASED_ARRAY_DSP_SCHEMA_HASH  0xF0BA1CA9U
 #define PHASED_ARRAY_DSP_DATA_WIDTH   32U
 #define PHASED_ARRAY_DSP_DATA_MASK    0xFFFFFFFFU
 #define PHASED_ARRAY_DSP_ADDR_WIDTH   10U
@@ -132,6 +132,22 @@ static inline uint32_t phased_array_dsp_dac_ctrl_vsteer_from_V(double phys_val) 
     int64_t q = (sc >= 0.0) ? (int64_t)(sc + 0.5) : (int64_t)(sc - 0.5);
     return (uint32_t)(((uint64_t)q) & 0xFFFFULL);
 }
+
+/* TEMP_SNS @ 0x10 — Non-linear NTC PA Thermistor Calibration Register
+ * +---------+--------------+
+ * | [31:12] |    [11:0]    |
+ * +---------+--------------+
+ * |  rsvd   |   PA_TEMP    |
+ * |   --    | RW -40..125C |
+ * +---------+--------------+
+ */
+#define PHASED_ARRAY_DSP_TEMP_SNS_OFFSET  0x10U
+#define PHASED_ARRAY_DSP_TEMP_SNS_RESET   0x800U
+#define PHASED_ARRAY_DSP_TEMP_SNS_PA_TEMP_LSB    0U
+#define PHASED_ARRAY_DSP_TEMP_SNS_PA_TEMP_WIDTH  12U
+#define PHASED_ARRAY_DSP_TEMP_SNS_PA_TEMP_MASK   0xFFFU
+#define PHASED_ARRAY_DSP_TEMP_SNS_PA_TEMP_GET(v) ((((uint32_t)(v)) >> PHASED_ARRAY_DSP_TEMP_SNS_PA_TEMP_LSB) & 0xFFFU)
+#define PHASED_ARRAY_DSP_TEMP_SNS_PA_TEMP_SET(v) (((((uint32_t)(v)) & 0xFFFU) << PHASED_ARRAY_DSP_TEMP_SNS_PA_TEMP_LSB))
 
 /* CH0_PHASE_GAIN @ 0x20 — Element phase shifter & attenuator (CH[0])
  * +---------+--------+--------------+--------------+
@@ -450,7 +466,7 @@ static inline uint32_t phased_array_dsp_ch3_rssi_rssi_raw_from_dBm(double phys_v
  * +---------+
  */
 #define PHASED_ARRAY_DSP_RF_SCHEMA_HASH_OFFSET  0x104U
-#define PHASED_ARRAY_DSP_RF_SCHEMA_HASH_RESET   0x7B550336U
+#define PHASED_ARRAY_DSP_RF_SCHEMA_HASH_RESET   0xF0BA1CA9U
 #define PHASED_ARRAY_DSP_RF_SCHEMA_HASH_HASH_LSB    0U
 #define PHASED_ARRAY_DSP_RF_SCHEMA_HASH_HASH_WIDTH  32U
 #define PHASED_ARRAY_DSP_RF_SCHEMA_HASH_HASH_MASK   0xFFFFFFFFU

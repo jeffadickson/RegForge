@@ -34,6 +34,54 @@
 
 namespace regforge::v2_telemetry_hub {
 
+// =============================================================================
+// Zero-Overhead Strongly Typed Physical Units (Compile-Time Dimensional Safety)
+// Usage: using namespace units; dev.write_dac_ctrl_vbias(1650.0_mV);
+// =============================================================================
+namespace units {
+template <typename DimTag>
+struct Quantity {
+    double value{0.0};
+    [[nodiscard]] constexpr Quantity operator+(Quantity rhs) const noexcept { return {value + rhs.value}; }
+    [[nodiscard]] constexpr Quantity operator-(Quantity rhs) const noexcept { return {value - rhs.value}; }
+    [[nodiscard]] constexpr Quantity operator-() const noexcept { return {-value}; }
+    [[nodiscard]] constexpr bool operator<(Quantity rhs) const noexcept { return value < rhs.value; }
+    [[nodiscard]] constexpr bool operator>(Quantity rhs) const noexcept { return value > rhs.value; }
+    [[nodiscard]] constexpr bool operator<=(Quantity rhs) const noexcept { return value <= rhs.value; }
+    [[nodiscard]] constexpr bool operator>=(Quantity rhs) const noexcept { return value >= rhs.value; }
+};
+struct VoltageTag {}; struct CurrentTag {}; struct FreqTag {}; struct TimeTag {};
+struct AngleTag {}; struct AngularRateTag {}; struct TempTag {}; struct PowerDbTag {}; struct OhmTag {};
+using Volts     = Quantity<VoltageTag>;
+using Amps      = Quantity<CurrentTag>;
+using Hertz     = Quantity<FreqTag>;
+using Seconds   = Quantity<TimeTag>;
+using Degrees   = Quantity<AngleTag>;
+using DegPerSec = Quantity<AngularRateTag>;
+using Celsius   = Quantity<TempTag>;
+using Decibels  = Quantity<PowerDbTag>;
+using Ohms      = Quantity<OhmTag>;
+static_assert(sizeof(Volts) == sizeof(double), "Zero-overhead unit wrapper");
+[[nodiscard]] constexpr Volts     operator""_V(long double v)      noexcept { return {static_cast<double>(v)}; }
+[[nodiscard]] constexpr Volts     operator""_mV(long double v)     noexcept { return {static_cast<double>(v) * 1e-3}; }
+[[nodiscard]] constexpr Volts     operator""_uV(long double v)     noexcept { return {static_cast<double>(v) * 1e-6}; }
+[[nodiscard]] constexpr Amps      operator""_A(long double v)      noexcept { return {static_cast<double>(v)}; }
+[[nodiscard]] constexpr Amps      operator""_mA(long double v)     noexcept { return {static_cast<double>(v) * 1e-3}; }
+[[nodiscard]] constexpr Hertz     operator""_Hz(long double v)     noexcept { return {static_cast<double>(v)}; }
+[[nodiscard]] constexpr Hertz     operator""_kHz(long double v)    noexcept { return {static_cast<double>(v) * 1e3}; }
+[[nodiscard]] constexpr Hertz     operator""_MHz(long double v)    noexcept { return {static_cast<double>(v) * 1e6}; }
+[[nodiscard]] constexpr Seconds   operator""_s(long double v)      noexcept { return {static_cast<double>(v)}; }
+[[nodiscard]] constexpr Seconds   operator""_ms(long double v)     noexcept { return {static_cast<double>(v) * 1e-3}; }
+[[nodiscard]] constexpr Seconds   operator""_us(long double v)     noexcept { return {static_cast<double>(v) * 1e-6}; }
+[[nodiscard]] constexpr Degrees   operator""_deg(long double v)    noexcept { return {static_cast<double>(v)}; }
+[[nodiscard]] constexpr DegPerSec operator""_deg_s(long double v)  noexcept { return {static_cast<double>(v)}; }
+[[nodiscard]] constexpr DegPerSec operator""_mdeg_s(long double v) noexcept { return {static_cast<double>(v) * 1e-3}; }
+[[nodiscard]] constexpr Celsius   operator""_C(long double v)      noexcept { return {static_cast<double>(v)}; }
+[[nodiscard]] constexpr Decibels  operator""_dB(long double v)     noexcept { return {static_cast<double>(v)}; }
+[[nodiscard]] constexpr Decibels  operator""_dBm(long double v)    noexcept { return {static_cast<double>(v)}; }
+[[nodiscard]] constexpr Ohms      operator""_Ohm(long double v)    noexcept { return {static_cast<double>(v)}; }
+} // namespace units
+
 /// Native register word type for this block.
 using Word = uint32_t;
 
@@ -356,6 +404,9 @@ namespace reg_master_ctrl {
         }
         [[nodiscard]] static constexpr double to_physical(Word raw) noexcept { return to_Hz(raw); }
         [[nodiscard]] static constexpr Word   from_physical(double v) noexcept { return from_Hz(v); }
+        /// Strongly typed dimensional quantity conversion (compile-time unit safety!).
+        [[nodiscard]] static constexpr units::Hertz to_qty(Word raw) noexcept { return units::Hertz{to_Hz(raw) * (1)}; }
+        [[nodiscard]] static constexpr Word from_qty(units::Hertz q) noexcept { return from_Hz(q.value / (1)); }
         [[nodiscard]] static constexpr Word extract(Word reg_val) noexcept {
             return static_cast<Word>((reg_val >> kLsb) & kRawMask);
         }
@@ -535,6 +586,9 @@ namespace reg_ch0_ctrl {
         }
         [[nodiscard]] static constexpr double to_physical(Word raw) noexcept { return to_dB(raw); }
         [[nodiscard]] static constexpr Word   from_physical(double v) noexcept { return from_dB(v); }
+        /// Strongly typed dimensional quantity conversion (compile-time unit safety!).
+        [[nodiscard]] static constexpr units::Decibels to_qty(Word raw) noexcept { return units::Decibels{to_dB(raw) * (1)}; }
+        [[nodiscard]] static constexpr Word from_qty(units::Decibels q) noexcept { return from_dB(q.value / (1)); }
         [[nodiscard]] static constexpr Word extract(Word reg_val) noexcept {
             return static_cast<Word>((reg_val >> kLsb) & kRawMask);
         }
@@ -692,6 +746,9 @@ namespace reg_ch1_ctrl {
         }
         [[nodiscard]] static constexpr double to_physical(Word raw) noexcept { return to_dB(raw); }
         [[nodiscard]] static constexpr Word   from_physical(double v) noexcept { return from_dB(v); }
+        /// Strongly typed dimensional quantity conversion (compile-time unit safety!).
+        [[nodiscard]] static constexpr units::Decibels to_qty(Word raw) noexcept { return units::Decibels{to_dB(raw) * (1)}; }
+        [[nodiscard]] static constexpr Word from_qty(units::Decibels q) noexcept { return from_dB(q.value / (1)); }
         [[nodiscard]] static constexpr Word extract(Word reg_val) noexcept {
             return static_cast<Word>((reg_val >> kLsb) & kRawMask);
         }
@@ -1646,9 +1703,18 @@ public:
     [[nodiscard]] double read_master_ctrl_rate_hz_Hz() const noexcept {
         return reg_master_ctrl::RATE_HZ::to_Hz(reg_master_ctrl::RATE_HZ::extract(read_master_ctrl()));
     }
+    /// Read `MASTER_CTRL.RATE_HZ` as a strongly typed `units::Hertz` quantity.
+    [[nodiscard]] units::Hertz read_master_ctrl_rate_hz_qty() const noexcept {
+        return reg_master_ctrl::RATE_HZ::to_qty(reg_master_ctrl::RATE_HZ::extract(read_master_ctrl()));
+    }
     /// Write `MASTER_CTRL.RATE_HZ` directly from physical `Hz` (auto-clamped, zero wraparound!).
     void write_master_ctrl_rate_hz_Hz(double val_Hz) const noexcept {
         const Word raw = reg_master_ctrl::RATE_HZ::from_Hz(val_Hz);
+        write_master_ctrl_masked(reg_master_ctrl::RATE_HZ::kMask, reg_master_ctrl::RATE_HZ::encode(raw));
+    }
+    /// Write `MASTER_CTRL.RATE_HZ` from strongly typed `units::Hertz` (compile-time dimensional safety!).
+    void write_master_ctrl_rate_hz(units::Hertz qty) const noexcept {
+        const Word raw = reg_master_ctrl::RATE_HZ::from_qty(qty);
         write_master_ctrl_masked(reg_master_ctrl::RATE_HZ::kMask, reg_master_ctrl::RATE_HZ::encode(raw));
     }
 
@@ -1690,9 +1756,18 @@ public:
     [[nodiscard]] double read_ch0_ctrl_gain_dB() const noexcept {
         return reg_ch0_ctrl::GAIN::to_dB(reg_ch0_ctrl::GAIN::extract(read_ch0_ctrl()));
     }
+    /// Read `CH0_CTRL.GAIN` as a strongly typed `units::Decibels` quantity.
+    [[nodiscard]] units::Decibels read_ch0_ctrl_gain_qty() const noexcept {
+        return reg_ch0_ctrl::GAIN::to_qty(reg_ch0_ctrl::GAIN::extract(read_ch0_ctrl()));
+    }
     /// Write `CH0_CTRL.GAIN` directly from physical `dB` (auto-clamped, zero wraparound!).
     void write_ch0_ctrl_gain_dB(double val_dB) const noexcept {
         const Word raw = reg_ch0_ctrl::GAIN::from_dB(val_dB);
+        write_ch0_ctrl_masked(reg_ch0_ctrl::GAIN::kMask, reg_ch0_ctrl::GAIN::encode(raw));
+    }
+    /// Write `CH0_CTRL.GAIN` from strongly typed `units::Decibels` (compile-time dimensional safety!).
+    void write_ch0_ctrl_gain(units::Decibels qty) const noexcept {
+        const Word raw = reg_ch0_ctrl::GAIN::from_qty(qty);
         write_ch0_ctrl_masked(reg_ch0_ctrl::GAIN::kMask, reg_ch0_ctrl::GAIN::encode(raw));
     }
 
@@ -1717,9 +1792,18 @@ public:
     [[nodiscard]] double read_ch1_ctrl_gain_dB() const noexcept {
         return reg_ch1_ctrl::GAIN::to_dB(reg_ch1_ctrl::GAIN::extract(read_ch1_ctrl()));
     }
+    /// Read `CH1_CTRL.GAIN` as a strongly typed `units::Decibels` quantity.
+    [[nodiscard]] units::Decibels read_ch1_ctrl_gain_qty() const noexcept {
+        return reg_ch1_ctrl::GAIN::to_qty(reg_ch1_ctrl::GAIN::extract(read_ch1_ctrl()));
+    }
     /// Write `CH1_CTRL.GAIN` directly from physical `dB` (auto-clamped, zero wraparound!).
     void write_ch1_ctrl_gain_dB(double val_dB) const noexcept {
         const Word raw = reg_ch1_ctrl::GAIN::from_dB(val_dB);
+        write_ch1_ctrl_masked(reg_ch1_ctrl::GAIN::kMask, reg_ch1_ctrl::GAIN::encode(raw));
+    }
+    /// Write `CH1_CTRL.GAIN` from strongly typed `units::Decibels` (compile-time dimensional safety!).
+    void write_ch1_ctrl_gain(units::Decibels qty) const noexcept {
+        const Word raw = reg_ch1_ctrl::GAIN::from_qty(qty);
         write_ch1_ctrl_masked(reg_ch1_ctrl::GAIN::kMask, reg_ch1_ctrl::GAIN::encode(raw));
     }
 

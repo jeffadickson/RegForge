@@ -1,0 +1,16 @@
+// =============================================================================
+// RegForge Auto-Generated Cameo.Embed On-Target Bring-Up Script: minimal_gpio
+// Schema Hash: 0xC2D95A5F | Compatible with Cameo.Embed StaticVm & NexRT
+// Compile: cameo embed --boot-only-closures --out-header bringup.hpp ...
+// =============================================================================
+
+let BASE: integer = 0x40000000
+let EXPECTED_MAGIC: integer = 0x52464731
+let EXPECTED_HASH: integer  = 0xC2D95A5F
+
+fn verify_bringup() -> integer {
+    var errs: integer = 0
+    return errs
+}
+
+return verify_bringup()

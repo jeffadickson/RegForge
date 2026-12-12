@@ -137,9 +137,12 @@ class TestRegForgeHse(unittest.TestCase):
         pa_manifest = RegMapManifest.load(pa_json)
         dev = RegForgeDevice(pa_manifest, InMemorySimTransport(pa_manifest))
 
-        # Unipolar 12-bit DAC (0.0V..3.3V) using unit-suffixed write_V / read_V!
-        dev.regs.DAC_CTRL.VBIAS.write_V(1.65)
+        # Unipolar 12-bit DAC (0.0V..3.3V) using unit-suffixed write_mV / read_V & dimensional safety!
+        dev.regs.DAC_CTRL.VBIAS.write_mV(1650.0)
         self.assertAlmostEqual(dev.regs.DAC_CTRL.VBIAS.read_V(), 1.65, delta=0.002)
+        self.assertAlmostEqual(dev.regs.DAC_CTRL.VBIAS.read_mV(), 1650.0, delta=2.0)
+        with self.assertRaises(ValueError):
+            dev.regs.DAC_CTRL.VBIAS.write_A(1.0)  # Dimensional mismatch rejected!
         # Over-range clamps cleanly to 0xFFF (3.3V) instead of wrapping!
         dev.regs.DAC_CTRL.VBIAS.write_V(99.0)
         self.assertEqual(dev.regs.DAC_CTRL.VBIAS.read(), 0xFFF)
@@ -149,6 +152,12 @@ class TestRegForgeHse(unittest.TestCase):
         self.assertAlmostEqual(dev.regs.DAC_CTRL.VSTEER.read_V(), -5.0, delta=0.01)
         dev.regs.DAC_CTRL.VSTEER.write_V(-99.0)
         self.assertEqual(dev.regs.DAC_CTRL.VSTEER.read(), 0x8000)
+
+        # Non-linear piecewise-linear NTC thermistor LUT (-40..125 C)
+        dev.regs.TEMP_SNS.PA_TEMP.write(1536)
+        self.assertAlmostEqual(dev.regs.TEMP_SNS.PA_TEMP.read_C(), 12.5, delta=0.1)
+        dev.regs.TEMP_SNS.PA_TEMP.write_C(75.0)
+        self.assertAlmostEqual(dev.regs.TEMP_SNS.PA_TEMP.read_C(), 75.0, delta=0.2)
 
 
 if __name__ == "__main__":

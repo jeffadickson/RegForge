@@ -4,7 +4,7 @@
 .. SPDX-License-Identifier: MIT
 .. Author: RF FPGA Architecture Team
 .. Generated from Cameo 1.0 (Cameo-script) + SharpUnits ISO 80000
-.. File: docs/phased_array_dsp_datasheet.rst | Block: phased_array_dsp v1.0.0 | Schema: 0x7B550336
+.. File: docs/phased_array_dsp_datasheet.rst | Block: phased_array_dsp v1.0.0 | Schema: 0xF0BA1CA9
 .. -----------------------------------------------------------------------------
 ==========================================
 phased_array_dsp Register Reference Manual
@@ -13,7 +13,7 @@ phased_array_dsp Register Reference Manual
 Programmatic Cameo 1.0 Phased-Array Radar Beamformer CSR Block
 
 - **Version**: ``1.0.0``
-- **Schema Hash**: ``0x7B550336``
+- **Schema Hash**: ``0xF0BA1CA9``
 - **Geometry**: ``10``-bit addr / ``32``-bit data, ``Little`` endian, ``Lsb0``
 
 Memory Map
@@ -52,6 +52,12 @@ Memory Map
      - None
      - -
      - Calibrated Unipolar Bias & Bipolar Steering DACs
+   * - ``0x10``
+     - ``TEMP_SNS``
+     - ``0x800``
+     - None
+     - -
+     - Non-linear NTC PA Thermistor Calibration Register
    * - ``0x20``
      - ``CH0_PHASE_GAIN``
      - ``0x0``
@@ -114,7 +120,7 @@ Memory Map
      - RegForge constant identification word ('RFG1' = 0x52464731).
    * - ``0x104``
      - ``RF_SCHEMA_HASH``
-     - ``0x7B550336``
+     - ``0xF0BA1CA9``
      - None
      - -
      - Deterministic CRC-32 schema hash matching .regmap.json and UART RFGP PING.
@@ -248,6 +254,26 @@ DAC_CTRL (0xC)
      - ``RW``
      - ``0x0``
      - 12-bit unipolar bias DAC (0.0V..3.3V)
+
+TEMP_SNS (0x10)
+^^^^^^^^^^^^^^^
+
+.. image:: svg/temp_sns.svg
+   :alt: TEMP_SNS bitfield layout
+
+.. list-table::
+   :header-rows: 1
+
+   * - Bits
+     - Field
+     - SW
+     - Reset
+     - Description
+   * - ``[11:0]``
+     - ``PA_TEMP``
+     - ``RW``
+     - ``0x800``
+     - Non-linear NTC thermistor curve (-40..125 C)
 
 CH0_PHASE_GAIN (0x20)
 ^^^^^^^^^^^^^^^^^^^^^
@@ -506,7 +532,7 @@ RF_SCHEMA_HASH (0x104)
    * - ``[31:0]``
      - ``HASH``
      - ``ROCONST``
-     - ``0x7B550336``
+     - ``0xF0BA1CA9``
      - Compile-time register map fingerprint.
 
 RF_HEALTH_FLAGS (0x108)

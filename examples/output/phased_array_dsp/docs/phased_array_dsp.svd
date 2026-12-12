@@ -112,6 +112,22 @@
           </fields>
         </register>
         <register>
+          <name>TEMP_SNS</name>
+          <description>Non-linear NTC PA Thermistor Calibration Register</description>
+          <addressOffset>0x10</addressOffset>
+          <size>32</size>
+          <resetValue>0x800</resetValue>
+          <fields>
+            <field>
+              <name>PA_TEMP</name>
+              <description>Non-linear NTC thermistor curve (-40..125 C)</description>
+              <bitOffset>0</bitOffset>
+              <bitWidth>12</bitWidth>
+              <access>read-write</access>
+            </field>
+          </fields>
+        </register>
+        <register>
           <name>CH0_PHASE_GAIN</name>
           <description>Element phase shifter &amp; attenuator (CH[0])</description>
           <addressOffset>0x20</addressOffset>
@@ -334,7 +350,7 @@
           <description>Deterministic CRC-32 schema hash matching .regmap.json and UART RFGP PING.</description>
           <addressOffset>0x104</addressOffset>
           <size>32</size>
-          <resetValue>0x7B550336</resetValue>
+          <resetValue>0xF0BA1CA9</resetValue>
           <fields>
             <field>
               <name>HASH</name>

@@ -25,6 +25,7 @@ class FieldSpec:
     phys_min: Optional[float] = None
     phys_max: Optional[float] = None
     signed: bool = False
+    lut: Optional[List[tuple[int, float]]] = None
     description: str = ""
 
     @property
@@ -37,18 +38,66 @@ class FieldSpec:
     def insert(self, reg_val: int, field_val: int) -> int:
         return (reg_val & ~self.mask) | ((field_val & self.raw_mask) << self.lsb)
 
-    def raw_to_physical(self, raw_val: int) -> float:
-        if self.scale is None or self.scale == 0.0:
-            raise ValueError(f"Field '{self.name}' does not define a physical scale.")
-        u = raw_val & self.raw_mask
-        if self.signed and (u & (1 << (self.width - 1))):
-            u -= (1 << self.width)
-        return float(u) * self.scale + (self.phys_offset or 0.0)
+    @staticmethod
+    def _unit_scale(unit_name: str) -> tuple[str, float]:
+        """Parse SI prefix (n/u/m/k/M/G) and return (canonical_base_unit, multiplier_to_base)."""
+        u = unit_name.strip().replace("/", "_")
+        for base in ("deg_s", "Ohm", "Hz", "deg", "V", "A", "s", "W", "C", "dBm", "dB"):
+            if u == base:
+                return base, 1.0
+            for pfx, mult in (("n", 1e-9), ("u", 1e-6), ("m", 1e-3), ("k", 1e3), ("M", 1e6), ("G", 1e9)):
+                if u == pfx + base:
+                    return base, mult
+        return u, 1.0
 
-    def physical_to_raw(self, phys_val: float) -> int:
+    def convert_unit(self, value: float, from_unit: str, to_unit: str) -> float:
+        b_from, m_from = self._unit_scale(from_unit)
+        b_to, m_to = self._unit_scale(to_unit)
+        if b_from != b_to:
+            raise ValueError(f"Dimensional mismatch on field '{self.name}': cannot convert '{from_unit}' to '{to_unit}'.")
+        return value * (m_from / m_to)
+
+    def raw_to_physical(self, raw_val: int, target_unit: Optional[str] = None) -> float:
+        if self.lut and len(self.lut) >= 2:
+            r = raw_val & self.raw_mask
+            if r <= self.lut[0][0]:
+                pv = self.lut[0][1]
+            elif r >= self.lut[-1][0]:
+                pv = self.lut[-1][1]
+            else:
+                pv = self.lut[-1][1]
+                for i in range(len(self.lut) - 1):
+                    r0, y0 = self.lut[i]
+                    r1, y1 = self.lut[i + 1]
+                    if r0 <= r <= r1:
+                        pv = y0 + ((r - r0) / (r1 - r0)) * (y1 - y0)
+                        break
+        else:
+            if self.scale is None or self.scale == 0.0:
+                raise ValueError(f"Field '{self.name}' does not define a physical scale.")
+            u = raw_val & self.raw_mask
+            if self.signed and (u & (1 << (self.width - 1))):
+                u -= (1 << self.width)
+            pv = float(u) * self.scale + (self.phys_offset or 0.0)
+        if target_unit and self.units:
+            pv = self.convert_unit(pv, self.units, target_unit)
+        return pv
+
+    def physical_to_raw(self, phys_val: float, source_unit: Optional[str] = None) -> int:
+        val = float(phys_val)
+        if source_unit and self.units:
+            val = self.convert_unit(val, source_unit, self.units)
+        if self.lut and len(self.lut) >= 2:
+            for i in range(len(self.lut) - 1):
+                r0, y0 = self.lut[i]
+                r1, y1 = self.lut[i + 1]
+                if (y0 <= val <= y1) or (y1 <= val <= y0):
+                    t = 0.0 if y1 == y0 else (val - y0) / (y1 - y0)
+                    return int(r0 + t * (r1 - r0) + 0.5) & self.raw_mask
+            inc = self.lut[-1][1] >= self.lut[0][1]
+            return (self.lut[0][0] if (val < self.lut[0][1]) == inc else self.lut[-1][0]) & self.raw_mask
         if self.scale is None or self.scale == 0.0:
             raise ValueError(f"Field '{self.name}' does not define a physical scale.")
-        val = float(phys_val)
         if self.phys_min is not None and val < self.phys_min:
             val = self.phys_min
         if self.phys_max is not None and val > self.phys_max:
@@ -174,6 +223,7 @@ class RegMapManifest:
                     phys_min=float(f["phys_min"]) if f.get("phys_min") is not None else None,
                     phys_max=float(f["phys_max"]) if f.get("phys_max") is not None else None,
                     signed=bool(f.get("signed", False)),
+                    lut=[(int(p["raw"]), float(p["phys"])) for p in f["lut"]] if f.get("lut") else None,
                     description=f.get("description", ""),
                 )
                 for f in r.get("fields", [])

@@ -42,8 +42,13 @@ public sealed class CameoScriptFrontendTests
         Assert.Contains(blk.Registers, r => r.Name == "BEAM_WEIGHT_LUT" && r.Kind == RegisterKind.MemWindow);
         Assert.Single(blk.Invariants);
 
-        // Verify static-alloc C++20 header (with _V unit APIs + ASCII bitfields), C99, Rust & HTML5 datasheet!
+        // Verify static-alloc C++20 header (strong dimensional units::Volts, _V unit APIs, LUT, & ASCII bitfields!)
         string cpp = res.Files.First(f => f.RelativePath == "sw/cpp/phased_array_dsp_regs.hpp").Content;
+        Assert.Contains("namespace units {", cpp);
+        Assert.Contains("operator\"\"_mV", cpp);
+        Assert.Contains("write_dac_ctrl_vbias(units::Volts", cpp);
+        Assert.Contains("to_C(", cpp);
+        Assert.Contains("kLut[kLutSize]", cpp);
         Assert.Contains("in_range(", cpp);
         Assert.Contains("to_V(", cpp);
         Assert.Contains("from_V(", cpp);
@@ -51,13 +56,15 @@ public sealed class CameoScriptFrontendTests
         Assert.Contains("read_dac_ctrl_vsteer_V(", cpp);
         Assert.Contains("+--------", cpp); // ASCII bitfield diagram in comments!
 
-        // Exercise C# HSE physical unit conversion (unipolar clamping + bipolar signed two's complement!)
+        // Exercise C# HSE physical unit conversion (SI prefix mV<->V, dimensional mismatch protection, clamping, signed 2's comp & LUT!)
         string json = res.Files.First(f => f.RelativePath == "config/phased_array_dsp.regmap.json").Content;
         var manifest = RegForge.Hse.RegMapManifest.LoadFromJson(json);
         using var client = new RegForge.Hse.RegForgeClient(manifest, new RegForge.Hse.InMemorySimTransport(manifest));
 
-        client.WriteFieldPhysical("DAC_CTRL", "VBIAS", 1.65);
+        client.WriteFieldPhysical("DAC_CTRL", "VBIAS", 1650.0, unit: "mV"); // SI prefix mV -> V!
         Assert.InRange(client.ReadFieldPhysical("DAC_CTRL", "VBIAS"), 1.648, 1.652);
+        Assert.InRange(client.ReadFieldPhysical("DAC_CTRL", "VBIAS", unit: "mV"), 1648.0, 1652.0);
+        Assert.Throws<ArgumentException>(() => client.WriteFieldPhysical("DAC_CTRL", "VBIAS", 1.0, unit: "A")); // Dimensional mismatch!
         // Over-range clamps cleanly to 3.3V (0xFFF) — zero wraparound!
         client.WriteFieldPhysical("DAC_CTRL", "VBIAS", 99.0);
         Assert.Equal(0xFFFUL, client.ReadField("DAC_CTRL", "VBIAS"));
@@ -67,6 +74,12 @@ public sealed class CameoScriptFrontendTests
         Assert.InRange(client.ReadFieldPhysical("DAC_CTRL", "VSTEER"), -5.01, -4.99);
         client.WriteFieldPhysical("DAC_CTRL", "VSTEER", -99.0);
         Assert.Equal(0x8000UL, client.ReadField("DAC_CTRL", "VSTEER"));
+
+        // Non-linear piecewise-linear thermistor LUT (-40..125 C): midpoint between 1024(0C) and 2048(25C) = 1536 -> 12.5C!
+        client.WriteField("TEMP_SNS", "PA_TEMP", 1536UL);
+        Assert.InRange(client.ReadFieldPhysical("TEMP_SNS", "PA_TEMP"), 12.4, 12.6);
+        client.WriteFieldPhysical("TEMP_SNS", "PA_TEMP", 75.0);
+        Assert.InRange(client.ReadFieldPhysical("TEMP_SNS", "PA_TEMP"), 74.8, 75.2);
 
         Assert.Contains(res.Files, f => f.RelativePath == "docs/phased_array_dsp_datasheet.html" && f.Content.Contains("PA forbidden in STANDBY"));
     }

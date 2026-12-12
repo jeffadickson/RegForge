@@ -694,6 +694,60 @@ public sealed class RegForgeScriptBuilder
         _nextAutoBit = Math.Max(_nextAutoBit, fMsb + 1);
     }
 
+    /// <summary>
+    /// Declare a non-linear sensor/actuator field with a piecewise-linear calibration LUT
+    /// (<c>pointsCsv</c> formatted as <c>"0:-40.0, 1024:0.0, 2048:25.0, 4095:125.0"</c>).
+    /// </summary>
+    [Expose("field_lut")]
+    public void AddLutField(
+        string name,
+        int msb,
+        int lsb,
+        string access,
+        long reset,
+        string pointsCsv,
+        string units,
+        string hw = "",
+        string desc = "")
+    {
+        if (_activeReg is null)
+        {
+            _diags.Add(new Diagnostic(DiagnosticSeverity.Error, "RF_CAMEO_FIELD", $"rf.field_lut('{name}') called outside rf.reg()..rf.end_reg()."));
+            return;
+        }
+        int fMsb = Math.Max(msb, lsb);
+        int fLsb = Math.Min(msb, lsb);
+        var acc = ParseFieldAccess(access);
+        var hwAcc = string.IsNullOrEmpty(hw)
+            ? acc switch { FieldAccess.Ro => HwAccess.Write, FieldAccess.RoConst => HwAccess.None, _ => HwAccess.Read }
+            : ParseHwAccess(hw);
+        var fld = new FieldDef
+        {
+            Name = name,
+            Msb = fMsb,
+            Lsb = fLsb,
+            DeclaredHigh = fMsb,
+            DeclaredLow = fLsb,
+            Access = acc,
+            HwAccess = hwAcc,
+            ResetValue = (ulong)Math.Max(0, reset),
+            Units = units,
+            Description = desc
+        };
+        foreach (var pair in pointsCsv.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            var kv = pair.Split(':', StringSplitOptions.TrimEntries);
+            if (kv.Length == 2 &&
+                ulong.TryParse(kv[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out ulong rPt) &&
+                double.TryParse(kv[1], NumberStyles.Float, CultureInfo.InvariantCulture, out double pPt))
+            {
+                fld.CalibrationLut.Add((rPt, pPt));
+            }
+        }
+        _activeReg.Fields.Add(fld);
+        _nextAutoBit = Math.Max(_nextAutoBit, fMsb + 1);
+    }
+
     [Expose("end_reg")]
     public void EndReg()
     {

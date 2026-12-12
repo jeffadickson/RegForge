@@ -4,7 +4,7 @@
 // SPDX-License-Identifier: MIT
 // Author: RF FPGA Architecture Team
 // Generated from Cameo 1.0 (Cameo-script) + SharpUnits ISO 80000
-// File: tb/phased_array_dsp_tb.sv | Block: phased_array_dsp v1.0.0 | Schema: 0x7B550336
+// File: tb/phased_array_dsp_tb.sv | Block: phased_array_dsp v1.0.0 | Schema: 0xF0BA1CA9
 // -----------------------------------------------------------------------------
 // =============================================================================
 // RegForge Auto-Generated Self-Checking Testbench: phased_array_dsp_tb
@@ -45,6 +45,7 @@ module phased_array_dsp_tb;
     wire [3:0] tb_tr_power_pa_en_o;
     wire [11:0] tb_dac_ctrl_vbias_o;
     wire [15:0] tb_dac_ctrl_vsteer_o;
+    wire [11:0] tb_temp_sns_pa_temp_o;
     wire [11:0] tb_ch0_phase_gain_phase_deg_o;
     wire [7:0] tb_ch0_phase_gain_atten_db_o;
     wire tb_ch0_phase_gain_active_o;
@@ -84,6 +85,7 @@ module phased_array_dsp_tb;
         .tr_power_pa_en_o(tb_tr_power_pa_en_o),
         .dac_ctrl_vbias_o(tb_dac_ctrl_vbias_o),
         .dac_ctrl_vsteer_o(tb_dac_ctrl_vsteer_o),
+        .temp_sns_pa_temp_o(tb_temp_sns_pa_temp_o),
         .ch0_phase_gain_phase_deg_o(tb_ch0_phase_gain_phase_deg_o),
         .ch0_phase_gain_atten_db_o(tb_ch0_phase_gain_atten_db_o),
         .ch0_phase_gain_active_o(tb_ch0_phase_gain_active_o),
@@ -232,7 +234,7 @@ module phased_array_dsp_tb;
     reg [7:0]  ub [0:31]; integer ui; reg [15:0] ucrc;
 
     initial begin
-        $display("=== RegForge Self-Checking TB: phased_array_dsp (Schema 0x7B550336) ===");
+        $display("=== RegForge Self-Checking TB: phased_array_dsp (Schema 0xF0BA1CA9) ===");
         repeat (6) @(posedge clk);
         rst_n = 1'b1;
         rf_dsp_rst_n = 1'b1;
@@ -240,7 +242,7 @@ module phased_array_dsp_tb;
         bus_read(10'h100, rd_val, err_flag);
         check_eq("RF_MAGIC_ID", rd_val, 32'h52464731);
         bus_read(10'h104, rd_val, err_flag);
-        check_eq("RF_SCHEMA_HASH", rd_val, 32'h7B550336);
+        check_eq("RF_SCHEMA_HASH", rd_val, 32'hF0BA1CA9);
         bus_read(10'h3FC, rd_val, err_flag);
         check_eq("UNMAPPED_ERR", {31'd0, err_flag}, 32'd1);
         bus_write(10'h4, 32'h5A5A5A5A, {4{1'b1}}, err_flag);
@@ -315,6 +317,132 @@ module phased_array_dsp_tb;
         bus_write(10'hBC, 32'h55667788, {4{1'b1}}, err_flag);
         bus_read(10'h80, rd_val, err_flag); check_eq("MEM_WIN_0_BEAM_WEIGHT_LUT", rd_val, 32'h11223344);
         bus_read(10'hBC, rd_val, err_flag); check_eq("MEM_WIN_N_BEAM_WEIGHT_LUT", rd_val, 32'h55667788);
+        // HDL Physical-Unit Calibrated Boundary Vectors on DAC_CTRL (min / mid / max)
+        bus_write(10'hC, 32'h80000000, {4{1'b1}}, err_flag);
+        check_eq("PHYS_MIN_WR_DAC_CTRL", {31'd0, err_flag}, 32'd0);
+        bus_read(10'hC, rd_val, err_flag);
+        check_eq("PHYS_MIN_RD_DAC_CTRL_VBIAS", (rd_val >> 0) & 32'hFFF, 32'h0);
+        check_eq("PHYS_MIN_HW_DAC_CTRL_VBIAS", {20'd0, tb_dac_ctrl_vbias_o}, 32'h0);
+        check_eq("PHYS_MIN_RD_DAC_CTRL_VSTEER", (rd_val >> 16) & 32'hFFFF, 32'h8000);
+        check_eq("PHYS_MIN_HW_DAC_CTRL_VSTEER", {16'd0, tb_dac_ctrl_vsteer_o}, 32'h8000);
+        bus_write(10'hC, 32'hC00007FF, {4{1'b1}}, err_flag);
+        check_eq("PHYS_MID_WR_DAC_CTRL", {31'd0, err_flag}, 32'd0);
+        bus_read(10'hC, rd_val, err_flag);
+        check_eq("PHYS_MID_RD_DAC_CTRL_VBIAS", (rd_val >> 0) & 32'hFFF, 32'h7FF);
+        check_eq("PHYS_MID_HW_DAC_CTRL_VBIAS", {20'd0, tb_dac_ctrl_vbias_o}, 32'h7FF);
+        check_eq("PHYS_MID_RD_DAC_CTRL_VSTEER", (rd_val >> 16) & 32'hFFFF, 32'hC000);
+        check_eq("PHYS_MID_HW_DAC_CTRL_VSTEER", {16'd0, tb_dac_ctrl_vsteer_o}, 32'hC000);
+        bus_write(10'hC, 32'h7FFF0FFF, {4{1'b1}}, err_flag);
+        check_eq("PHYS_MAX_WR_DAC_CTRL", {31'd0, err_flag}, 32'd0);
+        bus_read(10'hC, rd_val, err_flag);
+        check_eq("PHYS_MAX_RD_DAC_CTRL_VBIAS", (rd_val >> 0) & 32'hFFF, 32'hFFF);
+        check_eq("PHYS_MAX_HW_DAC_CTRL_VBIAS", {20'd0, tb_dac_ctrl_vbias_o}, 32'hFFF);
+        check_eq("PHYS_MAX_RD_DAC_CTRL_VSTEER", (rd_val >> 16) & 32'hFFFF, 32'h7FFF);
+        check_eq("PHYS_MAX_HW_DAC_CTRL_VSTEER", {16'd0, tb_dac_ctrl_vsteer_o}, 32'h7FFF);
+        // HDL Physical-Unit Calibrated Boundary Vectors on TEMP_SNS (min / mid / max)
+        bus_write(10'h10, 32'h0, {4{1'b1}}, err_flag);
+        check_eq("PHYS_MIN_WR_TEMP_SNS", {31'd0, err_flag}, 32'd0);
+        bus_read(10'h10, rd_val, err_flag);
+        check_eq("PHYS_MIN_RD_TEMP_SNS_PA_TEMP", (rd_val >> 0) & 32'hFFF, 32'h0);
+        check_eq("PHYS_MIN_HW_TEMP_SNS_PA_TEMP", {20'd0, tb_temp_sns_pa_temp_o}, 32'h0);
+        bus_write(10'h10, 32'h800, {4{1'b1}}, err_flag);
+        check_eq("PHYS_MID_WR_TEMP_SNS", {31'd0, err_flag}, 32'd0);
+        bus_read(10'h10, rd_val, err_flag);
+        check_eq("PHYS_MID_RD_TEMP_SNS_PA_TEMP", (rd_val >> 0) & 32'hFFF, 32'h800);
+        check_eq("PHYS_MID_HW_TEMP_SNS_PA_TEMP", {20'd0, tb_temp_sns_pa_temp_o}, 32'h800);
+        bus_write(10'h10, 32'hFFF, {4{1'b1}}, err_flag);
+        check_eq("PHYS_MAX_WR_TEMP_SNS", {31'd0, err_flag}, 32'd0);
+        bus_read(10'h10, rd_val, err_flag);
+        check_eq("PHYS_MAX_RD_TEMP_SNS_PA_TEMP", (rd_val >> 0) & 32'hFFF, 32'hFFF);
+        check_eq("PHYS_MAX_HW_TEMP_SNS_PA_TEMP", {20'd0, tb_temp_sns_pa_temp_o}, 32'hFFF);
+        // HDL Physical-Unit Calibrated Boundary Vectors on CH0_PHASE_GAIN (min / mid / max)
+        bus_write(10'h20, 32'h0, {4{1'b1}}, err_flag);
+        check_eq("PHYS_MIN_WR_CH0_PHASE_GAIN", {31'd0, err_flag}, 32'd0);
+        bus_read(10'h20, rd_val, err_flag);
+        check_eq("PHYS_MIN_RD_CH0_PHASE_GAIN_PHASE_DEG", (rd_val >> 0) & 32'hFFF, 32'h0);
+        check_eq("PHYS_MIN_HW_CH0_PHASE_GAIN_PHASE_DEG", {20'd0, tb_ch0_phase_gain_phase_deg_o}, 32'h0);
+        check_eq("PHYS_MIN_RD_CH0_PHASE_GAIN_ATTEN_DB", (rd_val >> 12) & 32'hFF, 32'h0);
+        check_eq("PHYS_MIN_HW_CH0_PHASE_GAIN_ATTEN_DB", {24'd0, tb_ch0_phase_gain_atten_db_o}, 32'h0);
+        bus_write(10'h20, 32'h3F708, {4{1'b1}}, err_flag);
+        check_eq("PHYS_MID_WR_CH0_PHASE_GAIN", {31'd0, err_flag}, 32'd0);
+        bus_read(10'h20, rd_val, err_flag);
+        check_eq("PHYS_MID_RD_CH0_PHASE_GAIN_PHASE_DEG", (rd_val >> 0) & 32'hFFF, 32'h708);
+        check_eq("PHYS_MID_HW_CH0_PHASE_GAIN_PHASE_DEG", {20'd0, tb_ch0_phase_gain_phase_deg_o}, 32'h708);
+        check_eq("PHYS_MID_RD_CH0_PHASE_GAIN_ATTEN_DB", (rd_val >> 12) & 32'hFF, 32'h3F);
+        check_eq("PHYS_MID_HW_CH0_PHASE_GAIN_ATTEN_DB", {24'd0, tb_ch0_phase_gain_atten_db_o}, 32'h3F);
+        bus_write(10'h20, 32'h7FE10, {4{1'b1}}, err_flag);
+        check_eq("PHYS_MAX_WR_CH0_PHASE_GAIN", {31'd0, err_flag}, 32'd0);
+        bus_read(10'h20, rd_val, err_flag);
+        check_eq("PHYS_MAX_RD_CH0_PHASE_GAIN_PHASE_DEG", (rd_val >> 0) & 32'hFFF, 32'hE10);
+        check_eq("PHYS_MAX_HW_CH0_PHASE_GAIN_PHASE_DEG", {20'd0, tb_ch0_phase_gain_phase_deg_o}, 32'hE10);
+        check_eq("PHYS_MAX_RD_CH0_PHASE_GAIN_ATTEN_DB", (rd_val >> 12) & 32'hFF, 32'h7F);
+        check_eq("PHYS_MAX_HW_CH0_PHASE_GAIN_ATTEN_DB", {24'd0, tb_ch0_phase_gain_atten_db_o}, 32'h7F);
+        // HDL Physical-Unit Calibrated Boundary Vectors on CH1_PHASE_GAIN (min / mid / max)
+        bus_write(10'h30, 32'h0, {4{1'b1}}, err_flag);
+        check_eq("PHYS_MIN_WR_CH1_PHASE_GAIN", {31'd0, err_flag}, 32'd0);
+        bus_read(10'h30, rd_val, err_flag);
+        check_eq("PHYS_MIN_RD_CH1_PHASE_GAIN_PHASE_DEG", (rd_val >> 0) & 32'hFFF, 32'h0);
+        check_eq("PHYS_MIN_HW_CH1_PHASE_GAIN_PHASE_DEG", {20'd0, tb_ch1_phase_gain_phase_deg_o}, 32'h0);
+        check_eq("PHYS_MIN_RD_CH1_PHASE_GAIN_ATTEN_DB", (rd_val >> 12) & 32'hFF, 32'h0);
+        check_eq("PHYS_MIN_HW_CH1_PHASE_GAIN_ATTEN_DB", {24'd0, tb_ch1_phase_gain_atten_db_o}, 32'h0);
+        bus_write(10'h30, 32'h3F708, {4{1'b1}}, err_flag);
+        check_eq("PHYS_MID_WR_CH1_PHASE_GAIN", {31'd0, err_flag}, 32'd0);
+        bus_read(10'h30, rd_val, err_flag);
+        check_eq("PHYS_MID_RD_CH1_PHASE_GAIN_PHASE_DEG", (rd_val >> 0) & 32'hFFF, 32'h708);
+        check_eq("PHYS_MID_HW_CH1_PHASE_GAIN_PHASE_DEG", {20'd0, tb_ch1_phase_gain_phase_deg_o}, 32'h708);
+        check_eq("PHYS_MID_RD_CH1_PHASE_GAIN_ATTEN_DB", (rd_val >> 12) & 32'hFF, 32'h3F);
+        check_eq("PHYS_MID_HW_CH1_PHASE_GAIN_ATTEN_DB", {24'd0, tb_ch1_phase_gain_atten_db_o}, 32'h3F);
+        bus_write(10'h30, 32'h7FE10, {4{1'b1}}, err_flag);
+        check_eq("PHYS_MAX_WR_CH1_PHASE_GAIN", {31'd0, err_flag}, 32'd0);
+        bus_read(10'h30, rd_val, err_flag);
+        check_eq("PHYS_MAX_RD_CH1_PHASE_GAIN_PHASE_DEG", (rd_val >> 0) & 32'hFFF, 32'hE10);
+        check_eq("PHYS_MAX_HW_CH1_PHASE_GAIN_PHASE_DEG", {20'd0, tb_ch1_phase_gain_phase_deg_o}, 32'hE10);
+        check_eq("PHYS_MAX_RD_CH1_PHASE_GAIN_ATTEN_DB", (rd_val >> 12) & 32'hFF, 32'h7F);
+        check_eq("PHYS_MAX_HW_CH1_PHASE_GAIN_ATTEN_DB", {24'd0, tb_ch1_phase_gain_atten_db_o}, 32'h7F);
+        // HDL Physical-Unit Calibrated Boundary Vectors on CH2_PHASE_GAIN (min / mid / max)
+        bus_write(10'h40, 32'h0, {4{1'b1}}, err_flag);
+        check_eq("PHYS_MIN_WR_CH2_PHASE_GAIN", {31'd0, err_flag}, 32'd0);
+        bus_read(10'h40, rd_val, err_flag);
+        check_eq("PHYS_MIN_RD_CH2_PHASE_GAIN_PHASE_DEG", (rd_val >> 0) & 32'hFFF, 32'h0);
+        check_eq("PHYS_MIN_HW_CH2_PHASE_GAIN_PHASE_DEG", {20'd0, tb_ch2_phase_gain_phase_deg_o}, 32'h0);
+        check_eq("PHYS_MIN_RD_CH2_PHASE_GAIN_ATTEN_DB", (rd_val >> 12) & 32'hFF, 32'h0);
+        check_eq("PHYS_MIN_HW_CH2_PHASE_GAIN_ATTEN_DB", {24'd0, tb_ch2_phase_gain_atten_db_o}, 32'h0);
+        bus_write(10'h40, 32'h3F708, {4{1'b1}}, err_flag);
+        check_eq("PHYS_MID_WR_CH2_PHASE_GAIN", {31'd0, err_flag}, 32'd0);
+        bus_read(10'h40, rd_val, err_flag);
+        check_eq("PHYS_MID_RD_CH2_PHASE_GAIN_PHASE_DEG", (rd_val >> 0) & 32'hFFF, 32'h708);
+        check_eq("PHYS_MID_HW_CH2_PHASE_GAIN_PHASE_DEG", {20'd0, tb_ch2_phase_gain_phase_deg_o}, 32'h708);
+        check_eq("PHYS_MID_RD_CH2_PHASE_GAIN_ATTEN_DB", (rd_val >> 12) & 32'hFF, 32'h3F);
+        check_eq("PHYS_MID_HW_CH2_PHASE_GAIN_ATTEN_DB", {24'd0, tb_ch2_phase_gain_atten_db_o}, 32'h3F);
+        bus_write(10'h40, 32'h7FE10, {4{1'b1}}, err_flag);
+        check_eq("PHYS_MAX_WR_CH2_PHASE_GAIN", {31'd0, err_flag}, 32'd0);
+        bus_read(10'h40, rd_val, err_flag);
+        check_eq("PHYS_MAX_RD_CH2_PHASE_GAIN_PHASE_DEG", (rd_val >> 0) & 32'hFFF, 32'hE10);
+        check_eq("PHYS_MAX_HW_CH2_PHASE_GAIN_PHASE_DEG", {20'd0, tb_ch2_phase_gain_phase_deg_o}, 32'hE10);
+        check_eq("PHYS_MAX_RD_CH2_PHASE_GAIN_ATTEN_DB", (rd_val >> 12) & 32'hFF, 32'h7F);
+        check_eq("PHYS_MAX_HW_CH2_PHASE_GAIN_ATTEN_DB", {24'd0, tb_ch2_phase_gain_atten_db_o}, 32'h7F);
+        // HDL Physical-Unit Calibrated Boundary Vectors on CH3_PHASE_GAIN (min / mid / max)
+        bus_write(10'h50, 32'h0, {4{1'b1}}, err_flag);
+        check_eq("PHYS_MIN_WR_CH3_PHASE_GAIN", {31'd0, err_flag}, 32'd0);
+        bus_read(10'h50, rd_val, err_flag);
+        check_eq("PHYS_MIN_RD_CH3_PHASE_GAIN_PHASE_DEG", (rd_val >> 0) & 32'hFFF, 32'h0);
+        check_eq("PHYS_MIN_HW_CH3_PHASE_GAIN_PHASE_DEG", {20'd0, tb_ch3_phase_gain_phase_deg_o}, 32'h0);
+        check_eq("PHYS_MIN_RD_CH3_PHASE_GAIN_ATTEN_DB", (rd_val >> 12) & 32'hFF, 32'h0);
+        check_eq("PHYS_MIN_HW_CH3_PHASE_GAIN_ATTEN_DB", {24'd0, tb_ch3_phase_gain_atten_db_o}, 32'h0);
+        bus_write(10'h50, 32'h3F708, {4{1'b1}}, err_flag);
+        check_eq("PHYS_MID_WR_CH3_PHASE_GAIN", {31'd0, err_flag}, 32'd0);
+        bus_read(10'h50, rd_val, err_flag);
+        check_eq("PHYS_MID_RD_CH3_PHASE_GAIN_PHASE_DEG", (rd_val >> 0) & 32'hFFF, 32'h708);
+        check_eq("PHYS_MID_HW_CH3_PHASE_GAIN_PHASE_DEG", {20'd0, tb_ch3_phase_gain_phase_deg_o}, 32'h708);
+        check_eq("PHYS_MID_RD_CH3_PHASE_GAIN_ATTEN_DB", (rd_val >> 12) & 32'hFF, 32'h3F);
+        check_eq("PHYS_MID_HW_CH3_PHASE_GAIN_ATTEN_DB", {24'd0, tb_ch3_phase_gain_atten_db_o}, 32'h3F);
+        bus_write(10'h50, 32'h7FE10, {4{1'b1}}, err_flag);
+        check_eq("PHYS_MAX_WR_CH3_PHASE_GAIN", {31'd0, err_flag}, 32'd0);
+        bus_read(10'h50, rd_val, err_flag);
+        check_eq("PHYS_MAX_RD_CH3_PHASE_GAIN_PHASE_DEG", (rd_val >> 0) & 32'hFFF, 32'hE10);
+        check_eq("PHYS_MAX_HW_CH3_PHASE_GAIN_PHASE_DEG", {20'd0, tb_ch3_phase_gain_phase_deg_o}, 32'hE10);
+        check_eq("PHYS_MAX_RD_CH3_PHASE_GAIN_ATTEN_DB", (rd_val >> 12) & 32'hFF, 32'h7F);
+        check_eq("PHYS_MAX_HW_CH3_PHASE_GAIN_ATTEN_DB", {24'd0, tb_ch3_phase_gain_atten_db_o}, 32'h7F);
         // Verify RF_SCRUB_CTRL on-demand SCRUB_FORCE heals an upset when auto-scrub is disabled
         bus_write(10'h118, 32'h4, {4{1'b1}}, err_flag); // disable auto-scrub + clear SCRUB_CNT
         u_top.u_regblock.u_secded_ch0_phase_gain.data_q = u_top.u_regblock.u_secded_ch0_phase_gain.data_q ^ 32'h4;
@@ -339,7 +467,7 @@ module phased_array_dsp_tb;
             begin for (ui = 0; ui < 17; ui = ui + 1) uart_recv_byte(ub[ui]); end
         join
         check_eq("UART_PING_ST", {24'd0, ub[7]}, 32'h00);
-        check_eq("UART_PING_HASH", {ub[14], ub[13], ub[12], ub[11]}, 32'h7B550336);
+        check_eq("UART_PING_HASH", {ub[14], ub[13], ub[12], ub[11]}, 32'hF0BA1CA9);
         ucrc = 16'hFFFF;
         ucrc = tb_crc16(ucrc, 8'h01); ucrc = tb_crc16(ucrc, 8'h43); ucrc = tb_crc16(ucrc, 8'h07); ucrc = tb_crc16(ucrc, 8'h00); ucrc = tb_crc16(ucrc, 8'h00);
         fork

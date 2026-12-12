@@ -17,6 +17,7 @@ public enum EmitTargets : ulong
     SpinalHdl      = 1UL << 33,
     Amaranth       = 1UL << 34,
     Clash          = 1UL << 35,
+    CameoEmbed     = 1UL << 36,
     Axi4Lite       = 1UL << 1,
     Axi4Full       = 1UL << 30,
     TileLinkUl     = 1UL << 31,
@@ -48,7 +49,7 @@ public enum EmitTargets : ulong
     IpXact         = 1UL << 18,
     Svg            = 1UL << 19,
     AllDocs        = Html | Markdown | AsciiDoc | Rst | Latex | Csv | WaveDrom | IpXact | CmsisSvd | Svg,
-    All            = Verilog | Vhdl | Chisel | SpinalHdl | Amaranth | Clash | Axi4Lite | Axi4Full | TileLinkUl | Apb4 | Risc | Wishbone | Uart | SpiSlave | ExtChip | CdcBridge | Constraints | Testbench | Cocotb | SharpTestBench | Formal | UvmRal | Cpp | CHeader | Rust | RegMapJson | AllDocs
+    All            = Verilog | Vhdl | Chisel | SpinalHdl | Amaranth | Clash | CameoEmbed | Axi4Lite | Axi4Full | TileLinkUl | Apb4 | Risc | Wishbone | Uart | SpiSlave | ExtChip | CdcBridge | Constraints | Testbench | Cocotb | SharpTestBench | Formal | UvmRal | Cpp | CHeader | Rust | RegMapJson | AllDocs
 }
 
 public sealed record GeneratedFile(string RelativePath, string Content, string Category);
@@ -173,7 +174,11 @@ public static class RegForgePipeline
             files.Add(new GeneratedFile($"tb/test_{pfx}_cocotb.py", TestbenchGenerator.GenerateCocotbTest(block), "testbench"));
 
         if (targets.HasFlag(EmitTargets.SharpTestBench))
+        {
             files.Add(new GeneratedFile($"tb/{pfx}_SharpTestBench.cs", TestbenchGenerator.GenerateSharpTestBench(block), "testbench"));
+            if (block.Registers.Any(r => r.Fields.Any(f => f.HasPhysicalConversion)))
+                files.Add(new GeneratedFile($"tb/{pfx}_HseUnitTests.cs", TestbenchGenerator.GenerateCSharpHseUnitTests(block), "testbench"));
+        }
 
         if (targets.HasFlag(EmitTargets.Formal))
         {
@@ -200,7 +205,18 @@ public static class RegForgePipeline
             string cppPath = $"sw/cpp/{pfx}_regs.hpp";
             allDiags.AddRange(CppStaticAllocChecker.Verify(cppHeader, cppPath));
             files.Add(new GeneratedFile(cppPath, cppHeader, "cpp"));
+
+            if (block.Registers.Any(r => r.Fields.Any(f => f.HasPhysicalConversion)))
+            {
+                string cppTest = CppHeaderGenerator.GenerateUnitTests(block);
+                string cppTestPath = $"sw/cpp/{pfx}_unit_tests.cpp";
+                allDiags.AddRange(CppStaticAllocChecker.Verify(cppTest, cppTestPath));
+                files.Add(new GeneratedFile(cppTestPath, cppTest, "cpp"));
+            }
         }
+
+        if (targets.HasFlag(EmitTargets.CameoEmbed))
+            files.Add(new GeneratedFile($"sw/cameo/{pfx}_bringup.cameo", CameoEmbedGenerator.GenerateBringupScript(block), "cameo"));
 
         if (targets.HasFlag(EmitTargets.CHeader))
             files.Add(new GeneratedFile($"sw/c/{pfx}_regs.h", CHeaderGenerator.Generate(block), "c"));
@@ -292,6 +308,7 @@ public static class RegForgePipeline
                 "spinal" or "spinalhdl" => EmitTargets.SpinalHdl,
                 "amaranth" or "nmigen" => EmitTargets.Amaranth,
                 "clash" or "haskell" => EmitTargets.Clash,
+                "cameo" or "cameo_embed" or "bringup" => EmitTargets.CameoEmbed,
                 "axi" or "axi4_lite" or "axi4-lite" => EmitTargets.Axi4Lite,
                 "axi4" or "axi4_full" or "axi4-full" => EmitTargets.Axi4Full,
                 "tlul" or "tilelink" => EmitTargets.TileLinkUl,

@@ -4,7 +4,7 @@
 # SPDX-License-Identifier: MIT
 # Author: RF FPGA Architecture Team
 # Generated from Cameo 1.0 (Cameo-script) + SharpUnits ISO 80000
-# File: tb/test_phased_array_dsp_cocotb.py | Block: phased_array_dsp v1.0.0 | Schema: 0x7B550336
+# File: tb/test_phased_array_dsp_cocotb.py | Block: phased_array_dsp v1.0.0 | Schema: 0xF0BA1CA9
 # -----------------------------------------------------------------------------
 """Auto-generated Cocotb testbench for `phased_array_dsp_regblock`."""
 import cocotb
@@ -46,7 +46,7 @@ async def test_phased_array_dsp_reset_and_fingerprint(dut):
     val, err = await bus_read(dut, 0x100)
     assert err == 0 and val == 0x52464731
     val, err = await bus_read(dut, 0x104)
-    assert err == 0 and val == 0x7B550336
+    assert err == 0 and val == 0xF0BA1CA9
 # -----------------------------------------------------------------------------
 # Verify Schema Hash Against FPGA Bitstream
 # CONTROLLED ICD // CAMEO 1.0 HERMETIC SPEC

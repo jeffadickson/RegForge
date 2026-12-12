@@ -4,7 +4,7 @@
 // SPDX-License-Identifier: MIT
 // Author: RF FPGA Architecture Team
 // Generated from Cameo 1.0 (Cameo-script) + SharpUnits ISO 80000
-// File: rtl/phased_array_dsp_tlul.sv | Block: phased_array_dsp v1.0.0 | Schema: 0x7B550336
+// File: rtl/phased_array_dsp_tlul.sv | Block: phased_array_dsp v1.0.0 | Schema: 0xF0BA1CA9
 // -----------------------------------------------------------------------------
 // =============================================================================
 // RegForge OpenTitan TileLink-UL Slave Wrapper: phased_array_dsp_tlul
@@ -45,6 +45,7 @@ module phased_array_dsp_tlul #(
     output wire [3:0]         tr_power_pa_en_o,
     output wire [11:0]        dac_ctrl_vbias_o,
     output wire [15:0]        dac_ctrl_vsteer_o,
+    output wire [11:0]        temp_sns_pa_temp_o,
     output wire [11:0]        ch0_phase_gain_phase_deg_o,
     output wire [7:0]         ch0_phase_gain_atten_db_o,
     output wire               ch0_phase_gain_active_o,
@@ -118,6 +119,7 @@ module phased_array_dsp_tlul #(
         .tr_power_pa_en_o(tr_power_pa_en_o),
         .dac_ctrl_vbias_o(dac_ctrl_vbias_o),
         .dac_ctrl_vsteer_o(dac_ctrl_vsteer_o),
+        .temp_sns_pa_temp_o(temp_sns_pa_temp_o),
         .ch0_phase_gain_phase_deg_o(ch0_phase_gain_phase_deg_o),
         .ch0_phase_gain_atten_db_o(ch0_phase_gain_atten_db_o),
         .ch0_phase_gain_active_o(ch0_phase_gain_active_o),

@@ -96,6 +96,12 @@ public sealed class RegisterManifest
         ?? throw new KeyNotFoundException($"Field '{name}' not found in register '{Name}'.");
 }
 
+public sealed class LutPointManifest
+{
+    [JsonPropertyName("raw")] public ulong Raw { get; set; }
+    [JsonPropertyName("phys")] public double Phys { get; set; }
+}
+
 public sealed class FieldManifest
 {
     [JsonPropertyName("name")] public string Name { get; set; } = "";
@@ -114,28 +120,94 @@ public sealed class FieldManifest
     [JsonPropertyName("phys_min")] public double? PhysMin { get; set; }
     [JsonPropertyName("phys_max")] public double? PhysMax { get; set; }
     [JsonPropertyName("signed")] public bool IsSigned { get; set; }
+    [JsonPropertyName("lut")] public List<LutPointManifest>? Lut { get; set; }
     [JsonPropertyName("description")] public string Description { get; set; } = "";
 
     public ulong RawMask => Width >= 64 ? ulong.MaxValue : (1UL << Width) - 1UL;
     public ulong Extract(ulong regVal) => (regVal >> Lsb) & RawMask;
     public ulong Insert(ulong regVal, ulong fieldVal) => (regVal & ~Mask) | ((fieldVal & RawMask) << Lsb);
 
-    public double RawToPhysical(ulong rawVal)
+    private static (string BaseUnit, double Mult) ParseSiUnit(string unit)
     {
-        if (Scale is not { } sc || sc == 0.0)
-            throw new InvalidOperationException($"Field '{Name}' does not define a physical conversion scale.");
-        ulong u = rawVal & RawMask;
-        double numeric = (IsSigned && Width > 1 && (u & (1UL << (Width - 1))) != 0)
-            ? (double)(long)(u | ~RawMask)
-            : (double)u;
-        return numeric * sc + (PhysOffset ?? 0.0);
+        string u = unit.Trim().Replace('/', '_');
+        string[] bases = ["deg_s", "Ohm", "Hz", "deg", "V", "A", "s", "W", "C", "dBm", "dB"];
+        (string Pfx, double M)[] pfxs = [("n", 1e-9), ("u", 1e-6), ("m", 1e-3), ("k", 1e3), ("M", 1e6), ("G", 1e9)];
+        foreach (string b in bases)
+        {
+            if (u == b) return (b, 1.0);
+            foreach (var (p, m) in pfxs)
+                if (u == p + b) return (b, m);
+        }
+        return (u, 1.0);
     }
 
-    public ulong PhysicalToRaw(double physVal)
+    private double ConvertUnit(double value, string fromUnit, string toUnit)
     {
+        var (bf, mf) = ParseSiUnit(fromUnit);
+        var (bt, mt) = ParseSiUnit(toUnit);
+        if (!string.Equals(bf, bt, StringComparison.Ordinal))
+            throw new ArgumentException($"Dimensional mismatch on field '{Name}': cannot convert '{fromUnit}' to '{toUnit}'.");
+        return value * (mf / mt);
+    }
+
+    public double RawToPhysical(ulong rawVal, string? targetUnit = null)
+    {
+        double pv;
+        if (Lut is { Count: >= 2 })
+        {
+            ulong r = rawVal & RawMask;
+            if (r <= Lut[0].Raw) pv = Lut[0].Phys;
+            else if (r >= Lut[^1].Raw) pv = Lut[^1].Phys;
+            else
+            {
+                pv = Lut[^1].Phys;
+                for (int i = 0; i + 1 < Lut.Count; i++)
+                {
+                    if (r >= Lut[i].Raw && r <= Lut[i + 1].Raw)
+                    {
+                        double t = (double)(r - Lut[i].Raw) / (double)(Lut[i + 1].Raw - Lut[i].Raw);
+                        pv = Lut[i].Phys + t * (Lut[i + 1].Phys - Lut[i].Phys);
+                        break;
+                    }
+                }
+            }
+        }
+        else
+        {
+            if (Scale is not { } sc || sc == 0.0)
+                throw new InvalidOperationException($"Field '{Name}' does not define a physical conversion scale.");
+            ulong u = rawVal & RawMask;
+            double numeric = (IsSigned && Width > 1 && (u & (1UL << (Width - 1))) != 0)
+                ? (double)(long)(u | ~RawMask)
+                : (double)u;
+            pv = numeric * sc + (PhysOffset ?? 0.0);
+        }
+        if (!string.IsNullOrEmpty(targetUnit) && !string.IsNullOrEmpty(Units))
+            pv = ConvertUnit(pv, Units, targetUnit);
+        return pv;
+    }
+
+    public ulong PhysicalToRaw(double physVal, string? sourceUnit = null)
+    {
+        double c = physVal;
+        if (!string.IsNullOrEmpty(sourceUnit) && !string.IsNullOrEmpty(Units))
+            c = ConvertUnit(c, sourceUnit, Units);
+        if (Lut is { Count: >= 2 })
+        {
+            for (int i = 0; i + 1 < Lut.Count; i++)
+            {
+                double y0 = Lut[i].Phys, y1 = Lut[i + 1].Phys;
+                if ((c >= y0 && c <= y1) || (c <= y0 && c >= y1))
+                {
+                    double t = y1 == y0 ? 0.0 : (c - y0) / (y1 - y0);
+                    return (ulong)(Lut[i].Raw + t * (Lut[i + 1].Raw - Lut[i].Raw) + 0.5) & RawMask;
+                }
+            }
+            bool inc = Lut[^1].Phys >= Lut[0].Phys;
+            return ((c < Lut[0].Phys) == inc ? Lut[0].Raw : Lut[^1].Raw) & RawMask;
+        }
         if (Scale is not { } sc || sc == 0.0)
             throw new InvalidOperationException($"Field '{Name}' does not define a physical conversion scale.");
-        double c = physVal;
         if (PhysMin is { } mn && c < mn) c = mn;
         if (PhysMax is { } mx && c > mx) c = mx;
         double scaled = (c - (PhysOffset ?? 0.0)) / sc;

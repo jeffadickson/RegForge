@@ -1267,6 +1267,20 @@ public sealed class CameoRegParser
                 case "signed":
                     field.IsSigned = ParseBool();
                     break;
+                case "lut":
+                    Expect(TokenKind.LBracket, "'['");
+                    while (!Check(TokenKind.RBracket) && !Check(TokenKind.Eof))
+                    {
+                        Expect(TokenKind.LParen, "'('");
+                        ulong rawPt = ParseExpr(block);
+                        Expect(TokenKind.Comma, "','");
+                        double physPt = ParseSignedDouble(block);
+                        Expect(TokenKind.RParen, "')'");
+                        field.CalibrationLut.Add((rawPt, physPt));
+                        if (!Match(TokenKind.Comma)) break;
+                    }
+                    Expect(TokenKind.RBracket, "']'");
+                    break;
                 case "range":
                     ulong rMin = ParseExpr(block);
                     Expect(TokenKind.DotDot, "'..'");
@@ -1453,6 +1467,7 @@ public sealed class CameoRegParser
                 SwPrecedence = f.SwPrecedence,
                 Span = f.Span
             });
+            r.Fields[^1].CalibrationLut.AddRange(f.CalibrationLut);
         }
         return r;
     }

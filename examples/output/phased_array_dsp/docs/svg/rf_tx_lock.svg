@@ -4,7 +4,7 @@
   SPDX-License-Identifier: MIT
   Author: RF FPGA Architecture Team
   Generated from Cameo 1.0 (Cameo-script) + SharpUnits ISO 80000
-  File: docs/svg/rf_tx_lock.svg | Block: phased_array_dsp v1.0.0 | Schema: 0x7B550336
+  File: docs/svg/rf_tx_lock.svg | Block: phased_array_dsp v1.0.0 | Schema: 0xF0BA1CA9
 -->
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 908 198" width="908" height="198" font-family="'Segoe UI', Inter, system-ui, sans-serif">
   <defs>

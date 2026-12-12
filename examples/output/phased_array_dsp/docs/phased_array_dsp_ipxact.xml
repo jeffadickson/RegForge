@@ -5,7 +5,7 @@
   SPDX-License-Identifier: MIT
   Author: RF FPGA Architecture Team
   Generated from Cameo 1.0 (Cameo-script) + SharpUnits ISO 80000
-  File: docs/phased_array_dsp_ipxact.xml | Block: phased_array_dsp v1.0.0 | Schema: 0x7B550336
+  File: docs/phased_array_dsp_ipxact.xml | Block: phased_array_dsp v1.0.0 | Schema: 0xF0BA1CA9
 -->
 <ipxact:component xmlns:ipxact="http://www.accellera.org/XMLSchema/IPXACT/1685-2014">
   <ipxact:vendor>RegForge</ipxact:vendor>
@@ -109,6 +109,22 @@
             <ipxact:description>16-bit bipolar two&apos;s-complement steering DAC (-10V..+10V)</ipxact:description>
             <ipxact:bitOffset>16</ipxact:bitOffset>
             <ipxact:bitWidth>16</ipxact:bitWidth>
+            <ipxact:access>read-write</ipxact:access>
+          </ipxact:field>
+        </ipxact:register>
+        <ipxact:register>
+          <ipxact:name>TEMP_SNS</ipxact:name>
+          <ipxact:description>Non-linear NTC PA Thermistor Calibration Register</ipxact:description>
+          <ipxact:addressOffset>0x10</ipxact:addressOffset>
+          <ipxact:size>32</ipxact:size>
+          <ipxact:reset>
+            <ipxact:value>0x800</ipxact:value>
+          </ipxact:reset>
+          <ipxact:field>
+            <ipxact:name>PA_TEMP</ipxact:name>
+            <ipxact:description>Non-linear NTC thermistor curve (-40..125 C)</ipxact:description>
+            <ipxact:bitOffset>0</ipxact:bitOffset>
+            <ipxact:bitWidth>12</ipxact:bitWidth>
             <ipxact:access>read-write</ipxact:access>
           </ipxact:field>
         </ipxact:register>
@@ -334,7 +350,7 @@
           <ipxact:addressOffset>0x104</ipxact:addressOffset>
           <ipxact:size>32</ipxact:size>
           <ipxact:reset>
-            <ipxact:value>0x7B550336</ipxact:value>
+            <ipxact:value>0xF0BA1CA9</ipxact:value>
           </ipxact:reset>
           <ipxact:field>
             <ipxact:name>HASH</ipxact:name>

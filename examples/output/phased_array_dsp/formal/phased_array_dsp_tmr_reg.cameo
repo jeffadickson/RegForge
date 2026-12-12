@@ -4,7 +4,7 @@
 // SPDX-License-Identifier: MIT
 // Author: RF FPGA Architecture Team
 // Generated from Cameo 1.0 (Cameo-script) + SharpUnits ISO 80000
-// File: formal/phased_array_dsp_tmr_reg.cameo | Block: phased_array_dsp v1.0.0 | Schema: 0x7B550336
+// File: formal/phased_array_dsp_tmr_reg.cameo | Block: phased_array_dsp v1.0.0 | Schema: 0xF0BA1CA9
 // -----------------------------------------------------------------------------
 // Cameo.Formal contract for every-cycle self-refreshing TMR register `phased_array_dsp_tmr_reg`
 @contract(module = "phased_array_dsp_tmr_reg", clock = "posedge clk", reset = "!rst_n")

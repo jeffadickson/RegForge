@@ -186,6 +186,54 @@ module v2_telemetry_hub_tb;
         bus_read(10'h8, rd_val, err_flag);
         check_eq("SECDED_DBE_ERR_CAL_SCALE", {31'd0, err_flag}, 32'd1);
         bus_write(10'h8, 32'h13572468, {4{1'b1}}, err_flag);
+        // HDL Physical-Unit Calibrated Boundary Vectors on CAL_SCALE (min / mid / max)
+        bus_write(10'h8, 32'h0, {4{1'b1}}, err_flag);
+        check_eq("PHYS_MIN_WR_CAL_SCALE", {31'd0, err_flag}, 32'd0);
+        bus_read(10'h8, rd_val, err_flag);
+        check_eq("PHYS_MIN_RD_CAL_SCALE_COEFF", (rd_val >> 0) & 32'hFFFFFFFF, 32'h0);
+        check_eq("PHYS_MIN_HW_CAL_SCALE_COEFF", tb_cal_scale_coeff_o, 32'h0);
+        bus_write(10'h8, 32'h7FFFFFFF, {4{1'b1}}, err_flag);
+        check_eq("PHYS_MID_WR_CAL_SCALE", {31'd0, err_flag}, 32'd0);
+        bus_read(10'h8, rd_val, err_flag);
+        check_eq("PHYS_MID_RD_CAL_SCALE_COEFF", (rd_val >> 0) & 32'hFFFFFFFF, 32'h7FFFFFFF);
+        check_eq("PHYS_MID_HW_CAL_SCALE_COEFF", tb_cal_scale_coeff_o, 32'h7FFFFFFF);
+        bus_write(10'h8, 32'hFFFFFFFF, {4{1'b1}}, err_flag);
+        check_eq("PHYS_MAX_WR_CAL_SCALE", {31'd0, err_flag}, 32'd0);
+        bus_read(10'h8, rd_val, err_flag);
+        check_eq("PHYS_MAX_RD_CAL_SCALE_COEFF", (rd_val >> 0) & 32'hFFFFFFFF, 32'hFFFFFFFF);
+        check_eq("PHYS_MAX_HW_CAL_SCALE_COEFF", tb_cal_scale_coeff_o, 32'hFFFFFFFF);
+        // HDL Physical-Unit Calibrated Boundary Vectors on CH0_CTRL (min / mid / max)
+        bus_write(10'h40, 32'h100, {4{1'b1}}, err_flag);
+        check_eq("PHYS_MIN_WR_CH0_CTRL", {31'd0, err_flag}, 32'd0);
+        bus_read(10'h40, rd_val, err_flag);
+        check_eq("PHYS_MIN_RD_CH0_CTRL_GAIN", (rd_val >> 8) & 32'hFF, 32'h1);
+        check_eq("PHYS_MIN_HW_CH0_CTRL_GAIN", {24'd0, tb_ch0_ctrl_gain_o}, 32'h1);
+        bus_write(10'h40, 32'h6400, {4{1'b1}}, err_flag);
+        check_eq("PHYS_MID_WR_CH0_CTRL", {31'd0, err_flag}, 32'd0);
+        bus_read(10'h40, rd_val, err_flag);
+        check_eq("PHYS_MID_RD_CH0_CTRL_GAIN", (rd_val >> 8) & 32'hFF, 32'h64);
+        check_eq("PHYS_MID_HW_CH0_CTRL_GAIN", {24'd0, tb_ch0_ctrl_gain_o}, 32'h64);
+        bus_write(10'h40, 32'hC800, {4{1'b1}}, err_flag);
+        check_eq("PHYS_MAX_WR_CH0_CTRL", {31'd0, err_flag}, 32'd0);
+        bus_read(10'h40, rd_val, err_flag);
+        check_eq("PHYS_MAX_RD_CH0_CTRL_GAIN", (rd_val >> 8) & 32'hFF, 32'hC8);
+        check_eq("PHYS_MAX_HW_CH0_CTRL_GAIN", {24'd0, tb_ch0_ctrl_gain_o}, 32'hC8);
+        // HDL Physical-Unit Calibrated Boundary Vectors on CH1_CTRL (min / mid / max)
+        bus_write(10'h50, 32'h100, {4{1'b1}}, err_flag);
+        check_eq("PHYS_MIN_WR_CH1_CTRL", {31'd0, err_flag}, 32'd0);
+        bus_read(10'h50, rd_val, err_flag);
+        check_eq("PHYS_MIN_RD_CH1_CTRL_GAIN", (rd_val >> 8) & 32'hFF, 32'h1);
+        check_eq("PHYS_MIN_HW_CH1_CTRL_GAIN", {24'd0, tb_ch1_ctrl_gain_o}, 32'h1);
+        bus_write(10'h50, 32'h6400, {4{1'b1}}, err_flag);
+        check_eq("PHYS_MID_WR_CH1_CTRL", {31'd0, err_flag}, 32'd0);
+        bus_read(10'h50, rd_val, err_flag);
+        check_eq("PHYS_MID_RD_CH1_CTRL_GAIN", (rd_val >> 8) & 32'hFF, 32'h64);
+        check_eq("PHYS_MID_HW_CH1_CTRL_GAIN", {24'd0, tb_ch1_ctrl_gain_o}, 32'h64);
+        bus_write(10'h50, 32'hC800, {4{1'b1}}, err_flag);
+        check_eq("PHYS_MAX_WR_CH1_CTRL", {31'd0, err_flag}, 32'd0);
+        bus_read(10'h50, rd_val, err_flag);
+        check_eq("PHYS_MAX_RD_CH1_CTRL_GAIN", (rd_val >> 8) & 32'hFF, 32'hC8);
+        check_eq("PHYS_MAX_HW_CH1_CTRL_GAIN", {24'd0, tb_ch1_ctrl_gain_o}, 32'hC8);
         // Verify RF_SCRUB_CTRL on-demand SCRUB_FORCE heals an upset when auto-scrub is disabled
         bus_write(10'h118, 32'h4, {4{1'b1}}, err_flag); // disable auto-scrub + clear SCRUB_CNT
         u_dut.u_secded_cal_scale.data_q = u_dut.u_secded_cal_scale.data_q ^ 32'h4;

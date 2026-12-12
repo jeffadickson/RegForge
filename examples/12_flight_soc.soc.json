@@ -1,0 +1,25 @@
+{
+  "name": "flight_avionics_soc",
+  "version": "1.0.0",
+  "description": "Integrated Flight Avionics SoC combining StarTracker-G4 ADCS, Phased-Array Radar Beamformer (Cameo 1.0 + SharpUnits), and Multi-Bus I/O Hub",
+  "peripherals": [
+    {
+      "instance": "STARTRACKER_ADCS",
+      "spec": "09_startracker_flight_computer.rfg",
+      "base_address": "0x40000000",
+      "size_bytes": 4096
+    },
+    {
+      "instance": "PHASED_ARRAY_DSP",
+      "spec": "11_cameo_script_phased_array.cameo",
+      "base_address": "0x40010000",
+      "size_bytes": 4096
+    },
+    {
+      "instance": "IO_HUB",
+      "spec": "08_bus_adapters_fifo_mem.rfg",
+      "base_address": "0x40020000",
+      "size_bytes": 4096
+    }
+  ]
+}

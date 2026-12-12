@@ -4,7 +4,7 @@
 // SPDX-License-Identifier: MIT
 // Author: RF FPGA Architecture Team
 // Generated from Cameo 1.0 (Cameo-script) + SharpUnits ISO 80000
-// File: rtl/phased_array_dsp_hardening_prims.sv | Block: phased_array_dsp v1.0.0 | Schema: 0x7B550336
+// File: rtl/phased_array_dsp_hardening_prims.sv | Block: phased_array_dsp v1.0.0 | Schema: 0xF0BA1CA9
 // -----------------------------------------------------------------------------
 // =============================================================================
 // RegForge Auto-Generated Safety & Radiation-Hardening Primitives (phased_array_dsp)

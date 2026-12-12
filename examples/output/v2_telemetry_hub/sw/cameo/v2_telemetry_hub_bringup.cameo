@@ -1,0 +1,34 @@
+// -----------------------------------------------------------------------------
+// DO-254 DAL-B SHARED LIBRARY
+// Copyright (c) 2026 RegForge Aerospace Systems
+// SPDX-License-Identifier: MIT
+// File: sw/cameo/v2_telemetry_hub_bringup.cameo | Block: v2_telemetry_hub v2.0.0 | Schema: 0xF450C57F
+// -----------------------------------------------------------------------------
+// =============================================================================
+// RegForge Auto-Generated Cameo.Embed On-Target Bring-Up Script: v2_telemetry_hub
+// Schema Hash: 0xF450C57F | Compatible with Cameo.Embed StaticVm & NexRT
+// Compile: cameo embed --boot-only-closures --out-header bringup.hpp ...
+// =============================================================================
+
+let BASE: integer = 0x40000000
+let EXPECTED_MAGIC: integer = 0x52464731
+let EXPECTED_HASH: integer  = 0xF450C57F
+
+fn verify_bringup() -> integer {
+    var errs: integer = 0
+    if axi.read32(BASE + 0x100) != EXPECTED_MAGIC { errs = errs + 1 }
+    if axi.read32(BASE + 0x104) != EXPECTED_HASH { errs = errs + 1 }
+    if (axi.read32(BASE + 0x108) & 0x7F) != 0 { errs = errs + 1 }
+    // Calibrated physical midpoint check on CAL_SCALE.COEFF (gain)
+    axi.write32(BASE + 0x8, 0x7FFFFFFF)
+    if ((axi.read32(BASE + 0x8) >> 0) & 0xFFFFFFFF) != 0x7FFFFFFF { errs = errs + 1 }
+    // Calibrated physical midpoint check on CH0_CTRL.GAIN (dB)
+    axi.write32(BASE + 0x40, 0x6400)
+    if ((axi.read32(BASE + 0x40) >> 8) & 0xFF) != 0x64 { errs = errs + 1 }
+    // Calibrated physical midpoint check on CH1_CTRL.GAIN (dB)
+    axi.write32(BASE + 0x50, 0x6400)
+    if ((axi.read32(BASE + 0x50) >> 8) & 0xFF) != 0x64 { errs = errs + 1 }
+    return errs
+}
+
+return verify_bringup()

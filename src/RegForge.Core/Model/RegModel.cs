@@ -242,6 +242,8 @@ public sealed class FieldDef
     public double? PhysMin { get; set; }
     public double? PhysMax { get; set; }
     public bool IsSigned { get; set; }
+    /// <summary>Optional piecewise-linear calibration curve [(raw, phys), ...] sorted by raw value for non-linear sensors (NTC/RTD/RF detectors).</summary>
+    public List<(ulong Raw, double Phys)> CalibrationLut { get; } = [];
     public ulong? MinValue { get; set; }
     public ulong? MaxValue { get; set; }
     public string? Format { get; set; }
@@ -249,7 +251,7 @@ public sealed class FieldDef
     public bool SwPrecedence { get; set; } = true;
     public SourceSpan? Span { get; set; }
 
-    public bool HasPhysicalConversion => Scale.HasValue || (PhysMin.HasValue && PhysMax.HasValue);
+    public bool HasPhysicalConversion => Scale.HasValue || (PhysMin.HasValue && PhysMax.HasValue) || CalibrationLut.Count >= 2;
 
     public string UnitSuffix
     {
