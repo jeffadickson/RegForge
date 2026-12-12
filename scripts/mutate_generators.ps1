@@ -1,6 +1,6 @@
 # Exercise emitter routing in isolation. Compile unmodified support sources separately
 # so Stryker does not instrument the unrelated parser and every HDL template.
-param([Parameter(Mandatory)][string]$Results)
+param([Parameter(Mandatory)][string]$Results, [switch]$NativeOnly)
 $ErrorActionPreference='Stop'
 $root=Split-Path -Parent $PSScriptRoot
 foreach($dir in @($root,$Results,[IO.Path]::GetTempPath())) {
@@ -36,12 +36,17 @@ $project.Substring(0,$project.IndexOf('    <ProjectReference')).Replace('<Proper
 $source=Get-Content -LiteralPath "$src/RegForgePipeline.cs" -Raw
 $begin=$source.IndexOf('if (targets.HasFlag(EmitTargets.Verilog))')
 $end=$source.IndexOf('var wrapped =')
+# A shorter integration check for the C99 and Rust generators sharing the new table lowering.
+if($NativeOnly){
+    $begin=$source.IndexOf('if (targets.HasFlag(EmitTargets.CHeader))')
+    $end=$source.IndexOf('if (targets.HasFlag(EmitTargets.UvmRal))')
+}
 if($begin -lt 0 -or $end -le $begin){throw 'Missing emitter boundaries'}
 Push-Location -LiteralPath "$work/Tests"
 try {
     dotnet test -c Debug
     if($LASTEXITCODE){throw 'Contract test failed'}
-    dotnet stryker -p Subject.csproj --target-framework net11.0 -c 2 -m "**/RegForgePipeline.cs{$begin..$end}" -r Json -r ClearText -O $Results
+    dotnet stryker -p Subject.csproj --target-framework net11.0 -c 2 --disable-bail -m "**/RegForgePipeline.cs{$begin..$end}" -r Dots -r Json -r ClearText -O $Results
     if($LASTEXITCODE){throw 'Mutation run failed'}
     $report=Join-Path $Results 'reports/mutation-report.json'
     if(!(Test-Path -LiteralPath (Split-Path -Parent $report) -PathType Container)){throw 'Missing report directory'}

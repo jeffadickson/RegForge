@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "source": "pages",
+  "output": "site",
+  "cache": ".docforge/cache",
+  "basePath": "/",
+  "strict": true,
+  "navigation": [
+    {
+      "page": "index.md"
+    },
+    {
+      "page": "calibration.md"
+    },
+    {
+      "page": "rtl.md"
+    },
+    {
+      "page": "logging.md"
+    },
+    {
+      "page": "traceability.md"
+    },
+    {
+      "page": "evidence.md"
+    }
+  ]
+}

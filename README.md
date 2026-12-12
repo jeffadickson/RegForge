@@ -4,7 +4,7 @@
 
 > **Complete Documentation:** Read the **[RegForge User Manual (`docs/USER_MANUAL.md`)](docs/USER_MANUAL.md)** (10 chapters covering Cameo-Reg v2, multi-HDL backends, radiation hardening, CDC, static-alloc C++20 Bus Decorators, Python/C# GSE Transport Decorators, formal verification, CLI reference, and the StarTracker-G4 end-to-end walkthrough) or open the **[Documentation Hub (`docs/index.html`)](docs/index.html)**.
 
-From a single readable **Cameo-Reg (`.rfg`)**, **SystemRDL 2.0 (`.rdl`)**, **YAML**, or **JSON** specification, RegForge generates **bulletproof, simulated, linted, synthesis-checked Verilog/SystemVerilog**, **Doxygen-documented C++20 embedded headers**, **versioned `.regmap.json` manifests**, **Python & C# HSE/GSE libraries + sample C# GUI**, **a synthesizable Debug UART Verilog bridge (`RFGP v1`)**, **vendor timing constraints (XDC/SDC)**, **auto-generated self-checking testbenches**, **VeloFormal `.vfc` formal contracts**, and **interactive HTML5 + Markdown + vector SVG bitfield datasheets**.
+From a single readable **Cameo-Reg (`.rfg`)**, **SystemRDL 2.0 (`.rdl`)**, **YAML**, or **JSON** specification, RegForge generates **simulated, linted, synthesis-checked Verilog/SystemVerilog**, **Doxygen-documented C++20 embedded headers**, **versioned `.regmap.json` manifests**, **Python & C# HSE/GSE libraries + sample C# GUI**, **a synthesizable Debug UART Verilog bridge (`RFGP v1`)**, **vendor timing constraints (XDC/SDC)**, **auto-generated self-checking testbenches**, **VeloFormal `.vfc` formal contracts**, and **interactive HTML5 + Markdown + vector SVG bitfield datasheets**.
 
 ---
 
@@ -63,6 +63,10 @@ python -m unittest discover -s runtime/python/tests -v
 PYTHONPATH=runtime/python python -m regforge_hse.cli examples/output/spacecraft_ctrl/config/spacecraft_ctrl.regmap.json --ping --health --dump
 ```
 
+### Verification manual
+
+The [DocForge manual](docs/engineering/pages/index.md) explains physical conversions, the independent GPIO model and LogForge event validation. See the [verification record](docs/engineering/pages/evidence.md) for measured coverage and mutation scope. The [compiler contracts](docs/compiler.sdoc) and [review contracts](docs/review.sdoc) use StrictDoc.
+
 ### 5. Run Full-Stack Verification (C# + Icarus Verilog + Verilator + Yosys + G++20 + Python)
 ```powershell
 .\scripts\verify_all.ps1
@@ -80,7 +84,7 @@ PYTHONPATH=runtime/python python -m regforge_hse.cli examples/output/spacecraft_
 | `runtime/python/` | Python `regforge_hse` package (`RegMapManifest`, `RfgpProtocol`, Serial/TCP/Sim transports, Pythonic `dev.regs.REG.FIELD.write(...)` client & CLI) |
 | `samples/RegForge.GuiDemo/` | Buildable C# Windows Forms HSE Register Inspector & Bitfield Workbench (load `.regmap.json`, PING hash check, interactive bitfield & write-mask editor, auto-unlock, live health & SEU sim, RFGP packet monitor) |
 | `examples/` | 5 diverse input specifications (`01_spacecraft_telemetry.rfg`, `02_big_endian_spacewire.rfg`, `03_minimal_direct.rfg`, `04_sensor_hub.rdl`, `05_uart_peripheral.yaml`) |
-| `examples/output/` | Pre-generated, verified example outputs for all 5 examples (Verilog RTL, AXI4-Lite, APB4, UART Bridge, C++20 headers, `.regmap.json`, interactive HTML datasheets, Markdown + SVG bitfield diagrams, constraints, testbenches, `.vfc` contracts) |
+| `examples/output/` | Pre-generated outputs for the example designs (Verilog RTL, AXI4-Lite, APB4, UART Bridge, C++20 headers, `.regmap.json`, interactive HTML datasheets, Markdown + SVG bitfield diagrams, constraints, testbenches, `.vfc` contracts) |
 | `tests/` | xUnit tests (`RegForge.Tests`), freestanding C++20 test harness (`cpp_verify/`), and end-to-end verification scripts (`scripts/verify_all.ps1`) |
 | `docs/` | Research comparison, Cameo-Reg DSL specification, RFGP v1 UART packet protocol specification, and Safety/CDC architecture guide |
 

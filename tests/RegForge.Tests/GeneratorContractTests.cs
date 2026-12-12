@@ -48,6 +48,10 @@ public sealed class GeneratorContractTests
                         Assert.Contains("svg/", combined.Content);
                     }
                     else Assert.Equal(combined.Content, artifact.Content);
+                    // A bad category can be identical in both runs and silently break
+                    // --out-* routing. The reviewed layout names each category except tb.
+                    string folder = artifact.RelativePath.Split('/')[^2];
+                    Assert.Equal(folder == "tb" ? "testbench" : folder, artifact.Category);
                     Assert.Equal(combined.Category, artifact.Category);
                     Assert.False(string.IsNullOrWhiteSpace(artifact.Content));
                     string path = Path.Combine(output, artifact.RelativePath);
