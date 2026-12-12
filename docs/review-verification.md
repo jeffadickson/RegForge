@@ -67,3 +67,9 @@ The first whole-project attempt failed framework detection. The explicit net11.0
 ```powershell
 dotnet stryker -p Core.csproj -c 2 --target-framework net11.0 -m "**/SocComposer.cs{4153..4226}" -m "**/SpecDiffAnalyzer.cs{6030..6067}" -m "**/DesignRuleChecker.cs{18002..18106}" -m "**/CameoEmbedGenerator.cs{1458..1551}" -r Json -r ClearText -O "$a\spans"
 ```
+
+## Linux overlap fixture correction
+
+[GitHub Actions run 17](https://github.com/jeffadickson/RegForge/actions/runs/49031146889) on 8cb2468 passed 55 tests and failed the existing SoC overlap fixture. A literal backslash caused SOC002 on Linux before the intended SOC003 assertion. The corrected fixture uses Path.Combine and System.Text.Json on each platform. It retains the overlap assertion. Tested ProductionSuiteTests.cs Git blob 7fe157a444c7b5b12f2674de80e31e7e44c10fc5.
+
+The subsequent Windows run passed all 56 tests with no skips. Repeating the same Coverlet invocation with --no-build in place of --no-restore measured 11,306/12,259 lines (92.22%) and 5,374/7,457 branches (72.06%). This follow-up only changes the fixture and documentation. The focused mutation results above apply to the unchanged production files.

@@ -76,16 +76,17 @@ public sealed class ProductionSuiteTests
         string tmp = Path.Combine(Path.GetTempPath(), $"rf_soc_overlap_{Guid.NewGuid():N}.json");
         try
         {
-            string exDir = Path.Combine(RepoRoot, "examples").Replace("\\", "\\\\");
-            File.WriteAllText(tmp, $$"""
+            // Use the host path separator and let the JSON writer escape the path once.
+            string spec = Path.Combine(RepoRoot, "examples", "03_minimal_direct.rfg");
+            File.WriteAllText(tmp, System.Text.Json.JsonSerializer.Serialize(new
+            {
+                name = "bad_soc",
+                peripherals = new[]
                 {
-                  "name": "bad_soc",
-                  "peripherals": [
-                    { "instance": "P0", "spec": "{{exDir}}\\\\03_minimal_direct.rfg", "base_address": "0x40000000", "size_bytes": 4096 },
-                    { "instance": "P1", "spec": "{{exDir}}\\\\03_minimal_direct.rfg", "base_address": "0x40000800", "size_bytes": 4096 }
-                  ]
+                    new { instance = "P0", spec, base_address = "0x40000000", size_bytes = 4096 },
+                    new { instance = "P1", spec, base_address = "0x40000800", size_bytes = 4096 }
                 }
-                """);
+            }));
             var bad = SocComposer.ComposeFromJson(tmp, path =>
             {
                 var r = CameoRegScriptHost.RunFromFile(path, EmitTargets.None);
