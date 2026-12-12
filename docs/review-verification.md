@@ -73,3 +73,31 @@ dotnet stryker -p Core.csproj -c 2 --target-framework net11.0 -m "**/SocComposer
 [GitHub Actions run 17](https://github.com/jeffadickson/RegForge/actions/runs/49031146889) on 8cb2468 passed 55 tests and failed the existing SoC overlap fixture. A literal backslash caused SOC002 on Linux before the intended SOC003 assertion. The corrected fixture uses Path.Combine and System.Text.Json on each platform. It retains the overlap assertion. Tested ProductionSuiteTests.cs Git blob 7fe157a444c7b5b12f2674de80e31e7e44c10fc5.
 
 The subsequent Windows run passed all 56 tests with no skips. Repeating the same Coverlet invocation with --no-build in place of --no-restore measured 11,306/12,259 lines (92.22%) and 5,374/7,457 branches (72.06%). This follow-up only changes the fixture and documentation. The focused mutation results above apply to the unchanged production files.
+
+## UART portability during CI verification
+
+[GitHub Actions run 18](https://github.com/jeffadickson/RegForge/actions/runs/49031423388) passed all 56 .NET tests and stopped when Icarus 12 vvp crashed in the directed UART bench. WSL Ubuntu 24.04 with Icarus 12 reproduced exit 139. Changing only the lifetime of xfer_rfgp fixed the crash. Its calls are serialized and already share packet arrays. The forked send and receive branches retain separate counters and concurrency.
+
+Verilator 5.020 also diagnosed BLKANDNBLK for tx_total and tx_idx in the UART top. The frame builder now schedules these two registers with the transition to P_TX_SEND. Their next consumer runs on the next clock. Seven regenerated UART files differ only in these two assignments. WSL lint passed for both spacecraft_ctrl_top and spacecraft_ctrl_axi4_lite. The directed UART test passed all nine checks in three consecutive runs on final RTL. The repository verification script passed all eight gates again. Repeating Coverlet with --no-build passed 56 tests, 0 failed, 0 skipped, with 11,306/12,259 lines and 5,372/7,457 branches in the same two assemblies. The Stryker subset excludes the UART generator.
+
+Tested Git blobs
+
+```
+d9fd265d4872e131f8ca9db5c8e61e712b635bde src/RegForge.Core/Generators/Rtl/UartDebugGenerator.cs
+33d5cebf76ed7ebec884888fe6233f44e54aa227 tests/RegForge.Tests/RegForgeTests.cs
+718e03b06a0e6e9b8352a84641b012b9135c4d55 tests/rtl_verify/tb_directed_uart_rfgp_and_arbiter.sv
+```
+
+Additional checks from the repository root under WSL Bash
+
+```bash
+set -eu; ulimit -c 0; test -d /tmp; d=$(mktemp -d /tmp/rf-final.XXXXXXXX); test -d "$d"; echo "$d"; test -d tests/rtl_verify; rtl=examples/output/spacecraft_ctrl/rtl; test -d "$rtl"; tb=tests/rtl_verify/tb_directed_uart_rfgp_and_arbiter.sv
+grep 'tx_total <=' "$rtl/spacecraft_ctrl_uart_bridge.sv"
+files=( "$rtl"/spacecraft_ctrl_{hardening_prims,cdc_prims,regblock,uart_bridge,top}.sv )
+iverilog -g2012 -Wall -o "$d/test.vvp" "${files[@]}" "$tb"
+for i in 1 2 3; do vvp "$d/test.vvp"; done
+verilator --lint-only --top-module spacecraft_ctrl_top "${files[@]}"
+verilator --lint-only --top-module spacecraft_ctrl_axi4_lite "$rtl"/spacecraft_ctrl_{hardening_prims,cdc_prims,regblock,axi4_lite}.sv
+yosys -V
+yosys -q -p "read_verilog -sv ${files[*]}; hierarchy -check -top spacecraft_ctrl_top; proc; opt; check -assert"
+```

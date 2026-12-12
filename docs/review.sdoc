@@ -84,3 +84,14 @@ GitHub #7. Implementation in src/RegForge.Core/Analysis/SpecDiffAnalyzer.cs.
 Verification in tests/RegForge.Tests/ReviewRegressionTests.cs via OffsetChangesAreVisibleInBothReportAndHash.
 See docs/review-verification.md for execution evidence.
 <<<
+
+[REQUIREMENT]
+UID: RF-UART-PORTABILITY
+STATUS: Draft
+TITLE: Preserve UART response timing across simulators
+STATEMENT: >>>
+The generated UART bridge shall initialize transmit counters on the same edge as the transition to the send state, using nonblocking assignments consistent with reset and increment. The directed transaction test shall preserve concurrent transmit and receive checks on Icarus 12.
+<<<
+COMMENT: >>>
+Inferred during Linux CI verification. See src/RegForge.Core/Generators/Rtl/UartDebugGenerator.cs, SpacecraftExample_ParsesValidatesAndGeneratesAllArtifacts, tests/rtl_verify/tb_directed_uart_rfgp_and_arbiter.sv and docs/review-verification.md.
+<<<

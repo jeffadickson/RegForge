@@ -86,7 +86,11 @@ public sealed class RegForgeTests
         Assert.Contains("rtl/spacecraft_ctrl_regblock.sv", relPaths);
         Assert.Contains("rtl/spacecraft_ctrl_axi4_lite.sv", relPaths);
         Assert.Contains("rtl/spacecraft_ctrl_apb4.sv", relPaths);
-        Assert.Contains("rtl/spacecraft_ctrl_uart_bridge.sv", relPaths);
+        var uart = Assert.Single(res.Files, f => f.RelativePath == "rtl/spacecraft_ctrl_uart_bridge.sv");
+        // Mixing blocking frame initialization with clocked updates fails BLKANDNBLK lint.
+        Assert.DoesNotMatch(@"\btx_(total|idx)\s*=(?!=)", uart.Content);
+        Assert.Matches(@"\btx_total\s*<=\s*r_plen\s*\+\s*8'd9", uart.Content);
+        Assert.Matches(@"\btx_idx\s*<=\s*8'd0", uart.Content);
         Assert.Contains("rtl/spacecraft_ctrl_top.sv", relPaths);
         Assert.Contains("tb/spacecraft_ctrl_tb.sv", relPaths);
         Assert.Contains("tb/test_spacecraft_ctrl_cocotb.py", relPaths);

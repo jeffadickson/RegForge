@@ -86,7 +86,10 @@ module tb_directed_uart_rfgp_and_arbiter;
     reg [7:0] tx_p [0:31];
     reg [7:0] rx_f [0:40];
 
-    task automatic xfer_rfgp;
+    // One transaction at a time owns tx_p and rx_f. Static task storage avoids
+    // Icarus 12's vvp crash on fork/join inside an automatic task. The transmit
+    // and receive branches still run concurrently with separate loop counters.
+    task xfer_rfgp;
         input [7:0] seq, cmd;
         input integer plen, exp_rx_len;
         reg [15:0] c; integer ks, kr;

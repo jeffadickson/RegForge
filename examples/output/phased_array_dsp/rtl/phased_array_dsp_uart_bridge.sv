@@ -273,8 +273,8 @@ module phased_array_dsp_uart_bridge #(
             end
             tx_buf[7 + r_plen] = c_tmp[15:8];
             tx_buf[8 + r_plen] = c_tmp[7:0];
-            tx_total = r_plen + 8'd9;
-            tx_idx   = 8'd0;
+            tx_total <= r_plen + 8'd9;
+            tx_idx   <= 8'd0;
         end
     endtask
 

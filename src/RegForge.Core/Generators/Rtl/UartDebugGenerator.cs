@@ -337,8 +337,10 @@ public static class UartDebugGenerator
         sb.AppendLine("            end");
         sb.AppendLine("            tx_buf[7 + r_plen] = c_tmp[15:8];");
         sb.AppendLine("            tx_buf[8 + r_plen] = c_tmp[7:0];");
-        sb.AppendLine("            tx_total = r_plen + 8'd9;");
-        sb.AppendLine("            tx_idx   = 8'd0;");
+        // The send state consumes these counters on the next clock. Match the
+        // nonblocking reset and increment assignments on the same registers.
+        sb.AppendLine("            tx_total <= r_plen + 8'd9;");
+        sb.AppendLine("            tx_idx   <= 8'd0;");
         sb.AppendLine("        end");
         sb.AppendLine("    endtask");
         sb.AppendLine();
