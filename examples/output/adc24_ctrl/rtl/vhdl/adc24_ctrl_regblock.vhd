@@ -164,7 +164,9 @@ begin
                         if lk_cal_lock_unlocked = '0' then
                             v_err := '1';
                         else
+                            v_next := reg_adc_ctrl_q;
                             v_next := (reg_adc_ctrl_q and (not wmask)) or (wdata_int and wmask);
+                            v_next := (v_next and "000000000000000111111111") or (reg_adc_ctrl_q and "111111111111111000000000");
                             reg_adc_ctrl_a <= v_next; reg_adc_ctrl_b <= v_next; reg_adc_ctrl_c <= v_next;
                             lk_cal_lock_step <= (others => '0');
                         end if;
@@ -177,7 +179,9 @@ begin
                         if std_logic'('1') = '0' then
                             v_err := '1';
                         else
+                            v_next := reg_cal_offset_24_q;
                             v_next := (reg_cal_offset_24_q and (not wmask)) or (wdata_int and wmask);
+                            v_next := (v_next and "111111111111111111111111") or (reg_cal_offset_24_q and "000000000000000000000000");
                             reg_cal_offset_24_q <= v_next;
                         end if;
                     end if;
@@ -189,7 +193,9 @@ begin
                         if std_logic'('1') = '0' then
                             v_err := '1';
                         else
+                            v_next := reg_cal_scale_24_q;
                             v_next := (reg_cal_scale_24_q and (not wmask)) or (wdata_int and wmask);
+                            v_next := (v_next and "111111111111111111111111") or (reg_cal_scale_24_q and "000000000000000000000000");
                             reg_cal_scale_24_q <= v_next; reg_cal_scale_24_p <= xor_reduce(v_next);
                         end if;
                     end if;
@@ -197,6 +203,7 @@ begin
                 if unsigned(req_addr) = to_unsigned(16, 10) then
                     v_matched := true;
                     v_rdata := reg_sample_data_q;
+                    v_rdata(23 downto 0) := sample_data_code_i;
                     if bus_wr = '1' then v_err := '1'; end if;
                 end if;
                 if unsigned(req_addr) = to_unsigned(256, 10) then

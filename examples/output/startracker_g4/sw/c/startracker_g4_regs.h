@@ -308,13 +308,16 @@
 #define STARTRACKER_G4_TARGET_COMMIT_MAX_RATE_MDPS_GET(v) ((((uint32_t)(v)) >> STARTRACKER_G4_TARGET_COMMIT_MAX_RATE_MDPS_LSB) & 0xFFFFU)
 #define STARTRACKER_G4_TARGET_COMMIT_MAX_RATE_MDPS_SET(v) (((((uint32_t)(v)) & 0xFFFFU) << STARTRACKER_G4_TARGET_COMMIT_MAX_RATE_MDPS_LSB))
 static inline double startracker_g4_target_commit_max_rate_mdps_to_deg_s(uint32_t raw) {
-    return ((double)((raw) & 0xFFFFU)) * (0.001) + (0);
+    return ((double)((raw) & 0xFFFFU)) * (0.001) + (0.0);
 }
 static inline uint32_t startracker_g4_target_commit_max_rate_mdps_from_deg_s(double phys_val) {
-    double c = (phys_val < (0.01)) ? (0.01) : ((phys_val > (5)) ? (5) : phys_val);
-    double sc = (c - (0)) / (0.001);
-    int64_t q = (sc >= 0.0) ? (int64_t)(sc + 0.5) : (int64_t)(sc - 0.5);
-    return (uint32_t)(((uint64_t)q) & 0xFFFFULL);
+    double c = (phys_val < (0.01)) ? (0.01) : ((phys_val > (5.0)) ? (5.0) : phys_val);
+    double sc = (c - (0.0)) / (0.001);
+    if (!(sc > 0.0)) return (uint32_t)(0U);
+    if (sc >= 65535.0) return (uint32_t)(0xFFFFULL);
+    const uint64_t whole = (uint64_t)(sc);
+    const double fraction = sc - (double)(whole);
+    return (uint32_t)((uint64_t)(whole + (fraction >= 0.5 ? 1ULL : 0ULL)) & 0xFFFFULL);
 }
 #define STARTRACKER_G4_TARGET_COMMIT_MANEUVER_ID_LSB    16U
 #define STARTRACKER_G4_TARGET_COMMIT_MANEUVER_ID_WIDTH  8U

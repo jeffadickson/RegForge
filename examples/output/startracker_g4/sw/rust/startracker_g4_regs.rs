@@ -311,7 +311,14 @@ pub mod reg_target_commit {
     #[inline] pub const fn get_max_rate_mdps(v: u32) -> u32 { (v >> 0) & 0xFFFF }
     #[inline] pub const fn set_max_rate_mdps(reg: u32, v: u32) -> u32 { (reg & !0xFFFF) | ((v & 0xFFFF) << 0) }
     #[inline] pub fn max_rate_mdps_to_deg_s(raw: u32) -> f64 { (((raw as u64) & 0xFFFFu64) as f64) * (0.001f64) + (0f64) }
-    #[inline] pub fn max_rate_mdps_from_deg_s(val: f64) -> u32 { let c = if val < (0.01f64) { 0.01f64 } else if val > (5f64) { 5f64 } else { val }; let sc = (c - (0f64)) / (0.001f64); let q = if sc >= 0.0 { (sc + 0.5) as i64 } else { (sc - 0.5) as i64 }; ((q as u64) & 0xFFFFu64) as u32 }
+    #[inline] pub fn max_rate_mdps_from_deg_s(val: f64) -> u32 { let c = if val < (0.01f64) { 0.01f64 } else if val > (5f64) { 5f64 } else { val }; let sc = (c - (0f64)) / (0.001f64);
+        if sc <= 0.0 { return 0x0; }
+        if sc >= 65535.0 { return 0xFFFF; }
+        let whole = sc as u64;
+        let fraction = sc - whole as f64;
+        let q = whole + if fraction >= 0.5 { 1 } else { 0 };
+        ((q as u64) & 0xFFFFu64) as u32
+    }
     pub const MANEUVER_ID_LSB: u32 = 16;
     pub const MANEUVER_ID_MASK: u32 = 0xFF0000;
     #[inline] pub const fn get_maneuver_id(v: u32) -> u32 { (v >> 16) & 0xFF }

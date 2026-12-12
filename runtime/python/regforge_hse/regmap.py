@@ -3,6 +3,7 @@
 from __future__ import annotations
 from dataclasses import dataclass, field
 import json
+import math
 from pathlib import Path
 from typing import Dict, List, Optional
 
@@ -84,6 +85,8 @@ class FieldSpec:
         return pv
 
     def physical_to_raw(self, phys_val: float, source_unit: Optional[str] = None) -> int:
+        if not math.isfinite(phys_val):
+            raise ValueError("Expected a finite physical value")
         val = float(phys_val)
         if source_unit and self.units:
             val = self.convert_unit(val, source_unit, self.units)
@@ -93,7 +96,9 @@ class FieldSpec:
                 r1, y1 = self.lut[i + 1]
                 if (y0 <= val <= y1) or (y1 <= val <= y0):
                     t = 0.0 if y1 == y0 else (val - y0) / (y1 - y0)
-                    return int(r0 + t * (r1 - r0) + 0.5) & self.raw_mask
+                    if val == y0 or val == y1:
+                        return r0 if val == y0 else r1
+                    return self._quantize(r0 + t * (r1 - r0), False)
             inc = self.lut[-1][1] >= self.lut[0][1]
             return (self.lut[0][0] if (val < self.lut[0][1]) == inc else self.lut[-1][0]) & self.raw_mask
         if self.scale is None or self.scale == 0.0:
@@ -103,7 +108,19 @@ class FieldSpec:
         if self.phys_max is not None and val > self.phys_max:
             val = self.phys_max
         scaled = (val - (self.phys_offset or 0.0)) / self.scale
-        q = int(scaled + 0.5) if scaled >= 0.0 else int(scaled - 0.5)
+        return self._quantize(scaled, self.signed)
+
+    def _quantize(self, scaled: float, signed: bool) -> int:
+        """Round ties away from zero and saturate before packing field bits."""
+        lo = -(1 << (self.width - 1)) if signed else 0
+        hi = ~lo if signed else self.raw_mask
+        if scaled <= lo:
+            return lo & self.raw_mask
+        if scaled >= hi:
+            return hi
+        q = int(scaled)
+        if abs(scaled - q) >= 0.5:
+            q += 1 if scaled > 0 else -1
         return q & self.raw_mask
 
 

@@ -1,0 +1,7 @@
+/// A flat segment cannot be inverted. The CLI must reject it with DRC068.
+@regblock(name = "invalid_probe", data_width = 32, auto_health = false)
+block invalid_probe {
+    @reg(offset = 0) reg SENSOR {
+        field CODE [7:0] : rw = 0, lut = [(0,1.0),(2,1.0)]
+    }
+}

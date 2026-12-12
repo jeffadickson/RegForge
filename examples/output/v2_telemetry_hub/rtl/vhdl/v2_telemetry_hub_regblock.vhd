@@ -182,7 +182,9 @@ begin
                         if lk_arm_lock_unlocked = '0' then
                             v_err := '1';
                         else
+                            v_next := reg_master_ctrl_q;
                             v_next := (reg_master_ctrl_q and (not wmask)) or (wdata_int and wmask);
+                            v_next := (v_next and "00000000000000001111111100000011") or (reg_master_ctrl_q and "11111111111111110000000011111100");
                             reg_master_ctrl_a <= v_next; reg_master_ctrl_b <= v_next; reg_master_ctrl_c <= v_next;
                             lk_arm_lock_step <= (others => '0');
                         end if;
@@ -195,7 +197,9 @@ begin
                         if std_logic'('1') = '0' then
                             v_err := '1';
                         else
+                            v_next := reg_cal_scale_q;
                             v_next := (reg_cal_scale_q and (not wmask)) or (wdata_int and wmask);
+                            v_next := (v_next and "11111111111111111111111111111111") or (reg_cal_scale_q and "00000000000000000000000000000000");
                             reg_cal_scale_q <= v_next;
                         end if;
                     end if;
@@ -207,7 +211,9 @@ begin
                         if std_logic'('1') = '0' then
                             v_err := '1';
                         else
+                            v_next := reg_ch0_ctrl_q;
                             v_next := (reg_ch0_ctrl_q and (not wmask)) or (wdata_int and wmask);
+                            v_next := (v_next and "00000000000000001111111100000011") or (reg_ch0_ctrl_q and "11111111111111110000000011111100");
                             reg_ch0_ctrl_q <= v_next;
                         end if;
                     end if;
@@ -215,6 +221,7 @@ begin
                 if unsigned(req_addr) = to_unsigned(68, 10) then
                     v_matched := true;
                     v_rdata := reg_ch0_data_q;
+                    v_rdata(31 downto 0) := ch0_data_sample_i;
                     if bus_wr = '1' then v_err := '1'; end if;
                 end if;
                 if unsigned(req_addr) = to_unsigned(80, 10) then
@@ -224,7 +231,9 @@ begin
                         if std_logic'('1') = '0' then
                             v_err := '1';
                         else
+                            v_next := reg_ch1_ctrl_q;
                             v_next := (reg_ch1_ctrl_q and (not wmask)) or (wdata_int and wmask);
+                            v_next := (v_next and "00000000000000001111111100000011") or (reg_ch1_ctrl_q and "11111111111111110000000011111100");
                             reg_ch1_ctrl_q <= v_next;
                         end if;
                     end if;
@@ -232,6 +241,7 @@ begin
                 if unsigned(req_addr) = to_unsigned(84, 10) then
                     v_matched := true;
                     v_rdata := reg_ch1_data_q;
+                    v_rdata(31 downto 0) := ch1_data_sample_i;
                     if bus_wr = '1' then v_err := '1'; end if;
                 end if;
                 if unsigned(req_addr) = to_unsigned(256, 10) then

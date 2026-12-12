@@ -36,17 +36,17 @@ int main() {
     assert(dev.verify_fingerprint());
     unsigned checks = 0U;
     { // Physical unit test: MASTER_CTRL.RATE_HZ (Hz)
-        const Word raw_mid = reg_master_ctrl::RATE_HZ::from_Hz(130);
+        const Word raw_mid = reg_master_ctrl::RATE_HZ::from_Hz(130.0);
         const double rt_mid = reg_master_ctrl::RATE_HZ::to_Hz(raw_mid);
-        assert(abs_d(rt_mid - (130)) <= (4.7999999999999998)); ++checks;
-        const Word raw_hi = reg_master_ctrl::RATE_HZ::from_Hz((250) + 10000.0);
+        assert(abs_d(rt_mid - (130.0)) <= (4.7999999999999998)); ++checks;
+        const Word raw_hi = reg_master_ctrl::RATE_HZ::from_Hz((250.0) + 10000.0);
         const double rt_hi = reg_master_ctrl::RATE_HZ::to_Hz(raw_hi);
-        assert(abs_d(rt_hi - (250)) <= (4.7999999999999998)); ++checks;
-        const Word raw_lo = reg_master_ctrl::RATE_HZ::from_Hz((10) - 10000.0);
+        assert(abs_d(rt_hi - (250.0)) <= (4.7999999999999998)); ++checks;
+        const Word raw_lo = reg_master_ctrl::RATE_HZ::from_Hz((10.0) - 10000.0);
         const double rt_lo = reg_master_ctrl::RATE_HZ::to_Hz(raw_lo);
-        assert(abs_d(rt_lo - (10)) <= (4.7999999999999998)); ++checks;
-        dev.write_master_ctrl_rate_hz_Hz(130);
-        assert(abs_d(dev.read_master_ctrl_rate_hz_Hz() - (130)) <= (4.7999999999999998)); ++checks;
+        assert(abs_d(rt_lo - (10.0)) <= (4.7999999999999998)); ++checks;
+        dev.write_master_ctrl_rate_hz_Hz(130.0);
+        assert(abs_d(dev.read_master_ctrl_rate_hz_Hz() - (130.0)) <= (4.7999999999999998)); ++checks;
         dev.write_master_ctrl_rate_hz(units::Hertz{130});
         assert(abs_d(dev.read_master_ctrl_rate_hz_qty().value - (130)) <= (4.7999999999999998)); ++checks;
     }
@@ -57,9 +57,9 @@ int main() {
         const Word raw_hi = reg_cal_scale::COEFF::from_gain((65535.999984741211) + 10000.0);
         const double rt_hi = reg_cal_scale::COEFF::to_gain(raw_hi);
         assert(abs_d(rt_hi - (65535.999984741211)) <= (1310.7199996948243)); ++checks;
-        const Word raw_lo = reg_cal_scale::COEFF::from_gain((0) - 10000.0);
+        const Word raw_lo = reg_cal_scale::COEFF::from_gain((0.0) - 10000.0);
         const double rt_lo = reg_cal_scale::COEFF::to_gain(raw_lo);
-        assert(abs_d(rt_lo - (0)) <= (1310.7199996948243)); ++checks;
+        assert(abs_d(rt_lo - (0.0)) <= (1310.7199996948243)); ++checks;
         dev.write_cal_scale_coeff_gain(32767.999992370605);
         assert(abs_d(dev.read_cal_scale_coeff_gain() - (32767.999992370605)) <= (1310.7199996948243)); ++checks;
     }
@@ -67,9 +67,9 @@ int main() {
         const Word raw_mid = reg_ch0_ctrl::GAIN::from_dB(5.0250000000000004);
         const double rt_mid = reg_ch0_ctrl::GAIN::to_dB(raw_mid);
         assert(abs_d(rt_mid - (5.0250000000000004)) <= (0.19899999999999998)); ++checks;
-        const Word raw_hi = reg_ch0_ctrl::GAIN::from_dB((10) + 10000.0);
+        const Word raw_hi = reg_ch0_ctrl::GAIN::from_dB((10.0) + 10000.0);
         const double rt_hi = reg_ch0_ctrl::GAIN::to_dB(raw_hi);
-        assert(abs_d(rt_hi - (10)) <= (0.19899999999999998)); ++checks;
+        assert(abs_d(rt_hi - (10.0)) <= (0.19899999999999998)); ++checks;
         const Word raw_lo = reg_ch0_ctrl::GAIN::from_dB((0.050000000000000003) - 10000.0);
         const double rt_lo = reg_ch0_ctrl::GAIN::to_dB(raw_lo);
         assert(abs_d(rt_lo - (0.050000000000000003)) <= (0.19899999999999998)); ++checks;
@@ -82,9 +82,9 @@ int main() {
         const Word raw_mid = reg_ch1_ctrl::GAIN::from_dB(5.0250000000000004);
         const double rt_mid = reg_ch1_ctrl::GAIN::to_dB(raw_mid);
         assert(abs_d(rt_mid - (5.0250000000000004)) <= (0.19899999999999998)); ++checks;
-        const Word raw_hi = reg_ch1_ctrl::GAIN::from_dB((10) + 10000.0);
+        const Word raw_hi = reg_ch1_ctrl::GAIN::from_dB((10.0) + 10000.0);
         const double rt_hi = reg_ch1_ctrl::GAIN::to_dB(raw_hi);
-        assert(abs_d(rt_hi - (10)) <= (0.19899999999999998)); ++checks;
+        assert(abs_d(rt_hi - (10.0)) <= (0.19899999999999998)); ++checks;
         const Word raw_lo = reg_ch1_ctrl::GAIN::from_dB((0.050000000000000003) - 10000.0);
         const double rt_lo = reg_ch1_ctrl::GAIN::to_dB(raw_lo);
         assert(abs_d(rt_lo - (0.050000000000000003)) <= (0.19899999999999998)); ++checks;

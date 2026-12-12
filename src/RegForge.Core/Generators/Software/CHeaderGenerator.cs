@@ -67,14 +67,19 @@ public static class CHeaderGenerator
                 sb.AppendLine($"#define {fp}_MASK   0x{f.Mask:X}{suf}");
                 sb.AppendLine($"#define {fp}_GET(v) (((({wordT})(v)) >> {fp}_LSB) & 0x{f.RawMask:X}{suf})");
                 sb.AppendLine($"#define {fp}_SET(v) ((((({wordT})(v)) & 0x{f.RawMask:X}{suf}) << {fp}_LSB))");
+                if (f.CalibrationLut.Count >= 2)
+                {
+                    PhysicalCode.EmitLut(sb, f, wordT, $"{block.Name.ToLowerInvariant()}_{r.Name.ToLowerInvariant()}_{f.Name.ToLowerInvariant()}", rust: false);
+                    continue;
+                }
                 if (f.HasPhysicalConversion && f.Scale is { } fSc && fSc != 0.0)
                 {
                     string uSuf = f.UnitSuffix;
                     string fnPfx = $"{block.Name.ToLowerInvariant()}_{r.Name.ToLowerInvariant()}_{f.Name.ToLowerInvariant()}";
-                    string sSc = fSc.ToString("G17", System.Globalization.CultureInfo.InvariantCulture);
-                    string sOff = (f.PhysOffset ?? 0.0).ToString("G17", System.Globalization.CultureInfo.InvariantCulture);
-                    string sMin = (f.PhysMin ?? 0.0).ToString("G17", System.Globalization.CultureInfo.InvariantCulture);
-                    string sMax = (f.PhysMax ?? 0.0).ToString("G17", System.Globalization.CultureInfo.InvariantCulture);
+                    string sSc = PhysicalCode.Literal(fSc);
+                    string sOff = PhysicalCode.Literal((f.PhysOffset ?? 0.0));
+                    string sMin = PhysicalCode.Literal((f.PhysMin ?? 0.0));
+                    string sMax = PhysicalCode.Literal((f.PhysMax ?? 0.0));
                     sb.AppendLine($"static inline double {fnPfx}_to_{uSuf}({wordT} raw) {{");
                     if (f.IsSigned)
                     {
@@ -90,8 +95,7 @@ public static class CHeaderGenerator
                     sb.AppendLine($"static inline {wordT} {fnPfx}_from_{uSuf}(double phys_val) {{");
                     sb.AppendLine($"    double c = (phys_val < ({sMin})) ? ({sMin}) : ((phys_val > ({sMax})) ? ({sMax}) : phys_val);");
                     sb.AppendLine($"    double sc = (c - ({sOff})) / ({sSc});");
-                    sb.AppendLine("    int64_t q = (sc >= 0.0) ? (int64_t)(sc + 0.5) : (int64_t)(sc - 0.5);");
-                    sb.AppendLine($"    return ({wordT})(((uint64_t)q) & 0x{f.RawMask:X}ULL);");
+                    PhysicalCode.EmitC(sb, f, wordT, "sc", "    ", f.IsSigned);
                     sb.AppendLine("}");
                 }
             }

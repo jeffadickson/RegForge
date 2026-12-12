@@ -271,6 +271,14 @@ public static class RegForgePipeline
         var wrapped = files.Select(f =>
             f with { Content = Generators.FileBannerFormatter.Wrap(block, f.RelativePath, f.Category, f.Content) }).ToList();
 
+        if (Diagnostics.RegForgeLog.IsEnabled(Diagnostics.LogForgeLevel.Info))
+        {
+            var fields = block.Registers.SelectMany(r => r.Fields).Where(f => f.HasPhysicalConversion).ToArray();
+            Diagnostics.RegForgeLog.Info("generation", $"Compiled register map",
+                ("schema", block.SchemaHash.ToString("X8")), ("registers", block.Registers.Count),
+                ("calibrated", fields.Length), ("decreasing", fields.Count(f => f.Scale < 0)),
+                ("tables", fields.Count(f => f.CalibrationLut.Count >= 2)), ("files", wrapped.Count));
+        }
         return new PipelineResult(block, allDiags, wrapped);
     }
 

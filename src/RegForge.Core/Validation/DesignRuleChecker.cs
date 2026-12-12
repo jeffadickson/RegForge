@@ -321,14 +321,11 @@ public static class DesignRuleChecker
                     }
                     else
                     {
-                        if (f.Scale is { } chkSc && (!double.IsFinite(chkSc) || chkSc == 0.0))
-                            diags.Add(new Diagnostic(DiagnosticSeverity.Error, "DRC069",
-                                $"Field '{reg.Name}.{f.Name}' scale ({chkSc}) must be finite and non-zero.", f.Span));
                         double rawMin = f.IsSigned
-                            ? -(double)(1UL << Math.Min(62, Math.Max(0, f.Width - 1)))
+                            ? -(double)(1UL << Math.Clamp(f.Width - 1, 0, 63))
                             : (double)(f.MinValue ?? 0UL);
                         double rawMax = f.IsSigned
-                            ? (double)((1UL << Math.Min(62, Math.Max(0, f.Width - 1))) - 1UL)
+                            ? (double)((1UL << Math.Clamp(f.Width - 1, 0, 63)) - 1UL)
                             : (double)(f.MaxValue ?? f.RawMask);
                         double span = Math.Max(1.0, rawMax - rawMin);
 
@@ -350,10 +347,17 @@ public static class DesignRuleChecker
                         {
                             double off = f.PhysOffset ?? 0.0;
                             f.PhysOffset = off;
-                            f.PhysMin ??= rawMin * sc + off;
-                            f.PhysMax ??= rawMax * sc + off;
+                            // Negative slopes reverse the physical order of the raw endpoints.
+                            double a = rawMin * sc + off;
+                            double b = rawMax * sc + off;
+                            f.PhysMin ??= Math.Min(a, b);
+                            f.PhysMax ??= Math.Max(a, b);
                         }
                         f.PhysOffset ??= 0.0;
+                        if (!double.IsFinite(f.PhysOffset.Value) || !double.IsFinite(f.PhysMin ?? 0) ||
+                            !double.IsFinite(f.PhysMax ?? 0) || f.Scale is double slope && (!double.IsFinite(slope) || slope == 0))
+                            diags.Add(new Diagnostic(DiagnosticSeverity.Error, "DRC069",
+                                $"Field '{reg.Name}.{f.Name}' physical mapping must be finite with nonzero slope.", f.Span));
                     }
                 }
 

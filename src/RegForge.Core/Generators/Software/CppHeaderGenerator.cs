@@ -313,7 +313,7 @@ public static class CppHeaderGenerator
                         sb.AppendLine($"        static constexpr size_t   kLutSize = {f.CalibrationLut.Count}U;");
                         sb.AppendLine("        static constexpr LutPoint kLut[kLutSize] = {");
                         foreach (var (rPt, pPt) in f.CalibrationLut)
-                            sb.AppendLine($"            {{0x{rPt:X}{litSuffix}, {pPt.ToString("G17", System.Globalization.CultureInfo.InvariantCulture)}}},");
+                            sb.AppendLine($"            {{0x{rPt:X}{litSuffix}, {PhysicalCode.Literal(pPt)}}},");
                         sb.AppendLine("        };");
                         sb.AppendLine($"        /// Convert raw bits to physical `{f.Units ?? "units"}` via `.rodata` piecewise-linear calibration LUT.");
                         sb.AppendLine($"        [[nodiscard]] static constexpr double to_{uSuf}(Word raw) noexcept {{");
@@ -335,7 +335,9 @@ public static class CppHeaderGenerator
                         sb.AppendLine("                if ((phys_val >= y0 && phys_val <= y1) || (phys_val <= y0 && phys_val >= y1)) {");
                         sb.AppendLine("                    const double t = (y1 == y0) ? 0.0 : ((phys_val - y0) / (y1 - y0));");
                         sb.AppendLine("                    const double rv = static_cast<double>(kLut[i].raw) + t * static_cast<double>(kLut[i + 1U].raw - kLut[i].raw);");
-                        sb.AppendLine("                    return static_cast<Word>(static_cast<uint64_t>(rv + 0.5) & static_cast<uint64_t>(kRawMask));");
+                        sb.AppendLine("                    if (phys_val == y0) return kLut[i].raw;");
+                        sb.AppendLine("                    if (phys_val == y1) return kLut[i + 1U].raw;");
+                        PhysicalCode.EmitC(sb, f, "Word", "rv", "                    ", false);
                         sb.AppendLine("                }");
                         sb.AppendLine("            }");
                         sb.AppendLine("            const bool inc = kLut[kLutSize - 1U].phys >= kLut[0].phys;");
@@ -348,10 +350,10 @@ public static class CppHeaderGenerator
                         double pOff = f.PhysOffset ?? 0.0;
                         double pMin = f.PhysMin ?? 0.0;
                         double pMax = f.PhysMax ?? 0.0;
-                        string sScale = fScale.ToString("G17", System.Globalization.CultureInfo.InvariantCulture);
-                        string sOff = pOff.ToString("G17", System.Globalization.CultureInfo.InvariantCulture);
-                        string sMin = pMin.ToString("G17", System.Globalization.CultureInfo.InvariantCulture);
-                        string sMax = pMax.ToString("G17", System.Globalization.CultureInfo.InvariantCulture);
+                        string sScale = PhysicalCode.Literal(fScale);
+                        string sOff = PhysicalCode.Literal(pOff);
+                        string sMin = PhysicalCode.Literal(pMin);
+                        string sMax = PhysicalCode.Literal(pMax);
 
                         sb.AppendLine($"        static constexpr double   kScale      = {sScale};");
                         sb.AppendLine($"        static constexpr double   kPhysOffset = {sOff};");
@@ -376,8 +378,7 @@ public static class CppHeaderGenerator
                         sb.AppendLine($"        [[nodiscard]] static constexpr Word from_{uSuf}(double phys_val) noexcept {{");
                         sb.AppendLine("            const double clamped = (phys_val < kPhysMin) ? kPhysMin : ((phys_val > kPhysMax) ? kPhysMax : phys_val);");
                         sb.AppendLine("            const double scaled  = (clamped - kPhysOffset) / kScale;");
-                        sb.AppendLine("            const int64_t q      = (scaled >= 0.0) ? static_cast<int64_t>(scaled + 0.5) : static_cast<int64_t>(scaled - 0.5);");
-                        sb.AppendLine("            return static_cast<Word>(static_cast<uint64_t>(q) & static_cast<uint64_t>(kRawMask));");
+                        PhysicalCode.EmitC(sb, f, "Word", "scaled", "            ", f.IsSigned);
                         sb.AppendLine("        }");
                     }
                     if (!uSuf.Equals("physical", StringComparison.Ordinal))
@@ -1009,9 +1010,9 @@ public static class CppHeaderGenerator
                 double pMax = f.PhysMax ?? 1.0;
                 double mid = 0.5 * (pMin + pMax);
                 double tol = Math.Max(1e-3, Math.Abs(pMax - pMin) * 0.02);
-                string sMin = pMin.ToString("G17", System.Globalization.CultureInfo.InvariantCulture);
-                string sMax = pMax.ToString("G17", System.Globalization.CultureInfo.InvariantCulture);
-                string sMid = mid.ToString("G17", System.Globalization.CultureInfo.InvariantCulture);
+                string sMin = PhysicalCode.Literal(pMin);
+                string sMax = PhysicalCode.Literal(pMax);
+                string sMid = PhysicalCode.Literal(mid);
                 string sTol = tol.ToString("G17", System.Globalization.CultureInfo.InvariantCulture);
 
                 sb.AppendLine($"    {{ // Physical unit test: {reg.Name}.{f.Name} ({f.Units ?? "units"})");

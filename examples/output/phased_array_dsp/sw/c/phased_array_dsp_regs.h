@@ -108,13 +108,16 @@
 #define PHASED_ARRAY_DSP_DAC_CTRL_VBIAS_GET(v) ((((uint32_t)(v)) >> PHASED_ARRAY_DSP_DAC_CTRL_VBIAS_LSB) & 0xFFFU)
 #define PHASED_ARRAY_DSP_DAC_CTRL_VBIAS_SET(v) (((((uint32_t)(v)) & 0xFFFU) << PHASED_ARRAY_DSP_DAC_CTRL_VBIAS_LSB))
 static inline double phased_array_dsp_dac_ctrl_vbias_to_V(uint32_t raw) {
-    return ((double)((raw) & 0xFFFU)) * (0.00080586080586080586) + (0);
+    return ((double)((raw) & 0xFFFU)) * (0.00080586080586080586) + (0.0);
 }
 static inline uint32_t phased_array_dsp_dac_ctrl_vbias_from_V(double phys_val) {
-    double c = (phys_val < (0)) ? (0) : ((phys_val > (3.2999999999999998)) ? (3.2999999999999998) : phys_val);
-    double sc = (c - (0)) / (0.00080586080586080586);
-    int64_t q = (sc >= 0.0) ? (int64_t)(sc + 0.5) : (int64_t)(sc - 0.5);
-    return (uint32_t)(((uint64_t)q) & 0xFFFULL);
+    double c = (phys_val < (0.0)) ? (0.0) : ((phys_val > (3.2999999999999998)) ? (3.2999999999999998) : phys_val);
+    double sc = (c - (0.0)) / (0.00080586080586080586);
+    if (!(sc > 0.0)) return (uint32_t)(0U);
+    if (sc >= 4095.0) return (uint32_t)(0xFFFULL);
+    const uint64_t whole = (uint64_t)(sc);
+    const double fraction = sc - (double)(whole);
+    return (uint32_t)((uint64_t)(whole + (fraction >= 0.5 ? 1ULL : 0ULL)) & 0xFFFULL);
 }
 #define PHASED_ARRAY_DSP_DAC_CTRL_VSTEER_LSB    16U
 #define PHASED_ARRAY_DSP_DAC_CTRL_VSTEER_WIDTH  16U
@@ -127,10 +130,13 @@ static inline double phased_array_dsp_dac_ctrl_vsteer_to_V(uint32_t raw) {
     return ((double)s) * (0.00030518043793392844) + (0.00015259021896696368);
 }
 static inline uint32_t phased_array_dsp_dac_ctrl_vsteer_from_V(double phys_val) {
-    double c = (phys_val < (-10)) ? (-10) : ((phys_val > (10)) ? (10) : phys_val);
+    double c = (phys_val < (-10.0)) ? (-10.0) : ((phys_val > (10.0)) ? (10.0) : phys_val);
     double sc = (c - (0.00015259021896696368)) / (0.00030518043793392844);
-    int64_t q = (sc >= 0.0) ? (int64_t)(sc + 0.5) : (int64_t)(sc - 0.5);
-    return (uint32_t)(((uint64_t)q) & 0xFFFFULL);
+    if (!(sc > -32768.0)) return (uint32_t)(0x8000ULL);
+    if (sc >= 32767.0) return (uint32_t)(0x7FFFULL);
+    const int64_t whole = (int64_t)(sc);
+    const double fraction = sc - (double)(whole);
+    return (uint32_t)((uint64_t)(whole + (fraction >= 0.5 ? 1 : (fraction <= -0.5 ? -1 : 0))) & 0xFFFFULL);
 }
 
 /* TEMP_SNS @ 0x10 — Non-linear NTC PA Thermistor Calibration Register
@@ -148,6 +154,42 @@ static inline uint32_t phased_array_dsp_dac_ctrl_vsteer_from_V(double phys_val) 
 #define PHASED_ARRAY_DSP_TEMP_SNS_PA_TEMP_MASK   0xFFFU
 #define PHASED_ARRAY_DSP_TEMP_SNS_PA_TEMP_GET(v) ((((uint32_t)(v)) >> PHASED_ARRAY_DSP_TEMP_SNS_PA_TEMP_LSB) & 0xFFFU)
 #define PHASED_ARRAY_DSP_TEMP_SNS_PA_TEMP_SET(v) (((((uint32_t)(v)) & 0xFFFU) << PHASED_ARRAY_DSP_TEMP_SNS_PA_TEMP_LSB))
+static const uint64_t phased_array_dsp_temp_sns_pa_temp_raw[] = { 0x0ULL, 0x400ULL, 0x800ULL, 0xFFFULL };
+static const double phased_array_dsp_temp_sns_pa_temp_phys[] = { -40.0, 0.0, 25.0, 125.0 };
+static inline double phased_array_dsp_temp_sns_pa_temp_to_C(uint32_t raw) {
+    const uint64_t *x = phased_array_dsp_temp_sns_pa_temp_raw;
+    const double *y = phased_array_dsp_temp_sns_pa_temp_phys;
+    uint64_t r = (uint64_t)raw & 0xFFFULL;
+    if (r <= x[0]) return y[0];
+    for (unsigned i = 1; i < 4U; ++i) {
+        if (r == x[i]) return y[i];
+        if (r < x[i]) {
+            double t = (double)(r - x[i-1]) / (double)(x[i] - x[i-1]);
+            return y[i-1] + t * (y[i] - y[i-1]);
+        }
+    }
+    return y[3];
+}
+static inline uint32_t phased_array_dsp_temp_sns_pa_temp_from_C(double v) {
+    const uint64_t *x = phased_array_dsp_temp_sns_pa_temp_raw;
+    const double *y = phased_array_dsp_temp_sns_pa_temp_phys;
+    const int inc = y[1] > y[0];
+    if (v == y[0] || (v < y[0]) == inc) return (uint32_t)x[0];
+    for (unsigned i = 1; i < 4U; ++i) {
+        if (v == y[i]) return (uint32_t)x[i];
+        if ((v < y[i]) == inc) {
+            double t = (v - y[i-1]) / (y[i] - y[i-1]);
+            double sc = (double)x[i-1] + t * (double)(x[i] - x[i-1]);
+            if (sc >= (double)x[i]) return (uint32_t)x[i];
+            if (!(sc > 0.0)) return (uint32_t)(0U);
+            if (sc >= 4095.0) return (uint32_t)(0xFFFULL);
+            const uint64_t whole = (uint64_t)(sc);
+            const double fraction = sc - (double)(whole);
+            return (uint32_t)((uint64_t)(whole + (fraction >= 0.5 ? 1ULL : 0ULL)) & 0xFFFULL);
+        }
+    }
+    return (uint32_t)x[3];
+}
 
 /* CH0_PHASE_GAIN @ 0x20 — Element phase shifter & attenuator (CH[0])
  * +---------+--------+--------------+--------------+
@@ -165,13 +207,16 @@ static inline uint32_t phased_array_dsp_dac_ctrl_vsteer_from_V(double phys_val) 
 #define PHASED_ARRAY_DSP_CH0_PHASE_GAIN_PHASE_DEG_GET(v) ((((uint32_t)(v)) >> PHASED_ARRAY_DSP_CH0_PHASE_GAIN_PHASE_DEG_LSB) & 0xFFFU)
 #define PHASED_ARRAY_DSP_CH0_PHASE_GAIN_PHASE_DEG_SET(v) (((((uint32_t)(v)) & 0xFFFU) << PHASED_ARRAY_DSP_CH0_PHASE_GAIN_PHASE_DEG_LSB))
 static inline double phased_array_dsp_ch0_phase_gain_phase_deg_to_deg(uint32_t raw) {
-    return ((double)((raw) & 0xFFFU)) * (0.10000000000000001) + (0);
+    return ((double)((raw) & 0xFFFU)) * (0.10000000000000001) + (0.0);
 }
 static inline uint32_t phased_array_dsp_ch0_phase_gain_phase_deg_from_deg(double phys_val) {
-    double c = (phys_val < (0)) ? (0) : ((phys_val > (360)) ? (360) : phys_val);
-    double sc = (c - (0)) / (0.10000000000000001);
-    int64_t q = (sc >= 0.0) ? (int64_t)(sc + 0.5) : (int64_t)(sc - 0.5);
-    return (uint32_t)(((uint64_t)q) & 0xFFFULL);
+    double c = (phys_val < (0.0)) ? (0.0) : ((phys_val > (360.0)) ? (360.0) : phys_val);
+    double sc = (c - (0.0)) / (0.10000000000000001);
+    if (!(sc > 0.0)) return (uint32_t)(0U);
+    if (sc >= 4095.0) return (uint32_t)(0xFFFULL);
+    const uint64_t whole = (uint64_t)(sc);
+    const double fraction = sc - (double)(whole);
+    return (uint32_t)((uint64_t)(whole + (fraction >= 0.5 ? 1ULL : 0ULL)) & 0xFFFULL);
 }
 #define PHASED_ARRAY_DSP_CH0_PHASE_GAIN_ATTEN_DB_LSB    12U
 #define PHASED_ARRAY_DSP_CH0_PHASE_GAIN_ATTEN_DB_WIDTH  8U
@@ -179,13 +224,16 @@ static inline uint32_t phased_array_dsp_ch0_phase_gain_phase_deg_from_deg(double
 #define PHASED_ARRAY_DSP_CH0_PHASE_GAIN_ATTEN_DB_GET(v) ((((uint32_t)(v)) >> PHASED_ARRAY_DSP_CH0_PHASE_GAIN_ATTEN_DB_LSB) & 0xFFU)
 #define PHASED_ARRAY_DSP_CH0_PHASE_GAIN_ATTEN_DB_SET(v) (((((uint32_t)(v)) & 0xFFU) << PHASED_ARRAY_DSP_CH0_PHASE_GAIN_ATTEN_DB_LSB))
 static inline double phased_array_dsp_ch0_phase_gain_atten_db_to_dB(uint32_t raw) {
-    return ((double)((raw) & 0xFFU)) * (0.5) + (0);
+    return ((double)((raw) & 0xFFU)) * (0.5) + (0.0);
 }
 static inline uint32_t phased_array_dsp_ch0_phase_gain_atten_db_from_dB(double phys_val) {
-    double c = (phys_val < (0)) ? (0) : ((phys_val > (63.5)) ? (63.5) : phys_val);
-    double sc = (c - (0)) / (0.5);
-    int64_t q = (sc >= 0.0) ? (int64_t)(sc + 0.5) : (int64_t)(sc - 0.5);
-    return (uint32_t)(((uint64_t)q) & 0xFFULL);
+    double c = (phys_val < (0.0)) ? (0.0) : ((phys_val > (63.5)) ? (63.5) : phys_val);
+    double sc = (c - (0.0)) / (0.5);
+    if (!(sc > 0.0)) return (uint32_t)(0U);
+    if (sc >= 255.0) return (uint32_t)(0xFFULL);
+    const uint64_t whole = (uint64_t)(sc);
+    const double fraction = sc - (double)(whole);
+    return (uint32_t)((uint64_t)(whole + (fraction >= 0.5 ? 1ULL : 0ULL)) & 0xFFULL);
 }
 #define PHASED_ARRAY_DSP_CH0_PHASE_GAIN_ACTIVE_LSB    20U
 #define PHASED_ARRAY_DSP_CH0_PHASE_GAIN_ACTIVE_WIDTH  1U
@@ -209,13 +257,16 @@ static inline uint32_t phased_array_dsp_ch0_phase_gain_atten_db_from_dB(double p
 #define PHASED_ARRAY_DSP_CH0_RSSI_RSSI_RAW_GET(v) ((((uint32_t)(v)) >> PHASED_ARRAY_DSP_CH0_RSSI_RSSI_RAW_LSB) & 0xFFFFU)
 #define PHASED_ARRAY_DSP_CH0_RSSI_RSSI_RAW_SET(v) (((((uint32_t)(v)) & 0xFFFFU) << PHASED_ARRAY_DSP_CH0_RSSI_RSSI_RAW_LSB))
 static inline double phased_array_dsp_ch0_rssi_rssi_raw_to_dBm(uint32_t raw) {
-    return ((double)((raw) & 0xFFFFU)) * (0.01) + (0);
+    return ((double)((raw) & 0xFFFFU)) * (0.01) + (0.0);
 }
 static inline uint32_t phased_array_dsp_ch0_rssi_rssi_raw_from_dBm(double phys_val) {
-    double c = (phys_val < (0)) ? (0) : ((phys_val > (655.35000000000002)) ? (655.35000000000002) : phys_val);
-    double sc = (c - (0)) / (0.01);
-    int64_t q = (sc >= 0.0) ? (int64_t)(sc + 0.5) : (int64_t)(sc - 0.5);
-    return (uint32_t)(((uint64_t)q) & 0xFFFFULL);
+    double c = (phys_val < (0.0)) ? (0.0) : ((phys_val > (655.35000000000002)) ? (655.35000000000002) : phys_val);
+    double sc = (c - (0.0)) / (0.01);
+    if (!(sc > 0.0)) return (uint32_t)(0U);
+    if (sc >= 65535.0) return (uint32_t)(0xFFFFULL);
+    const uint64_t whole = (uint64_t)(sc);
+    const double fraction = sc - (double)(whole);
+    return (uint32_t)((uint64_t)(whole + (fraction >= 0.5 ? 1ULL : 0ULL)) & 0xFFFFULL);
 }
 
 /* CH1_PHASE_GAIN @ 0x30 — Element phase shifter & attenuator (CH[1])
@@ -234,13 +285,16 @@ static inline uint32_t phased_array_dsp_ch0_rssi_rssi_raw_from_dBm(double phys_v
 #define PHASED_ARRAY_DSP_CH1_PHASE_GAIN_PHASE_DEG_GET(v) ((((uint32_t)(v)) >> PHASED_ARRAY_DSP_CH1_PHASE_GAIN_PHASE_DEG_LSB) & 0xFFFU)
 #define PHASED_ARRAY_DSP_CH1_PHASE_GAIN_PHASE_DEG_SET(v) (((((uint32_t)(v)) & 0xFFFU) << PHASED_ARRAY_DSP_CH1_PHASE_GAIN_PHASE_DEG_LSB))
 static inline double phased_array_dsp_ch1_phase_gain_phase_deg_to_deg(uint32_t raw) {
-    return ((double)((raw) & 0xFFFU)) * (0.10000000000000001) + (0);
+    return ((double)((raw) & 0xFFFU)) * (0.10000000000000001) + (0.0);
 }
 static inline uint32_t phased_array_dsp_ch1_phase_gain_phase_deg_from_deg(double phys_val) {
-    double c = (phys_val < (0)) ? (0) : ((phys_val > (360)) ? (360) : phys_val);
-    double sc = (c - (0)) / (0.10000000000000001);
-    int64_t q = (sc >= 0.0) ? (int64_t)(sc + 0.5) : (int64_t)(sc - 0.5);
-    return (uint32_t)(((uint64_t)q) & 0xFFFULL);
+    double c = (phys_val < (0.0)) ? (0.0) : ((phys_val > (360.0)) ? (360.0) : phys_val);
+    double sc = (c - (0.0)) / (0.10000000000000001);
+    if (!(sc > 0.0)) return (uint32_t)(0U);
+    if (sc >= 4095.0) return (uint32_t)(0xFFFULL);
+    const uint64_t whole = (uint64_t)(sc);
+    const double fraction = sc - (double)(whole);
+    return (uint32_t)((uint64_t)(whole + (fraction >= 0.5 ? 1ULL : 0ULL)) & 0xFFFULL);
 }
 #define PHASED_ARRAY_DSP_CH1_PHASE_GAIN_ATTEN_DB_LSB    12U
 #define PHASED_ARRAY_DSP_CH1_PHASE_GAIN_ATTEN_DB_WIDTH  8U
@@ -248,13 +302,16 @@ static inline uint32_t phased_array_dsp_ch1_phase_gain_phase_deg_from_deg(double
 #define PHASED_ARRAY_DSP_CH1_PHASE_GAIN_ATTEN_DB_GET(v) ((((uint32_t)(v)) >> PHASED_ARRAY_DSP_CH1_PHASE_GAIN_ATTEN_DB_LSB) & 0xFFU)
 #define PHASED_ARRAY_DSP_CH1_PHASE_GAIN_ATTEN_DB_SET(v) (((((uint32_t)(v)) & 0xFFU) << PHASED_ARRAY_DSP_CH1_PHASE_GAIN_ATTEN_DB_LSB))
 static inline double phased_array_dsp_ch1_phase_gain_atten_db_to_dB(uint32_t raw) {
-    return ((double)((raw) & 0xFFU)) * (0.5) + (0);
+    return ((double)((raw) & 0xFFU)) * (0.5) + (0.0);
 }
 static inline uint32_t phased_array_dsp_ch1_phase_gain_atten_db_from_dB(double phys_val) {
-    double c = (phys_val < (0)) ? (0) : ((phys_val > (63.5)) ? (63.5) : phys_val);
-    double sc = (c - (0)) / (0.5);
-    int64_t q = (sc >= 0.0) ? (int64_t)(sc + 0.5) : (int64_t)(sc - 0.5);
-    return (uint32_t)(((uint64_t)q) & 0xFFULL);
+    double c = (phys_val < (0.0)) ? (0.0) : ((phys_val > (63.5)) ? (63.5) : phys_val);
+    double sc = (c - (0.0)) / (0.5);
+    if (!(sc > 0.0)) return (uint32_t)(0U);
+    if (sc >= 255.0) return (uint32_t)(0xFFULL);
+    const uint64_t whole = (uint64_t)(sc);
+    const double fraction = sc - (double)(whole);
+    return (uint32_t)((uint64_t)(whole + (fraction >= 0.5 ? 1ULL : 0ULL)) & 0xFFULL);
 }
 #define PHASED_ARRAY_DSP_CH1_PHASE_GAIN_ACTIVE_LSB    20U
 #define PHASED_ARRAY_DSP_CH1_PHASE_GAIN_ACTIVE_WIDTH  1U
@@ -278,13 +335,16 @@ static inline uint32_t phased_array_dsp_ch1_phase_gain_atten_db_from_dB(double p
 #define PHASED_ARRAY_DSP_CH1_RSSI_RSSI_RAW_GET(v) ((((uint32_t)(v)) >> PHASED_ARRAY_DSP_CH1_RSSI_RSSI_RAW_LSB) & 0xFFFFU)
 #define PHASED_ARRAY_DSP_CH1_RSSI_RSSI_RAW_SET(v) (((((uint32_t)(v)) & 0xFFFFU) << PHASED_ARRAY_DSP_CH1_RSSI_RSSI_RAW_LSB))
 static inline double phased_array_dsp_ch1_rssi_rssi_raw_to_dBm(uint32_t raw) {
-    return ((double)((raw) & 0xFFFFU)) * (0.01) + (0);
+    return ((double)((raw) & 0xFFFFU)) * (0.01) + (0.0);
 }
 static inline uint32_t phased_array_dsp_ch1_rssi_rssi_raw_from_dBm(double phys_val) {
-    double c = (phys_val < (0)) ? (0) : ((phys_val > (655.35000000000002)) ? (655.35000000000002) : phys_val);
-    double sc = (c - (0)) / (0.01);
-    int64_t q = (sc >= 0.0) ? (int64_t)(sc + 0.5) : (int64_t)(sc - 0.5);
-    return (uint32_t)(((uint64_t)q) & 0xFFFFULL);
+    double c = (phys_val < (0.0)) ? (0.0) : ((phys_val > (655.35000000000002)) ? (655.35000000000002) : phys_val);
+    double sc = (c - (0.0)) / (0.01);
+    if (!(sc > 0.0)) return (uint32_t)(0U);
+    if (sc >= 65535.0) return (uint32_t)(0xFFFFULL);
+    const uint64_t whole = (uint64_t)(sc);
+    const double fraction = sc - (double)(whole);
+    return (uint32_t)((uint64_t)(whole + (fraction >= 0.5 ? 1ULL : 0ULL)) & 0xFFFFULL);
 }
 
 /* CH2_PHASE_GAIN @ 0x40 — Element phase shifter & attenuator (CH[2])
@@ -303,13 +363,16 @@ static inline uint32_t phased_array_dsp_ch1_rssi_rssi_raw_from_dBm(double phys_v
 #define PHASED_ARRAY_DSP_CH2_PHASE_GAIN_PHASE_DEG_GET(v) ((((uint32_t)(v)) >> PHASED_ARRAY_DSP_CH2_PHASE_GAIN_PHASE_DEG_LSB) & 0xFFFU)
 #define PHASED_ARRAY_DSP_CH2_PHASE_GAIN_PHASE_DEG_SET(v) (((((uint32_t)(v)) & 0xFFFU) << PHASED_ARRAY_DSP_CH2_PHASE_GAIN_PHASE_DEG_LSB))
 static inline double phased_array_dsp_ch2_phase_gain_phase_deg_to_deg(uint32_t raw) {
-    return ((double)((raw) & 0xFFFU)) * (0.10000000000000001) + (0);
+    return ((double)((raw) & 0xFFFU)) * (0.10000000000000001) + (0.0);
 }
 static inline uint32_t phased_array_dsp_ch2_phase_gain_phase_deg_from_deg(double phys_val) {
-    double c = (phys_val < (0)) ? (0) : ((phys_val > (360)) ? (360) : phys_val);
-    double sc = (c - (0)) / (0.10000000000000001);
-    int64_t q = (sc >= 0.0) ? (int64_t)(sc + 0.5) : (int64_t)(sc - 0.5);
-    return (uint32_t)(((uint64_t)q) & 0xFFFULL);
+    double c = (phys_val < (0.0)) ? (0.0) : ((phys_val > (360.0)) ? (360.0) : phys_val);
+    double sc = (c - (0.0)) / (0.10000000000000001);
+    if (!(sc > 0.0)) return (uint32_t)(0U);
+    if (sc >= 4095.0) return (uint32_t)(0xFFFULL);
+    const uint64_t whole = (uint64_t)(sc);
+    const double fraction = sc - (double)(whole);
+    return (uint32_t)((uint64_t)(whole + (fraction >= 0.5 ? 1ULL : 0ULL)) & 0xFFFULL);
 }
 #define PHASED_ARRAY_DSP_CH2_PHASE_GAIN_ATTEN_DB_LSB    12U
 #define PHASED_ARRAY_DSP_CH2_PHASE_GAIN_ATTEN_DB_WIDTH  8U
@@ -317,13 +380,16 @@ static inline uint32_t phased_array_dsp_ch2_phase_gain_phase_deg_from_deg(double
 #define PHASED_ARRAY_DSP_CH2_PHASE_GAIN_ATTEN_DB_GET(v) ((((uint32_t)(v)) >> PHASED_ARRAY_DSP_CH2_PHASE_GAIN_ATTEN_DB_LSB) & 0xFFU)
 #define PHASED_ARRAY_DSP_CH2_PHASE_GAIN_ATTEN_DB_SET(v) (((((uint32_t)(v)) & 0xFFU) << PHASED_ARRAY_DSP_CH2_PHASE_GAIN_ATTEN_DB_LSB))
 static inline double phased_array_dsp_ch2_phase_gain_atten_db_to_dB(uint32_t raw) {
-    return ((double)((raw) & 0xFFU)) * (0.5) + (0);
+    return ((double)((raw) & 0xFFU)) * (0.5) + (0.0);
 }
 static inline uint32_t phased_array_dsp_ch2_phase_gain_atten_db_from_dB(double phys_val) {
-    double c = (phys_val < (0)) ? (0) : ((phys_val > (63.5)) ? (63.5) : phys_val);
-    double sc = (c - (0)) / (0.5);
-    int64_t q = (sc >= 0.0) ? (int64_t)(sc + 0.5) : (int64_t)(sc - 0.5);
-    return (uint32_t)(((uint64_t)q) & 0xFFULL);
+    double c = (phys_val < (0.0)) ? (0.0) : ((phys_val > (63.5)) ? (63.5) : phys_val);
+    double sc = (c - (0.0)) / (0.5);
+    if (!(sc > 0.0)) return (uint32_t)(0U);
+    if (sc >= 255.0) return (uint32_t)(0xFFULL);
+    const uint64_t whole = (uint64_t)(sc);
+    const double fraction = sc - (double)(whole);
+    return (uint32_t)((uint64_t)(whole + (fraction >= 0.5 ? 1ULL : 0ULL)) & 0xFFULL);
 }
 #define PHASED_ARRAY_DSP_CH2_PHASE_GAIN_ACTIVE_LSB    20U
 #define PHASED_ARRAY_DSP_CH2_PHASE_GAIN_ACTIVE_WIDTH  1U
@@ -347,13 +413,16 @@ static inline uint32_t phased_array_dsp_ch2_phase_gain_atten_db_from_dB(double p
 #define PHASED_ARRAY_DSP_CH2_RSSI_RSSI_RAW_GET(v) ((((uint32_t)(v)) >> PHASED_ARRAY_DSP_CH2_RSSI_RSSI_RAW_LSB) & 0xFFFFU)
 #define PHASED_ARRAY_DSP_CH2_RSSI_RSSI_RAW_SET(v) (((((uint32_t)(v)) & 0xFFFFU) << PHASED_ARRAY_DSP_CH2_RSSI_RSSI_RAW_LSB))
 static inline double phased_array_dsp_ch2_rssi_rssi_raw_to_dBm(uint32_t raw) {
-    return ((double)((raw) & 0xFFFFU)) * (0.01) + (0);
+    return ((double)((raw) & 0xFFFFU)) * (0.01) + (0.0);
 }
 static inline uint32_t phased_array_dsp_ch2_rssi_rssi_raw_from_dBm(double phys_val) {
-    double c = (phys_val < (0)) ? (0) : ((phys_val > (655.35000000000002)) ? (655.35000000000002) : phys_val);
-    double sc = (c - (0)) / (0.01);
-    int64_t q = (sc >= 0.0) ? (int64_t)(sc + 0.5) : (int64_t)(sc - 0.5);
-    return (uint32_t)(((uint64_t)q) & 0xFFFFULL);
+    double c = (phys_val < (0.0)) ? (0.0) : ((phys_val > (655.35000000000002)) ? (655.35000000000002) : phys_val);
+    double sc = (c - (0.0)) / (0.01);
+    if (!(sc > 0.0)) return (uint32_t)(0U);
+    if (sc >= 65535.0) return (uint32_t)(0xFFFFULL);
+    const uint64_t whole = (uint64_t)(sc);
+    const double fraction = sc - (double)(whole);
+    return (uint32_t)((uint64_t)(whole + (fraction >= 0.5 ? 1ULL : 0ULL)) & 0xFFFFULL);
 }
 
 /* CH3_PHASE_GAIN @ 0x50 — Element phase shifter & attenuator (CH[3])
@@ -372,13 +441,16 @@ static inline uint32_t phased_array_dsp_ch2_rssi_rssi_raw_from_dBm(double phys_v
 #define PHASED_ARRAY_DSP_CH3_PHASE_GAIN_PHASE_DEG_GET(v) ((((uint32_t)(v)) >> PHASED_ARRAY_DSP_CH3_PHASE_GAIN_PHASE_DEG_LSB) & 0xFFFU)
 #define PHASED_ARRAY_DSP_CH3_PHASE_GAIN_PHASE_DEG_SET(v) (((((uint32_t)(v)) & 0xFFFU) << PHASED_ARRAY_DSP_CH3_PHASE_GAIN_PHASE_DEG_LSB))
 static inline double phased_array_dsp_ch3_phase_gain_phase_deg_to_deg(uint32_t raw) {
-    return ((double)((raw) & 0xFFFU)) * (0.10000000000000001) + (0);
+    return ((double)((raw) & 0xFFFU)) * (0.10000000000000001) + (0.0);
 }
 static inline uint32_t phased_array_dsp_ch3_phase_gain_phase_deg_from_deg(double phys_val) {
-    double c = (phys_val < (0)) ? (0) : ((phys_val > (360)) ? (360) : phys_val);
-    double sc = (c - (0)) / (0.10000000000000001);
-    int64_t q = (sc >= 0.0) ? (int64_t)(sc + 0.5) : (int64_t)(sc - 0.5);
-    return (uint32_t)(((uint64_t)q) & 0xFFFULL);
+    double c = (phys_val < (0.0)) ? (0.0) : ((phys_val > (360.0)) ? (360.0) : phys_val);
+    double sc = (c - (0.0)) / (0.10000000000000001);
+    if (!(sc > 0.0)) return (uint32_t)(0U);
+    if (sc >= 4095.0) return (uint32_t)(0xFFFULL);
+    const uint64_t whole = (uint64_t)(sc);
+    const double fraction = sc - (double)(whole);
+    return (uint32_t)((uint64_t)(whole + (fraction >= 0.5 ? 1ULL : 0ULL)) & 0xFFFULL);
 }
 #define PHASED_ARRAY_DSP_CH3_PHASE_GAIN_ATTEN_DB_LSB    12U
 #define PHASED_ARRAY_DSP_CH3_PHASE_GAIN_ATTEN_DB_WIDTH  8U
@@ -386,13 +458,16 @@ static inline uint32_t phased_array_dsp_ch3_phase_gain_phase_deg_from_deg(double
 #define PHASED_ARRAY_DSP_CH3_PHASE_GAIN_ATTEN_DB_GET(v) ((((uint32_t)(v)) >> PHASED_ARRAY_DSP_CH3_PHASE_GAIN_ATTEN_DB_LSB) & 0xFFU)
 #define PHASED_ARRAY_DSP_CH3_PHASE_GAIN_ATTEN_DB_SET(v) (((((uint32_t)(v)) & 0xFFU) << PHASED_ARRAY_DSP_CH3_PHASE_GAIN_ATTEN_DB_LSB))
 static inline double phased_array_dsp_ch3_phase_gain_atten_db_to_dB(uint32_t raw) {
-    return ((double)((raw) & 0xFFU)) * (0.5) + (0);
+    return ((double)((raw) & 0xFFU)) * (0.5) + (0.0);
 }
 static inline uint32_t phased_array_dsp_ch3_phase_gain_atten_db_from_dB(double phys_val) {
-    double c = (phys_val < (0)) ? (0) : ((phys_val > (63.5)) ? (63.5) : phys_val);
-    double sc = (c - (0)) / (0.5);
-    int64_t q = (sc >= 0.0) ? (int64_t)(sc + 0.5) : (int64_t)(sc - 0.5);
-    return (uint32_t)(((uint64_t)q) & 0xFFULL);
+    double c = (phys_val < (0.0)) ? (0.0) : ((phys_val > (63.5)) ? (63.5) : phys_val);
+    double sc = (c - (0.0)) / (0.5);
+    if (!(sc > 0.0)) return (uint32_t)(0U);
+    if (sc >= 255.0) return (uint32_t)(0xFFULL);
+    const uint64_t whole = (uint64_t)(sc);
+    const double fraction = sc - (double)(whole);
+    return (uint32_t)((uint64_t)(whole + (fraction >= 0.5 ? 1ULL : 0ULL)) & 0xFFULL);
 }
 #define PHASED_ARRAY_DSP_CH3_PHASE_GAIN_ACTIVE_LSB    20U
 #define PHASED_ARRAY_DSP_CH3_PHASE_GAIN_ACTIVE_WIDTH  1U
@@ -416,13 +491,16 @@ static inline uint32_t phased_array_dsp_ch3_phase_gain_atten_db_from_dB(double p
 #define PHASED_ARRAY_DSP_CH3_RSSI_RSSI_RAW_GET(v) ((((uint32_t)(v)) >> PHASED_ARRAY_DSP_CH3_RSSI_RSSI_RAW_LSB) & 0xFFFFU)
 #define PHASED_ARRAY_DSP_CH3_RSSI_RSSI_RAW_SET(v) (((((uint32_t)(v)) & 0xFFFFU) << PHASED_ARRAY_DSP_CH3_RSSI_RSSI_RAW_LSB))
 static inline double phased_array_dsp_ch3_rssi_rssi_raw_to_dBm(uint32_t raw) {
-    return ((double)((raw) & 0xFFFFU)) * (0.01) + (0);
+    return ((double)((raw) & 0xFFFFU)) * (0.01) + (0.0);
 }
 static inline uint32_t phased_array_dsp_ch3_rssi_rssi_raw_from_dBm(double phys_val) {
-    double c = (phys_val < (0)) ? (0) : ((phys_val > (655.35000000000002)) ? (655.35000000000002) : phys_val);
-    double sc = (c - (0)) / (0.01);
-    int64_t q = (sc >= 0.0) ? (int64_t)(sc + 0.5) : (int64_t)(sc - 0.5);
-    return (uint32_t)(((uint64_t)q) & 0xFFFFULL);
+    double c = (phys_val < (0.0)) ? (0.0) : ((phys_val > (655.35000000000002)) ? (655.35000000000002) : phys_val);
+    double sc = (c - (0.0)) / (0.01);
+    if (!(sc > 0.0)) return (uint32_t)(0U);
+    if (sc >= 65535.0) return (uint32_t)(0xFFFFULL);
+    const uint64_t whole = (uint64_t)(sc);
+    const double fraction = sc - (double)(whole);
+    return (uint32_t)((uint64_t)(whole + (fraction >= 0.5 ? 1ULL : 0ULL)) & 0xFFFFULL);
 }
 
 /* BEAM_WEIGHT_LUT @ 0x80 — 16-word complex beam-steering weight table

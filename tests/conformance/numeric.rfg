@@ -1,0 +1,16 @@
+/// Shared physical API contract. No hardware, locks or telemetry are needed for conversions.
+@regblock(name = "numeric_probe", data_width = 64, addr_width = 8, auto_health = false, bus = "direct")
+block numeric_probe {
+    @reg(offset = 0) reg REVERSE {
+        field CODE [7:0] : rw = 0, scale = -1.0, phys_offset = 255.0, units = "V"
+    }
+    @reg(offset = 8) reg WIDE {
+        field CODE [63:0] : rw = 0, scale = 1.0, units = "V"
+    }
+    @reg(offset = 16) reg BIPOLAR {
+        field CODE [63:0] : rw = 0, signed = true, scale = -1.0, units = "V"
+    }
+    @reg(offset = 24) reg SENSOR {
+        field CODE [11:0] : rw = 0, lut = [(0,100.0),(12,40.0),(100,18.0)], units = "V"
+    }
+}

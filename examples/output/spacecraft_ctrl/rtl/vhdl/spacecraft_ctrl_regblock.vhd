@@ -386,7 +386,9 @@ begin
                         if lk_flight_lock_unlocked = '0' then
                             v_err := '1';
                         else
+                            v_next := reg_flight_ctrl_q;
                             v_next := (reg_flight_ctrl_q and (not wmask)) or (wdata_int and wmask);
+                            v_next := (v_next and "00000000000000001111111100111111") or (reg_flight_ctrl_q and "11111111111111110000000011000000");
                             reg_flight_ctrl_a <= v_next; reg_flight_ctrl_b <= v_next; reg_flight_ctrl_c <= v_next;
                             pulse_flight_ctrl_wdt_kick <= wdata_int(4 downto 4);
                             lk_flight_lock_step <= (others => '0');
@@ -400,7 +402,9 @@ begin
                         if lk_flight_lock_unlocked = '0' then
                             v_err := '1';
                         else
+                            v_next := reg_nav_gain_q;
                             v_next := (reg_nav_gain_q and (not wmask)) or (wdata_int and wmask);
+                            v_next := (v_next and "11111111111111111111111111111111") or (reg_nav_gain_q and "00000000000000000000000000000000");
                             reg_nav_gain_q <= v_next;
                             lk_flight_lock_step <= (others => '0');
                         end if;
@@ -413,7 +417,9 @@ begin
                         if std_logic'('1') = '0' then
                             v_err := '1';
                         else
+                            v_next := reg_attitude_ref_q;
                             v_next := (reg_attitude_ref_q and (not wmask)) or (wdata_int and wmask);
+                            v_next := (v_next and "11111111111111111111111111111111") or (reg_attitude_ref_q and "00000000000000000000000000000000");
                             reg_attitude_ref_q <= v_next;
                         end if;
                     end if;
@@ -425,7 +431,9 @@ begin
                         if lk_boot_cfg_lock_unlocked = '0' then
                             v_err := '1';
                         else
+                            v_next := reg_sensor_cfg_q;
                             v_next := (reg_sensor_cfg_q and (not wmask)) or (wdata_int and wmask);
+                            v_next := (v_next and "00000000000011111111111111111111") or (reg_sensor_cfg_q and "11111111111100000000000000000000");
                             reg_sensor_cfg_q <= v_next; reg_sensor_cfg_p <= xor_reduce(v_next);
                         end if;
                     end if;
@@ -437,7 +445,9 @@ begin
                         if std_logic'('1') = '0' then
                             v_err := '1';
                         else
+                            v_next := reg_pyro_arm_q;
                             v_next := (reg_pyro_arm_q and (not wmask)) or (wdata_int and wmask);
+                            v_next := (v_next and "00000000000000011111111111111111") or (reg_pyro_arm_q and "11111111111111100000000000000000");
                             reg_pyro_arm_q <= v_next;
                         end if;
                     end if;
@@ -449,9 +459,13 @@ begin
                         if std_logic'('1') = '0' then
                             v_err := '1';
                         else
-                            v_next := (reg_gpio_atomic_q and (not wmask)) or (wdata_int and wmask);
-                            v_next(15 downto 0) := (reg_gpio_atomic_q(15 downto 0) and (not wdata_int(31 downto 16))) or (wdata_int(15 downto 0) and wdata_int(31 downto 16));
-                            v_next(31 downto 16) := (others => '0');
+                            v_next := reg_gpio_atomic_q;
+                            for bit_index in 0 to 15 loop
+                                if wmask(bit_index) = '1' and wmask(bit_index + 16) = '1' and wdata_int(bit_index + 16) = '1' then
+                                    v_next(bit_index) := wdata_int(bit_index);
+                                end if;
+                            end loop;
+                            v_next := (v_next and "00000000000000000000111111111111") or (reg_gpio_atomic_q and "11111111111111111111000000000000");
                             reg_gpio_atomic_q <= v_next;
                         end if;
                     end if;
@@ -463,7 +477,9 @@ begin
                         if std_logic'('1') = '0' then
                             v_err := '1';
                         else
+                            v_next := reg_adc_ctrl_q;
                             v_next := (reg_adc_ctrl_q and (not wmask)) or (wdata_int and wmask);
+                            v_next := (v_next and "00000000000000000000111111110001") or (reg_adc_ctrl_q and "11111111111111111111000000001110");
                             reg_adc_ctrl_q <= v_next;
                         end if;
                     end if;
@@ -471,6 +487,7 @@ begin
                 if unsigned(req_addr) = to_unsigned(52, 12) then
                     v_matched := true;
                     v_rdata := reg_adc_sample_cnt_q;
+                    v_rdata(15 downto 0) := adc_sample_cnt_count_i;
                     if bus_wr = '1' then v_err := '1'; end if;
                 end if;
                 if unsigned(req_addr) = to_unsigned(56, 12) then
@@ -480,7 +497,9 @@ begin
                         if std_logic'('1') = '0' then
                             v_err := '1';
                         else
+                            v_next := reg_rf_trigger_q;
                             v_next := (reg_rf_trigger_q and (not wmask)) or (wdata_int and wmask);
+                            v_next := (v_next and "00000000000000000000000000000011") or (reg_rf_trigger_q and "11111111111111111111111111111100");
                             reg_rf_trigger_q <= v_next;
                             pulse_rf_trigger_tx_start <= wdata_int(0 downto 0);
                             pulse_rf_trigger_cal_trig <= wdata_int(1 downto 1);
@@ -494,7 +513,9 @@ begin
                         if std_logic'('1') = '0' then
                             v_err := '1';
                         else
+                            v_next := reg_irq_status_q;
                             v_next := (reg_irq_status_q and (not wmask)) or (wdata_int and wmask);
+                            v_next := (v_next and "00000000000000000000000000001111") or (reg_irq_status_q and "11111111111111111111111111110000");
                             reg_irq_status_q <= v_next;
                         end if;
                     end if;
@@ -506,7 +527,9 @@ begin
                         if std_logic'('1') = '0' then
                             v_err := '1';
                         else
+                            v_next := reg_ch_0_threshold_q;
                             v_next := (reg_ch_0_threshold_q and (not wmask)) or (wdata_int and wmask);
+                            v_next := (v_next and "11111111111111111111111111111111") or (reg_ch_0_threshold_q and "00000000000000000000000000000000");
                             reg_ch_0_threshold_q <= v_next;
                         end if;
                     end if;
@@ -518,7 +541,9 @@ begin
                         if std_logic'('1') = '0' then
                             v_err := '1';
                         else
+                            v_next := reg_ch_1_threshold_q;
                             v_next := (reg_ch_1_threshold_q and (not wmask)) or (wdata_int and wmask);
+                            v_next := (v_next and "11111111111111111111111111111111") or (reg_ch_1_threshold_q and "00000000000000000000000000000000");
                             reg_ch_1_threshold_q <= v_next;
                         end if;
                     end if;
@@ -530,7 +555,9 @@ begin
                         if std_logic'('1') = '0' then
                             v_err := '1';
                         else
+                            v_next := reg_ch_2_threshold_q;
                             v_next := (reg_ch_2_threshold_q and (not wmask)) or (wdata_int and wmask);
+                            v_next := (v_next and "11111111111111111111111111111111") or (reg_ch_2_threshold_q and "00000000000000000000000000000000");
                             reg_ch_2_threshold_q <= v_next;
                         end if;
                     end if;
@@ -542,7 +569,9 @@ begin
                         if std_logic'('1') = '0' then
                             v_err := '1';
                         else
+                            v_next := reg_ch_3_threshold_q;
                             v_next := (reg_ch_3_threshold_q and (not wmask)) or (wdata_int and wmask);
+                            v_next := (v_next and "11111111111111111111111111111111") or (reg_ch_3_threshold_q and "00000000000000000000000000000000");
                             reg_ch_3_threshold_q <= v_next;
                         end if;
                     end if;
@@ -558,7 +587,9 @@ begin
                         if std_logic'('1') = '0' then
                             v_err := '1';
                         else
+                            v_next := reg_rf_cmd_mbox_q;
                             v_next := (reg_rf_cmd_mbox_q and (not wmask)) or (wdata_int and wmask);
+                            v_next := (v_next and "00000000111111111111111111111111") or (reg_rf_cmd_mbox_q and "11111111000000000000000000000000");
                             reg_rf_cmd_mbox_q <= v_next;
                         end if;
                     end if;
@@ -570,7 +601,9 @@ begin
                         if std_logic'('1') = '0' then
                             v_err := '1';
                         else
+                            v_next := reg_rf_pkt_hdr_q;
                             v_next := (reg_rf_pkt_hdr_q and (not wmask)) or (wdata_int and wmask);
+                            v_next := (v_next and "00000000000000001111111111111111") or (reg_rf_pkt_hdr_q and "11111111111111110000000000000000");
                             reg_rf_pkt_hdr_q <= v_next;
                         end if;
                     end if;
@@ -582,7 +615,9 @@ begin
                         if std_logic'('1') = '0' then
                             v_err := '1';
                         else
+                            v_next := reg_rf_pkt_data_q;
                             v_next := (reg_rf_pkt_data_q and (not wmask)) or (wdata_int and wmask);
+                            v_next := (v_next and "11111111111111111111111111111111") or (reg_rf_pkt_data_q and "00000000000000000000000000000000");
                             reg_rf_pkt_data_q <= v_next;
                         end if;
                     end if;
@@ -594,7 +629,9 @@ begin
                         if std_logic'('1') = '0' then
                             v_err := '1';
                         else
+                            v_next := reg_rf_pkt_commit_q;
                             v_next := (reg_rf_pkt_commit_q and (not wmask)) or (wdata_int and wmask);
+                            v_next := (v_next and "00000000000000001111111111111111") or (reg_rf_pkt_commit_q and "11111111111111110000000000000000");
                             reg_rf_pkt_commit_q <= v_next;
                         end if;
                     end if;

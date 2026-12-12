@@ -428,6 +428,11 @@ block broken_ip {
         string ndjson = File.ReadAllText(logPath);
         Assert.Contains("\"logger\":\"RegForge\"", ndjson);
         Assert.Contains("\"stage\":\"pipeline\"", ndjson);
+        var events = File.ReadLines(logPath).Select(line => System.Text.Json.JsonSerializer.Deserialize<System.Text.Json.JsonElement>(line)).ToList();
+        Assert.All(events, item => Assert.False(string.IsNullOrWhiteSpace(item.GetProperty("message").GetString())));
+        Assert.Single(events.Select(item => item.GetProperty("runId").GetString()).Distinct());
+        Assert.Contains(events, item => item.GetProperty("stage").GetString() == "generation" &&
+            item.GetProperty("fields").GetProperty("files").GetInt32() > 0);
         File.Delete(logPath);
     }
 

@@ -1454,9 +1454,9 @@ namespace reg_target_commit {
         static constexpr Word     kMax   = 0x1388U;
         [[nodiscard]] static constexpr bool in_range(Word v) noexcept { return (v >= kMin) && (v <= kMax); }
         static constexpr double   kScale      = 0.001;
-        static constexpr double   kPhysOffset = 0;
+        static constexpr double   kPhysOffset = 0.0;
         static constexpr double   kPhysMin    = 0.01;
-        static constexpr double   kPhysMax    = 5;
+        static constexpr double   kPhysMax    = 5.0;
         static constexpr bool     kIsSigned   = false;
         /// Convert raw register field bits to physical value in `deg/s`.
         [[nodiscard]] static constexpr double to_deg_s(Word raw) noexcept {
@@ -1466,8 +1466,11 @@ namespace reg_target_commit {
         [[nodiscard]] static constexpr Word from_deg_s(double phys_val) noexcept {
             const double clamped = (phys_val < kPhysMin) ? kPhysMin : ((phys_val > kPhysMax) ? kPhysMax : phys_val);
             const double scaled  = (clamped - kPhysOffset) / kScale;
-            const int64_t q      = (scaled >= 0.0) ? static_cast<int64_t>(scaled + 0.5) : static_cast<int64_t>(scaled - 0.5);
-            return static_cast<Word>(static_cast<uint64_t>(q) & static_cast<uint64_t>(kRawMask));
+            if (!(scaled > 0.0)) return static_cast<Word>(0U);
+            if (scaled >= 65535.0) return static_cast<Word>(0xFFFFULL);
+            const uint64_t whole = static_cast<uint64_t>(scaled);
+            const double fraction = scaled - static_cast<double>(whole);
+            return static_cast<Word>(static_cast<uint64_t>(whole + (fraction >= 0.5 ? 1ULL : 0ULL)) & 0xFFFFULL);
         }
         [[nodiscard]] static constexpr double to_physical(Word raw) noexcept { return to_deg_s(raw); }
         [[nodiscard]] static constexpr Word   from_physical(double v) noexcept { return from_deg_s(v); }

@@ -286,7 +286,9 @@ begin
                         if lk_rf_tx_lock_unlocked = '0' then
                             v_err := '1';
                         else
+                            v_next := reg_array_ctrl_q;
                             v_next := (reg_array_ctrl_q and (not wmask)) or (wdata_int and wmask);
+                            v_next := (v_next and "00000000000000000000000000011111") or (reg_array_ctrl_q and "11111111111111111111111111100000");
                             reg_array_ctrl_a <= v_next; reg_array_ctrl_b <= v_next; reg_array_ctrl_c <= v_next;
                             pulse_array_ctrl_sync_trig <= wdata_int(4 downto 4);
                             lk_rf_tx_lock_step <= (others => '0');
@@ -300,9 +302,13 @@ begin
                         if std_logic'('1') = '0' then
                             v_err := '1';
                         else
-                            v_next := (reg_tr_power_q and (not wmask)) or (wdata_int and wmask);
-                            v_next(15 downto 0) := (reg_tr_power_q(15 downto 0) and (not wdata_int(31 downto 16))) or (wdata_int(15 downto 0) and wdata_int(31 downto 16));
-                            v_next(31 downto 16) := (others => '0');
+                            v_next := reg_tr_power_q;
+                            for bit_index in 0 to 15 loop
+                                if wmask(bit_index) = '1' and wmask(bit_index + 16) = '1' and wdata_int(bit_index + 16) = '1' then
+                                    v_next(bit_index) := wdata_int(bit_index);
+                                end if;
+                            end loop;
+                            v_next := (v_next and "00000000000000000000000011111111") or (reg_tr_power_q and "11111111111111111111111100000000");
                             reg_tr_power_q <= v_next;
                         end if;
                     end if;
@@ -314,7 +320,9 @@ begin
                         if std_logic'('1') = '0' then
                             v_err := '1';
                         else
+                            v_next := reg_dac_ctrl_q;
                             v_next := (reg_dac_ctrl_q and (not wmask)) or (wdata_int and wmask);
+                            v_next := (v_next and "11111111111111110000111111111111") or (reg_dac_ctrl_q and "00000000000000001111000000000000");
                             reg_dac_ctrl_q <= v_next;
                         end if;
                     end if;
@@ -326,7 +334,9 @@ begin
                         if std_logic'('1') = '0' then
                             v_err := '1';
                         else
+                            v_next := reg_temp_sns_q;
                             v_next := (reg_temp_sns_q and (not wmask)) or (wdata_int and wmask);
+                            v_next := (v_next and "00000000000000000000111111111111") or (reg_temp_sns_q and "11111111111111111111000000000000");
                             reg_temp_sns_q <= v_next;
                         end if;
                     end if;
@@ -338,7 +348,9 @@ begin
                         if std_logic'('1') = '0' then
                             v_err := '1';
                         else
+                            v_next := reg_ch0_phase_gain_q;
                             v_next := (reg_ch0_phase_gain_q and (not wmask)) or (wdata_int and wmask);
+                            v_next := (v_next and "00000000000111111111111111111111") or (reg_ch0_phase_gain_q and "11111111111000000000000000000000");
                             reg_ch0_phase_gain_q <= v_next;
                         end if;
                     end if;
@@ -346,6 +358,7 @@ begin
                 if unsigned(req_addr) = to_unsigned(36, 10) then
                     v_matched := true;
                     v_rdata := reg_ch0_rssi_q;
+                    v_rdata(15 downto 0) := ch0_rssi_rssi_raw_i;
                     if bus_wr = '1' then v_err := '1'; end if;
                 end if;
                 if unsigned(req_addr) = to_unsigned(48, 10) then
@@ -355,7 +368,9 @@ begin
                         if std_logic'('1') = '0' then
                             v_err := '1';
                         else
+                            v_next := reg_ch1_phase_gain_q;
                             v_next := (reg_ch1_phase_gain_q and (not wmask)) or (wdata_int and wmask);
+                            v_next := (v_next and "00000000000111111111111111111111") or (reg_ch1_phase_gain_q and "11111111111000000000000000000000");
                             reg_ch1_phase_gain_q <= v_next;
                         end if;
                     end if;
@@ -363,6 +378,7 @@ begin
                 if unsigned(req_addr) = to_unsigned(52, 10) then
                     v_matched := true;
                     v_rdata := reg_ch1_rssi_q;
+                    v_rdata(15 downto 0) := ch1_rssi_rssi_raw_i;
                     if bus_wr = '1' then v_err := '1'; end if;
                 end if;
                 if unsigned(req_addr) = to_unsigned(64, 10) then
@@ -372,7 +388,9 @@ begin
                         if std_logic'('1') = '0' then
                             v_err := '1';
                         else
+                            v_next := reg_ch2_phase_gain_q;
                             v_next := (reg_ch2_phase_gain_q and (not wmask)) or (wdata_int and wmask);
+                            v_next := (v_next and "00000000000111111111111111111111") or (reg_ch2_phase_gain_q and "11111111111000000000000000000000");
                             reg_ch2_phase_gain_q <= v_next;
                         end if;
                     end if;
@@ -380,6 +398,7 @@ begin
                 if unsigned(req_addr) = to_unsigned(68, 10) then
                     v_matched := true;
                     v_rdata := reg_ch2_rssi_q;
+                    v_rdata(15 downto 0) := ch2_rssi_rssi_raw_i;
                     if bus_wr = '1' then v_err := '1'; end if;
                 end if;
                 if unsigned(req_addr) = to_unsigned(80, 10) then
@@ -389,7 +408,9 @@ begin
                         if std_logic'('1') = '0' then
                             v_err := '1';
                         else
+                            v_next := reg_ch3_phase_gain_q;
                             v_next := (reg_ch3_phase_gain_q and (not wmask)) or (wdata_int and wmask);
+                            v_next := (v_next and "00000000000111111111111111111111") or (reg_ch3_phase_gain_q and "11111111111000000000000000000000");
                             reg_ch3_phase_gain_q <= v_next;
                         end if;
                     end if;
@@ -397,6 +418,7 @@ begin
                 if unsigned(req_addr) = to_unsigned(84, 10) then
                     v_matched := true;
                     v_rdata := reg_ch3_rssi_q;
+                    v_rdata(15 downto 0) := ch3_rssi_rssi_raw_i;
                     if bus_wr = '1' then v_err := '1'; end if;
                 end if;
                 if mem_beam_weight_lut_hit = '1' then v_matched := true; v_rdata := mem_beam_weight_lut_rdata_i; end if;

@@ -57,7 +57,14 @@ pub mod reg_master_ctrl {
     #[inline] pub const fn get_rate_hz(v: u32) -> u32 { (v >> 8) & 0xFF }
     #[inline] pub const fn set_rate_hz(reg: u32, v: u32) -> u32 { (reg & !0xFF00) | ((v & 0xFF) << 8) }
     #[inline] pub fn rate_hz_to_hz(raw: u32) -> f64 { (((raw as u64) & 0xFFu64) as f64) * (1f64) + (0f64) }
-    #[inline] pub fn rate_hz_from_hz(val: f64) -> u32 { let c = if val < (10f64) { 10f64 } else if val > (250f64) { 250f64 } else { val }; let sc = (c - (0f64)) / (1f64); let q = if sc >= 0.0 { (sc + 0.5) as i64 } else { (sc - 0.5) as i64 }; ((q as u64) & 0xFFu64) as u32 }
+    #[inline] pub fn rate_hz_from_hz(val: f64) -> u32 { let c = if val < (10f64) { 10f64 } else if val > (250f64) { 250f64 } else { val }; let sc = (c - (0f64)) / (1f64);
+        if sc <= 0.0 { return 0x0; }
+        if sc >= 255.0 { return 0xFF; }
+        let whole = sc as u64;
+        let fraction = sc - whole as f64;
+        let q = whole + if fraction >= 0.5 { 1 } else { 0 };
+        ((q as u64) & 0xFFu64) as u32
+    }
 }
 
 /// Register `CAL_SCALE` @ `0x8` — Conditionally included Hsiao SECDED calibration register (controlled by param ENABLE_ECC)
@@ -77,7 +84,14 @@ pub mod reg_cal_scale {
     #[inline] pub const fn get_coeff(v: u32) -> u32 { (v >> 0) & 0xFFFFFFFF }
     #[inline] pub const fn set_coeff(reg: u32, v: u32) -> u32 { (reg & !0xFFFFFFFF) | ((v & 0xFFFFFFFF) << 0) }
     #[inline] pub fn coeff_to_gain(raw: u32) -> f64 { (((raw as u64) & 0xFFFFFFFFu64) as f64) * (1.52587890625E-05f64) + (0f64) }
-    #[inline] pub fn coeff_from_gain(val: f64) -> u32 { let c = if val < (0f64) { 0f64 } else if val > (65535.999984741211f64) { 65535.999984741211f64 } else { val }; let sc = (c - (0f64)) / (1.52587890625E-05f64); let q = if sc >= 0.0 { (sc + 0.5) as i64 } else { (sc - 0.5) as i64 }; ((q as u64) & 0xFFFFFFFFu64) as u32 }
+    #[inline] pub fn coeff_from_gain(val: f64) -> u32 { let c = if val < (0f64) { 0f64 } else if val > (65535.999984741211f64) { 65535.999984741211f64 } else { val }; let sc = (c - (0f64)) / (1.52587890625E-05f64);
+        if sc <= 0.0 { return 0x0; }
+        if sc >= 4294967295.0 { return 0xFFFFFFFF; }
+        let whole = sc as u64;
+        let fraction = sc - whole as f64;
+        let q = whole + if fraction >= 0.5 { 1 } else { 0 };
+        ((q as u64) & 0xFFFFFFFFu64) as u32
+    }
 }
 
 /// Register `CH0_CTRL` @ `0x40` — Channel Control Register (CH[0])
@@ -101,7 +115,14 @@ pub mod reg_ch0_ctrl {
     #[inline] pub const fn get_gain(v: u32) -> u32 { (v >> 8) & 0xFF }
     #[inline] pub const fn set_gain(reg: u32, v: u32) -> u32 { (reg & !0xFF00) | ((v & 0xFF) << 8) }
     #[inline] pub fn gain_to_db(raw: u32) -> f64 { (((raw as u64) & 0xFFu64) as f64) * (0.050000000000000003f64) + (0f64) }
-    #[inline] pub fn gain_from_db(val: f64) -> u32 { let c = if val < (0.050000000000000003f64) { 0.050000000000000003f64 } else if val > (10f64) { 10f64 } else { val }; let sc = (c - (0f64)) / (0.050000000000000003f64); let q = if sc >= 0.0 { (sc + 0.5) as i64 } else { (sc - 0.5) as i64 }; ((q as u64) & 0xFFu64) as u32 }
+    #[inline] pub fn gain_from_db(val: f64) -> u32 { let c = if val < (0.050000000000000003f64) { 0.050000000000000003f64 } else if val > (10f64) { 10f64 } else { val }; let sc = (c - (0f64)) / (0.050000000000000003f64);
+        if sc <= 0.0 { return 0x0; }
+        if sc >= 255.0 { return 0xFF; }
+        let whole = sc as u64;
+        let fraction = sc - whole as f64;
+        let q = whole + if fraction >= 0.5 { 1 } else { 0 };
+        ((q as u64) & 0xFFu64) as u32
+    }
 }
 
 /// Register `CH0_DATA` @ `0x44` — Channel Sample Data Register (CH[0])
@@ -143,7 +164,14 @@ pub mod reg_ch1_ctrl {
     #[inline] pub const fn get_gain(v: u32) -> u32 { (v >> 8) & 0xFF }
     #[inline] pub const fn set_gain(reg: u32, v: u32) -> u32 { (reg & !0xFF00) | ((v & 0xFF) << 8) }
     #[inline] pub fn gain_to_db(raw: u32) -> f64 { (((raw as u64) & 0xFFu64) as f64) * (0.050000000000000003f64) + (0f64) }
-    #[inline] pub fn gain_from_db(val: f64) -> u32 { let c = if val < (0.050000000000000003f64) { 0.050000000000000003f64 } else if val > (10f64) { 10f64 } else { val }; let sc = (c - (0f64)) / (0.050000000000000003f64); let q = if sc >= 0.0 { (sc + 0.5) as i64 } else { (sc - 0.5) as i64 }; ((q as u64) & 0xFFu64) as u32 }
+    #[inline] pub fn gain_from_db(val: f64) -> u32 { let c = if val < (0.050000000000000003f64) { 0.050000000000000003f64 } else if val > (10f64) { 10f64 } else { val }; let sc = (c - (0f64)) / (0.050000000000000003f64);
+        if sc <= 0.0 { return 0x0; }
+        if sc >= 255.0 { return 0xFF; }
+        let whole = sc as u64;
+        let fraction = sc - whole as f64;
+        let q = whole + if fraction >= 0.5 { 1 } else { 0 };
+        ((q as u64) & 0xFFu64) as u32
+    }
 }
 
 /// Register `CH1_DATA` @ `0x54` — Channel Sample Data Register (CH[1])

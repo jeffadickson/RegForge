@@ -68,13 +68,16 @@
 #define V2_TELEMETRY_HUB_MASTER_CTRL_RATE_HZ_GET(v) ((((uint32_t)(v)) >> V2_TELEMETRY_HUB_MASTER_CTRL_RATE_HZ_LSB) & 0xFFU)
 #define V2_TELEMETRY_HUB_MASTER_CTRL_RATE_HZ_SET(v) (((((uint32_t)(v)) & 0xFFU) << V2_TELEMETRY_HUB_MASTER_CTRL_RATE_HZ_LSB))
 static inline double v2_telemetry_hub_master_ctrl_rate_hz_to_Hz(uint32_t raw) {
-    return ((double)((raw) & 0xFFU)) * (1) + (0);
+    return ((double)((raw) & 0xFFU)) * (1.0) + (0.0);
 }
 static inline uint32_t v2_telemetry_hub_master_ctrl_rate_hz_from_Hz(double phys_val) {
-    double c = (phys_val < (10)) ? (10) : ((phys_val > (250)) ? (250) : phys_val);
-    double sc = (c - (0)) / (1);
-    int64_t q = (sc >= 0.0) ? (int64_t)(sc + 0.5) : (int64_t)(sc - 0.5);
-    return (uint32_t)(((uint64_t)q) & 0xFFULL);
+    double c = (phys_val < (10.0)) ? (10.0) : ((phys_val > (250.0)) ? (250.0) : phys_val);
+    double sc = (c - (0.0)) / (1.0);
+    if (!(sc > 0.0)) return (uint32_t)(0U);
+    if (sc >= 255.0) return (uint32_t)(0xFFULL);
+    const uint64_t whole = (uint64_t)(sc);
+    const double fraction = sc - (double)(whole);
+    return (uint32_t)((uint64_t)(whole + (fraction >= 0.5 ? 1ULL : 0ULL)) & 0xFFULL);
 }
 
 /* CAL_SCALE @ 0x8 — Conditionally included Hsiao SECDED calibration register (controlled by param ENABLE_ECC)
@@ -93,13 +96,16 @@ static inline uint32_t v2_telemetry_hub_master_ctrl_rate_hz_from_Hz(double phys_
 #define V2_TELEMETRY_HUB_CAL_SCALE_COEFF_GET(v) ((((uint32_t)(v)) >> V2_TELEMETRY_HUB_CAL_SCALE_COEFF_LSB) & 0xFFFFFFFFU)
 #define V2_TELEMETRY_HUB_CAL_SCALE_COEFF_SET(v) (((((uint32_t)(v)) & 0xFFFFFFFFU) << V2_TELEMETRY_HUB_CAL_SCALE_COEFF_LSB))
 static inline double v2_telemetry_hub_cal_scale_coeff_to_gain(uint32_t raw) {
-    return ((double)((raw) & 0xFFFFFFFFU)) * (1.52587890625E-05) + (0);
+    return ((double)((raw) & 0xFFFFFFFFU)) * (1.52587890625E-05) + (0.0);
 }
 static inline uint32_t v2_telemetry_hub_cal_scale_coeff_from_gain(double phys_val) {
-    double c = (phys_val < (0)) ? (0) : ((phys_val > (65535.999984741211)) ? (65535.999984741211) : phys_val);
-    double sc = (c - (0)) / (1.52587890625E-05);
-    int64_t q = (sc >= 0.0) ? (int64_t)(sc + 0.5) : (int64_t)(sc - 0.5);
-    return (uint32_t)(((uint64_t)q) & 0xFFFFFFFFULL);
+    double c = (phys_val < (0.0)) ? (0.0) : ((phys_val > (65535.999984741211)) ? (65535.999984741211) : phys_val);
+    double sc = (c - (0.0)) / (1.52587890625E-05);
+    if (!(sc > 0.0)) return (uint32_t)(0U);
+    if (sc >= 4294967295.0) return (uint32_t)(0xFFFFFFFFULL);
+    const uint64_t whole = (uint64_t)(sc);
+    const double fraction = sc - (double)(whole);
+    return (uint32_t)((uint64_t)(whole + (fraction >= 0.5 ? 1ULL : 0ULL)) & 0xFFFFFFFFULL);
 }
 
 /* CH0_CTRL @ 0x40 — Channel Control Register (CH[0])
@@ -123,13 +129,16 @@ static inline uint32_t v2_telemetry_hub_cal_scale_coeff_from_gain(double phys_va
 #define V2_TELEMETRY_HUB_CH0_CTRL_GAIN_GET(v) ((((uint32_t)(v)) >> V2_TELEMETRY_HUB_CH0_CTRL_GAIN_LSB) & 0xFFU)
 #define V2_TELEMETRY_HUB_CH0_CTRL_GAIN_SET(v) (((((uint32_t)(v)) & 0xFFU) << V2_TELEMETRY_HUB_CH0_CTRL_GAIN_LSB))
 static inline double v2_telemetry_hub_ch0_ctrl_gain_to_dB(uint32_t raw) {
-    return ((double)((raw) & 0xFFU)) * (0.050000000000000003) + (0);
+    return ((double)((raw) & 0xFFU)) * (0.050000000000000003) + (0.0);
 }
 static inline uint32_t v2_telemetry_hub_ch0_ctrl_gain_from_dB(double phys_val) {
-    double c = (phys_val < (0.050000000000000003)) ? (0.050000000000000003) : ((phys_val > (10)) ? (10) : phys_val);
-    double sc = (c - (0)) / (0.050000000000000003);
-    int64_t q = (sc >= 0.0) ? (int64_t)(sc + 0.5) : (int64_t)(sc - 0.5);
-    return (uint32_t)(((uint64_t)q) & 0xFFULL);
+    double c = (phys_val < (0.050000000000000003)) ? (0.050000000000000003) : ((phys_val > (10.0)) ? (10.0) : phys_val);
+    double sc = (c - (0.0)) / (0.050000000000000003);
+    if (!(sc > 0.0)) return (uint32_t)(0U);
+    if (sc >= 255.0) return (uint32_t)(0xFFULL);
+    const uint64_t whole = (uint64_t)(sc);
+    const double fraction = sc - (double)(whole);
+    return (uint32_t)((uint64_t)(whole + (fraction >= 0.5 ? 1ULL : 0ULL)) & 0xFFULL);
 }
 
 /* CH0_DATA @ 0x44 — Channel Sample Data Register (CH[0])
@@ -169,13 +178,16 @@ static inline uint32_t v2_telemetry_hub_ch0_ctrl_gain_from_dB(double phys_val) {
 #define V2_TELEMETRY_HUB_CH1_CTRL_GAIN_GET(v) ((((uint32_t)(v)) >> V2_TELEMETRY_HUB_CH1_CTRL_GAIN_LSB) & 0xFFU)
 #define V2_TELEMETRY_HUB_CH1_CTRL_GAIN_SET(v) (((((uint32_t)(v)) & 0xFFU) << V2_TELEMETRY_HUB_CH1_CTRL_GAIN_LSB))
 static inline double v2_telemetry_hub_ch1_ctrl_gain_to_dB(uint32_t raw) {
-    return ((double)((raw) & 0xFFU)) * (0.050000000000000003) + (0);
+    return ((double)((raw) & 0xFFU)) * (0.050000000000000003) + (0.0);
 }
 static inline uint32_t v2_telemetry_hub_ch1_ctrl_gain_from_dB(double phys_val) {
-    double c = (phys_val < (0.050000000000000003)) ? (0.050000000000000003) : ((phys_val > (10)) ? (10) : phys_val);
-    double sc = (c - (0)) / (0.050000000000000003);
-    int64_t q = (sc >= 0.0) ? (int64_t)(sc + 0.5) : (int64_t)(sc - 0.5);
-    return (uint32_t)(((uint64_t)q) & 0xFFULL);
+    double c = (phys_val < (0.050000000000000003)) ? (0.050000000000000003) : ((phys_val > (10.0)) ? (10.0) : phys_val);
+    double sc = (c - (0.0)) / (0.050000000000000003);
+    if (!(sc > 0.0)) return (uint32_t)(0U);
+    if (sc >= 255.0) return (uint32_t)(0xFFULL);
+    const uint64_t whole = (uint64_t)(sc);
+    const double fraction = sc - (double)(whole);
+    return (uint32_t)((uint64_t)(whole + (fraction >= 0.5 ? 1ULL : 0ULL)) & 0xFFULL);
 }
 
 /* CH1_DATA @ 0x54 — Channel Sample Data Register (CH[1])

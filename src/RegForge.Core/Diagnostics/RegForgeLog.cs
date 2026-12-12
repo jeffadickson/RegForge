@@ -24,7 +24,7 @@ public enum LogForgeLevel
 /// </summary>
 /// <remarks>
 /// Implements LogForge's Tier-2 lock-free atomic gate (<see cref="Volatile.Read(ref int)"/>) combined with
-/// a C# <see cref="InterpolatedStringHandlerAttribute"/> so disabled debug/trace calls allocate 0 bytes
+/// a C# <see cref="InterpolatedStringHandlerAttribute"/> so calls with logging off allocate 0 formatting bytes
 /// and never evaluate interpolated arguments. When enabled via CLI (<c>--debug</c>, <c>--trace</c>,
 /// <c>--log-file</c>, or <c>--logforge-url</c>), emits structured LogForge NDJSON records and/or pretty console output.
 /// </remarks>
@@ -34,6 +34,7 @@ public static class RegForgeLog
     private static bool _consolePretty;
     private static StreamWriter? _ndjsonWriter;
     private static string? _httpUrl;
+    private static string? _runId;
     private static readonly Lock _sync = new();
     private static readonly HttpClient _http = new() { Timeout = TimeSpan.FromMilliseconds(500) };
 
@@ -51,6 +52,7 @@ public static class RegForgeLog
         {
             _ndjsonWriter?.Dispose();
             _ndjsonWriter = null;
+            _runId = Guid.NewGuid().ToString("N");
             _consolePretty = consolePretty;
             _httpUrl = string.IsNullOrWhiteSpace(logForgeHttpUrl) ? null : logForgeHttpUrl;
 
@@ -58,7 +60,7 @@ public static class RegForgeLog
             {
                 string full = Path.GetFullPath(ndjsonFilePath);
                 Directory.CreateDirectory(Path.GetDirectoryName(full)!);
-                _ndjsonWriter = new StreamWriter(full, append: true, Encoding.UTF8) { AutoFlush = true };
+                _ndjsonWriter = new StreamWriter(full, append: true, new UTF8Encoding(false)) { AutoFlush = true };
             }
 
             bool hasSink = _consolePretty || _ndjsonWriter is not null || _httpUrl is not null;
@@ -74,6 +76,7 @@ public static class RegForgeLog
             Volatile.Write(ref _minLevel, (int)LogForgeLevel.Off);
             _consolePretty = false;
             _httpUrl = null;
+            _runId = null;
             _ndjsonWriter?.Dispose();
             _ndjsonWriter = null;
         }
@@ -141,6 +144,8 @@ public static class RegForgeLog
             var dict = new Dictionary<string, object?>(StringComparer.Ordinal)
             {
                 ["timestamp"] = ts,
+                ["application"] = "RegForge",
+                ["runId"] = _runId,
                 ["level"] = lvl,
                 ["logger"] = "RegForge",
                 ["stage"] = stage,
@@ -151,6 +156,8 @@ public static class RegForgeLog
                 var fMap = new Dictionary<string, object?>(fields.Length);
                 foreach (var (k, v) in fields) fMap[k] = v;
                 dict["fields"] = fMap;
+                // LogForge indexes elapsedMs at the event root for its waterfall.
+                if (fMap.TryGetValue("elapsedMs", out var duration)) dict["elapsedMs"] = duration;
             }
             ndjson = JsonSerializer.Serialize(dict);
         }
@@ -171,7 +178,7 @@ public static class RegForgeLog
                 try
                 {
                     using var content = new StringContent(ndjson, Encoding.UTF8, "application/x-ndjson");
-                    _ = _http.PostAsync(_httpUrl, content).GetAwaiter().GetResult();
+                    using var response = _http.PostAsync(_httpUrl, content).GetAwaiter().GetResult();
                 }
                 catch
                 {
@@ -192,7 +199,9 @@ public ref struct LogForgeStringHandler
 
     public LogForgeStringHandler(int literalLength, int formattedCount, out bool isEnabled)
     {
-        isEnabled = RegForgeLog.IsEnabled(LogForgeLevel.Trace);
+        // This shared handler doesn't receive the caller's severity. Only Off can
+        // suppress construction globally. Each entry point filters its own event.
+        isEnabled = RegForgeLog.IsEnabled(LogForgeLevel.Fatal);
         _sb = isEnabled ? new StringBuilder(literalLength + formattedCount * 8) : null;
     }
 

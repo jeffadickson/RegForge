@@ -542,8 +542,8 @@ namespace reg_dac_ctrl {
         static constexpr Word     kMask  = 0xFFFU;
         static constexpr Word     kReset = 0x0U;
         static constexpr double   kScale      = 0.00080586080586080586;
-        static constexpr double   kPhysOffset = 0;
-        static constexpr double   kPhysMin    = 0;
+        static constexpr double   kPhysOffset = 0.0;
+        static constexpr double   kPhysMin    = 0.0;
         static constexpr double   kPhysMax    = 3.2999999999999998;
         static constexpr bool     kIsSigned   = false;
         /// Convert raw register field bits to physical value in `V`.
@@ -554,8 +554,11 @@ namespace reg_dac_ctrl {
         [[nodiscard]] static constexpr Word from_V(double phys_val) noexcept {
             const double clamped = (phys_val < kPhysMin) ? kPhysMin : ((phys_val > kPhysMax) ? kPhysMax : phys_val);
             const double scaled  = (clamped - kPhysOffset) / kScale;
-            const int64_t q      = (scaled >= 0.0) ? static_cast<int64_t>(scaled + 0.5) : static_cast<int64_t>(scaled - 0.5);
-            return static_cast<Word>(static_cast<uint64_t>(q) & static_cast<uint64_t>(kRawMask));
+            if (!(scaled > 0.0)) return static_cast<Word>(0U);
+            if (scaled >= 4095.0) return static_cast<Word>(0xFFFULL);
+            const uint64_t whole = static_cast<uint64_t>(scaled);
+            const double fraction = scaled - static_cast<double>(whole);
+            return static_cast<Word>(static_cast<uint64_t>(whole + (fraction >= 0.5 ? 1ULL : 0ULL)) & 0xFFFULL);
         }
         [[nodiscard]] static constexpr double to_physical(Word raw) noexcept { return to_V(raw); }
         [[nodiscard]] static constexpr Word   from_physical(double v) noexcept { return from_V(v); }
@@ -582,8 +585,8 @@ namespace reg_dac_ctrl {
         static constexpr Word     kReset = 0x0U;
         static constexpr double   kScale      = 0.00030518043793392844;
         static constexpr double   kPhysOffset = 0.00015259021896696368;
-        static constexpr double   kPhysMin    = -10;
-        static constexpr double   kPhysMax    = 10;
+        static constexpr double   kPhysMin    = -10.0;
+        static constexpr double   kPhysMax    = 10.0;
         static constexpr bool     kIsSigned   = true;
         /// Convert raw register field bits to physical value in `V` (signed two's complement).
         [[nodiscard]] static constexpr double to_V(Word raw) noexcept {
@@ -596,8 +599,11 @@ namespace reg_dac_ctrl {
         [[nodiscard]] static constexpr Word from_V(double phys_val) noexcept {
             const double clamped = (phys_val < kPhysMin) ? kPhysMin : ((phys_val > kPhysMax) ? kPhysMax : phys_val);
             const double scaled  = (clamped - kPhysOffset) / kScale;
-            const int64_t q      = (scaled >= 0.0) ? static_cast<int64_t>(scaled + 0.5) : static_cast<int64_t>(scaled - 0.5);
-            return static_cast<Word>(static_cast<uint64_t>(q) & static_cast<uint64_t>(kRawMask));
+            if (!(scaled > -32768.0)) return static_cast<Word>(0x8000ULL);
+            if (scaled >= 32767.0) return static_cast<Word>(0x7FFFULL);
+            const int64_t whole = static_cast<int64_t>(scaled);
+            const double fraction = scaled - static_cast<double>(whole);
+            return static_cast<Word>(static_cast<uint64_t>(whole + (fraction >= 0.5 ? 1 : (fraction <= -0.5 ? -1 : 0))) & 0xFFFFULL);
         }
         [[nodiscard]] static constexpr double to_physical(Word raw) noexcept { return to_V(raw); }
         [[nodiscard]] static constexpr Word   from_physical(double v) noexcept { return from_V(v); }
@@ -668,10 +674,10 @@ namespace reg_temp_sns {
         struct LutPoint { Word raw; double phys; };
         static constexpr size_t   kLutSize = 4U;
         static constexpr LutPoint kLut[kLutSize] = {
-            {0x0U, -40},
-            {0x400U, 0},
-            {0x800U, 25},
-            {0xFFFU, 125},
+            {0x0U, -40.0},
+            {0x400U, 0.0},
+            {0x800U, 25.0},
+            {0xFFFU, 125.0},
         };
         /// Convert raw bits to physical `C` via `.rodata` piecewise-linear calibration LUT.
         [[nodiscard]] static constexpr double to_C(Word raw) noexcept {
@@ -693,7 +699,13 @@ namespace reg_temp_sns {
                 if ((phys_val >= y0 && phys_val <= y1) || (phys_val <= y0 && phys_val >= y1)) {
                     const double t = (y1 == y0) ? 0.0 : ((phys_val - y0) / (y1 - y0));
                     const double rv = static_cast<double>(kLut[i].raw) + t * static_cast<double>(kLut[i + 1U].raw - kLut[i].raw);
-                    return static_cast<Word>(static_cast<uint64_t>(rv + 0.5) & static_cast<uint64_t>(kRawMask));
+                    if (phys_val == y0) return kLut[i].raw;
+                    if (phys_val == y1) return kLut[i + 1U].raw;
+                    if (!(rv > 0.0)) return static_cast<Word>(0U);
+                    if (rv >= 4095.0) return static_cast<Word>(0xFFFULL);
+                    const uint64_t whole = static_cast<uint64_t>(rv);
+                    const double fraction = rv - static_cast<double>(whole);
+                    return static_cast<Word>(static_cast<uint64_t>(whole + (fraction >= 0.5 ? 1ULL : 0ULL)) & 0xFFFULL);
                 }
             }
             const bool inc = kLut[kLutSize - 1U].phys >= kLut[0].phys;
@@ -765,9 +777,9 @@ namespace reg_ch0_phase_gain {
         static constexpr Word     kMax   = 0xE10U;
         [[nodiscard]] static constexpr bool in_range(Word v) noexcept { return (v >= kMin) && (v <= kMax); }
         static constexpr double   kScale      = 0.10000000000000001;
-        static constexpr double   kPhysOffset = 0;
-        static constexpr double   kPhysMin    = 0;
-        static constexpr double   kPhysMax    = 360;
+        static constexpr double   kPhysOffset = 0.0;
+        static constexpr double   kPhysMin    = 0.0;
+        static constexpr double   kPhysMax    = 360.0;
         static constexpr bool     kIsSigned   = false;
         /// Convert raw register field bits to physical value in `deg`.
         [[nodiscard]] static constexpr double to_deg(Word raw) noexcept {
@@ -777,8 +789,11 @@ namespace reg_ch0_phase_gain {
         [[nodiscard]] static constexpr Word from_deg(double phys_val) noexcept {
             const double clamped = (phys_val < kPhysMin) ? kPhysMin : ((phys_val > kPhysMax) ? kPhysMax : phys_val);
             const double scaled  = (clamped - kPhysOffset) / kScale;
-            const int64_t q      = (scaled >= 0.0) ? static_cast<int64_t>(scaled + 0.5) : static_cast<int64_t>(scaled - 0.5);
-            return static_cast<Word>(static_cast<uint64_t>(q) & static_cast<uint64_t>(kRawMask));
+            if (!(scaled > 0.0)) return static_cast<Word>(0U);
+            if (scaled >= 4095.0) return static_cast<Word>(0xFFFULL);
+            const uint64_t whole = static_cast<uint64_t>(scaled);
+            const double fraction = scaled - static_cast<double>(whole);
+            return static_cast<Word>(static_cast<uint64_t>(whole + (fraction >= 0.5 ? 1ULL : 0ULL)) & 0xFFFULL);
         }
         [[nodiscard]] static constexpr double to_physical(Word raw) noexcept { return to_deg(raw); }
         [[nodiscard]] static constexpr Word   from_physical(double v) noexcept { return from_deg(v); }
@@ -807,8 +822,8 @@ namespace reg_ch0_phase_gain {
         static constexpr Word     kMax   = 0x7FU;
         [[nodiscard]] static constexpr bool in_range(Word v) noexcept { return (v >= kMin) && (v <= kMax); }
         static constexpr double   kScale      = 0.5;
-        static constexpr double   kPhysOffset = 0;
-        static constexpr double   kPhysMin    = 0;
+        static constexpr double   kPhysOffset = 0.0;
+        static constexpr double   kPhysMin    = 0.0;
         static constexpr double   kPhysMax    = 63.5;
         static constexpr bool     kIsSigned   = false;
         /// Convert raw register field bits to physical value in `dB`.
@@ -819,8 +834,11 @@ namespace reg_ch0_phase_gain {
         [[nodiscard]] static constexpr Word from_dB(double phys_val) noexcept {
             const double clamped = (phys_val < kPhysMin) ? kPhysMin : ((phys_val > kPhysMax) ? kPhysMax : phys_val);
             const double scaled  = (clamped - kPhysOffset) / kScale;
-            const int64_t q      = (scaled >= 0.0) ? static_cast<int64_t>(scaled + 0.5) : static_cast<int64_t>(scaled - 0.5);
-            return static_cast<Word>(static_cast<uint64_t>(q) & static_cast<uint64_t>(kRawMask));
+            if (!(scaled > 0.0)) return static_cast<Word>(0U);
+            if (scaled >= 255.0) return static_cast<Word>(0xFFULL);
+            const uint64_t whole = static_cast<uint64_t>(scaled);
+            const double fraction = scaled - static_cast<double>(whole);
+            return static_cast<Word>(static_cast<uint64_t>(whole + (fraction >= 0.5 ? 1ULL : 0ULL)) & 0xFFULL);
         }
         [[nodiscard]] static constexpr double to_physical(Word raw) noexcept { return to_dB(raw); }
         [[nodiscard]] static constexpr Word   from_physical(double v) noexcept { return from_dB(v); }
@@ -911,8 +929,8 @@ namespace reg_ch0_rssi {
         static constexpr Word     kMask  = 0xFFFFU;
         static constexpr Word     kReset = 0x0U;
         static constexpr double   kScale      = 0.01;
-        static constexpr double   kPhysOffset = 0;
-        static constexpr double   kPhysMin    = 0;
+        static constexpr double   kPhysOffset = 0.0;
+        static constexpr double   kPhysMin    = 0.0;
         static constexpr double   kPhysMax    = 655.35000000000002;
         static constexpr bool     kIsSigned   = false;
         /// Convert raw register field bits to physical value in `dBm`.
@@ -923,8 +941,11 @@ namespace reg_ch0_rssi {
         [[nodiscard]] static constexpr Word from_dBm(double phys_val) noexcept {
             const double clamped = (phys_val < kPhysMin) ? kPhysMin : ((phys_val > kPhysMax) ? kPhysMax : phys_val);
             const double scaled  = (clamped - kPhysOffset) / kScale;
-            const int64_t q      = (scaled >= 0.0) ? static_cast<int64_t>(scaled + 0.5) : static_cast<int64_t>(scaled - 0.5);
-            return static_cast<Word>(static_cast<uint64_t>(q) & static_cast<uint64_t>(kRawMask));
+            if (!(scaled > 0.0)) return static_cast<Word>(0U);
+            if (scaled >= 65535.0) return static_cast<Word>(0xFFFFULL);
+            const uint64_t whole = static_cast<uint64_t>(scaled);
+            const double fraction = scaled - static_cast<double>(whole);
+            return static_cast<Word>(static_cast<uint64_t>(whole + (fraction >= 0.5 ? 1ULL : 0ULL)) & 0xFFFFULL);
         }
         [[nodiscard]] static constexpr double to_physical(Word raw) noexcept { return to_dBm(raw); }
         [[nodiscard]] static constexpr Word   from_physical(double v) noexcept { return from_dBm(v); }
@@ -992,9 +1013,9 @@ namespace reg_ch1_phase_gain {
         static constexpr Word     kMax   = 0xE10U;
         [[nodiscard]] static constexpr bool in_range(Word v) noexcept { return (v >= kMin) && (v <= kMax); }
         static constexpr double   kScale      = 0.10000000000000001;
-        static constexpr double   kPhysOffset = 0;
-        static constexpr double   kPhysMin    = 0;
-        static constexpr double   kPhysMax    = 360;
+        static constexpr double   kPhysOffset = 0.0;
+        static constexpr double   kPhysMin    = 0.0;
+        static constexpr double   kPhysMax    = 360.0;
         static constexpr bool     kIsSigned   = false;
         /// Convert raw register field bits to physical value in `deg`.
         [[nodiscard]] static constexpr double to_deg(Word raw) noexcept {
@@ -1004,8 +1025,11 @@ namespace reg_ch1_phase_gain {
         [[nodiscard]] static constexpr Word from_deg(double phys_val) noexcept {
             const double clamped = (phys_val < kPhysMin) ? kPhysMin : ((phys_val > kPhysMax) ? kPhysMax : phys_val);
             const double scaled  = (clamped - kPhysOffset) / kScale;
-            const int64_t q      = (scaled >= 0.0) ? static_cast<int64_t>(scaled + 0.5) : static_cast<int64_t>(scaled - 0.5);
-            return static_cast<Word>(static_cast<uint64_t>(q) & static_cast<uint64_t>(kRawMask));
+            if (!(scaled > 0.0)) return static_cast<Word>(0U);
+            if (scaled >= 4095.0) return static_cast<Word>(0xFFFULL);
+            const uint64_t whole = static_cast<uint64_t>(scaled);
+            const double fraction = scaled - static_cast<double>(whole);
+            return static_cast<Word>(static_cast<uint64_t>(whole + (fraction >= 0.5 ? 1ULL : 0ULL)) & 0xFFFULL);
         }
         [[nodiscard]] static constexpr double to_physical(Word raw) noexcept { return to_deg(raw); }
         [[nodiscard]] static constexpr Word   from_physical(double v) noexcept { return from_deg(v); }
@@ -1034,8 +1058,8 @@ namespace reg_ch1_phase_gain {
         static constexpr Word     kMax   = 0x7FU;
         [[nodiscard]] static constexpr bool in_range(Word v) noexcept { return (v >= kMin) && (v <= kMax); }
         static constexpr double   kScale      = 0.5;
-        static constexpr double   kPhysOffset = 0;
-        static constexpr double   kPhysMin    = 0;
+        static constexpr double   kPhysOffset = 0.0;
+        static constexpr double   kPhysMin    = 0.0;
         static constexpr double   kPhysMax    = 63.5;
         static constexpr bool     kIsSigned   = false;
         /// Convert raw register field bits to physical value in `dB`.
@@ -1046,8 +1070,11 @@ namespace reg_ch1_phase_gain {
         [[nodiscard]] static constexpr Word from_dB(double phys_val) noexcept {
             const double clamped = (phys_val < kPhysMin) ? kPhysMin : ((phys_val > kPhysMax) ? kPhysMax : phys_val);
             const double scaled  = (clamped - kPhysOffset) / kScale;
-            const int64_t q      = (scaled >= 0.0) ? static_cast<int64_t>(scaled + 0.5) : static_cast<int64_t>(scaled - 0.5);
-            return static_cast<Word>(static_cast<uint64_t>(q) & static_cast<uint64_t>(kRawMask));
+            if (!(scaled > 0.0)) return static_cast<Word>(0U);
+            if (scaled >= 255.0) return static_cast<Word>(0xFFULL);
+            const uint64_t whole = static_cast<uint64_t>(scaled);
+            const double fraction = scaled - static_cast<double>(whole);
+            return static_cast<Word>(static_cast<uint64_t>(whole + (fraction >= 0.5 ? 1ULL : 0ULL)) & 0xFFULL);
         }
         [[nodiscard]] static constexpr double to_physical(Word raw) noexcept { return to_dB(raw); }
         [[nodiscard]] static constexpr Word   from_physical(double v) noexcept { return from_dB(v); }
@@ -1138,8 +1165,8 @@ namespace reg_ch1_rssi {
         static constexpr Word     kMask  = 0xFFFFU;
         static constexpr Word     kReset = 0x0U;
         static constexpr double   kScale      = 0.01;
-        static constexpr double   kPhysOffset = 0;
-        static constexpr double   kPhysMin    = 0;
+        static constexpr double   kPhysOffset = 0.0;
+        static constexpr double   kPhysMin    = 0.0;
         static constexpr double   kPhysMax    = 655.35000000000002;
         static constexpr bool     kIsSigned   = false;
         /// Convert raw register field bits to physical value in `dBm`.
@@ -1150,8 +1177,11 @@ namespace reg_ch1_rssi {
         [[nodiscard]] static constexpr Word from_dBm(double phys_val) noexcept {
             const double clamped = (phys_val < kPhysMin) ? kPhysMin : ((phys_val > kPhysMax) ? kPhysMax : phys_val);
             const double scaled  = (clamped - kPhysOffset) / kScale;
-            const int64_t q      = (scaled >= 0.0) ? static_cast<int64_t>(scaled + 0.5) : static_cast<int64_t>(scaled - 0.5);
-            return static_cast<Word>(static_cast<uint64_t>(q) & static_cast<uint64_t>(kRawMask));
+            if (!(scaled > 0.0)) return static_cast<Word>(0U);
+            if (scaled >= 65535.0) return static_cast<Word>(0xFFFFULL);
+            const uint64_t whole = static_cast<uint64_t>(scaled);
+            const double fraction = scaled - static_cast<double>(whole);
+            return static_cast<Word>(static_cast<uint64_t>(whole + (fraction >= 0.5 ? 1ULL : 0ULL)) & 0xFFFFULL);
         }
         [[nodiscard]] static constexpr double to_physical(Word raw) noexcept { return to_dBm(raw); }
         [[nodiscard]] static constexpr Word   from_physical(double v) noexcept { return from_dBm(v); }
@@ -1219,9 +1249,9 @@ namespace reg_ch2_phase_gain {
         static constexpr Word     kMax   = 0xE10U;
         [[nodiscard]] static constexpr bool in_range(Word v) noexcept { return (v >= kMin) && (v <= kMax); }
         static constexpr double   kScale      = 0.10000000000000001;
-        static constexpr double   kPhysOffset = 0;
-        static constexpr double   kPhysMin    = 0;
-        static constexpr double   kPhysMax    = 360;
+        static constexpr double   kPhysOffset = 0.0;
+        static constexpr double   kPhysMin    = 0.0;
+        static constexpr double   kPhysMax    = 360.0;
         static constexpr bool     kIsSigned   = false;
         /// Convert raw register field bits to physical value in `deg`.
         [[nodiscard]] static constexpr double to_deg(Word raw) noexcept {
@@ -1231,8 +1261,11 @@ namespace reg_ch2_phase_gain {
         [[nodiscard]] static constexpr Word from_deg(double phys_val) noexcept {
             const double clamped = (phys_val < kPhysMin) ? kPhysMin : ((phys_val > kPhysMax) ? kPhysMax : phys_val);
             const double scaled  = (clamped - kPhysOffset) / kScale;
-            const int64_t q      = (scaled >= 0.0) ? static_cast<int64_t>(scaled + 0.5) : static_cast<int64_t>(scaled - 0.5);
-            return static_cast<Word>(static_cast<uint64_t>(q) & static_cast<uint64_t>(kRawMask));
+            if (!(scaled > 0.0)) return static_cast<Word>(0U);
+            if (scaled >= 4095.0) return static_cast<Word>(0xFFFULL);
+            const uint64_t whole = static_cast<uint64_t>(scaled);
+            const double fraction = scaled - static_cast<double>(whole);
+            return static_cast<Word>(static_cast<uint64_t>(whole + (fraction >= 0.5 ? 1ULL : 0ULL)) & 0xFFFULL);
         }
         [[nodiscard]] static constexpr double to_physical(Word raw) noexcept { return to_deg(raw); }
         [[nodiscard]] static constexpr Word   from_physical(double v) noexcept { return from_deg(v); }
@@ -1261,8 +1294,8 @@ namespace reg_ch2_phase_gain {
         static constexpr Word     kMax   = 0x7FU;
         [[nodiscard]] static constexpr bool in_range(Word v) noexcept { return (v >= kMin) && (v <= kMax); }
         static constexpr double   kScale      = 0.5;
-        static constexpr double   kPhysOffset = 0;
-        static constexpr double   kPhysMin    = 0;
+        static constexpr double   kPhysOffset = 0.0;
+        static constexpr double   kPhysMin    = 0.0;
         static constexpr double   kPhysMax    = 63.5;
         static constexpr bool     kIsSigned   = false;
         /// Convert raw register field bits to physical value in `dB`.
@@ -1273,8 +1306,11 @@ namespace reg_ch2_phase_gain {
         [[nodiscard]] static constexpr Word from_dB(double phys_val) noexcept {
             const double clamped = (phys_val < kPhysMin) ? kPhysMin : ((phys_val > kPhysMax) ? kPhysMax : phys_val);
             const double scaled  = (clamped - kPhysOffset) / kScale;
-            const int64_t q      = (scaled >= 0.0) ? static_cast<int64_t>(scaled + 0.5) : static_cast<int64_t>(scaled - 0.5);
-            return static_cast<Word>(static_cast<uint64_t>(q) & static_cast<uint64_t>(kRawMask));
+            if (!(scaled > 0.0)) return static_cast<Word>(0U);
+            if (scaled >= 255.0) return static_cast<Word>(0xFFULL);
+            const uint64_t whole = static_cast<uint64_t>(scaled);
+            const double fraction = scaled - static_cast<double>(whole);
+            return static_cast<Word>(static_cast<uint64_t>(whole + (fraction >= 0.5 ? 1ULL : 0ULL)) & 0xFFULL);
         }
         [[nodiscard]] static constexpr double to_physical(Word raw) noexcept { return to_dB(raw); }
         [[nodiscard]] static constexpr Word   from_physical(double v) noexcept { return from_dB(v); }
@@ -1365,8 +1401,8 @@ namespace reg_ch2_rssi {
         static constexpr Word     kMask  = 0xFFFFU;
         static constexpr Word     kReset = 0x0U;
         static constexpr double   kScale      = 0.01;
-        static constexpr double   kPhysOffset = 0;
-        static constexpr double   kPhysMin    = 0;
+        static constexpr double   kPhysOffset = 0.0;
+        static constexpr double   kPhysMin    = 0.0;
         static constexpr double   kPhysMax    = 655.35000000000002;
         static constexpr bool     kIsSigned   = false;
         /// Convert raw register field bits to physical value in `dBm`.
@@ -1377,8 +1413,11 @@ namespace reg_ch2_rssi {
         [[nodiscard]] static constexpr Word from_dBm(double phys_val) noexcept {
             const double clamped = (phys_val < kPhysMin) ? kPhysMin : ((phys_val > kPhysMax) ? kPhysMax : phys_val);
             const double scaled  = (clamped - kPhysOffset) / kScale;
-            const int64_t q      = (scaled >= 0.0) ? static_cast<int64_t>(scaled + 0.5) : static_cast<int64_t>(scaled - 0.5);
-            return static_cast<Word>(static_cast<uint64_t>(q) & static_cast<uint64_t>(kRawMask));
+            if (!(scaled > 0.0)) return static_cast<Word>(0U);
+            if (scaled >= 65535.0) return static_cast<Word>(0xFFFFULL);
+            const uint64_t whole = static_cast<uint64_t>(scaled);
+            const double fraction = scaled - static_cast<double>(whole);
+            return static_cast<Word>(static_cast<uint64_t>(whole + (fraction >= 0.5 ? 1ULL : 0ULL)) & 0xFFFFULL);
         }
         [[nodiscard]] static constexpr double to_physical(Word raw) noexcept { return to_dBm(raw); }
         [[nodiscard]] static constexpr Word   from_physical(double v) noexcept { return from_dBm(v); }
@@ -1446,9 +1485,9 @@ namespace reg_ch3_phase_gain {
         static constexpr Word     kMax   = 0xE10U;
         [[nodiscard]] static constexpr bool in_range(Word v) noexcept { return (v >= kMin) && (v <= kMax); }
         static constexpr double   kScale      = 0.10000000000000001;
-        static constexpr double   kPhysOffset = 0;
-        static constexpr double   kPhysMin    = 0;
-        static constexpr double   kPhysMax    = 360;
+        static constexpr double   kPhysOffset = 0.0;
+        static constexpr double   kPhysMin    = 0.0;
+        static constexpr double   kPhysMax    = 360.0;
         static constexpr bool     kIsSigned   = false;
         /// Convert raw register field bits to physical value in `deg`.
         [[nodiscard]] static constexpr double to_deg(Word raw) noexcept {
@@ -1458,8 +1497,11 @@ namespace reg_ch3_phase_gain {
         [[nodiscard]] static constexpr Word from_deg(double phys_val) noexcept {
             const double clamped = (phys_val < kPhysMin) ? kPhysMin : ((phys_val > kPhysMax) ? kPhysMax : phys_val);
             const double scaled  = (clamped - kPhysOffset) / kScale;
-            const int64_t q      = (scaled >= 0.0) ? static_cast<int64_t>(scaled + 0.5) : static_cast<int64_t>(scaled - 0.5);
-            return static_cast<Word>(static_cast<uint64_t>(q) & static_cast<uint64_t>(kRawMask));
+            if (!(scaled > 0.0)) return static_cast<Word>(0U);
+            if (scaled >= 4095.0) return static_cast<Word>(0xFFFULL);
+            const uint64_t whole = static_cast<uint64_t>(scaled);
+            const double fraction = scaled - static_cast<double>(whole);
+            return static_cast<Word>(static_cast<uint64_t>(whole + (fraction >= 0.5 ? 1ULL : 0ULL)) & 0xFFFULL);
         }
         [[nodiscard]] static constexpr double to_physical(Word raw) noexcept { return to_deg(raw); }
         [[nodiscard]] static constexpr Word   from_physical(double v) noexcept { return from_deg(v); }
@@ -1488,8 +1530,8 @@ namespace reg_ch3_phase_gain {
         static constexpr Word     kMax   = 0x7FU;
         [[nodiscard]] static constexpr bool in_range(Word v) noexcept { return (v >= kMin) && (v <= kMax); }
         static constexpr double   kScale      = 0.5;
-        static constexpr double   kPhysOffset = 0;
-        static constexpr double   kPhysMin    = 0;
+        static constexpr double   kPhysOffset = 0.0;
+        static constexpr double   kPhysMin    = 0.0;
         static constexpr double   kPhysMax    = 63.5;
         static constexpr bool     kIsSigned   = false;
         /// Convert raw register field bits to physical value in `dB`.
@@ -1500,8 +1542,11 @@ namespace reg_ch3_phase_gain {
         [[nodiscard]] static constexpr Word from_dB(double phys_val) noexcept {
             const double clamped = (phys_val < kPhysMin) ? kPhysMin : ((phys_val > kPhysMax) ? kPhysMax : phys_val);
             const double scaled  = (clamped - kPhysOffset) / kScale;
-            const int64_t q      = (scaled >= 0.0) ? static_cast<int64_t>(scaled + 0.5) : static_cast<int64_t>(scaled - 0.5);
-            return static_cast<Word>(static_cast<uint64_t>(q) & static_cast<uint64_t>(kRawMask));
+            if (!(scaled > 0.0)) return static_cast<Word>(0U);
+            if (scaled >= 255.0) return static_cast<Word>(0xFFULL);
+            const uint64_t whole = static_cast<uint64_t>(scaled);
+            const double fraction = scaled - static_cast<double>(whole);
+            return static_cast<Word>(static_cast<uint64_t>(whole + (fraction >= 0.5 ? 1ULL : 0ULL)) & 0xFFULL);
         }
         [[nodiscard]] static constexpr double to_physical(Word raw) noexcept { return to_dB(raw); }
         [[nodiscard]] static constexpr Word   from_physical(double v) noexcept { return from_dB(v); }
@@ -1592,8 +1637,8 @@ namespace reg_ch3_rssi {
         static constexpr Word     kMask  = 0xFFFFU;
         static constexpr Word     kReset = 0x0U;
         static constexpr double   kScale      = 0.01;
-        static constexpr double   kPhysOffset = 0;
-        static constexpr double   kPhysMin    = 0;
+        static constexpr double   kPhysOffset = 0.0;
+        static constexpr double   kPhysMin    = 0.0;
         static constexpr double   kPhysMax    = 655.35000000000002;
         static constexpr bool     kIsSigned   = false;
         /// Convert raw register field bits to physical value in `dBm`.
@@ -1604,8 +1649,11 @@ namespace reg_ch3_rssi {
         [[nodiscard]] static constexpr Word from_dBm(double phys_val) noexcept {
             const double clamped = (phys_val < kPhysMin) ? kPhysMin : ((phys_val > kPhysMax) ? kPhysMax : phys_val);
             const double scaled  = (clamped - kPhysOffset) / kScale;
-            const int64_t q      = (scaled >= 0.0) ? static_cast<int64_t>(scaled + 0.5) : static_cast<int64_t>(scaled - 0.5);
-            return static_cast<Word>(static_cast<uint64_t>(q) & static_cast<uint64_t>(kRawMask));
+            if (!(scaled > 0.0)) return static_cast<Word>(0U);
+            if (scaled >= 65535.0) return static_cast<Word>(0xFFFFULL);
+            const uint64_t whole = static_cast<uint64_t>(scaled);
+            const double fraction = scaled - static_cast<double>(whole);
+            return static_cast<Word>(static_cast<uint64_t>(whole + (fraction >= 0.5 ? 1ULL : 0ULL)) & 0xFFFFULL);
         }
         [[nodiscard]] static constexpr double to_physical(Word raw) noexcept { return to_dBm(raw); }
         [[nodiscard]] static constexpr Word   from_physical(double v) noexcept { return from_dBm(v); }

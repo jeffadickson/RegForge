@@ -64,5 +64,14 @@ jobs:
           /tmp/test_c99
           for f in examples/output/*/rtl/amaranth/*_amaranth.py; do python3 -m py_compile "$f"; done
 
+      - name: Check shared conversion vectors and independent bus traces
+        shell: pwsh
+        run: |
+          $results = Join-Path $env:RUNNER_TEMP 'regforge-conformance'
+          if (!(Test-Path -LiteralPath $env:RUNNER_TEMP -PathType Container)) { throw 'Missing runner temp' }
+          if (!(Test-Path -LiteralPath $results -PathType Container)) { New-Item -ItemType Directory -Path $results | Out-Null }
+          if (!(Test-Path -LiteralPath 'scripts' -PathType Container)) { throw 'Missing scripts' }
+          ./scripts/check_conformance.ps1 -Results $results
+
       - name: Test Python HSE/GSE Runtime
         run: python3 -m unittest discover -s runtime/python/tests -v

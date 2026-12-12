@@ -149,7 +149,9 @@ begin
                         if lk_link_lock_unlocked = '0' then
                             v_err := '1';
                         else
+                            v_next := reg_link_ctrl_q;
                             v_next := (reg_link_ctrl_q and (not wmask)) or (wdata_int and wmask);
+                            v_next := (v_next and "11100000111111111111111111111111") or (reg_link_ctrl_q and "00011111000000000000000000000000");
                             reg_link_ctrl_q <= v_next; reg_link_ctrl_p <= not xor_reduce(v_next);
                         end if;
                     end if;
@@ -161,7 +163,9 @@ begin
                         if std_logic'('1') = '0' then
                             v_err := '1';
                         else
+                            v_next := reg_route_key_q;
                             v_next := (reg_route_key_q and (not wmask)) or (wdata_int and wmask);
+                            v_next := (v_next and "11111111111111111111111111111111") or (reg_route_key_q and "00000000000000000000000000000000");
                             reg_route_key_q <= v_next;
                         end if;
                     end if;
@@ -169,11 +173,15 @@ begin
                 if unsigned(req_addr) = to_unsigned(12, 10) then
                     v_matched := true;
                     v_rdata := reg_link_status_q;
+                    v_rdata(31 downto 28) := link_status_state_i;
+                    v_rdata(7 downto 0) := link_status_tx_cred_i;
                     if bus_wr = '1' then
                         if std_logic'('1') = '0' then
                             v_err := '1';
                         else
+                            v_next := reg_link_status_q;
                             v_next := (reg_link_status_q and (not wmask)) or (wdata_int and wmask);
+                            v_next := (v_next and "00001000000000000000000000000000") or (reg_link_status_q and "11110111111111111111111111111111");
                             reg_link_status_q <= v_next;
                         end if;
                     end if;

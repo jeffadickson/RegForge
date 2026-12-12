@@ -189,6 +189,8 @@ public sealed class FieldManifest
 
     public ulong PhysicalToRaw(double physVal, string? sourceUnit = null)
     {
+        if (!double.IsFinite(physVal))
+            throw new ArgumentOutOfRangeException(nameof(physVal), "Expected a finite physical value.");
         double c = physVal;
         if (!string.IsNullOrEmpty(sourceUnit) && !string.IsNullOrEmpty(Units))
             c = ConvertUnit(c, sourceUnit, Units);
@@ -200,7 +202,9 @@ public sealed class FieldManifest
                 if ((c >= y0 && c <= y1) || (c <= y0 && c >= y1))
                 {
                     double t = y1 == y0 ? 0.0 : (c - y0) / (y1 - y0);
-                    return (ulong)(Lut[i].Raw + t * (Lut[i + 1].Raw - Lut[i].Raw) + 0.5) & RawMask;
+                    if (c == y0) return Lut[i].Raw;
+                    if (c == y1) return Lut[i + 1].Raw;
+                    return Quantize(Lut[i].Raw + t * (Lut[i + 1].Raw - Lut[i].Raw), false);
                 }
             }
             bool inc = Lut[^1].Phys >= Lut[0].Phys;
@@ -211,7 +215,18 @@ public sealed class FieldManifest
         if (PhysMin is { } mn && c < mn) c = mn;
         if (PhysMax is { } mx && c > mx) c = mx;
         double scaled = (c - (PhysOffset ?? 0.0)) / sc;
-        long q = scaled >= 0.0 ? (long)(scaled + 0.5) : (long)(scaled - 0.5);
-        return unchecked((ulong)q) & RawMask;
+        return Quantize(scaled, IsSigned);
+    }
+
+    // Binary64 rounds ulong.MaxValue to 2^64. Compare before casting and return
+    // exact edge bit patterns, including signed two's complement extrema.
+    private ulong Quantize(double scaled, bool signed)
+    {
+        double q = Math.Round(scaled, MidpointRounding.AwayFromZero);
+        if (!signed) return q <= 0 ? 0 : q >= RawMask ? RawMask : (ulong)q;
+        ulong sign = 1UL << (Width - 1);
+        if (q <= -(double)sign) return sign;
+        if (q >= sign - 1) return sign - 1;
+        return unchecked((ulong)(long)q) & RawMask;
     }
 }

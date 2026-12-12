@@ -99,13 +99,27 @@ pub mod reg_dac_ctrl {
     #[inline] pub const fn get_vbias(v: u32) -> u32 { (v >> 0) & 0xFFF }
     #[inline] pub const fn set_vbias(reg: u32, v: u32) -> u32 { (reg & !0xFFF) | ((v & 0xFFF) << 0) }
     #[inline] pub fn vbias_to_v(raw: u32) -> f64 { (((raw as u64) & 0xFFFu64) as f64) * (0.00080586080586080586f64) + (0f64) }
-    #[inline] pub fn vbias_from_v(val: f64) -> u32 { let c = if val < (0f64) { 0f64 } else if val > (3.2999999999999998f64) { 3.2999999999999998f64 } else { val }; let sc = (c - (0f64)) / (0.00080586080586080586f64); let q = if sc >= 0.0 { (sc + 0.5) as i64 } else { (sc - 0.5) as i64 }; ((q as u64) & 0xFFFu64) as u32 }
+    #[inline] pub fn vbias_from_v(val: f64) -> u32 { let c = if val < (0f64) { 0f64 } else if val > (3.2999999999999998f64) { 3.2999999999999998f64 } else { val }; let sc = (c - (0f64)) / (0.00080586080586080586f64);
+        if sc <= 0.0 { return 0x0; }
+        if sc >= 4095.0 { return 0xFFF; }
+        let whole = sc as u64;
+        let fraction = sc - whole as f64;
+        let q = whole + if fraction >= 0.5 { 1 } else { 0 };
+        ((q as u64) & 0xFFFu64) as u32
+    }
     pub const VSTEER_LSB: u32 = 16;
     pub const VSTEER_MASK: u32 = 0xFFFF0000;
     #[inline] pub const fn get_vsteer(v: u32) -> u32 { (v >> 16) & 0xFFFF }
     #[inline] pub const fn set_vsteer(reg: u32, v: u32) -> u32 { (reg & !0xFFFF0000) | ((v & 0xFFFF) << 16) }
     #[inline] pub fn vsteer_to_v(raw: u32) -> f64 { let u = (raw as u64) & 0xFFFFu64; let s = if (u & (1u64 << 15)) != 0 { (u | !0xFFFFu64) as i64 } else { u as i64 }; (s as f64) * (0.00030518043793392844f64) + (0.00015259021896696368f64) }
-    #[inline] pub fn vsteer_from_v(val: f64) -> u32 { let c = if val < (-10f64) { -10f64 } else if val > (10f64) { 10f64 } else { val }; let sc = (c - (0.00015259021896696368f64)) / (0.00030518043793392844f64); let q = if sc >= 0.0 { (sc + 0.5) as i64 } else { (sc - 0.5) as i64 }; ((q as u64) & 0xFFFFu64) as u32 }
+    #[inline] pub fn vsteer_from_v(val: f64) -> u32 { let c = if val < (-10f64) { -10f64 } else if val > (10f64) { 10f64 } else { val }; let sc = (c - (0.00015259021896696368f64)) / (0.00030518043793392844f64);
+        if sc <= -32768.0 { return 0x8000; }
+        if sc >= 32767.0 { return 0x7FFF; }
+        let whole = sc as i64;
+        let fraction = sc - whole as f64;
+        let q = whole + if fraction >= 0.5 { 1 } else if fraction <= -0.5 { -1 } else { 0 };
+        ((q as u64) & 0xFFFFu64) as u32
+    }
 }
 
 /// Register `TEMP_SNS` @ `0x10` — Non-linear NTC PA Thermistor Calibration Register
@@ -124,6 +138,36 @@ pub mod reg_temp_sns {
     pub const PA_TEMP_MASK: u32 = 0xFFF;
     #[inline] pub const fn get_pa_temp(v: u32) -> u32 { (v >> 0) & 0xFFF }
     #[inline] pub const fn set_pa_temp(reg: u32, v: u32) -> u32 { (reg & !0xFFF) | ((v & 0xFFF) << 0) }
+    const PA_TEMP_RAW: [u64; 4] = [0x0u64, 0x400u64, 0x800u64, 0xFFFu64];
+    const PA_TEMP_PHYS: [f64; 4] = [-40.0, 0.0, 25.0, 125.0];
+    pub fn pa_temp_to_c(raw: u32) -> f64 {
+        let (x, y) = (&PA_TEMP_RAW, &PA_TEMP_PHYS);
+        let r = raw as u64 & 0xFFFu64;
+        if r <= x[0] { return y[0]; }
+        for i in 1..x.len() {
+            if r == x[i] { return y[i]; }
+            if r < x[i] {
+                let t = (r - x[i-1]) as f64 / (x[i] - x[i-1]) as f64;
+                return y[i-1] + t * (y[i] - y[i-1]);
+            }
+        }
+        y[y.len()-1]
+    }
+    pub fn pa_temp_from_c(v: f64) -> u32 {
+        let (x, y) = (&PA_TEMP_RAW, &PA_TEMP_PHYS);
+        let inc = y[1] > y[0];
+        if v == y[0] || (v < y[0]) == inc { return x[0] as u32; }
+        for i in 1..x.len() {
+            if v == y[i] { return x[i] as u32; }
+            if (v < y[i]) == inc {
+                let t = (v - y[i-1]) / (y[i] - y[i-1]);
+                let sc = x[i-1] as f64 + t * (x[i] - x[i-1]) as f64;
+                let whole = sc as u64;
+                return whole.saturating_add(u64::from(sc - whole as f64 >= 0.5)).min(x[i]) as u32;
+            }
+        }
+        x[x.len()-1] as u32
+    }
 }
 
 /// Register `CH0_PHASE_GAIN` @ `0x20` — Element phase shifter & attenuator (CH[0])
@@ -143,13 +187,27 @@ pub mod reg_ch0_phase_gain {
     #[inline] pub const fn get_phase_deg(v: u32) -> u32 { (v >> 0) & 0xFFF }
     #[inline] pub const fn set_phase_deg(reg: u32, v: u32) -> u32 { (reg & !0xFFF) | ((v & 0xFFF) << 0) }
     #[inline] pub fn phase_deg_to_deg(raw: u32) -> f64 { (((raw as u64) & 0xFFFu64) as f64) * (0.10000000000000001f64) + (0f64) }
-    #[inline] pub fn phase_deg_from_deg(val: f64) -> u32 { let c = if val < (0f64) { 0f64 } else if val > (360f64) { 360f64 } else { val }; let sc = (c - (0f64)) / (0.10000000000000001f64); let q = if sc >= 0.0 { (sc + 0.5) as i64 } else { (sc - 0.5) as i64 }; ((q as u64) & 0xFFFu64) as u32 }
+    #[inline] pub fn phase_deg_from_deg(val: f64) -> u32 { let c = if val < (0f64) { 0f64 } else if val > (360f64) { 360f64 } else { val }; let sc = (c - (0f64)) / (0.10000000000000001f64);
+        if sc <= 0.0 { return 0x0; }
+        if sc >= 4095.0 { return 0xFFF; }
+        let whole = sc as u64;
+        let fraction = sc - whole as f64;
+        let q = whole + if fraction >= 0.5 { 1 } else { 0 };
+        ((q as u64) & 0xFFFu64) as u32
+    }
     pub const ATTEN_DB_LSB: u32 = 12;
     pub const ATTEN_DB_MASK: u32 = 0xFF000;
     #[inline] pub const fn get_atten_db(v: u32) -> u32 { (v >> 12) & 0xFF }
     #[inline] pub const fn set_atten_db(reg: u32, v: u32) -> u32 { (reg & !0xFF000) | ((v & 0xFF) << 12) }
     #[inline] pub fn atten_db_to_db(raw: u32) -> f64 { (((raw as u64) & 0xFFu64) as f64) * (0.5f64) + (0f64) }
-    #[inline] pub fn atten_db_from_db(val: f64) -> u32 { let c = if val < (0f64) { 0f64 } else if val > (63.5f64) { 63.5f64 } else { val }; let sc = (c - (0f64)) / (0.5f64); let q = if sc >= 0.0 { (sc + 0.5) as i64 } else { (sc - 0.5) as i64 }; ((q as u64) & 0xFFu64) as u32 }
+    #[inline] pub fn atten_db_from_db(val: f64) -> u32 { let c = if val < (0f64) { 0f64 } else if val > (63.5f64) { 63.5f64 } else { val }; let sc = (c - (0f64)) / (0.5f64);
+        if sc <= 0.0 { return 0x0; }
+        if sc >= 255.0 { return 0xFF; }
+        let whole = sc as u64;
+        let fraction = sc - whole as f64;
+        let q = whole + if fraction >= 0.5 { 1 } else { 0 };
+        ((q as u64) & 0xFFu64) as u32
+    }
     pub const ACTIVE_LSB: u32 = 20;
     pub const ACTIVE_MASK: u32 = 0x100000;
     #[inline] pub const fn get_active(v: u32) -> u32 { (v >> 20) & 0x1 }
@@ -173,7 +231,14 @@ pub mod reg_ch0_rssi {
     #[inline] pub const fn get_rssi_raw(v: u32) -> u32 { (v >> 0) & 0xFFFF }
     #[inline] pub const fn set_rssi_raw(reg: u32, v: u32) -> u32 { (reg & !0xFFFF) | ((v & 0xFFFF) << 0) }
     #[inline] pub fn rssi_raw_to_dbm(raw: u32) -> f64 { (((raw as u64) & 0xFFFFu64) as f64) * (0.01f64) + (0f64) }
-    #[inline] pub fn rssi_raw_from_dbm(val: f64) -> u32 { let c = if val < (0f64) { 0f64 } else if val > (655.35000000000002f64) { 655.35000000000002f64 } else { val }; let sc = (c - (0f64)) / (0.01f64); let q = if sc >= 0.0 { (sc + 0.5) as i64 } else { (sc - 0.5) as i64 }; ((q as u64) & 0xFFFFu64) as u32 }
+    #[inline] pub fn rssi_raw_from_dbm(val: f64) -> u32 { let c = if val < (0f64) { 0f64 } else if val > (655.35000000000002f64) { 655.35000000000002f64 } else { val }; let sc = (c - (0f64)) / (0.01f64);
+        if sc <= 0.0 { return 0x0; }
+        if sc >= 65535.0 { return 0xFFFF; }
+        let whole = sc as u64;
+        let fraction = sc - whole as f64;
+        let q = whole + if fraction >= 0.5 { 1 } else { 0 };
+        ((q as u64) & 0xFFFFu64) as u32
+    }
 }
 
 /// Register `CH1_PHASE_GAIN` @ `0x30` — Element phase shifter & attenuator (CH[1])
@@ -193,13 +258,27 @@ pub mod reg_ch1_phase_gain {
     #[inline] pub const fn get_phase_deg(v: u32) -> u32 { (v >> 0) & 0xFFF }
     #[inline] pub const fn set_phase_deg(reg: u32, v: u32) -> u32 { (reg & !0xFFF) | ((v & 0xFFF) << 0) }
     #[inline] pub fn phase_deg_to_deg(raw: u32) -> f64 { (((raw as u64) & 0xFFFu64) as f64) * (0.10000000000000001f64) + (0f64) }
-    #[inline] pub fn phase_deg_from_deg(val: f64) -> u32 { let c = if val < (0f64) { 0f64 } else if val > (360f64) { 360f64 } else { val }; let sc = (c - (0f64)) / (0.10000000000000001f64); let q = if sc >= 0.0 { (sc + 0.5) as i64 } else { (sc - 0.5) as i64 }; ((q as u64) & 0xFFFu64) as u32 }
+    #[inline] pub fn phase_deg_from_deg(val: f64) -> u32 { let c = if val < (0f64) { 0f64 } else if val > (360f64) { 360f64 } else { val }; let sc = (c - (0f64)) / (0.10000000000000001f64);
+        if sc <= 0.0 { return 0x0; }
+        if sc >= 4095.0 { return 0xFFF; }
+        let whole = sc as u64;
+        let fraction = sc - whole as f64;
+        let q = whole + if fraction >= 0.5 { 1 } else { 0 };
+        ((q as u64) & 0xFFFu64) as u32
+    }
     pub const ATTEN_DB_LSB: u32 = 12;
     pub const ATTEN_DB_MASK: u32 = 0xFF000;
     #[inline] pub const fn get_atten_db(v: u32) -> u32 { (v >> 12) & 0xFF }
     #[inline] pub const fn set_atten_db(reg: u32, v: u32) -> u32 { (reg & !0xFF000) | ((v & 0xFF) << 12) }
     #[inline] pub fn atten_db_to_db(raw: u32) -> f64 { (((raw as u64) & 0xFFu64) as f64) * (0.5f64) + (0f64) }
-    #[inline] pub fn atten_db_from_db(val: f64) -> u32 { let c = if val < (0f64) { 0f64 } else if val > (63.5f64) { 63.5f64 } else { val }; let sc = (c - (0f64)) / (0.5f64); let q = if sc >= 0.0 { (sc + 0.5) as i64 } else { (sc - 0.5) as i64 }; ((q as u64) & 0xFFu64) as u32 }
+    #[inline] pub fn atten_db_from_db(val: f64) -> u32 { let c = if val < (0f64) { 0f64 } else if val > (63.5f64) { 63.5f64 } else { val }; let sc = (c - (0f64)) / (0.5f64);
+        if sc <= 0.0 { return 0x0; }
+        if sc >= 255.0 { return 0xFF; }
+        let whole = sc as u64;
+        let fraction = sc - whole as f64;
+        let q = whole + if fraction >= 0.5 { 1 } else { 0 };
+        ((q as u64) & 0xFFu64) as u32
+    }
     pub const ACTIVE_LSB: u32 = 20;
     pub const ACTIVE_MASK: u32 = 0x100000;
     #[inline] pub const fn get_active(v: u32) -> u32 { (v >> 20) & 0x1 }
@@ -223,7 +302,14 @@ pub mod reg_ch1_rssi {
     #[inline] pub const fn get_rssi_raw(v: u32) -> u32 { (v >> 0) & 0xFFFF }
     #[inline] pub const fn set_rssi_raw(reg: u32, v: u32) -> u32 { (reg & !0xFFFF) | ((v & 0xFFFF) << 0) }
     #[inline] pub fn rssi_raw_to_dbm(raw: u32) -> f64 { (((raw as u64) & 0xFFFFu64) as f64) * (0.01f64) + (0f64) }
-    #[inline] pub fn rssi_raw_from_dbm(val: f64) -> u32 { let c = if val < (0f64) { 0f64 } else if val > (655.35000000000002f64) { 655.35000000000002f64 } else { val }; let sc = (c - (0f64)) / (0.01f64); let q = if sc >= 0.0 { (sc + 0.5) as i64 } else { (sc - 0.5) as i64 }; ((q as u64) & 0xFFFFu64) as u32 }
+    #[inline] pub fn rssi_raw_from_dbm(val: f64) -> u32 { let c = if val < (0f64) { 0f64 } else if val > (655.35000000000002f64) { 655.35000000000002f64 } else { val }; let sc = (c - (0f64)) / (0.01f64);
+        if sc <= 0.0 { return 0x0; }
+        if sc >= 65535.0 { return 0xFFFF; }
+        let whole = sc as u64;
+        let fraction = sc - whole as f64;
+        let q = whole + if fraction >= 0.5 { 1 } else { 0 };
+        ((q as u64) & 0xFFFFu64) as u32
+    }
 }
 
 /// Register `CH2_PHASE_GAIN` @ `0x40` — Element phase shifter & attenuator (CH[2])
@@ -243,13 +329,27 @@ pub mod reg_ch2_phase_gain {
     #[inline] pub const fn get_phase_deg(v: u32) -> u32 { (v >> 0) & 0xFFF }
     #[inline] pub const fn set_phase_deg(reg: u32, v: u32) -> u32 { (reg & !0xFFF) | ((v & 0xFFF) << 0) }
     #[inline] pub fn phase_deg_to_deg(raw: u32) -> f64 { (((raw as u64) & 0xFFFu64) as f64) * (0.10000000000000001f64) + (0f64) }
-    #[inline] pub fn phase_deg_from_deg(val: f64) -> u32 { let c = if val < (0f64) { 0f64 } else if val > (360f64) { 360f64 } else { val }; let sc = (c - (0f64)) / (0.10000000000000001f64); let q = if sc >= 0.0 { (sc + 0.5) as i64 } else { (sc - 0.5) as i64 }; ((q as u64) & 0xFFFu64) as u32 }
+    #[inline] pub fn phase_deg_from_deg(val: f64) -> u32 { let c = if val < (0f64) { 0f64 } else if val > (360f64) { 360f64 } else { val }; let sc = (c - (0f64)) / (0.10000000000000001f64);
+        if sc <= 0.0 { return 0x0; }
+        if sc >= 4095.0 { return 0xFFF; }
+        let whole = sc as u64;
+        let fraction = sc - whole as f64;
+        let q = whole + if fraction >= 0.5 { 1 } else { 0 };
+        ((q as u64) & 0xFFFu64) as u32
+    }
     pub const ATTEN_DB_LSB: u32 = 12;
     pub const ATTEN_DB_MASK: u32 = 0xFF000;
     #[inline] pub const fn get_atten_db(v: u32) -> u32 { (v >> 12) & 0xFF }
     #[inline] pub const fn set_atten_db(reg: u32, v: u32) -> u32 { (reg & !0xFF000) | ((v & 0xFF) << 12) }
     #[inline] pub fn atten_db_to_db(raw: u32) -> f64 { (((raw as u64) & 0xFFu64) as f64) * (0.5f64) + (0f64) }
-    #[inline] pub fn atten_db_from_db(val: f64) -> u32 { let c = if val < (0f64) { 0f64 } else if val > (63.5f64) { 63.5f64 } else { val }; let sc = (c - (0f64)) / (0.5f64); let q = if sc >= 0.0 { (sc + 0.5) as i64 } else { (sc - 0.5) as i64 }; ((q as u64) & 0xFFu64) as u32 }
+    #[inline] pub fn atten_db_from_db(val: f64) -> u32 { let c = if val < (0f64) { 0f64 } else if val > (63.5f64) { 63.5f64 } else { val }; let sc = (c - (0f64)) / (0.5f64);
+        if sc <= 0.0 { return 0x0; }
+        if sc >= 255.0 { return 0xFF; }
+        let whole = sc as u64;
+        let fraction = sc - whole as f64;
+        let q = whole + if fraction >= 0.5 { 1 } else { 0 };
+        ((q as u64) & 0xFFu64) as u32
+    }
     pub const ACTIVE_LSB: u32 = 20;
     pub const ACTIVE_MASK: u32 = 0x100000;
     #[inline] pub const fn get_active(v: u32) -> u32 { (v >> 20) & 0x1 }
@@ -273,7 +373,14 @@ pub mod reg_ch2_rssi {
     #[inline] pub const fn get_rssi_raw(v: u32) -> u32 { (v >> 0) & 0xFFFF }
     #[inline] pub const fn set_rssi_raw(reg: u32, v: u32) -> u32 { (reg & !0xFFFF) | ((v & 0xFFFF) << 0) }
     #[inline] pub fn rssi_raw_to_dbm(raw: u32) -> f64 { (((raw as u64) & 0xFFFFu64) as f64) * (0.01f64) + (0f64) }
-    #[inline] pub fn rssi_raw_from_dbm(val: f64) -> u32 { let c = if val < (0f64) { 0f64 } else if val > (655.35000000000002f64) { 655.35000000000002f64 } else { val }; let sc = (c - (0f64)) / (0.01f64); let q = if sc >= 0.0 { (sc + 0.5) as i64 } else { (sc - 0.5) as i64 }; ((q as u64) & 0xFFFFu64) as u32 }
+    #[inline] pub fn rssi_raw_from_dbm(val: f64) -> u32 { let c = if val < (0f64) { 0f64 } else if val > (655.35000000000002f64) { 655.35000000000002f64 } else { val }; let sc = (c - (0f64)) / (0.01f64);
+        if sc <= 0.0 { return 0x0; }
+        if sc >= 65535.0 { return 0xFFFF; }
+        let whole = sc as u64;
+        let fraction = sc - whole as f64;
+        let q = whole + if fraction >= 0.5 { 1 } else { 0 };
+        ((q as u64) & 0xFFFFu64) as u32
+    }
 }
 
 /// Register `CH3_PHASE_GAIN` @ `0x50` — Element phase shifter & attenuator (CH[3])
@@ -293,13 +400,27 @@ pub mod reg_ch3_phase_gain {
     #[inline] pub const fn get_phase_deg(v: u32) -> u32 { (v >> 0) & 0xFFF }
     #[inline] pub const fn set_phase_deg(reg: u32, v: u32) -> u32 { (reg & !0xFFF) | ((v & 0xFFF) << 0) }
     #[inline] pub fn phase_deg_to_deg(raw: u32) -> f64 { (((raw as u64) & 0xFFFu64) as f64) * (0.10000000000000001f64) + (0f64) }
-    #[inline] pub fn phase_deg_from_deg(val: f64) -> u32 { let c = if val < (0f64) { 0f64 } else if val > (360f64) { 360f64 } else { val }; let sc = (c - (0f64)) / (0.10000000000000001f64); let q = if sc >= 0.0 { (sc + 0.5) as i64 } else { (sc - 0.5) as i64 }; ((q as u64) & 0xFFFu64) as u32 }
+    #[inline] pub fn phase_deg_from_deg(val: f64) -> u32 { let c = if val < (0f64) { 0f64 } else if val > (360f64) { 360f64 } else { val }; let sc = (c - (0f64)) / (0.10000000000000001f64);
+        if sc <= 0.0 { return 0x0; }
+        if sc >= 4095.0 { return 0xFFF; }
+        let whole = sc as u64;
+        let fraction = sc - whole as f64;
+        let q = whole + if fraction >= 0.5 { 1 } else { 0 };
+        ((q as u64) & 0xFFFu64) as u32
+    }
     pub const ATTEN_DB_LSB: u32 = 12;
     pub const ATTEN_DB_MASK: u32 = 0xFF000;
     #[inline] pub const fn get_atten_db(v: u32) -> u32 { (v >> 12) & 0xFF }
     #[inline] pub const fn set_atten_db(reg: u32, v: u32) -> u32 { (reg & !0xFF000) | ((v & 0xFF) << 12) }
     #[inline] pub fn atten_db_to_db(raw: u32) -> f64 { (((raw as u64) & 0xFFu64) as f64) * (0.5f64) + (0f64) }
-    #[inline] pub fn atten_db_from_db(val: f64) -> u32 { let c = if val < (0f64) { 0f64 } else if val > (63.5f64) { 63.5f64 } else { val }; let sc = (c - (0f64)) / (0.5f64); let q = if sc >= 0.0 { (sc + 0.5) as i64 } else { (sc - 0.5) as i64 }; ((q as u64) & 0xFFu64) as u32 }
+    #[inline] pub fn atten_db_from_db(val: f64) -> u32 { let c = if val < (0f64) { 0f64 } else if val > (63.5f64) { 63.5f64 } else { val }; let sc = (c - (0f64)) / (0.5f64);
+        if sc <= 0.0 { return 0x0; }
+        if sc >= 255.0 { return 0xFF; }
+        let whole = sc as u64;
+        let fraction = sc - whole as f64;
+        let q = whole + if fraction >= 0.5 { 1 } else { 0 };
+        ((q as u64) & 0xFFu64) as u32
+    }
     pub const ACTIVE_LSB: u32 = 20;
     pub const ACTIVE_MASK: u32 = 0x100000;
     #[inline] pub const fn get_active(v: u32) -> u32 { (v >> 20) & 0x1 }
@@ -323,7 +444,14 @@ pub mod reg_ch3_rssi {
     #[inline] pub const fn get_rssi_raw(v: u32) -> u32 { (v >> 0) & 0xFFFF }
     #[inline] pub const fn set_rssi_raw(reg: u32, v: u32) -> u32 { (reg & !0xFFFF) | ((v & 0xFFFF) << 0) }
     #[inline] pub fn rssi_raw_to_dbm(raw: u32) -> f64 { (((raw as u64) & 0xFFFFu64) as f64) * (0.01f64) + (0f64) }
-    #[inline] pub fn rssi_raw_from_dbm(val: f64) -> u32 { let c = if val < (0f64) { 0f64 } else if val > (655.35000000000002f64) { 655.35000000000002f64 } else { val }; let sc = (c - (0f64)) / (0.01f64); let q = if sc >= 0.0 { (sc + 0.5) as i64 } else { (sc - 0.5) as i64 }; ((q as u64) & 0xFFFFu64) as u32 }
+    #[inline] pub fn rssi_raw_from_dbm(val: f64) -> u32 { let c = if val < (0f64) { 0f64 } else if val > (655.35000000000002f64) { 655.35000000000002f64 } else { val }; let sc = (c - (0f64)) / (0.01f64);
+        if sc <= 0.0 { return 0x0; }
+        if sc >= 65535.0 { return 0xFFFF; }
+        let whole = sc as u64;
+        let fraction = sc - whole as f64;
+        let q = whole + if fraction >= 0.5 { 1 } else { 0 };
+        ((q as u64) & 0xFFFFu64) as u32
+    }
 }
 
 /// Register `BEAM_WEIGHT_LUT` @ `0x80` — 16-word complex beam-steering weight table

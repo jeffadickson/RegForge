@@ -230,7 +230,9 @@ begin
                         if std_logic'('1') = '0' then
                             v_err := '1';
                         else
+                            v_next := reg_hub_ctrl_q;
                             v_next := (reg_hub_ctrl_q and (not wmask)) or (wdata_int and wmask);
+                            v_next := (v_next and "00000000000000000000000000000111") or (reg_hub_ctrl_q and "11111111111111111111111111111000");
                             reg_hub_ctrl_a <= v_next; reg_hub_ctrl_b <= v_next; reg_hub_ctrl_c <= v_next;
                             pulse_hub_ctrl_go <= wdata_int(2 downto 2);
                         end if;
@@ -258,7 +260,9 @@ begin
                         if std_logic'('1') = '0' then
                             v_err := '1';
                         else
+                            v_next := reg_pkt_counter_q;
                             v_next := (reg_pkt_counter_q and (not wmask)) or (wdata_int and wmask);
+                            v_next := (v_next and "11111111111111111111111111111111") or (reg_pkt_counter_q and "00000000000000000000000000000000");
                             reg_pkt_counter_q <= v_next;
                         end if;
                     end if;
@@ -270,7 +274,9 @@ begin
                         if std_logic'('1') = '0' then
                             v_err := '1';
                         else
+                            v_next := reg_hub_ctrl_q;
                             v_next := (reg_hub_ctrl_q and (not wmask)) or (wdata_int and wmask);
+                            v_next := (v_next and "00000000000000000000000000000111") or (reg_hub_ctrl_q and "11111111111111111111111111111000");
                             reg_hub_ctrl_a <= v_next; reg_hub_ctrl_b <= v_next; reg_hub_ctrl_c <= v_next;
                             pulse_hub_ctrl_go <= wdata_int(2 downto 2);
                         end if;
@@ -283,7 +289,9 @@ begin
                         if std_logic'('1') = '0' then
                             v_err := '1';
                         else
+                            v_next := reg_aes_key_128_w0_q;
                             v_next := (reg_aes_key_128_w0_q and (not wmask)) or (wdata_int and wmask);
+                            v_next := (v_next and "11111111111111111111111111111111") or (reg_aes_key_128_w0_q and "00000000000000000000000000000000");
                             reg_aes_key_128_w0_q <= v_next;
                         end if;
                     end if;
@@ -295,7 +303,9 @@ begin
                         if std_logic'('1') = '0' then
                             v_err := '1';
                         else
+                            v_next := reg_aes_key_128_w1_q;
                             v_next := (reg_aes_key_128_w1_q and (not wmask)) or (wdata_int and wmask);
+                            v_next := (v_next and "11111111111111111111111111111111") or (reg_aes_key_128_w1_q and "00000000000000000000000000000000");
                             reg_aes_key_128_w1_q <= v_next;
                         end if;
                     end if;
@@ -307,7 +317,9 @@ begin
                         if std_logic'('1') = '0' then
                             v_err := '1';
                         else
+                            v_next := reg_aes_key_128_w2_q;
                             v_next := (reg_aes_key_128_w2_q and (not wmask)) or (wdata_int and wmask);
+                            v_next := (v_next and "11111111111111111111111111111111") or (reg_aes_key_128_w2_q and "00000000000000000000000000000000");
                             reg_aes_key_128_w2_q <= v_next;
                         end if;
                     end if;
@@ -319,7 +331,9 @@ begin
                         if std_logic'('1') = '0' then
                             v_err := '1';
                         else
+                            v_next := reg_aes_key_128_w3_q;
                             v_next := (reg_aes_key_128_w3_q and (not wmask)) or (wdata_int and wmask);
+                            v_next := (v_next and "11111111111111111111111111111111") or (reg_aes_key_128_w3_q and "00000000000000000000000000000000");
                             reg_aes_key_128_w3_q <= v_next;
                         end if;
                     end if;

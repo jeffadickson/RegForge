@@ -178,7 +178,9 @@ begin
                         if lk_wdt_lock_unlocked = '0' then
                             v_err := '1';
                         else
+                            v_next := reg_wdt_ctrl_q;
                             v_next := (reg_wdt_ctrl_q and (not wmask)) or (wdata_int and wmask);
+                            v_next := (v_next and "00000000000000000000000000001111") or (reg_wdt_ctrl_q and "11111111111111111111111111110000");
                             reg_wdt_ctrl_a <= v_next; reg_wdt_ctrl_b <= v_next; reg_wdt_ctrl_c <= v_next;
                             lk_wdt_lock_step <= (others => '0');
                         end if;
@@ -191,7 +193,9 @@ begin
                         if std_logic'('1') = '0' then
                             v_err := '1';
                         else
+                            v_next := reg_wdt_kick_q;
                             v_next := (reg_wdt_kick_q and (not wmask)) or (wdata_int and wmask);
+                            v_next := (v_next and "00000000000000000000000000000001") or (reg_wdt_kick_q and "11111111111111111111111111111110");
                             reg_wdt_kick_q <= v_next;
                             pulse_wdt_kick_kick <= wdata_int(0 downto 0);
                         end if;
@@ -204,7 +208,9 @@ begin
                         if lk_wdt_prescale_lock_unlocked = '0' then
                             v_err := '1';
                         else
+                            v_next := reg_wdt_period_q;
                             v_next := (reg_wdt_period_q and (not wmask)) or (wdata_int and wmask);
+                            v_next := (v_next and "11111111111111111111111111111111") or (reg_wdt_period_q and "00000000000000000000000000000000");
                             reg_wdt_period_q <= v_next;
                             lk_wdt_prescale_lock_step <= (others => '0');
                         end if;
@@ -213,11 +219,14 @@ begin
                 if unsigned(req_addr) = to_unsigned(28, 10) then
                     v_matched := true;
                     v_rdata := reg_wdt_status_q;
+                    v_rdata(2) := wdt_status_active_i;
                     if bus_wr = '1' then
                         if std_logic'('1') = '0' then
                             v_err := '1';
                         else
+                            v_next := reg_wdt_status_q;
                             v_next := (reg_wdt_status_q and (not wmask)) or (wdata_int and wmask);
+                            v_next := (v_next and "00000000000000000000000000000011") or (reg_wdt_status_q and "11111111111111111111111111111100");
                             reg_wdt_status_q <= v_next;
                         end if;
                     end if;

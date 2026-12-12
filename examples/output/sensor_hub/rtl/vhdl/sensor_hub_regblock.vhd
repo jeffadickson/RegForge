@@ -126,7 +126,9 @@ begin
                         if std_logic'('1') = '0' then
                             v_err := '1';
                         else
+                            v_next := reg_ctrl_q;
                             v_next := (reg_ctrl_q and (not wmask)) or (wdata_int and wmask);
+                            v_next := (v_next and "00000000000000000000000000011111") or (reg_ctrl_q and "11111111111111111111111111100000");
                             reg_ctrl_q <= v_next; reg_ctrl_p <= xor_reduce(v_next);
                             pulse_ctrl_trig <= wdata_int(4 downto 4);
                         end if;
@@ -139,7 +141,9 @@ begin
                         if std_logic'('1') = '0' then
                             v_err := '1';
                         else
+                            v_next := reg_cal_coeff_q;
                             v_next := (reg_cal_coeff_q and (not wmask)) or (wdata_int and wmask);
+                            v_next := (v_next and "11111111111111111111111111111111") or (reg_cal_coeff_q and "00000000000000000000000000000000");
                             reg_cal_coeff_q <= v_next;
                         end if;
                     end if;
@@ -151,7 +155,9 @@ begin
                         if std_logic'('1') = '0' then
                             v_err := '1';
                         else
+                            v_next := reg_irq_stat_q;
                             v_next := (reg_irq_stat_q and (not wmask)) or (wdata_int and wmask);
+                            v_next := (v_next and "00000000000000000000000000000011") or (reg_irq_stat_q and "11111111111111111111111111111100");
                             reg_irq_stat_q <= v_next;
                         end if;
                     end if;

@@ -4,6 +4,7 @@ using RegForge.Core;
 using RegForge.Core.Ecc;
 using RegForge.Core.Model;
 using RegForge.Hse;
+using RegForge.Core.Diagnostics;
 
 namespace RegForge.Cli;
 
@@ -20,7 +21,10 @@ public static class Program
         try
         {
             ConfigureLogForgeFromArgs(args);
-            return args[0].ToLowerInvariant() switch
+            // Never log the argument list. It can contain user paths or transport options.
+            string command = args[0].ToLowerInvariant();
+            using var stage = RegForgeLog.Stage("command");
+            int exitCode = command switch
             {
                 "generate" or "gen" => RunGenerate(args[1..]),
                 "validate" or "check" => RunValidate(args[1..]),
@@ -33,6 +37,8 @@ public static class Program
                 "init" => RunInit(args[1..]),
                 _ => UnknownCommand(args[0])
             };
+            RegForgeLog.Info("result", $"Command completed", ("command", command), ("exitCode", exitCode));
+            return exitCode;
         }
         catch (Exception ex)
         {
@@ -246,6 +252,13 @@ public static class Program
 
     private static void PrintDiagnostics(List<Diagnostic> diags, bool json = false)
     {
+        foreach (var d in diags)
+        {
+            if (d.Severity == DiagnosticSeverity.Error)
+                RegForgeLog.Error("diagnostic", $"Validation error", ("code", d.Code), ("line", d.Span?.Line));
+            else if (d.Severity == DiagnosticSeverity.Warning)
+                RegForgeLog.Warn("diagnostic", $"Validation warning", ("code", d.Code), ("line", d.Span?.Line));
+        }
         if (json)
         {
             var payload = diags.Select(d => new
@@ -281,6 +294,8 @@ public static class Program
         if (oldRes.HasErrors || newRes.HasErrors) return 2;
 
         var report = RegForge.Core.Analysis.SpecDiffAnalyzer.Compare(oldRes.Block, newRes.Block);
+        RegForgeLog.Info("diff", $"Compared register maps", ("breaking", report.BreakingCount),
+            ("additions", report.NonBreakingCount), ("changes", report.Changes.Count));
         if (asMd)
             Console.WriteLine(RegForge.Core.Analysis.SpecDiffAnalyzer.FormatMarkdown(report));
         else
@@ -306,6 +321,8 @@ public static class Program
             return (r.Block, r.Diagnostics);
         });
         PrintDiagnostics(res.Diagnostics);
+        RegForgeLog.Info("soc", $"Checked peripheral windows", ("instances", res.Instances.Count),
+            ("errors", res.HasErrors), ("files", res.Files.Count));
         if (res.HasErrors) return 2;
         RegForgePipeline.WriteFiles(outDir, res.Files);
         Console.WriteLine($"RegForge composed SoC '{res.Manifest.Name}' ({res.Instances.Count} peripherals, {res.Files.Count} files) -> {Path.GetFullPath(outDir)}");

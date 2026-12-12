@@ -1,0 +1,626 @@
+[DOCUMENT]
+TITLE: RegForge compiler and runtime contracts
+
+[REQUIREMENT]
+UID: RF-PARSE
+STATUS: Draft
+TITLE: Source elaboration
+STATEMENT: >>>
+The Cameo-Reg frontend shall resolve imports, parameter overrides and conditional groups and report malformed syntax.
+<<<
+COMMENT: >>>
+Inferred contract. Implementation under src/RegForge.Core/Dsl/CameoRegParser.cs.
+Verification via CameoRegV2_ParamOverrides_SwitchConditionalBranchesAndChannelCount and MultiSyntaxErrorInput_NeverCrashesAndReportsAllErrorsAtOnce. Evidence in docs/engineering/pages/evidence.md.
+<<<
+
+[REQUIREMENT]
+UID: RF-IMPORT
+STATUS: Draft
+TITLE: Input formats
+STATEMENT: >>>
+The importer shall accept the supported SystemRDL, YAML, JSON and annotated HDL fixtures.
+<<<
+COMMENT: >>>
+Inferred contract. Implementation under src/RegForge.Core/Importers/SpecImporters.cs.
+Verification via RegForgeTests.cs importer tests and InlineHdlAnnotations_SvAndVhdl_AndAdvancedSystemRdl_AllImportCleanly. Evidence in docs/engineering/pages/evidence.md.
+<<<
+
+[REQUIREMENT]
+UID: RF-SCRIPT
+STATUS: Draft
+TITLE: Cameo script host
+STATEMENT: >>>
+The hermetic host shall lower supported register descriptions and reject malformed point pairs.
+<<<
+COMMENT: >>>
+Inferred contract. Implementation under src/RegForge.Cameo/CameoRegScriptHost.cs.
+Verification via PhasedArrayCameoScript_RunsHermeticallyWithSharpUnitsAndGeneratesAllTargets and InvalidCsvPointIsNotDiscarded. Evidence in docs/engineering/pages/evidence.md.
+<<<
+
+[REQUIREMENT]
+UID: RF-TRANSLATE
+STATUS: Draft
+TITLE: Translation
+STATEMENT: >>>
+The translator shall emit compilable Cameo-Reg for the three supported translator fixtures.
+<<<
+COMMENT: >>>
+Inferred contract. Implementation under src/RegForge.Core/Translators/UtilityTranslators.cs.
+Verification via Top3UtilityTranslators_CSharp_TranslateToCameoRegAndCompileCleanly. Evidence in docs/engineering/pages/evidence.md.
+<<<
+
+[REQUIREMENT]
+UID: RF-ECC
+STATUS: Draft
+TITLE: Hsiao SECDED
+STATEMENT: >>>
+For the reference word at widths 8, 16, 32 and 64 the decoder shall correct every single-bit error and detect every double-bit error in the encoded word.
+<<<
+COMMENT: >>>
+Inferred contract. Implementation under src/RegForge.Core/Ecc/HsiaoCode.cs.
+Verification via HsiaoCode_ExhaustivelyCorrectsAll1BitAndDetectsAll2BitErrors. Evidence in docs/engineering/pages/evidence.md.
+<<<
+
+[REQUIREMENT]
+UID: RF-MODEL
+STATUS: Draft
+TITLE: Register model conventions
+STATEMENT: >>>
+The elaborated big-endian MSB0 fixture shall preserve the declared byte order and normalize field positions to internal least-significant-bit indices.
+<<<
+COMMENT: >>>
+Inferred contract. Implementation under src/RegForge.Core/Model/RegModel.cs, Model/RegModelExtensions.cs, Dsl/CameoRegLexer.cs and Validation/DesignRuleChecker.cs.
+Verification via BigEndianMsb0Example_TranslatesBitsAndByteSwaps. Evidence in docs/engineering/pages/evidence.md.
+<<<
+
+[REQUIREMENT]
+UID: RF-DRC
+STATUS: Draft
+TITLE: Rejection before publication
+STATEMENT: >>>
+Invalid raw ranges and nonfinite derived calibration shall generate error diagnostics before artifacts are published.
+<<<
+COMMENT: >>>
+Inferred contract. Implementation under src/RegForge.Core/Validation/DesignRuleChecker.cs.
+Verification via CameoRegV2_FieldRangeDrc_DetectsInvertedAndOverflowRanges and InvalidCalibrationPublishesNothing. Evidence in docs/engineering/pages/evidence.md.
+<<<
+
+[REQUIREMENT]
+UID: RF-NEGATIVE
+STATUS: Draft
+TITLE: Physical endpoint order
+STATEMENT: >>>
+The compiler shall order both physical endpoints of a scaled field regardless of the sign of the scale.
+<<<
+COMMENT: >>>
+Inferred contract. Implementation under src/RegForge.Core/Validation/DesignRuleChecker.cs.
+Verification via DecreasingScaleUsesOrderedBounds and AllWidthsWithExactlyRepresentableInputs, GitHub #8. Evidence in docs/engineering/pages/evidence.md.
+<<<
+
+[REQUIREMENT]
+UID: RF-WIDE
+STATUS: Draft
+TITLE: Full-width saturation
+STATEMENT: >>>
+Linear inverse conversion shall round toward the nearest raw integer with ties away from zero and saturate before packing. The unsigned upper half and signed extrema shall remain addressable.
+<<<
+COMMENT: >>>
+Inferred contract. Implementation under src/RegForge.Hse/RegMapManifest.cs and RegForge.Core/Generators/Software/PhysicalCode.cs.
+Verification via UnsignedHighHalfAndRoundedUpperEndpointSaturate, Signed64UsesFullTwosComplementRange and QuantizationDoesNotRoundTwice, GitHub #9. Evidence in docs/engineering/pages/evidence.md.
+<<<
+
+[REQUIREMENT]
+UID: RF-LANGUAGES
+STATUS: Draft
+TITLE: Shared field semantics
+STATEMENT: >>>
+C99, C++20, Rust, Python and C# shall satisfy the same exact bidirectional examples for linear, signed, decreasing, saturating and table-based mappings.
+<<<
+COMMENT: >>>
+Inferred contract. Implementation under src/RegForge.Core/Generators/Software, RegForge.Hse/RegMapManifest.cs and runtime/python/regforge_hse/regmap.py.
+Verification via SharedTargetVectors and tests/conformance/native.sh. Evidence in docs/engineering/pages/evidence.md.
+<<<
+
+[REQUIREMENT]
+UID: RF-BUS
+STATUS: Draft
+TITLE: Direct bus semantics
+STATEMENT: >>>
+The direct GPIO fixture shall honor byte strobes, paired atomic mask lanes, live read-only inputs, reset state and reserved bits in both HDL backends.
+<<<
+COMMENT: >>>
+Inferred contract. Implementation under src/RegForge.Core/Generators/Rtl/VerilogGenerator.cs and VhdlGenerator.cs.
+Verification via tests/conformance/Oracle.fsx and replay.sh, GitHub #10. Evidence in docs/engineering/pages/evidence.md.
+<<<
+
+[REQUIREMENT]
+UID: RF-LOG
+STATUS: Draft
+TITLE: Structured diagnostics
+STATEMENT: >>>
+When file logging is requested, RegForge shall emit LogForge-readable records with invocation identity, stage, nonempty message, elapsed time for completed stages and a structured result for normal command returns.
+<<<
+COMMENT: >>>
+Inferred contract. Implementation under src/RegForge.Core/Diagnostics/RegForgeLog.cs and RegForge.Cli/Program.cs.
+Verification via IoHubAdaptersFifoMemAndEcosystemExporters_AllGenerateCleanly and scripts/check_logforge.ps1, GitHub #11. Evidence in docs/engineering/pages/evidence.md.
+<<<
+
+[REQUIREMENT]
+UID: RF-HSE
+STATUS: Draft
+TITLE: Host transport
+STATEMENT: >>>
+Transport retries shall preserve host results and expose observed communication failures through metrics.
+<<<
+COMMENT: >>>
+Inferred contract. Implementation under src/RegForge.Hse.
+Verification via TransportDecoratorChain_RecoversFromInjectedCrcFaultsAndTracksMetrics. Evidence in docs/engineering/pages/evidence.md.
+<<<
+
+[REQUIREMENT]
+UID: RF-STATIC
+STATUS: Draft
+TITLE: Freestanding C++
+STATEMENT: >>>
+Generated embedded C++ shall pass the static allocation checker and the supplied ELF audit on the supported fixtures.
+<<<
+COMMENT: >>>
+Inferred contract. Implementation under src/RegForge.Core/Validation/CppStaticAllocChecker.cs.
+Verification via CppStaticAllocChecker_RejectsDynamicHeapAndPassesAllGeneratedAndDemoCpp and tests/cpp_verify/verify_static_alloc.sh. Evidence in docs/engineering/pages/evidence.md.
+<<<
+
+[REQUIREMENT]
+UID: RF-ROUTING
+STATUS: Draft
+TITLE: Target isolation
+STATEMENT: >>>
+The union of eligible single-bit output selections shall equal the all-target artifact set. None shall produce no artifacts. Markdown may omit links to unselected SVG files.
+<<<
+COMMENT: >>>
+Inferred contract. Implementation under src/RegForge.Core/RegForgePipeline.cs.
+Verification via IndividualTargetsPartitionAllArtifacts and scripts/mutate_generators.ps1. Evidence in docs/engineering/pages/evidence.md.
+<<<
+
+[REQUIREMENT]
+UID: RF-EMIT-VERILOG
+STATUS: Draft
+TITLE: Verilog emission
+STATEMENT: >>>
+When selected for an eligible block, Verilog shall generate the SystemVerilog block and applicable hardening and clock crossing primitives matching the reviewed example output.
+<<<
+COMMENT: >>>
+Inferred contract. Implementation under src/RegForge.Core/Generators/Rtl/VerilogGenerator.cs.
+Verification via GeneratorContractTests.IndividualTargetsPartitionAllArtifacts, EmitTargets.Verilog. Evidence in docs/engineering/pages/evidence.md.
+<<<
+
+[REQUIREMENT]
+UID: RF-EMIT-VHDL
+STATUS: Draft
+TITLE: Vhdl emission
+STATEMENT: >>>
+When selected for an eligible block, Vhdl shall generate the VHDL-2008 register block matching the reviewed example output.
+<<<
+COMMENT: >>>
+Inferred contract. Implementation under src/RegForge.Core/Generators/Rtl/VhdlGenerator.cs.
+Verification via GeneratorContractTests.IndividualTargetsPartitionAllArtifacts, EmitTargets.Vhdl. Evidence in docs/engineering/pages/evidence.md.
+<<<
+
+[REQUIREMENT]
+UID: RF-EMIT-CHISEL
+STATUS: Draft
+TITLE: Chisel emission
+STATEMENT: >>>
+When selected for an eligible block, Chisel shall generate the Chisel black-box wrapper matching the reviewed example output.
+<<<
+COMMENT: >>>
+Inferred contract. Implementation under src/RegForge.Core/Generators/Software/EcosystemGenerators.cs.
+Verification via GeneratorContractTests.IndividualTargetsPartitionAllArtifacts, EmitTargets.Chisel. Evidence in docs/engineering/pages/evidence.md.
+<<<
+
+[REQUIREMENT]
+UID: RF-EMIT-SPINALHDL
+STATUS: Draft
+TITLE: SpinalHdl emission
+STATEMENT: >>>
+When selected for an eligible block, SpinalHdl shall generate the SpinalHDL black-box wrapper matching the reviewed example output.
+<<<
+COMMENT: >>>
+Inferred contract. Implementation under src/RegForge.Core/Generators/Software/EcosystemGenerators.cs.
+Verification via GeneratorContractTests.IndividualTargetsPartitionAllArtifacts, EmitTargets.SpinalHdl. Evidence in docs/engineering/pages/evidence.md.
+<<<
+
+[REQUIREMENT]
+UID: RF-EMIT-AMARANTH
+STATUS: Draft
+TITLE: Amaranth emission
+STATEMENT: >>>
+When selected for an eligible block, Amaranth shall generate the Amaranth wrapper matching the reviewed example output.
+<<<
+COMMENT: >>>
+Inferred contract. Implementation under src/RegForge.Core/Generators/Software/EcosystemGenerators.cs.
+Verification via GeneratorContractTests.IndividualTargetsPartitionAllArtifacts, EmitTargets.Amaranth. Evidence in docs/engineering/pages/evidence.md.
+<<<
+
+[REQUIREMENT]
+UID: RF-EMIT-CLASH
+STATUS: Draft
+TITLE: Clash emission
+STATEMENT: >>>
+When selected for an eligible block, Clash shall generate the Clash wrapper matching the reviewed example output.
+<<<
+COMMENT: >>>
+Inferred contract. Implementation under src/RegForge.Core/Generators/Software/EcosystemGenerators.cs.
+Verification via GeneratorContractTests.IndividualTargetsPartitionAllArtifacts, EmitTargets.Clash. Evidence in docs/engineering/pages/evidence.md.
+<<<
+
+[REQUIREMENT]
+UID: RF-EMIT-CAMEOEMBED
+STATUS: Draft
+TITLE: CameoEmbed emission
+STATEMENT: >>>
+When selected for an eligible block, CameoEmbed shall generate the Cameo bring-up script matching the reviewed example output.
+<<<
+COMMENT: >>>
+Inferred contract. Implementation under src/RegForge.Core/Generators/Software/CameoEmbedGenerator.cs.
+Verification via GeneratorContractTests.IndividualTargetsPartitionAllArtifacts, EmitTargets.CameoEmbed. Evidence in docs/engineering/pages/evidence.md.
+<<<
+
+[REQUIREMENT]
+UID: RF-EMIT-AXI4LITE
+STATUS: Draft
+TITLE: Axi4Lite emission
+STATEMENT: >>>
+When selected for an eligible block, Axi4Lite shall generate the AXI4-Lite adapter for an enabled bus matching the reviewed example output.
+<<<
+COMMENT: >>>
+Inferred contract. Implementation under src/RegForge.Core/Generators/Rtl/VerilogGenerator.cs.
+Verification via GeneratorContractTests.IndividualTargetsPartitionAllArtifacts, EmitTargets.Axi4Lite. Evidence in docs/engineering/pages/evidence.md.
+<<<
+
+[REQUIREMENT]
+UID: RF-EMIT-AXI4FULL
+STATUS: Draft
+TITLE: Axi4Full emission
+STATEMENT: >>>
+When selected for an eligible block, Axi4Full shall generate the AXI4 burst adapter for an enabled bus matching the reviewed example output.
+<<<
+COMMENT: >>>
+Inferred contract. Implementation under src/RegForge.Core/Generators/Rtl/BusAdaptersGenerator.cs.
+Verification via GeneratorContractTests.IndividualTargetsPartitionAllArtifacts, EmitTargets.Axi4Full. Evidence in docs/engineering/pages/evidence.md.
+<<<
+
+[REQUIREMENT]
+UID: RF-EMIT-TILELINKUL
+STATUS: Draft
+TITLE: TileLinkUl emission
+STATEMENT: >>>
+When selected for an eligible block, TileLinkUl shall generate the TileLink-UL adapter for an enabled bus matching the reviewed example output.
+<<<
+COMMENT: >>>
+Inferred contract. Implementation under src/RegForge.Core/Generators/Rtl/BusAdaptersGenerator.cs.
+Verification via GeneratorContractTests.IndividualTargetsPartitionAllArtifacts, EmitTargets.TileLinkUl. Evidence in docs/engineering/pages/evidence.md.
+<<<
+
+[REQUIREMENT]
+UID: RF-EMIT-APB4
+STATUS: Draft
+TITLE: Apb4 emission
+STATEMENT: >>>
+When selected for an eligible block, Apb4 shall generate the APB4 adapter for an enabled bus matching the reviewed example output.
+<<<
+COMMENT: >>>
+Inferred contract. Implementation under src/RegForge.Core/Generators/Rtl/VerilogGenerator.cs.
+Verification via GeneratorContractTests.IndividualTargetsPartitionAllArtifacts, EmitTargets.Apb4. Evidence in docs/engineering/pages/evidence.md.
+<<<
+
+[REQUIREMENT]
+UID: RF-EMIT-UART
+STATUS: Draft
+TITLE: Uart emission
+STATEMENT: >>>
+When selected for an eligible block, Uart shall generate the UART bridge and dual-master top for enabled debug matching the reviewed example output.
+<<<
+COMMENT: >>>
+Inferred contract. Implementation under src/RegForge.Core/Generators/Rtl/UartDebugGenerator.cs.
+Verification via GeneratorContractTests.IndividualTargetsPartitionAllArtifacts, EmitTargets.Uart. Evidence in docs/engineering/pages/evidence.md.
+<<<
+
+[REQUIREMENT]
+UID: RF-EMIT-CONSTRAINTS
+STATUS: Draft
+TITLE: Constraints emission
+STATEMENT: >>>
+When selected for an eligible block, Constraints shall generate the XDC and SDC timing constraints matching the reviewed example output.
+<<<
+COMMENT: >>>
+Inferred contract. Implementation under src/RegForge.Core/Generators/Rtl/ConstraintsGenerator.cs.
+Verification via GeneratorContractTests.IndividualTargetsPartitionAllArtifacts, EmitTargets.Constraints. Evidence in docs/engineering/pages/evidence.md.
+<<<
+
+[REQUIREMENT]
+UID: RF-EMIT-TESTBENCH
+STATUS: Draft
+TITLE: Testbench emission
+STATEMENT: >>>
+When selected for an eligible block, Testbench shall generate the self-checking SystemVerilog bench matching the reviewed example output.
+<<<
+COMMENT: >>>
+Inferred contract. Implementation under src/RegForge.Core/Generators/Rtl/TestbenchGenerator.cs.
+Verification via GeneratorContractTests.IndividualTargetsPartitionAllArtifacts, EmitTargets.Testbench. Evidence in docs/engineering/pages/evidence.md.
+<<<
+
+[REQUIREMENT]
+UID: RF-EMIT-COCOTB
+STATUS: Draft
+TITLE: Cocotb emission
+STATEMENT: >>>
+When selected for an eligible block, Cocotb shall generate the cocotb test matching the reviewed example output.
+<<<
+COMMENT: >>>
+Inferred contract. Implementation under src/RegForge.Core/Generators/Rtl/TestbenchGenerator.cs.
+Verification via GeneratorContractTests.IndividualTargetsPartitionAllArtifacts, EmitTargets.Cocotb. Evidence in docs/engineering/pages/evidence.md.
+<<<
+
+[REQUIREMENT]
+UID: RF-EMIT-SHARPTESTBENCH
+STATUS: Draft
+TITLE: SharpTestBench emission
+STATEMENT: >>>
+When selected for an eligible block, SharpTestBench shall generate the SharpTestBench source and applicable physical tests matching the reviewed example output.
+<<<
+COMMENT: >>>
+Inferred contract. Implementation under src/RegForge.Core/Generators/Rtl/TestbenchGenerator.cs.
+Verification via GeneratorContractTests.IndividualTargetsPartitionAllArtifacts, EmitTargets.SharpTestBench. Evidence in docs/engineering/pages/evidence.md.
+<<<
+
+[REQUIREMENT]
+UID: RF-EMIT-CDCBRIDGE
+STATUS: Draft
+TITLE: CdcBridge emission
+STATEMENT: >>>
+When selected for an eligible block, CdcBridge shall generate the clock crossing bus wrapper for a bridge configuration matching the reviewed example output.
+<<<
+COMMENT: >>>
+Inferred contract. Implementation under src/RegForge.Core/Generators/Rtl/VerilogGenerator.cs.
+Verification via GeneratorContractTests.IndividualTargetsPartitionAllArtifacts, EmitTargets.CdcBridge. Evidence in docs/engineering/pages/evidence.md.
+<<<
+
+[REQUIREMENT]
+UID: RF-EMIT-RISC
+STATUS: Draft
+TITLE: Risc emission
+STATEMENT: >>>
+When selected for an eligible block, Risc shall generate the AXI-to-RISC bridge for an enabled bus matching the reviewed example output.
+<<<
+COMMENT: >>>
+Inferred contract. Implementation under src/RegForge.Core/Generators/Rtl/BusAdaptersGenerator.cs.
+Verification via GeneratorContractTests.IndividualTargetsPartitionAllArtifacts, EmitTargets.Risc. Evidence in docs/engineering/pages/evidence.md.
+<<<
+
+[REQUIREMENT]
+UID: RF-EMIT-WISHBONE
+STATUS: Draft
+TITLE: Wishbone emission
+STATEMENT: >>>
+When selected for an eligible block, Wishbone shall generate the Wishbone adapter for an enabled bus matching the reviewed example output.
+<<<
+COMMENT: >>>
+Inferred contract. Implementation under src/RegForge.Core/Generators/Rtl/BusAdaptersGenerator.cs.
+Verification via GeneratorContractTests.IndividualTargetsPartitionAllArtifacts, EmitTargets.Wishbone. Evidence in docs/engineering/pages/evidence.md.
+<<<
+
+[REQUIREMENT]
+UID: RF-EMIT-SPISLAVE
+STATUS: Draft
+TITLE: SpiSlave emission
+STATEMENT: >>>
+When selected for an eligible block, SpiSlave shall generate the SPI slave for an enabled peripheral matching the reviewed example output.
+<<<
+COMMENT: >>>
+Inferred contract. Implementation under src/RegForge.Core/Generators/Rtl/BusAdaptersGenerator.cs.
+Verification via GeneratorContractTests.IndividualTargetsPartitionAllArtifacts, EmitTargets.SpiSlave. Evidence in docs/engineering/pages/evidence.md.
+<<<
+
+[REQUIREMENT]
+UID: RF-EMIT-EXTCHIP
+STATUS: Draft
+TITLE: ExtChip emission
+STATEMENT: >>>
+When selected for an eligible block, ExtChip shall generate the external chip adapter when enabled matching the reviewed example output.
+<<<
+COMMENT: >>>
+Inferred contract. Implementation under src/RegForge.Core/Generators/Rtl/BusAdaptersGenerator.cs.
+Verification via GeneratorContractTests.IndividualTargetsPartitionAllArtifacts, EmitTargets.ExtChip. Evidence in docs/engineering/pages/evidence.md.
+<<<
+
+[REQUIREMENT]
+UID: RF-EMIT-CMSISSVD
+STATUS: Draft
+TITLE: CmsisSvd emission
+STATEMENT: >>>
+When selected for an eligible block, CmsisSvd shall generate the CMSIS-SVD description matching the reviewed example output.
+<<<
+COMMENT: >>>
+Inferred contract. Implementation under src/RegForge.Core/Generators/Software/EcosystemGenerators.cs.
+Verification via GeneratorContractTests.IndividualTargetsPartitionAllArtifacts, EmitTargets.CmsisSvd. Evidence in docs/engineering/pages/evidence.md.
+<<<
+
+[REQUIREMENT]
+UID: RF-EMIT-UVMRAL
+STATUS: Draft
+TITLE: UvmRal emission
+STATEMENT: >>>
+When selected for an eligible block, UvmRal shall generate the UVM register model matching the reviewed example output.
+<<<
+COMMENT: >>>
+Inferred contract. Implementation under src/RegForge.Core/Generators/Software/EcosystemGenerators.cs.
+Verification via GeneratorContractTests.IndividualTargetsPartitionAllArtifacts, EmitTargets.UvmRal. Evidence in docs/engineering/pages/evidence.md.
+<<<
+
+[REQUIREMENT]
+UID: RF-EMIT-RUST
+STATUS: Draft
+TITLE: Rust emission
+STATEMENT: >>>
+When selected for an eligible block, Rust shall generate the Rust register module matching the reviewed example output.
+<<<
+COMMENT: >>>
+Inferred contract. Implementation under src/RegForge.Core/Generators/Software/EcosystemGenerators.cs.
+Verification via GeneratorContractTests.IndividualTargetsPartitionAllArtifacts, EmitTargets.Rust. Evidence in docs/engineering/pages/evidence.md.
+<<<
+
+[REQUIREMENT]
+UID: RF-EMIT-FORMAL
+STATUS: Draft
+TITLE: Formal emission
+STATEMENT: >>>
+When selected for an eligible block, Formal shall generate the formal contracts and applicable harnesses matching the reviewed example output.
+<<<
+COMMENT: >>>
+Inferred contract. Implementation under src/RegForge.Core/Generators/Rtl/FormalContractGenerator.cs.
+Verification via GeneratorContractTests.IndividualTargetsPartitionAllArtifacts, EmitTargets.Formal. Evidence in docs/engineering/pages/evidence.md.
+<<<
+
+[REQUIREMENT]
+UID: RF-EMIT-CPP
+STATUS: Draft
+TITLE: Cpp emission
+STATEMENT: >>>
+When selected for an eligible block, Cpp shall generate the C++20 header and applicable unit tests matching the reviewed example output.
+<<<
+COMMENT: >>>
+Inferred contract. Implementation under src/RegForge.Core/Generators/Software/CppHeaderGenerator.cs.
+Verification via GeneratorContractTests.IndividualTargetsPartitionAllArtifacts, EmitTargets.Cpp. Evidence in docs/engineering/pages/evidence.md.
+<<<
+
+[REQUIREMENT]
+UID: RF-EMIT-CHEADER
+STATUS: Draft
+TITLE: CHeader emission
+STATEMENT: >>>
+When selected for an eligible block, CHeader shall generate the C99 register header matching the reviewed example output.
+<<<
+COMMENT: >>>
+Inferred contract. Implementation under src/RegForge.Core/Generators/Software/CHeaderGenerator.cs.
+Verification via GeneratorContractTests.IndividualTargetsPartitionAllArtifacts, EmitTargets.CHeader. Evidence in docs/engineering/pages/evidence.md.
+<<<
+
+[REQUIREMENT]
+UID: RF-EMIT-REGMAPJSON
+STATUS: Draft
+TITLE: RegMapJson emission
+STATEMENT: >>>
+When selected for an eligible block, RegMapJson shall generate the versioned machine-readable manifest matching the reviewed example output.
+<<<
+COMMENT: >>>
+Inferred contract. Implementation under src/RegForge.Core/Generators/Software/RegMapJsonGenerator.cs.
+Verification via GeneratorContractTests.IndividualTargetsPartitionAllArtifacts, EmitTargets.RegMapJson. Evidence in docs/engineering/pages/evidence.md.
+<<<
+
+[REQUIREMENT]
+UID: RF-EMIT-HTML
+STATUS: Draft
+TITLE: Html emission
+STATEMENT: >>>
+When selected for an eligible block, Html shall generate the HTML datasheet matching the reviewed example output.
+<<<
+COMMENT: >>>
+Inferred contract. Implementation under src/RegForge.Core/Generators/Docs/HtmlDocGenerator.cs.
+Verification via GeneratorContractTests.IndividualTargetsPartitionAllArtifacts, EmitTargets.Html. Evidence in docs/engineering/pages/evidence.md.
+<<<
+
+[REQUIREMENT]
+UID: RF-EMIT-MARKDOWN
+STATUS: Draft
+TITLE: Markdown emission
+STATEMENT: >>>
+When selected for an eligible block, Markdown shall generate the Markdown datasheet with SVG links only when SVGs are requested matching the reviewed example output.
+<<<
+COMMENT: >>>
+Inferred contract. Implementation under src/RegForge.Core/Generators/Docs/MarkdownDocGenerator.cs.
+Verification via GeneratorContractTests.IndividualTargetsPartitionAllArtifacts, EmitTargets.Markdown. Evidence in docs/engineering/pages/evidence.md.
+<<<
+
+[REQUIREMENT]
+UID: RF-EMIT-ASCIIDOC
+STATUS: Draft
+TITLE: AsciiDoc emission
+STATEMENT: >>>
+When selected for an eligible block, AsciiDoc shall generate the AsciiDoc datasheet matching the reviewed example output.
+<<<
+COMMENT: >>>
+Inferred contract. Implementation under src/RegForge.Core/Generators/Docs/MultiFormatDocGenerators.cs.
+Verification via GeneratorContractTests.IndividualTargetsPartitionAllArtifacts, EmitTargets.AsciiDoc. Evidence in docs/engineering/pages/evidence.md.
+<<<
+
+[REQUIREMENT]
+UID: RF-EMIT-RST
+STATUS: Draft
+TITLE: Rst emission
+STATEMENT: >>>
+When selected for an eligible block, Rst shall generate the reStructuredText datasheet matching the reviewed example output.
+<<<
+COMMENT: >>>
+Inferred contract. Implementation under src/RegForge.Core/Generators/Docs/MultiFormatDocGenerators.cs.
+Verification via GeneratorContractTests.IndividualTargetsPartitionAllArtifacts, EmitTargets.Rst. Evidence in docs/engineering/pages/evidence.md.
+<<<
+
+[REQUIREMENT]
+UID: RF-EMIT-LATEX
+STATUS: Draft
+TITLE: Latex emission
+STATEMENT: >>>
+When selected for an eligible block, Latex shall generate the LaTeX datasheet matching the reviewed example output.
+<<<
+COMMENT: >>>
+Inferred contract. Implementation under src/RegForge.Core/Generators/Docs/MultiFormatDocGenerators.cs.
+Verification via GeneratorContractTests.IndividualTargetsPartitionAllArtifacts, EmitTargets.Latex. Evidence in docs/engineering/pages/evidence.md.
+<<<
+
+[REQUIREMENT]
+UID: RF-EMIT-CSV
+STATUS: Draft
+TITLE: Csv emission
+STATEMENT: >>>
+When selected for an eligible block, Csv shall generate the CSV register inventory matching the reviewed example output.
+<<<
+COMMENT: >>>
+Inferred contract. Implementation under src/RegForge.Core/Generators/Docs/MultiFormatDocGenerators.cs.
+Verification via GeneratorContractTests.IndividualTargetsPartitionAllArtifacts, EmitTargets.Csv. Evidence in docs/engineering/pages/evidence.md.
+<<<
+
+[REQUIREMENT]
+UID: RF-EMIT-WAVEDROM
+STATUS: Draft
+TITLE: WaveDrom emission
+STATEMENT: >>>
+When selected for an eligible block, WaveDrom shall generate the WaveDrom description matching the reviewed example output.
+<<<
+COMMENT: >>>
+Inferred contract. Implementation under src/RegForge.Core/Generators/Docs/MultiFormatDocGenerators.cs.
+Verification via GeneratorContractTests.IndividualTargetsPartitionAllArtifacts, EmitTargets.WaveDrom. Evidence in docs/engineering/pages/evidence.md.
+<<<
+
+[REQUIREMENT]
+UID: RF-EMIT-IPXACT
+STATUS: Draft
+TITLE: IpXact emission
+STATEMENT: >>>
+When selected for an eligible block, IpXact shall generate the IP-XACT description matching the reviewed example output.
+<<<
+COMMENT: >>>
+Inferred contract. Implementation under src/RegForge.Core/Generators/Docs/MultiFormatDocGenerators.cs.
+Verification via GeneratorContractTests.IndividualTargetsPartitionAllArtifacts, EmitTargets.IpXact. Evidence in docs/engineering/pages/evidence.md.
+<<<
+
+[REQUIREMENT]
+UID: RF-EMIT-SVG
+STATUS: Draft
+TITLE: Svg emission
+STATEMENT: >>>
+When selected for an eligible block, Svg shall generate the SVG architecture, memory map and register diagrams matching the reviewed example output.
+<<<
+COMMENT: >>>
+Inferred contract. Implementation under src/RegForge.Core/Generators/Docs/SvgBitfieldRenderer.cs.
+Verification via GeneratorContractTests.IndividualTargetsPartitionAllArtifacts, EmitTargets.Svg. Evidence in docs/engineering/pages/evidence.md.
+<<<

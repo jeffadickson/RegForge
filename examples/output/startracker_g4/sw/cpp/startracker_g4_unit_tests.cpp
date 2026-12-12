@@ -39,9 +39,9 @@ int main() {
         const Word raw_mid = reg_target_commit::MAX_RATE_MDPS::from_deg_s(2.5049999999999999);
         const double rt_mid = reg_target_commit::MAX_RATE_MDPS::to_deg_s(raw_mid);
         assert(abs_d(rt_mid - (2.5049999999999999)) <= (0.0998)); ++checks;
-        const Word raw_hi = reg_target_commit::MAX_RATE_MDPS::from_deg_s((5) + 10000.0);
+        const Word raw_hi = reg_target_commit::MAX_RATE_MDPS::from_deg_s((5.0) + 10000.0);
         const double rt_hi = reg_target_commit::MAX_RATE_MDPS::to_deg_s(raw_hi);
-        assert(abs_d(rt_hi - (5)) <= (0.0998)); ++checks;
+        assert(abs_d(rt_hi - (5.0)) <= (0.0998)); ++checks;
         const Word raw_lo = reg_target_commit::MAX_RATE_MDPS::from_deg_s((0.01) - 10000.0);
         const double rt_lo = reg_target_commit::MAX_RATE_MDPS::to_deg_s(raw_lo);
         assert(abs_d(rt_lo - (0.01)) <= (0.0998)); ++checks;

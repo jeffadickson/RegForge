@@ -199,6 +199,11 @@ public static class EcosystemGenerators
                 sb.AppendLine($"    pub const {fn}_MASK: {wordT} = 0x{f.Mask:X};");
                 sb.AppendLine($"    #[inline] pub const fn get_{fl}(v: {wordT}) -> {wordT} {{ (v >> {f.Lsb}) & 0x{f.RawMask:X} }}");
                 sb.AppendLine($"    #[inline] pub const fn set_{fl}(reg: {wordT}, v: {wordT}) -> {wordT} {{ (reg & !0x{f.Mask:X}) | ((v & 0x{f.RawMask:X}) << {f.Lsb}) }}");
+                if (f.CalibrationLut.Count >= 2)
+                {
+                    PhysicalCode.EmitLut(sb, f, wordT, fl, rust: true);
+                    continue;
+                }
                 if (f.HasPhysicalConversion && f.Scale is { } fSc && fSc != 0.0)
                 {
                     string uSuf = f.UnitSuffix.ToLowerInvariant();
@@ -214,7 +219,9 @@ public static class EcosystemGenerators
                     {
                         sb.AppendLine($"    #[inline] pub fn {fl}_to_{uSuf}(raw: {wordT}) -> f64 {{ (((raw as u64) & 0x{f.RawMask:X}u64) as f64) * ({sSc}f64) + ({sOff}f64) }}");
                     }
-                    sb.AppendLine($"    #[inline] pub fn {fl}_from_{uSuf}(val: f64) -> {wordT} {{ let c = if val < ({sMin}f64) {{ {sMin}f64 }} else if val > ({sMax}f64) {{ {sMax}f64 }} else {{ val }}; let sc = (c - ({sOff}f64)) / ({sSc}f64); let q = if sc >= 0.0 {{ (sc + 0.5) as i64 }} else {{ (sc - 0.5) as i64 }}; ((q as u64) & 0x{f.RawMask:X}u64) as {wordT} }}");
+                    sb.AppendLine($"    #[inline] pub fn {fl}_from_{uSuf}(val: f64) -> {wordT} {{ let c = if val < ({sMin}f64) {{ {sMin}f64 }} else if val > ({sMax}f64) {{ {sMax}f64 }} else {{ val }}; let sc = (c - ({sOff}f64)) / ({sSc}f64);");
+                    PhysicalCode.EmitRust(sb, f, wordT, f.IsSigned);
+                    sb.AppendLine("    }");
                 }
             }
             sb.AppendLine("}");
