@@ -2,7 +2,7 @@
 // DO-254 DAL-B SHARED LIBRARY
 // Copyright (c) 2026 RegForge Aerospace Systems
 // SPDX-License-Identifier: MIT
-// File: tb/v2_telemetry_hub_HseUnitTests.cs | Block: v2_telemetry_hub v2.0.0 | Schema: 0xF450C57F
+// File: tb/v2_telemetry_hub_HseUnitTests.cs | Block: v2_telemetry_hub v2.0.0 | Schema: 0x0781348B
 // -----------------------------------------------------------------------------
 // Auto-generated C# RegForge.Hse Physical-Unit Conversion Verification Suite
 using System;

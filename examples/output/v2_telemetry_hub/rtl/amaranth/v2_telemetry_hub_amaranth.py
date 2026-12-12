@@ -2,10 +2,10 @@
 # DO-254 DAL-B SHARED LIBRARY
 # Copyright (c) 2026 RegForge Aerospace Systems
 # SPDX-License-Identifier: MIT
-# File: rtl/amaranth/v2_telemetry_hub_amaranth.py | Block: v2_telemetry_hub v2.0.0 | Schema: 0xF450C57F
+# File: rtl/amaranth/v2_telemetry_hub_amaranth.py | Block: v2_telemetry_hub v2.0.0 | Schema: 0x0781348B
 # -----------------------------------------------------------------------------
 """RegForge Auto-Generated Amaranth / nMigen HDL Wrapper for `v2_telemetry_hub`.
-Schema Hash: 0xF450C57F | Data Width: 32 | Addr Width: 10
+Schema Hash: 0x0781348B | Data Width: 32 | Addr Width: 10
 """
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ except ImportError:  # Fallback for legacy nMigen installations
 class V2TelemetryHubRegs:
     """Compile-time register map constants for Amaranth/nMigen testbenches & SoCs."""
     MAGIC_ID    = 0x52464731
-    SCHEMA_HASH = 0xF450C57F
+    SCHEMA_HASH = 0x0781348B
     ADDR_WIDTH  = 10
     DATA_WIDTH  = 32
     BYTE_WIDTH  = 4

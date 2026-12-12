@@ -114,7 +114,7 @@
   <text x="16" y="629" fill="#38bdf8" font-size="10.5" font-family="monospace">0x0104</text>
   <rect x="150" y="614" width="692" height="22" rx="4" fill="#334155" stroke="#475569" stroke-width="0.9"/>
   <text x="162" y="629" fill="#f8fafc" font-size="11" font-weight="700">RF_SCHEMA_HASH</text>
-  <text x="410" y="629" fill="#e2e8f0" font-size="10" font-family="monospace">RST=0x70267F44</text>
+  <text x="410" y="629" fill="#e2e8f0" font-size="10" font-family="monospace">RST=0xA8F048DA</text>
   <text x="830" y="629" fill="#cbd5e1" font-size="10" text-anchor="end" font-weight="600">STD</text>
   <text x="16" y="655" fill="#38bdf8" font-size="10.5" font-family="monospace">0x0108</text>
   <rect x="150" y="640" width="692" height="22" rx="4" fill="#334155" stroke="#475569" stroke-width="0.9"/>

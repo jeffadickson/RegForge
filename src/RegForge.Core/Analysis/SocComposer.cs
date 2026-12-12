@@ -86,8 +86,24 @@ public static class SocComposer
             }
             var (blk, bDiags) = blockLoader(sp.SpecPath);
             diags.AddRange(bDiags);
-            ulong naturalSpan = 1UL << Math.Min(31, blk.AddrWidth);
-            ulong size = sp.WindowSizeBytes ?? naturalSpan;
+            if (bDiags.Any(d => d.Severity == DiagnosticSeverity.Error)) continue;
+            ulong size = sp.WindowSizeBytes ?? (1UL << blk.AddrWidth);
+            // Inclusive end permits a window ending at UInt64.MaxValue.
+            if (size == 0 || size - 1 > ulong.MaxValue - sp.BaseAddress)
+            {
+                diags.Add(new Diagnostic(DiagnosticSeverity.Error, "SOC004",
+                    $"Invalid or overflowing address window for '{sp.InstanceName}' ({size} bytes)."));
+                continue;
+            }
+            foreach (var reg in blk.Registers)
+            {
+                // Match the stride-based allocation used by DesignRuleChecker, including memory words.
+                int words = reg.Kind == RegisterKind.MemWindow ? reg.MemDepth : 1;
+                if (words <= 0 || reg.Offset >= size || blk.AddrStride == 0 ||
+                    (ulong)words > (size - reg.Offset) / blk.AddrStride)
+                    diags.Add(new Diagnostic(DiagnosticSeverity.Error, "SOC005",
+                        $"'{sp.InstanceName}.{reg.Name}' at offset 0x{reg.Offset:X} does not fit the {size}-byte window."));
+            }
             instances.Add(new SocComposedInstance(sp, blk, size));
         }
 
@@ -97,11 +113,11 @@ public static class SocComposer
         {
             var a = sorted[i];
             var b = sorted[i + 1];
-            ulong aEnd = a.Spec.BaseAddress + a.SizeBytes - 1;
+            ulong aEnd = a.Spec.BaseAddress + (a.SizeBytes - 1);
             if (aEnd >= b.Spec.BaseAddress)
             {
                 diags.Add(new Diagnostic(DiagnosticSeverity.Error, "SOC003",
-                    $"SoC address overlap: '{a.Spec.InstanceName}' [0x{a.Spec.BaseAddress:X8}..0x{aEnd:X8}] overlaps '{b.Spec.InstanceName}' [0x{b.Spec.BaseAddress:X8}..0x{b.Spec.BaseAddress + b.SizeBytes - 1:X8}]."));
+                    $"SoC address overlap: '{a.Spec.InstanceName}' [0x{a.Spec.BaseAddress:X8}..0x{aEnd:X8}] overlaps '{b.Spec.InstanceName}' [0x{b.Spec.BaseAddress:X8}..0x{b.Spec.BaseAddress + (b.SizeBytes - 1):X8}]."));
             }
         }
 
@@ -212,7 +228,7 @@ public static class SocComposer
         sb.AppendLine("<table><thead><tr><th>Instance</th><th>Base Address</th><th>End Address</th><th>Size</th><th>Block</th><th>Registers</th><th>Schema Hash</th></tr></thead><tbody>");
         foreach (var inst in insts)
         {
-            ulong end = inst.Spec.BaseAddress + inst.SizeBytes - 1;
+            ulong end = inst.Spec.BaseAddress + (inst.SizeBytes - 1);
             sb.AppendLine($"<tr><td><strong>{Xml(inst.Spec.InstanceName)}</strong></td><td><code>0x{inst.Spec.BaseAddress:X8}</code></td><td><code>0x{end:X8}</code></td><td>{inst.SizeBytes} B</td><td><code>{Xml(inst.Block.Name)}</code></td><td>{inst.Block.Registers.Count}</td><td><code>0x{inst.Block.SchemaHash:X8}</code></td></tr>");
         }
         sb.AppendLine("</tbody></table></body></html>");

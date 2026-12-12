@@ -2,7 +2,7 @@
 # DO-254 DAL-B SHARED LIBRARY
 # Copyright (c) 2026 RegForge Aerospace Systems
 # SPDX-License-Identifier: MIT
-# File: tb/test_v2_telemetry_hub_cocotb.py | Block: v2_telemetry_hub v2.0.0 | Schema: 0xF450C57F
+# File: tb/test_v2_telemetry_hub_cocotb.py | Block: v2_telemetry_hub v2.0.0 | Schema: 0x0781348B
 # -----------------------------------------------------------------------------
 """Auto-generated Cocotb testbench for `v2_telemetry_hub_regblock`."""
 import cocotb
@@ -43,4 +43,4 @@ async def test_v2_telemetry_hub_reset_and_fingerprint(dut):
     val, err = await bus_read(dut, 0x100)
     assert err == 0 and val == 0x52464731
     val, err = await bus_read(dut, 0x104)
-    assert err == 0 and val == 0xF450C57F
+    assert err == 0 and val == 0x781348B

@@ -2,11 +2,11 @@
 -- DO-254 DAL-B SHARED LIBRARY
 -- Copyright (c) 2026 RegForge Aerospace Systems
 -- SPDX-License-Identifier: MIT
--- File: rtl/vhdl/v2_telemetry_hub_regblock.vhd | Block: v2_telemetry_hub v2.0.0 | Schema: 0xF450C57F
+-- File: rtl/vhdl/v2_telemetry_hub_regblock.vhd | Block: v2_telemetry_hub v2.0.0 | Schema: 0x0781348B
 -- -----------------------------------------------------------------------------
 -- =============================================================================
 -- RegForge Auto-Generated VHDL-2008 Register Block: v2_telemetry_hub_regblock
--- Version: 2.0.0 | Schema Hash: 0xF450C57F
+-- Version: 2.0.0 | Schema Hash: 0x0781348B
 -- Addr Width: 10 | Data Width: 32 | Endian: Little (Bus: Little) | BitOrder: Lsb0
 -- IEEE 1076-2008 Synthesizable | Zero Latches | GHDL --std=08 Verified
 -- =============================================================================
@@ -240,7 +240,7 @@ begin
                 end if;
                 if unsigned(req_addr) = to_unsigned(260, 10) then
                     v_matched := true;
-                    v_rdata := "11110100010100001100010101111111"; if bus_wr = '1' then v_err := '1'; end if;
+                    v_rdata := "00000111100000010011010010001011"; if bus_wr = '1' then v_err := '1'; end if;
                 end if;
                 if unsigned(req_addr) = to_unsigned(264, 10) then
                     v_matched := true;

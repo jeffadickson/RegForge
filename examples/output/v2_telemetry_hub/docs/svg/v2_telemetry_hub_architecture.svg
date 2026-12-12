@@ -2,7 +2,7 @@
   DO-254 DAL-B SHARED LIBRARY
   Copyright (c) 2026 RegForge Aerospace Systems
   SPDX-License-Identifier: MIT
-  File: docs/svg/v2_telemetry_hub_architecture.svg | Block: v2_telemetry_hub v2.0.0 | Schema: 0xF450C57F
+  File: docs/svg/v2_telemetry_hub_architecture.svg | Block: v2_telemetry_hub v2.0.0 | Schema: 0x0781348B
 -->
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 260" width="860" height="260" font-family="'Segoe UI', Inter, system-ui, sans-serif">
   <rect x="0" y="0" width="860" height="260" rx="8" fill="#0f172a" stroke="#334155"/>

@@ -4,7 +4,7 @@
 // SPDX-License-Identifier: MIT
 // Author: RF FPGA Architecture Team
 // Generated from Cameo 1.0 (Cameo-script) + SharpUnits ISO 80000
-// File: sw/cpp/phased_array_dsp_regs.hpp | Block: phased_array_dsp v1.0.0 | Schema: 0xF0BA1CA9
+// File: sw/cpp/phased_array_dsp_regs.hpp | Block: phased_array_dsp v1.0.0 | Schema: 0xF7498B30
 // -----------------------------------------------------------------------------
 /**
  * @file phased_array_dsp_regs.hpp
@@ -12,7 +12,7 @@
  *
  * @details
  * - Version       : 1.0.0
- * - Schema Hash   : 0xF0BA1CA9 (matches FPGA RF_SCHEMA_HASH & UART RFGP PING)
+ * - Schema Hash   : 0xF7498B30 (matches FPGA RF_SCHEMA_HASH & UART RFGP PING)
  * - Address Width : 10 bits | Data Width: 32 bits
  * - Endianness    : Logical=Little, Bus=Little, BitOrder=Lsb0
  * - Bit Packing   : PackedViews
@@ -92,7 +92,7 @@ struct BlockInfo {
     static constexpr const char* kName        = "phased_array_dsp";
     static constexpr const char* kVersion     = "1.0.0";
     static constexpr uint32_t    kMagicId     = 0x52464731U;
-    static constexpr uint32_t    kSchemaHash  = 0xF0BA1CA9U;
+    static constexpr uint32_t    kSchemaHash  = 0xF7498B30U;
     static constexpr unsigned    kAddrWidth   = 10U;
     static constexpr unsigned    kDataWidth   = 32U;
     static constexpr unsigned    kByteWidth   = 4U;
@@ -1757,7 +1757,7 @@ namespace reg_rf_magic_id {
 } // namespace reg_rf_magic_id
 
 /**
- * @brief Register `RF_SCHEMA_HASH` at offset `0x104` (reset `0xF0BA1CA9`).
+ * @brief Register `RF_SCHEMA_HASH` at offset `0x104` (reset `0xF7498B30`).
  * @details Deterministic CRC-32 schema hash matching .regmap.json and UART RFGP PING.
  * Hardening: None | WriteMask: ByteStrobe | Lock: none | Domain: bus_clk (None)
  *
@@ -1771,18 +1771,18 @@ namespace reg_rf_magic_id {
 namespace reg_rf_schema_hash {
     static constexpr uintptr_t kOffset       = 0x104U;
     static constexpr unsigned  kRegNum       = 65U;
-    static constexpr Word      kResetValue   = 0xF0BA1CA9U;
+    static constexpr Word      kResetValue   = 0xF7498B30U;
     static constexpr bool      kUpperHalfMask= false;
     static constexpr bool      kIsShadowed   = false;
 
-    /// Field `HASH` [31:0] (RoConst, reset=0xF0BA1CA9) — Compile-time register map fingerprint.
+    /// Field `HASH` [31:0] (RoConst, reset=0xF7498B30) — Compile-time register map fingerprint.
     struct HASH {
         static constexpr unsigned kLsb   = 0U;
         static constexpr unsigned kMsb   = 31U;
         static constexpr unsigned kWidth = 32U;
         static constexpr Word     kRawMask = 0xFFFFFFFFU;
         static constexpr Word     kMask  = 0xFFFFFFFFU;
-        static constexpr Word     kReset = 0xF0BA1CA9U;
+        static constexpr Word     kReset = 0xF7498B30U;
         [[nodiscard]] static constexpr Word extract(Word reg_val) noexcept {
             return static_cast<Word>((reg_val >> kLsb) & kRawMask);
         }
@@ -2985,7 +2985,7 @@ public:
         {"CH3_RSSI", 0x54U, 0x0U, false, false},
         {"BEAM_WEIGHT_LUT", 0x80U, 0x0U, true, false},
         {"RF_MAGIC_ID", 0x100U, 0x52464731U, false, false},
-        {"RF_SCHEMA_HASH", 0x104U, 0xF0BA1CA9U, false, false},
+        {"RF_SCHEMA_HASH", 0x104U, 0xF7498B30U, false, false},
         {"RF_HEALTH_FLAGS", 0x108U, 0x0U, true, false},
         {"RF_FAULT_ADDR", 0x10CU, 0x0U, false, false},
         {"RF_ERR_COUNTERS", 0x110U, 0x0U, false, false},

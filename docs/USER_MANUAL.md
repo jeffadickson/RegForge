@@ -463,3 +463,14 @@ The flagship end-to-end showcase lives in **`examples/09_startracker_flight_comp
    ```powershell
    powershell -ExecutionPolicy Bypass -File scripts/verify_all.ps1
    ```
+
+## Compatibility and bring-up checks
+
+- `regforge diff old.rfg new.rfg --md` returns 3 on a breaking change. The calibration report includes both offsets and raw-sorted lookup points. A reordered table represents the same mapping. A changed interior point can alter the reading even when both endpoints stay fixed.
+- The schema CRC now includes physical calibration. Regenerate hardware, manifests, firmware headers and the SoC package together when upgrading calibrated maps. Older bitstreams may fail the new identity check. A CRC is a compatibility check and can collide.
+- For inverse interpolation, provide two or more distinct raw codes within the field width. After sorting by raw code, finite physical values must strictly increase or strictly decrease with finite segment differences. Flat segments, reversals and malformed CSV entries produce DRC068.
+- `regforge soc` uses byte addresses. Allocate enough space for every register including generated identification registers and the full depth of memory windows. SOC004 indicates a zero-sized or wrapping window. SOC005 identifies a register outside its allocation. Either error prevents generation.
+- The generated Cameo bring-up script assumes exclusive access and a 32-bit bus with matching byte order. Confirm the generated BASE constant matches the target before running it. Without supported automatic identity registers it skips all writes. Failed magic, schema or masked health checks return an error before the first write. A zero result alone does not establish that any writable fields were exercised.
+- Eligible ordinary RW words are saved, modified under a field mask, checked and restored even on a readback mismatch. This temporarily changes the field. A transport failure, interruption or concurrent writer can prevent restoration. Exercise the script only where those temporary changes are acceptable.
+
+See the [requirements](review.sdoc) and [regression evidence](review-verification.md) for the tested scope.

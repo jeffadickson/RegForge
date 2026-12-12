@@ -2,7 +2,7 @@
 // DO-254 DAL-B SHARED LIBRARY
 // Copyright (c) 2026 RegForge Aerospace Systems
 // SPDX-License-Identifier: MIT
-// File: formal/v2_telemetry_hub_axi4_lite.cameo | Block: v2_telemetry_hub v2.0.0 | Schema: 0xF450C57F
+// File: formal/v2_telemetry_hub_axi4_lite.cameo | Block: v2_telemetry_hub v2.0.0 | Schema: 0x0781348B
 // -----------------------------------------------------------------------------
 // RegForge Auto-Generated Cameo.Formal (.cameo) AMBA AXI4-Lite Contract for `v2_telemetry_hub_axi4_lite`
 @contract(module = "v2_telemetry_hub_axi4_lite", clock = "posedge s_axi_aclk", reset = "!s_axi_aresetn")

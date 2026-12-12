@@ -350,7 +350,7 @@
           <description>Deterministic CRC-32 schema hash matching .regmap.json and UART RFGP PING.</description>
           <addressOffset>0x104</addressOffset>
           <size>32</size>
-          <resetValue>0xF0BA1CA9</resetValue>
+          <resetValue>0xF7498B30</resetValue>
           <fields>
             <field>
               <name>HASH</name>

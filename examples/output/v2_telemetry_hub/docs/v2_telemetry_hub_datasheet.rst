@@ -2,7 +2,7 @@
 .. DO-254 DAL-B SHARED LIBRARY
 .. Copyright (c) 2026 RegForge Aerospace Systems
 .. SPDX-License-Identifier: MIT
-.. File: docs/v2_telemetry_hub_datasheet.rst | Block: v2_telemetry_hub v2.0.0 | Schema: 0xF450C57F
+.. File: docs/v2_telemetry_hub_datasheet.rst | Block: v2_telemetry_hub v2.0.0 | Schema: 0x0781348B
 .. -----------------------------------------------------------------------------
 ==========================================
 v2_telemetry_hub Register Reference Manual
@@ -11,7 +11,7 @@ v2_telemetry_hub Register Reference Manual
 Cameo-Reg v2 Showcase: imports, params, if/else, reusable groups, align/reserve, unit literals (50MHz, 10ms, 60s), key_ascii, typed bus lists, field ranges/scales, and safety invariants!
 
 - **Version**: ``2.0.0``
-- **Schema Hash**: ``0xF450C57F``
+- **Schema Hash**: ``0x0781348B``
 - **Geometry**: ``10``-bit addr / ``32``-bit data, ``Little`` endian, ``Lsb0``
 
 Memory Map
@@ -76,7 +76,7 @@ Memory Map
      - RegForge constant identification word ('RFG1' = 0x52464731).
    * - ``0x104``
      - ``RF_SCHEMA_HASH``
-     - ``0xF450C57F``
+     - ``0x781348B``
      - None
      - -
      - Deterministic CRC-32 schema hash matching .regmap.json and UART RFGP PING.
@@ -308,7 +308,7 @@ RF_SCHEMA_HASH (0x104)
    * - ``[31:0]``
      - ``HASH``
      - ``ROCONST``
-     - ``0xF450C57F``
+     - ``0x781348B``
      - Compile-time register map fingerprint.
 
 RF_HEALTH_FLAGS (0x108)

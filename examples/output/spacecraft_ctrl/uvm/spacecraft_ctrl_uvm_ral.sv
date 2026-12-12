@@ -1,6 +1,6 @@
 // =============================================================================
 // RegForge Auto-Generated IEEE 1800 UVM Register Abstraction Layer (spacecraft_ctrl_ral_pkg)
-// Schema Hash: 0x70267F44 | Data Width: 32 | Endian: Little
+// Schema Hash: 0xA8F048DA | Data Width: 32 | Endian: Little
 // =============================================================================
 package spacecraft_ctrl_ral_pkg;
     import uvm_pkg::*;
@@ -341,7 +341,7 @@ package spacecraft_ctrl_ral_pkg;
         endfunction
         virtual function void build();
             hash = uvm_reg_field::type_id::create("hash");
-            hash.configure(this, 32, 0, "RO", 0, 32'h70267F44, 1, 1, 0);
+            hash.configure(this, 32, 0, "RO", 0, 32'hA8F048DA, 1, 1, 0);
         endfunction
     endclass
 

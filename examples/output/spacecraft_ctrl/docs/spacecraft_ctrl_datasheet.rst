@@ -5,7 +5,7 @@ spacecraft_ctrl Register Reference Manual
 Spacecraft Telemetry, Flight Control & Radiation-Hardened Supervisor Block Showcases EVERY flagship RegForge capability: - Multi-step auto-relock & lock-until-reset registers - Triple Modular Redundancy (TMR) with auto-scrubbing - Hsiao (39,32) SECDED with periodic & immediate ECC scrubbing - Even parity protection + Shadowed dual-write protection - Atomic upper-half write-mask register (single-cycle bit set/clear without RMW!) - Multi-clock CDC (MCP handshake, Gray counter, Toggle pulse) across 3 clock domains - Configurable C++20 bit-packing (bitfields + Packed views) - Direct + AXI4-Lite + APB4 + Checked RFGP v1 Debug UART Bridge
 
 - **Version**: ``1.2.0``
-- **Schema Hash**: ``0x70267F44``
+- **Schema Hash**: ``0xA8F048DA``
 - **Geometry**: ``12``-bit addr / ``32``-bit data, ``Little`` endian, ``Lsb0``
 
 Memory Map
@@ -154,7 +154,7 @@ Memory Map
      - RegForge constant identification word ('RFG1' = 0x52464731).
    * - ``0x104``
      - ``RF_SCHEMA_HASH``
-     - ``0x70267F44``
+     - ``0xA8F048DA``
      - None
      - -
      - Deterministic CRC-32 schema hash matching .regmap.json and UART RFGP PING.
@@ -751,7 +751,7 @@ RF_SCHEMA_HASH (0x104)
    * - ``[31:0]``
      - ``HASH``
      - ``ROCONST``
-     - ``0x70267F44``
+     - ``0xA8F048DA``
      - Compile-time register map fingerprint.
 
 RF_HEALTH_FLAGS (0x108)

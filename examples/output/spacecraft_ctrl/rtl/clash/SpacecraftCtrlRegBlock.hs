@@ -1,6 +1,6 @@
 -- =============================================================================
 -- RegForge Auto-Generated Clash (Haskell HDL) Wrapper for `spacecraft_ctrl`
--- Schema Hash: 0x70267F44 | Data Width: 32 | Addr Width: 12
+-- Schema Hash: 0xA8F048DA | Data Width: 32 | Addr Width: 12
 -- =============================================================================
 {-# LANGUAGE DataKinds, DeriveGeneric, DeriveAnyClass, TemplateHaskell #-}
 module RegForge.SpacecraftCtrlRegBlock where
@@ -16,7 +16,7 @@ magicId :: BitVector 32
 magicId = 0x52464731
 
 schemaHash :: BitVector 32
-schemaHash = 0x70267F44
+schemaHash = 0xA8F048DA
 
 addrFLIGHTLOCK :: RegAddr
 addrFLIGHTLOCK = 0x0

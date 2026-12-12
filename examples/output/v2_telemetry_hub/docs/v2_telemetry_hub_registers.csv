@@ -11,7 +11,7 @@ RegOffset,Register,RegReset,Hardening,Scrub,WriteMask,Lock,ClockDomain,CDC,Field
 0x50,"CH1_CTRL",0xA00,None,False,ByteStrobe,"","bus_clk",None,"STATE",1,0,2,RW,READ,0x0,"ChannelState","",""
 0x54,"CH1_DATA",0x0,None,False,ByteStrobe,"","bus_clk",None,"SAMPLE",31,0,32,RO,WRITE,0x0,"","",""
 0x100,"RF_MAGIC_ID",0x52464731,None,False,ByteStrobe,"","bus_clk",None,"MAGIC",31,0,32,ROCONST,NONE,0x52464731,"","","ASCII 'RFG1' magic identifier."
-0x104,"RF_SCHEMA_HASH",0xF450C57F,None,False,ByteStrobe,"","bus_clk",None,"HASH",31,0,32,ROCONST,NONE,0xF450C57F,"","","Compile-time register map fingerprint."
+0x104,"RF_SCHEMA_HASH",0x781348B,None,False,ByteStrobe,"","bus_clk",None,"HASH",31,0,32,ROCONST,NONE,0x781348B,"","","Compile-time register map fingerprint."
 0x108,"RF_HEALTH_FLAGS",0x0,None,False,ByteStrobe,"","bus_clk",None,"BUS_DECODE_ERR",7,7,1,W1C,SET,0x0,"","","Sticky bus unmapped-address decode error."
 0x108,"RF_HEALTH_FLAGS",0x0,None,False,ByteStrobe,"","bus_clk",None,"SHADOW_STG_ERR",6,6,1,W1C,SET,0x0,"","","Sticky shadowed register storage replica mismatch error."
 0x108,"RF_HEALTH_FLAGS",0x0,None,False,ByteStrobe,"","bus_clk",None,"SHADOW_UPD_ERR",5,5,1,W1C,SET,0x0,"","","Sticky shadowed register dual-write mismatch error."

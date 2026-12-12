@@ -734,7 +734,7 @@ public sealed class RegForgeScriptBuilder
             Units = units,
             Description = desc
         };
-        foreach (var pair in pointsCsv.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        foreach (var pair in pointsCsv.Split(',', StringSplitOptions.TrimEntries))
         {
             var kv = pair.Split(':', StringSplitOptions.TrimEntries);
             if (kv.Length == 2 &&
@@ -742,6 +742,11 @@ public sealed class RegForgeScriptBuilder
                 double.TryParse(kv[1], NumberStyles.Float, CultureInfo.InvariantCulture, out double pPt))
             {
                 fld.CalibrationLut.Add((rPt, pPt));
+            }
+            else
+            {
+                _diags.Add(new Diagnostic(DiagnosticSeverity.Error, "DRC068",
+                    $"Field '{name}' has an invalid calibration point '{pair}'. Expected raw:physical."));
             }
         }
         _activeReg.Fields.Add(fld);

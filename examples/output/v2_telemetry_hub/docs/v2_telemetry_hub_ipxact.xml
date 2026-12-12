@@ -3,7 +3,7 @@
   DO-254 DAL-B SHARED LIBRARY
   Copyright (c) 2026 RegForge Aerospace Systems
   SPDX-License-Identifier: MIT
-  File: docs/v2_telemetry_hub_ipxact.xml | Block: v2_telemetry_hub v2.0.0 | Schema: 0xF450C57F
+  File: docs/v2_telemetry_hub_ipxact.xml | Block: v2_telemetry_hub v2.0.0 | Schema: 0x0781348B
 -->
 <ipxact:component xmlns:ipxact="http://www.accellera.org/XMLSchema/IPXACT/1685-2014">
   <ipxact:vendor>RegForge</ipxact:vendor>
@@ -180,7 +180,7 @@
           <ipxact:addressOffset>0x104</ipxact:addressOffset>
           <ipxact:size>32</ipxact:size>
           <ipxact:reset>
-            <ipxact:value>0xF450C57F</ipxact:value>
+            <ipxact:value>0x781348B</ipxact:value>
           </ipxact:reset>
           <ipxact:field>
             <ipxact:name>HASH</ipxact:name>

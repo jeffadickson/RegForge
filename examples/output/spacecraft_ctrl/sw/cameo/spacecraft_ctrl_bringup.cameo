@@ -1,18 +1,18 @@
 // =============================================================================
 // RegForge Auto-Generated Cameo.Embed On-Target Bring-Up Script: spacecraft_ctrl
-// Schema Hash: 0x70267F44 | Compatible with Cameo.Embed StaticVm & NexRT
+// Schema Hash: 0xA8F048DA | Compatible with Cameo.Embed StaticVm & NexRT
 // Compile: cameo embed --boot-only-closures --out-header bringup.hpp ...
 // =============================================================================
 
 let BASE: integer = 0x40000000
 let EXPECTED_MAGIC: integer = 0x52464731
-let EXPECTED_HASH: integer  = 0x70267F44
+let EXPECTED_HASH: integer  = 0xA8F048DA
 
 fn verify_bringup() -> integer {
     var errs: integer = 0
-    if axi.read32(BASE + 0x100) != EXPECTED_MAGIC { errs = errs + 1 }
-    if axi.read32(BASE + 0x104) != EXPECTED_HASH { errs = errs + 1 }
-    if (axi.read32(BASE + 0x108) & 0x7F) != 0 { errs = errs + 1 }
+    if axi.read32(BASE + 0x100) != EXPECTED_MAGIC { return 1 }
+    if axi.read32(BASE + 0x104) != EXPECTED_HASH { return 1 }
+    if (axi.read32(BASE + 0x108) & 0x7F) != 0 { return 1 }
     return errs
 }
 

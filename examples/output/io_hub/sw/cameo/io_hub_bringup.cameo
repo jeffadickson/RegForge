@@ -10,9 +10,9 @@ let EXPECTED_HASH: integer  = 0x63F717C3
 
 fn verify_bringup() -> integer {
     var errs: integer = 0
-    if axi.read32(BASE + 0x100) != EXPECTED_MAGIC { errs = errs + 1 }
-    if axi.read32(BASE + 0x104) != EXPECTED_HASH { errs = errs + 1 }
-    if (axi.read32(BASE + 0x108) & 0x7F) != 0 { errs = errs + 1 }
+    if axi.read32(BASE + 0x100) != EXPECTED_MAGIC { return 1 }
+    if axi.read32(BASE + 0x104) != EXPECTED_HASH { return 1 }
+    if (axi.read32(BASE + 0x108) & 0x7F) != 0 { return 1 }
     return errs
 }
 

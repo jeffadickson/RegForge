@@ -4,11 +4,11 @@
 // SPDX-License-Identifier: MIT
 // Author: RF FPGA Architecture Team
 // Generated from Cameo 1.0 (Cameo-script) + SharpUnits ISO 80000
-// File: rtl/spinalhdl/phased_array_dsp_spinal.scala | Block: phased_array_dsp v1.0.0 | Schema: 0xF0BA1CA9
+// File: rtl/spinalhdl/phased_array_dsp_spinal.scala | Block: phased_array_dsp v1.0.0 | Schema: 0xF7498B30
 // -----------------------------------------------------------------------------
 // =============================================================================
 // RegForge Auto-Generated SpinalHDL Integration Wrapper for `phased_array_dsp`
-// Schema Hash: 0xF0BA1CA9 | Data Width: 32 | Addr Width: 10
+// Schema Hash: 0xF7498B30 | Data Width: 32 | Addr Width: 10
 // =============================================================================
 package regforge.phased_array_dsp
 
@@ -16,7 +16,7 @@ import spinal.core._
 
 object PhasedArrayDspRegs {
   val MagicId: BigInt    = BigInt("52464731", 16)
-  val SchemaHash: BigInt = BigInt("F0BA1CA9", 16)
+  val SchemaHash: BigInt = BigInt("F7498B30", 16)
   val AddrWidth: Int     = 10
   val DataWidth: Int     = 32
   val ByteWidth: Int     = 4

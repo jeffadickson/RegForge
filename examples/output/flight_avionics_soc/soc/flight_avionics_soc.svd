@@ -8,7 +8,7 @@
   <peripherals>
     <peripheral>
       <name>STARTRACKER_ADCS</name>
-      <description>StarTracker-G4 Autonomous Attitude Determination &amp; Control (ADCS) Flight Computer Killer Flagship End-to-End Example demonstrating EVERY RegForge feature together: - Controlled DO-254 DAL-B per-file-type @banner headers &amp; footers - 3-Byte Timed Sequence Lock (ADCS_SAFE_LOCK: 0x53-&gt;0x54-&gt;0x41, 10ms seq, 60s unlock, auto-relock) - Every-Cycle Self-Refreshing TMR (ADCS_MODE_CTRL) + Hsiao (39,32) SECDED + Scrub (PID_KP, PID_KD) - Shadowed Dual-Write (THRUSTER_ARM) + Atomic Upper-Half Write-Mask (POWER_SWITCHES) - 96-Bit 3-Register Atomic CDC Mailbox (SLEW_TARGET) + Universal Whole-Block CDC Bus Bridge - Hardware FIFOs (STAR_CENTROID_FIFO RX, TELEM_DOWNLINK_FIFO TX), 16-Word Burst Memory Window (STAR_CATALOG_LUT) - Saturating Hardware Counter (FRAME_COUNTER), Zero-Flop Alias (MODE_ALIAS), 128-Bit Wide Key (MISSION_AUTH_KEY) - Direct + AXI4-Lite + AXI4-Full + APB4 + RISC + Wishbone + TileLink-UL + SPI Slave + Ext-Chip SPI + Debug UART + VHDL-2008! (Block startracker_g4 v2.4.0, Schema 0x960DD4B5)</description>
+      <description>StarTracker-G4 Autonomous Attitude Determination &amp; Control (ADCS) Flight Computer Killer Flagship End-to-End Example demonstrating EVERY RegForge feature together: - Controlled DO-254 DAL-B per-file-type @banner headers &amp; footers - 3-Byte Timed Sequence Lock (ADCS_SAFE_LOCK: 0x53-&gt;0x54-&gt;0x41, 10ms seq, 60s unlock, auto-relock) - Every-Cycle Self-Refreshing TMR (ADCS_MODE_CTRL) + Hsiao (39,32) SECDED + Scrub (PID_KP, PID_KD) - Shadowed Dual-Write (THRUSTER_ARM) + Atomic Upper-Half Write-Mask (POWER_SWITCHES) - 96-Bit 3-Register Atomic CDC Mailbox (SLEW_TARGET) + Universal Whole-Block CDC Bus Bridge - Hardware FIFOs (STAR_CENTROID_FIFO RX, TELEM_DOWNLINK_FIFO TX), 16-Word Burst Memory Window (STAR_CATALOG_LUT) - Saturating Hardware Counter (FRAME_COUNTER), Zero-Flop Alias (MODE_ALIAS), 128-Bit Wide Key (MISSION_AUTH_KEY) - Direct + AXI4-Lite + AXI4-Full + APB4 + RISC + Wishbone + TileLink-UL + SPI Slave + Ext-Chip SPI + Debug UART + VHDL-2008! (Block startracker_g4 v2.4.0, Schema 0xF6852A34)</description>
       <baseAddress>0x40000000</baseAddress>
       <addressBlock>
         <offset>0x0</offset>
@@ -161,7 +161,7 @@
           <description>Deterministic CRC-32 schema hash matching .regmap.json and UART RFGP PING.</description>
           <addressOffset>0x104</addressOffset>
           <size>32</size>
-          <resetValue>0x960DD4B5</resetValue>
+          <resetValue>0xF6852A34</resetValue>
         </register>
         <register>
           <name>RF_HEALTH_FLAGS</name>
@@ -202,7 +202,7 @@
     </peripheral>
     <peripheral>
       <name>PHASED_ARRAY_DSP</name>
-      <description>Programmatic Cameo 1.0 Phased-Array Radar Beamformer CSR Block (Block phased_array_dsp v1.0.0, Schema 0xF0BA1CA9)</description>
+      <description>Programmatic Cameo 1.0 Phased-Array Radar Beamformer CSR Block (Block phased_array_dsp v1.0.0, Schema 0xF7498B30)</description>
       <baseAddress>0x40010000</baseAddress>
       <addressBlock>
         <offset>0x0</offset>
@@ -320,7 +320,7 @@
           <description>Deterministic CRC-32 schema hash matching .regmap.json and UART RFGP PING.</description>
           <addressOffset>0x104</addressOffset>
           <size>32</size>
-          <resetValue>0xF0BA1CA9</resetValue>
+          <resetValue>0xF7498B30</resetValue>
         </register>
         <register>
           <name>RF_HEALTH_FLAGS</name>

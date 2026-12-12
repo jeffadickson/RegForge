@@ -2,7 +2,7 @@
 // DO-254 DAL-B SHARED LIBRARY
 // Copyright (c) 2026 RegForge Aerospace Systems
 // SPDX-License-Identifier: MIT
-// File: rtl/v2_telemetry_hub_hardening_prims.sv | Block: v2_telemetry_hub v2.0.0 | Schema: 0xF450C57F
+// File: rtl/v2_telemetry_hub_hardening_prims.sv | Block: v2_telemetry_hub v2.0.0 | Schema: 0x0781348B
 // -----------------------------------------------------------------------------
 // =============================================================================
 // RegForge Auto-Generated Safety & Radiation-Hardening Primitives (v2_telemetry_hub)

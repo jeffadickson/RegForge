@@ -1,5 +1,5 @@
 """RegForge Auto-Generated Amaranth / nMigen HDL Wrapper for `spacecraft_ctrl`.
-Schema Hash: 0x70267F44 | Data Width: 32 | Addr Width: 12
+Schema Hash: 0xA8F048DA | Data Width: 32 | Addr Width: 12
 """
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ except ImportError:  # Fallback for legacy nMigen installations
 class SpacecraftCtrlRegs:
     """Compile-time register map constants for Amaranth/nMigen testbenches & SoCs."""
     MAGIC_ID    = 0x52464731
-    SCHEMA_HASH = 0x70267F44
+    SCHEMA_HASH = 0xA8F048DA
     ADDR_WIDTH  = 12
     DATA_WIDTH  = 32
     BYTE_WIDTH  = 4

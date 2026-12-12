@@ -1,0 +1,86 @@
+[DOCUMENT]
+TITLE: RegForge register map and bring-up regressions
+
+[REQUIREMENT]
+UID: RF-ABI-LUT
+TITLE: Report changed calibration curves
+STATEMENT: >>>
+The ABI comparison shall classify changes to the raw-to-physical mapping as breaking while accepting permutations of the same points.
+<<<
+COMMENT: >>>
+GitHub #1. Implementation in src/RegForge.Core/Analysis/SpecDiffAnalyzer.cs.
+Verification in tests/RegForge.Tests/ReviewRegressionTests.cs via CurveChangesAffectDiffAndIdentityButOrderingDoesNot.
+See docs/review-verification.md for execution evidence.
+<<<
+
+[REQUIREMENT]
+UID: RF-SOC-WINDOW
+TITLE: Validate peripheral extents
+STATEMENT: >>>
+Composition shall reject zero or overflowing windows and windows too small for any stride-allocated register or memory. Exactly adjacent windows and the last representable byte are valid.
+<<<
+COMMENT: >>>
+GitHub #2. Implementation in src/RegForge.Core/Analysis/SocComposer.cs.
+Verification in tests/RegForge.Tests/ReviewRegressionTests.cs via WindowsMustContainWholeWordsAndMemoryAndCannotWrap.
+See docs/review-verification.md for execution evidence.
+<<<
+
+[REQUIREMENT]
+UID: RF-BRINGUP-ID
+TITLE: Gate writes on identity
+STATEMENT: >>>
+Generated bring-up shall perform no writes unless the bus supports the identity check and magic and schema values both match.
+<<<
+COMMENT: >>>
+GitHub #3. Implementation in src/RegForge.Core/Generators/Software/CameoEmbedGenerator.cs.
+Verification in tests/RegForge.Tests/ReviewRegressionTests.cs via ExecuteBringupAgainstSimulatedBus and NoWriteWithoutIdentityOrWithSideEffects.
+See docs/review-verification.md for execution evidence.
+<<<
+
+[REQUIREMENT]
+UID: RF-BRINGUP-RESTORE
+TITLE: Restore register contents
+STATEMENT: >>>
+With exclusive bus access and successful transactions, generated checks shall preserve unrelated bits and restore the original register after successful or mismatched readback. Registers with access side effects shall be skipped.
+<<<
+COMMENT: >>>
+GitHub #4. Implementation in src/RegForge.Core/Generators/Software/CameoEmbedGenerator.cs.
+Verification in tests/RegForge.Tests/ReviewRegressionTests.cs via ExecuteBringupAgainstSimulatedBus and NoWriteWithoutIdentityOrWithSideEffects.
+See docs/review-verification.md for execution evidence.
+<<<
+
+[REQUIREMENT]
+UID: RF-HASH-CAL
+TITLE: Fingerprint physical mappings
+STATEMENT: >>>
+The schema CRC input shall include normalized physical calibration metadata and raw-sorted points with culture-invariant numbers. The identity register shall carry the resulting CRC within its word width.
+<<<
+COMMENT: >>>
+GitHub #5. Implementation in src/RegForge.Core/Validation/DesignRuleChecker.cs and Model/RegModel.cs.
+Verification in tests/RegForge.Tests/ReviewRegressionTests.cs via CurveChangesAffectDiffAndIdentityButOrderingDoesNot and OffsetChangesAreVisibleInBothReportAndHash.
+See docs/review-verification.md for execution evidence.
+<<<
+
+[REQUIREMENT]
+UID: RF-LUT-INVERSE
+TITLE: Validate inverse interpolation
+STATEMENT: >>>
+Calibration tables shall contain at least two distinct in-range raw coordinates with finite, strictly monotonic physical coordinates and finite segment differences after ordering by raw coordinate. Invalid CSV points shall be diagnosed.
+<<<
+COMMENT: >>>
+GitHub #6. Implementation in src/RegForge.Core/Validation/DesignRuleChecker.cs and src/RegForge.Cameo/CameoRegScriptHost.cs.
+Verification in tests/RegForge.Tests/ReviewRegressionTests.cs via InvalidCurvesFailValidation, SinglePointIsInvalid, IncreasingAndDecreasingCurvesRequireStrictOrdering and InvalidCsvPointIsNotDiscarded.
+See docs/review-verification.md for execution evidence.
+<<<
+
+[REQUIREMENT]
+UID: RF-ABI-OFFSET
+TITLE: Describe offset differences
+STATEMENT: >>>
+An offset-only calibration change shall include both physical offsets in the ABI report.
+<<<
+COMMENT: >>>
+GitHub #7. Implementation in src/RegForge.Core/Analysis/SpecDiffAnalyzer.cs.
+Verification in tests/RegForge.Tests/ReviewRegressionTests.cs via OffsetChangesAreVisibleInBothReportAndHash.
+See docs/review-verification.md for execution evidence.
+<<<

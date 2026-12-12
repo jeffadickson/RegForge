@@ -2,11 +2,11 @@
 -- DO-254 DAL-B SHARED LIBRARY
 -- Copyright (c) 2026 RegForge Aerospace Systems
 -- SPDX-License-Identifier: MIT
--- File: rtl/clash/V2TelemetryHubRegBlock.hs | Block: v2_telemetry_hub v2.0.0 | Schema: 0xF450C57F
+-- File: rtl/clash/V2TelemetryHubRegBlock.hs | Block: v2_telemetry_hub v2.0.0 | Schema: 0x0781348B
 -- -----------------------------------------------------------------------------
 -- =============================================================================
 -- RegForge Auto-Generated Clash (Haskell HDL) Wrapper for `v2_telemetry_hub`
--- Schema Hash: 0xF450C57F | Data Width: 32 | Addr Width: 10
+-- Schema Hash: 0x0781348B | Data Width: 32 | Addr Width: 10
 -- =============================================================================
 {-# LANGUAGE DataKinds, DeriveGeneric, DeriveAnyClass, TemplateHaskell #-}
 module RegForge.V2TelemetryHubRegBlock where
@@ -22,7 +22,7 @@ magicId :: BitVector 32
 magicId = 0x52464731
 
 schemaHash :: BitVector 32
-schemaHash = 0xF450C57F
+schemaHash = 0x0781348B
 
 addrARMLOCK :: RegAddr
 addrARMLOCK = 0x0

@@ -1,6 +1,6 @@
 // =============================================================================
 // RegForge Auto-Generated SharpTestBench v0.8 C# RTL Testbench for `spacecraft_ctrl_regblock`
-// Schema Hash: 0x70267F44 | Addr: 12-bit | Data: 32-bit | Endian: Little (Bus: Little)
+// Schema Hash: 0xA8F048DA | Addr: 12-bit | Data: 32-bit | Endian: Little (Bus: Little)
 // Run with SharpTestBench (Icarus or Verilator native VPI backend)
 // =============================================================================
 using System;
@@ -138,7 +138,7 @@ public static class SpacecraftCtrlSharpTestBench
         AssertEq("RF_MAGIC_ID", magic, 0x52464731UL);
         AssertEq("RF_MAGIC_OK", mErr ? 1UL : 0UL, 0UL);
         var (hash, hErr) = await bus.ReadAsync(0x104UL);
-        AssertEq("RF_SCHEMA_HASH", hash, 0x70267F44UL);
+        AssertEq("RF_SCHEMA_HASH", hash, 0xA8F048DAUL);
         AssertEq("RF_HASH_OK", hErr ? 1UL : 0UL, 0UL);
         var (_, uErr) = await bus.ReadAsync(0xFFCUL);
         AssertEq("UNMAPPED_ERR", uErr ? 1UL : 0UL, 1UL);

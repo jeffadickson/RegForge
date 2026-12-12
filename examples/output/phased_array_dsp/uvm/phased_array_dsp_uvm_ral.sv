@@ -4,11 +4,11 @@
 // SPDX-License-Identifier: MIT
 // Author: RF FPGA Architecture Team
 // Generated from Cameo 1.0 (Cameo-script) + SharpUnits ISO 80000
-// File: uvm/phased_array_dsp_uvm_ral.sv | Block: phased_array_dsp v1.0.0 | Schema: 0xF0BA1CA9
+// File: uvm/phased_array_dsp_uvm_ral.sv | Block: phased_array_dsp v1.0.0 | Schema: 0xF7498B30
 // -----------------------------------------------------------------------------
 // =============================================================================
 // RegForge Auto-Generated IEEE 1800 UVM Register Abstraction Layer (phased_array_dsp_ral_pkg)
-// Schema Hash: 0xF0BA1CA9 | Data Width: 32 | Endian: Little
+// Schema Hash: 0xF7498B30 | Data Width: 32 | Endian: Little
 // =============================================================================
 package phased_array_dsp_ral_pkg;
     import uvm_pkg::*;
@@ -226,7 +226,7 @@ package phased_array_dsp_ral_pkg;
         endfunction
         virtual function void build();
             hash = uvm_reg_field::type_id::create("hash");
-            hash.configure(this, 32, 0, "RO", 0, 32'hF0BA1CA9, 1, 1, 0);
+            hash.configure(this, 32, 0, "RO", 0, 32'hF7498B30, 1, 1, 0);
         endfunction
     endclass
 

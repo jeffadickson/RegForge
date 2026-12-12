@@ -2,11 +2,11 @@
 // DO-254 DAL-B SHARED LIBRARY
 // Copyright (c) 2026 RegForge Aerospace Systems
 // SPDX-License-Identifier: MIT
-// File: sw/c/v2_telemetry_hub_regs.h | Block: v2_telemetry_hub v2.0.0 | Schema: 0xF450C57F
+// File: sw/c/v2_telemetry_hub_regs.h | Block: v2_telemetry_hub v2.0.0 | Schema: 0x0781348B
 // -----------------------------------------------------------------------------
 /**
  * @file v2_telemetry_hub_regs.h
- * @brief Auto-generated C99 Register Map Header for `v2_telemetry_hub` (Schema 0xF450C57F).
+ * @brief Auto-generated C99 Register Map Header for `v2_telemetry_hub` (Schema 0x0781348B).
  */
 #ifndef REGFORGE_V2_TELEMETRY_HUB_REGS_H
 #define REGFORGE_V2_TELEMETRY_HUB_REGS_H
@@ -14,7 +14,7 @@
 #include <stdint.h>
 
 #define V2_TELEMETRY_HUB_MAGIC_ID     0x52464731U
-#define V2_TELEMETRY_HUB_SCHEMA_HASH  0xF450C57FU
+#define V2_TELEMETRY_HUB_SCHEMA_HASH  0x0781348BU
 #define V2_TELEMETRY_HUB_DATA_WIDTH   32U
 #define V2_TELEMETRY_HUB_DATA_MASK    0xFFFFFFFFU
 #define V2_TELEMETRY_HUB_ADDR_WIDTH   10U
@@ -219,7 +219,7 @@ static inline uint32_t v2_telemetry_hub_ch1_ctrl_gain_from_dB(double phys_val) {
  * +---------+
  */
 #define V2_TELEMETRY_HUB_RF_SCHEMA_HASH_OFFSET  0x104U
-#define V2_TELEMETRY_HUB_RF_SCHEMA_HASH_RESET   0xF450C57FU
+#define V2_TELEMETRY_HUB_RF_SCHEMA_HASH_RESET   0x781348BU
 #define V2_TELEMETRY_HUB_RF_SCHEMA_HASH_HASH_LSB    0U
 #define V2_TELEMETRY_HUB_RF_SCHEMA_HASH_HASH_WIDTH  32U
 #define V2_TELEMETRY_HUB_RF_SCHEMA_HASH_HASH_MASK   0xFFFFFFFFU

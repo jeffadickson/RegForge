@@ -2,7 +2,7 @@
 // DO-254 DAL-B SHARED LIBRARY
 // Copyright (c) 2026 RegForge Aerospace Systems
 // SPDX-License-Identifier: MIT
-// File: tb/v2_telemetry_hub_tb.sv | Block: v2_telemetry_hub v2.0.0 | Schema: 0xF450C57F
+// File: tb/v2_telemetry_hub_tb.sv | Block: v2_telemetry_hub v2.0.0 | Schema: 0x0781348B
 // -----------------------------------------------------------------------------
 // =============================================================================
 // RegForge Auto-Generated Self-Checking Testbench: v2_telemetry_hub_tb
@@ -153,14 +153,14 @@ module v2_telemetry_hub_tb;
     reg [1:0]  axi_resp;
 
     initial begin
-        $display("=== RegForge Self-Checking TB: v2_telemetry_hub (Schema 0xF450C57F) ===");
+        $display("=== RegForge Self-Checking TB: v2_telemetry_hub (Schema 0x0781348B) ===");
         repeat (6) @(posedge clk);
         rst_n = 1'b1;
         repeat (6) @(posedge clk);
         bus_read(10'h100, rd_val, err_flag);
         check_eq("RF_MAGIC_ID", rd_val, 32'h52464731);
         bus_read(10'h104, rd_val, err_flag);
-        check_eq("RF_SCHEMA_HASH", rd_val, 32'hF450C57F);
+        check_eq("RF_SCHEMA_HASH", rd_val, 32'h781348B);
         bus_read(10'h3FC, rd_val, err_flag);
         check_eq("UNMAPPED_ERR", {31'd0, err_flag}, 32'd1);
         bus_write(10'h4, 32'h5A5A5A5A, {4{1'b1}}, err_flag);

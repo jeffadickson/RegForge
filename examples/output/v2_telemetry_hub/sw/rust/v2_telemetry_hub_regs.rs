@@ -2,14 +2,14 @@
 // DO-254 DAL-B SHARED LIBRARY
 // Copyright (c) 2026 RegForge Aerospace Systems
 // SPDX-License-Identifier: MIT
-// File: sw/rust/v2_telemetry_hub_regs.rs | Block: v2_telemetry_hub v2.0.0 | Schema: 0xF450C57F
+// File: sw/rust/v2_telemetry_hub_regs.rs | Block: v2_telemetry_hub v2.0.0 | Schema: 0x0781348B
 // -----------------------------------------------------------------------------
 //! Auto-generated `#![no_std]` Rust Register HAL for `v2_telemetry_hub`.
-//! Version: 2.0.0 | Schema Hash: 0xF450C57F | Width: 32-bit (Little)
+//! Version: 2.0.0 | Schema Hash: 0x0781348B | Width: 32-bit (Little)
 #![allow(dead_code, non_camel_case_types)]
 
 pub const MAGIC_ID: u32 = 0x52464731;
-pub const SCHEMA_HASH: u32 = 0xF450C57F;
+pub const SCHEMA_HASH: u32 = 0x0781348B;
 pub const DATA_WIDTH: usize = 32;
 pub const DATA_MASK: u32 = 0xFFFFFFFF;
 pub const ADDR_STRIDE: usize = 4;
@@ -193,7 +193,7 @@ pub mod reg_rf_magic_id {
 /// ```
 pub mod reg_rf_schema_hash {
     pub const OFFSET: usize = 0x104;
-    pub const RESET: u32 = 0xF450C57F;
+    pub const RESET: u32 = 0x781348B;
     pub const HASH_LSB: u32 = 0;
     pub const HASH_MASK: u32 = 0xFFFFFFFF;
     #[inline] pub const fn get_hash(v: u32) -> u32 { (v >> 0) & 0xFFFFFFFF }

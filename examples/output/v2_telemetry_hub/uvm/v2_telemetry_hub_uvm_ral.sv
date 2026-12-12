@@ -2,11 +2,11 @@
 // DO-254 DAL-B SHARED LIBRARY
 // Copyright (c) 2026 RegForge Aerospace Systems
 // SPDX-License-Identifier: MIT
-// File: uvm/v2_telemetry_hub_uvm_ral.sv | Block: v2_telemetry_hub v2.0.0 | Schema: 0xF450C57F
+// File: uvm/v2_telemetry_hub_uvm_ral.sv | Block: v2_telemetry_hub v2.0.0 | Schema: 0x0781348B
 // -----------------------------------------------------------------------------
 // =============================================================================
 // RegForge Auto-Generated IEEE 1800 UVM Register Abstraction Layer (v2_telemetry_hub_ral_pkg)
-// Schema Hash: 0xF450C57F | Data Width: 32 | Endian: Little
+// Schema Hash: 0x0781348B | Data Width: 32 | Endian: Little
 // =============================================================================
 package v2_telemetry_hub_ral_pkg;
     import uvm_pkg::*;
@@ -128,7 +128,7 @@ package v2_telemetry_hub_ral_pkg;
         endfunction
         virtual function void build();
             hash = uvm_reg_field::type_id::create("hash");
-            hash.configure(this, 32, 0, "RO", 0, 32'hF450C57F, 1, 1, 0);
+            hash.configure(this, 32, 0, "RO", 0, 32'h781348B, 1, 1, 0);
         endfunction
     endclass
 

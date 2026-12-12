@@ -4,14 +4,14 @@
 // SPDX-License-Identifier: MIT
 // Author: RF FPGA Architecture Team
 // Generated from Cameo 1.0 (Cameo-script) + SharpUnits ISO 80000
-// File: sw/rust/phased_array_dsp_regs.rs | Block: phased_array_dsp v1.0.0 | Schema: 0xF0BA1CA9
+// File: sw/rust/phased_array_dsp_regs.rs | Block: phased_array_dsp v1.0.0 | Schema: 0xF7498B30
 // -----------------------------------------------------------------------------
 //! Auto-generated `#![no_std]` Rust Register HAL for `phased_array_dsp`.
-//! Version: 1.0.0 | Schema Hash: 0xF0BA1CA9 | Width: 32-bit (Little)
+//! Version: 1.0.0 | Schema Hash: 0xF7498B30 | Width: 32-bit (Little)
 #![allow(dead_code, non_camel_case_types)]
 
 pub const MAGIC_ID: u32 = 0x52464731;
-pub const SCHEMA_HASH: u32 = 0xF0BA1CA9;
+pub const SCHEMA_HASH: u32 = 0xF7498B30;
 pub const DATA_WIDTH: usize = 32;
 pub const DATA_MASK: u32 = 0xFFFFFFFF;
 pub const ADDR_STRIDE: usize = 4;
@@ -374,7 +374,7 @@ pub mod reg_rf_magic_id {
 /// ```
 pub mod reg_rf_schema_hash {
     pub const OFFSET: usize = 0x104;
-    pub const RESET: u32 = 0xF0BA1CA9;
+    pub const RESET: u32 = 0xF7498B30;
     pub const HASH_LSB: u32 = 0;
     pub const HASH_MASK: u32 = 0xFFFFFFFF;
     #[inline] pub const fn get_hash(v: u32) -> u32 { (v >> 0) & 0xFFFFFFFF }

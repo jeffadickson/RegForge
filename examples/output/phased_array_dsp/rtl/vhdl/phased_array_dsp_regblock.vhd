@@ -4,11 +4,11 @@
 -- SPDX-License-Identifier: MIT
 -- Author: RF FPGA Architecture Team
 -- Generated from Cameo 1.0 (Cameo-script) + SharpUnits ISO 80000
--- File: rtl/vhdl/phased_array_dsp_regblock.vhd | Block: phased_array_dsp v1.0.0 | Schema: 0xF0BA1CA9
+-- File: rtl/vhdl/phased_array_dsp_regblock.vhd | Block: phased_array_dsp v1.0.0 | Schema: 0xF7498B30
 -- -----------------------------------------------------------------------------
 -- =============================================================================
 -- RegForge Auto-Generated VHDL-2008 Register Block: phased_array_dsp_regblock
--- Version: 1.0.0 | Schema Hash: 0xF0BA1CA9
+-- Version: 1.0.0 | Schema Hash: 0xF7498B30
 -- Addr Width: 10 | Data Width: 32 | Endian: Little (Bus: Little) | BitOrder: Lsb0
 -- IEEE 1076-2008 Synthesizable | Zero Latches | GHDL --std=08 Verified
 -- =============================================================================
@@ -406,7 +406,7 @@ begin
                 end if;
                 if unsigned(req_addr) = to_unsigned(260, 10) then
                     v_matched := true;
-                    v_rdata := "11110000101110100001110010101001"; if bus_wr = '1' then v_err := '1'; end if;
+                    v_rdata := "11110111010010011000101100110000"; if bus_wr = '1' then v_err := '1'; end if;
                 end if;
                 if unsigned(req_addr) = to_unsigned(264, 10) then
                     v_matched := true;

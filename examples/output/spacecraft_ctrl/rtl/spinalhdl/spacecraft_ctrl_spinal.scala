@@ -1,6 +1,6 @@
 // =============================================================================
 // RegForge Auto-Generated SpinalHDL Integration Wrapper for `spacecraft_ctrl`
-// Schema Hash: 0x70267F44 | Data Width: 32 | Addr Width: 12
+// Schema Hash: 0xA8F048DA | Data Width: 32 | Addr Width: 12
 // =============================================================================
 package regforge.spacecraft_ctrl
 
@@ -8,7 +8,7 @@ import spinal.core._
 
 object SpacecraftCtrlRegs {
   val MagicId: BigInt    = BigInt("52464731", 16)
-  val SchemaHash: BigInt = BigInt("70267F44", 16)
+  val SchemaHash: BigInt = BigInt("A8F048DA", 16)
   val AddrWidth: Int     = 12
   val DataWidth: Int     = 32
   val ByteWidth: Int     = 4

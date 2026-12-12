@@ -4,10 +4,10 @@
 # SPDX-License-Identifier: MIT
 # Author: RF FPGA Architecture Team
 # Generated from Cameo 1.0 (Cameo-script) + SharpUnits ISO 80000
-# File: rtl/amaranth/phased_array_dsp_amaranth.py | Block: phased_array_dsp v1.0.0 | Schema: 0xF0BA1CA9
+# File: rtl/amaranth/phased_array_dsp_amaranth.py | Block: phased_array_dsp v1.0.0 | Schema: 0xF7498B30
 # -----------------------------------------------------------------------------
 """RegForge Auto-Generated Amaranth / nMigen HDL Wrapper for `phased_array_dsp`.
-Schema Hash: 0xF0BA1CA9 | Data Width: 32 | Addr Width: 10
+Schema Hash: 0xF7498B30 | Data Width: 32 | Addr Width: 10
 """
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ except ImportError:  # Fallback for legacy nMigen installations
 class PhasedArrayDspRegs:
     """Compile-time register map constants for Amaranth/nMigen testbenches & SoCs."""
     MAGIC_ID    = 0x52464731
-    SCHEMA_HASH = 0xF0BA1CA9
+    SCHEMA_HASH = 0xF7498B30
     ADDR_WIDTH  = 10
     DATA_WIDTH  = 32
     BYTE_WIDTH  = 4

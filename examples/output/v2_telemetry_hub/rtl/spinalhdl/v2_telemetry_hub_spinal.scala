@@ -2,11 +2,11 @@
 // DO-254 DAL-B SHARED LIBRARY
 // Copyright (c) 2026 RegForge Aerospace Systems
 // SPDX-License-Identifier: MIT
-// File: rtl/spinalhdl/v2_telemetry_hub_spinal.scala | Block: v2_telemetry_hub v2.0.0 | Schema: 0xF450C57F
+// File: rtl/spinalhdl/v2_telemetry_hub_spinal.scala | Block: v2_telemetry_hub v2.0.0 | Schema: 0x0781348B
 // -----------------------------------------------------------------------------
 // =============================================================================
 // RegForge Auto-Generated SpinalHDL Integration Wrapper for `v2_telemetry_hub`
-// Schema Hash: 0xF450C57F | Data Width: 32 | Addr Width: 10
+// Schema Hash: 0x0781348B | Data Width: 32 | Addr Width: 10
 // =============================================================================
 package regforge.v2_telemetry_hub
 
@@ -14,7 +14,7 @@ import spinal.core._
 
 object V2TelemetryHubRegs {
   val MagicId: BigInt    = BigInt("52464731", 16)
-  val SchemaHash: BigInt = BigInt("F450C57F", 16)
+  val SchemaHash: BigInt = BigInt("0781348B", 16)
   val AddrWidth: Int     = 10
   val DataWidth: Int     = 32
   val ByteWidth: Int     = 4

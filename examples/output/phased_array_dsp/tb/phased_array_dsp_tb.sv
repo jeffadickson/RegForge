@@ -4,7 +4,7 @@
 // SPDX-License-Identifier: MIT
 // Author: RF FPGA Architecture Team
 // Generated from Cameo 1.0 (Cameo-script) + SharpUnits ISO 80000
-// File: tb/phased_array_dsp_tb.sv | Block: phased_array_dsp v1.0.0 | Schema: 0xF0BA1CA9
+// File: tb/phased_array_dsp_tb.sv | Block: phased_array_dsp v1.0.0 | Schema: 0xF7498B30
 // -----------------------------------------------------------------------------
 // =============================================================================
 // RegForge Auto-Generated Self-Checking Testbench: phased_array_dsp_tb
@@ -234,7 +234,7 @@ module phased_array_dsp_tb;
     reg [7:0]  ub [0:31]; integer ui; reg [15:0] ucrc;
 
     initial begin
-        $display("=== RegForge Self-Checking TB: phased_array_dsp (Schema 0xF0BA1CA9) ===");
+        $display("=== RegForge Self-Checking TB: phased_array_dsp (Schema 0xF7498B30) ===");
         repeat (6) @(posedge clk);
         rst_n = 1'b1;
         rf_dsp_rst_n = 1'b1;
@@ -242,7 +242,7 @@ module phased_array_dsp_tb;
         bus_read(10'h100, rd_val, err_flag);
         check_eq("RF_MAGIC_ID", rd_val, 32'h52464731);
         bus_read(10'h104, rd_val, err_flag);
-        check_eq("RF_SCHEMA_HASH", rd_val, 32'hF0BA1CA9);
+        check_eq("RF_SCHEMA_HASH", rd_val, 32'hF7498B30);
         bus_read(10'h3FC, rd_val, err_flag);
         check_eq("UNMAPPED_ERR", {31'd0, err_flag}, 32'd1);
         bus_write(10'h4, 32'h5A5A5A5A, {4{1'b1}}, err_flag);
@@ -467,7 +467,7 @@ module phased_array_dsp_tb;
             begin for (ui = 0; ui < 17; ui = ui + 1) uart_recv_byte(ub[ui]); end
         join
         check_eq("UART_PING_ST", {24'd0, ub[7]}, 32'h00);
-        check_eq("UART_PING_HASH", {ub[14], ub[13], ub[12], ub[11]}, 32'hF0BA1CA9);
+        check_eq("UART_PING_HASH", {ub[14], ub[13], ub[12], ub[11]}, 32'hF7498B30);
         ucrc = 16'hFFFF;
         ucrc = tb_crc16(ucrc, 8'h01); ucrc = tb_crc16(ucrc, 8'h43); ucrc = tb_crc16(ucrc, 8'h07); ucrc = tb_crc16(ucrc, 8'h00); ucrc = tb_crc16(ucrc, 8'h00);
         fork

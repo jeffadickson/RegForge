@@ -251,6 +251,15 @@ public sealed class FieldDef
     public bool SwPrecedence { get; set; } = true;
     public SourceSpan? Span { get; set; }
 
+    // Shared canonical representation for ABI comparison and CRC input. Round-trip
+    // formatting prevents locale-dependent hashes and loss of small calibration changes.
+    internal string CalibrationDescription()
+    {
+        string points = string.Join(",", CalibrationLut.OrderBy(p => p.Raw)
+            .Select(p => FormattableString.Invariant($"{p.Raw}:{p.Phys:R}")));
+        return FormattableString.Invariant($"scale={Scale:R} offset={PhysOffset ?? 0:R} units='{Units}' signed={IsSigned} min={PhysMin:R} max={PhysMax:R} raw={MinValue}..{MaxValue} lut=[{points}]");
+    }
+
     public bool HasPhysicalConversion => Scale.HasValue || (PhysMin.HasValue && PhysMax.HasValue) || CalibrationLut.Count >= 2;
 
     public string UnitSuffix

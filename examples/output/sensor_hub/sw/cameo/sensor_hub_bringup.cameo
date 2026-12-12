@@ -10,6 +10,7 @@ let EXPECTED_HASH: integer  = 0x3943EEB6
 
 fn verify_bringup() -> integer {
     var errs: integer = 0
+    // No supported 32-bit identity check. No writes performed.
     return errs
 }
 

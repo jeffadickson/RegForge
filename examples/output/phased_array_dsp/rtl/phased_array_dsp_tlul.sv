@@ -4,7 +4,7 @@
 // SPDX-License-Identifier: MIT
 // Author: RF FPGA Architecture Team
 // Generated from Cameo 1.0 (Cameo-script) + SharpUnits ISO 80000
-// File: rtl/phased_array_dsp_tlul.sv | Block: phased_array_dsp v1.0.0 | Schema: 0xF0BA1CA9
+// File: rtl/phased_array_dsp_tlul.sv | Block: phased_array_dsp v1.0.0 | Schema: 0xF7498B30
 // -----------------------------------------------------------------------------
 // =============================================================================
 // RegForge OpenTitan TileLink-UL Slave Wrapper: phased_array_dsp_tlul

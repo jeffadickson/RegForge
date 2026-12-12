@@ -101,16 +101,7 @@ public static class DesignRuleChecker
         // Sort registers deterministically by offset
         block.Registers.Sort((a, b) => a.Offset.CompareTo(b.Offset));
 
-        // 4. Compute deterministic Schema Hash BEFORE updating RF_SCHEMA_HASH reset value
-        block.SchemaHash = ComputeSchemaHash(block);
-        var hashReg = block.Registers.FirstOrDefault(r => r.Name == "RF_SCHEMA_HASH");
-        if (hashReg is not null && hashReg.Fields.Count > 0)
-        {
-            ulong mask = block.DataWidth >= 64 ? ulong.MaxValue : (1UL << block.DataWidth) - 1UL;
-            hashReg.Fields[0].ResetValue = block.SchemaHash & mask;
-        }
-
-        // 5. Run strict DRC on all registers, addresses, fields, locks, CDC, hardening
+        // 4. Run strict DRC on all registers, addresses, fields, locks, CDC, hardening
         var reservedKeywords = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
             "module", "endmodule", "reg", "wire", "logic", "input", "output", "inout", "always", "assign",
@@ -299,7 +290,7 @@ public static class DesignRuleChecker
                     diags.Add(new Diagnostic(DiagnosticSeverity.Error, "DRC069",
                         $"Field '{reg.Name}.{f.Name}' with signed=true requires width >= 2 bits.", f.Span));
 
-                if (f.HasPhysicalConversion)
+                if (f.HasPhysicalConversion || f.CalibrationLut.Count != 0)
                 {
                     if (f.CalibrationLut.Count > 0)
                     {
@@ -309,11 +300,20 @@ public static class DesignRuleChecker
                         else
                         {
                             f.CalibrationLut.Sort((a, b) => a.Raw.CompareTo(b.Raw));
+                            // All generated inverse conversions require a unique raw value.
+                            if (f.CalibrationLut.Any(p => p.Raw > f.RawMask || !double.IsFinite(p.Phys)))
+                                diags.Add(new Diagnostic(DiagnosticSeverity.Error, "DRC068",
+                                    $"Field '{reg.Name}.{f.Name}' requires finite physical values and raw points fitting {f.Width} bits.", f.Span));
+                            bool increasing = f.CalibrationLut[1].Phys > f.CalibrationLut[0].Phys;
                             for (int li = 1; li < f.CalibrationLut.Count; li++)
                             {
                                 if (f.CalibrationLut[li].Raw == f.CalibrationLut[li - 1].Raw)
                                     diags.Add(new Diagnostic(DiagnosticSeverity.Error, "DRC068",
                                         $"Field '{reg.Name}.{f.Name}' calibration LUT has duplicate raw point {f.CalibrationLut[li].Raw}.", f.Span));
+                                double delta = f.CalibrationLut[li].Phys - f.CalibrationLut[li - 1].Phys;
+                                if (!double.IsFinite(delta) || delta == 0 || (delta > 0) != increasing)
+                                    diags.Add(new Diagnostic(DiagnosticSeverity.Error, "DRC068",
+                                        $"Field '{reg.Name}.{f.Name}' calibration LUT must be strictly monotonic with finite differences (point {li}).", f.Span));
                             }
                             f.PhysMin ??= f.CalibrationLut.Min(p => p.Phys);
                             f.PhysMax ??= f.CalibrationLut.Max(p => p.Phys);
@@ -401,6 +401,15 @@ public static class DesignRuleChecker
                 members[^1].MailboxCommit = true;
             else if (commits > 1)
                 diags.Add(new Diagnostic(DiagnosticSeverity.Error, "DRC083", $"Mailbox group '{grp.Key}' has {commits} commit registers; at most 1 is allowed.", members[0].Span));
+        }
+
+        // Hash the elaborated calibration (derived scale, bounds and raw-sorted LUT).
+        block.SchemaHash = ComputeSchemaHash(block);
+        var hashReg = block.Registers.FirstOrDefault(r => r.Name == "RF_SCHEMA_HASH");
+        if (hashReg is not null && hashReg.Fields.Count > 0)
+        {
+            ulong mask = block.DataWidth >= 64 ? ulong.MaxValue : (1UL << block.DataWidth) - 1UL;
+            hashReg.Fields[0].ResetValue = block.SchemaHash & mask;
         }
 
         return diags;
@@ -579,6 +588,9 @@ public static class DesignRuleChecker
             {
                 sb.Append("  ").Append(f.Name).Append('[').Append(f.Msb).Append(':').Append(f.Lsb).Append("]=")
                   .Append(f.Access).Append('/').Append(f.HwAccess).Append('/').Append(f.ResetValue).Append('\n');
+                // Preserve legacy CRCs for fields with no calibration metadata.
+                if (f.HasPhysicalConversion || f.IsSigned || !string.IsNullOrEmpty(f.Units))
+                    sb.Append("  calibration:").Append(f.CalibrationDescription()).Append('\n');
             }
         }
         return Crc32(Encoding.UTF8.GetBytes(sb.ToString()));

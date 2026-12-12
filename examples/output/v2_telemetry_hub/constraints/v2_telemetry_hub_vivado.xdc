@@ -2,7 +2,7 @@
 # DO-254 DAL-B SHARED LIBRARY
 # Copyright (c) 2026 RegForge Aerospace Systems
 # SPDX-License-Identifier: MIT
-# File: constraints/v2_telemetry_hub_vivado.xdc | Block: v2_telemetry_hub v2.0.0 | Schema: 0xF450C57F
+# File: constraints/v2_telemetry_hub_vivado.xdc | Block: v2_telemetry_hub v2.0.0 | Schema: 0x0781348B
 # -----------------------------------------------------------------------------
 # =============================================================================
 # RegForge Scoped Xilinx/AMD Vivado Constraints (.xdc) for v2_telemetry_hub

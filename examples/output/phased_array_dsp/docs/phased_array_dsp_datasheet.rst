@@ -4,7 +4,7 @@
 .. SPDX-License-Identifier: MIT
 .. Author: RF FPGA Architecture Team
 .. Generated from Cameo 1.0 (Cameo-script) + SharpUnits ISO 80000
-.. File: docs/phased_array_dsp_datasheet.rst | Block: phased_array_dsp v1.0.0 | Schema: 0xF0BA1CA9
+.. File: docs/phased_array_dsp_datasheet.rst | Block: phased_array_dsp v1.0.0 | Schema: 0xF7498B30
 .. -----------------------------------------------------------------------------
 ==========================================
 phased_array_dsp Register Reference Manual
@@ -13,7 +13,7 @@ phased_array_dsp Register Reference Manual
 Programmatic Cameo 1.0 Phased-Array Radar Beamformer CSR Block
 
 - **Version**: ``1.0.0``
-- **Schema Hash**: ``0xF0BA1CA9``
+- **Schema Hash**: ``0xF7498B30``
 - **Geometry**: ``10``-bit addr / ``32``-bit data, ``Little`` endian, ``Lsb0``
 
 Memory Map
@@ -120,7 +120,7 @@ Memory Map
      - RegForge constant identification word ('RFG1' = 0x52464731).
    * - ``0x104``
      - ``RF_SCHEMA_HASH``
-     - ``0xF0BA1CA9``
+     - ``0xF7498B30``
      - None
      - -
      - Deterministic CRC-32 schema hash matching .regmap.json and UART RFGP PING.
@@ -532,7 +532,7 @@ RF_SCHEMA_HASH (0x104)
    * - ``[31:0]``
      - ``HASH``
      - ``ROCONST``
-     - ``0xF0BA1CA9``
+     - ``0xF7498B30``
      - Compile-time register map fingerprint.
 
 RF_HEALTH_FLAGS (0x108)

@@ -517,7 +517,7 @@
           <ipxact:addressOffset>0x104</ipxact:addressOffset>
           <ipxact:size>32</ipxact:size>
           <ipxact:reset>
-            <ipxact:value>0x70267F44</ipxact:value>
+            <ipxact:value>0xA8F048DA</ipxact:value>
           </ipxact:reset>
           <ipxact:field>
             <ipxact:name>HASH</ipxact:name>

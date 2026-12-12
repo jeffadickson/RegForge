@@ -1,0 +1,69 @@
+# RegForge review verification, 2026-12-12
+
+[Seven requirements and test mappings](review.sdoc) cover GitHub issues 1–7. Base revision `b5b1eaae573b6439e3caca0a24d614236ff0d0d4`. The implementation uses the existing register model, CRC-32, JSON, Cameo and xUnit dependencies. Integer window checks use subtraction and division to avoid overflow. The tests use an independent UInt128 sum.
+
+## Reproductions and results
+
+- The initial 17 regression cases on the original production code gave 16 failures and one pass (duplicate raw coordinates). The original 32-test suite had passed. The final Release run passed 56 of 56 with no skips.
+- In a copy of `examples/11_cameo_script_phased_array.cameo`, replace `2048:25.0` with `2048:50.0` and compare original to copy using `regforge diff` with `--md`. Baseline returned 0 with the same CRC. Fixed CLI returned 3 with one breaking change, CRC F7498B30 to 2660E94E.
+- Compose two copies of `examples/03_minimal_direct.rfg` using `regforge soc` with byte base/size pairs (0,4) and (4,16). Baseline emitted both A.GPIO_DIR and B.GPIO_OUT at address 4. Fixed CLI returned 2 with SOC005 for A.GPIO_DIR, A.GPIO_IN and A.PWM_CFG. The supplied three-peripheral manifest composed successfully.
+- The Cameo runtime executed generated scripts against a simulated 32-bit bus. Bad magic and bad CRC each yielded an error with zero writes. Normal and failed readback each produced the write sequence ABCD0800, ABCD0123 from initial ABCD0123. No physical device or embedded VM was exercised. Restoration assumes exclusive access and successful bus operations.
+- Seed 121226 covers 64 ordered and malformed curve pairs. Seed 71212 covers 48 address windows near the unsigned 64-bit limit. Five malformed CSV cases, single points, duplicates, NaN, infinity and nonmonotonic curves are covered. These are bounded checks.
+
+## Scope and reproduction
+
+Windows, .NET SDK 11.0.100, xUnit 2.9.3, Coverlet collector 10.1.1 and StrictDoc 0.33.1. The collector was supplied from the local NuGet cache. From the checkout root with the indicated tools installed, use a fresh existing results directory in `$a`.
+
+```powershell
+if (!(Test-Path -LiteralPath $a -PathType Container)) { throw 'Missing results directory' }
+if (!(Test-Path -LiteralPath 'tests/RegForge.Tests' -PathType Container)) { throw 'Run from the checkout root' }
+$adapter=Join-Path $env:USERPROFILE '.nuget\packages\coverlet.collector\10.1.1\build\net8.0'
+if(!(Test-Path -LiteralPath $adapter -PathType Container)){throw 'adapter'}
+dotnet test tests/RegForge.Tests -c Release --no-restore --test-adapter-path $adapter --collect 'XPlat Code Coverage' --results-directory $a -- 'DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.Include=[RegForge.Core]*,[RegForge.Cameo]*'
+if (!(Test-Path -LiteralPath 'docs' -PathType Container)) { throw 'Missing docs directory' }
+strictdoc export docs/review.sdoc --formats html --output-dir "$a\requirements" --no-parallelization
+if (!(Test-Path -LiteralPath 'scripts' -PathType Container)) { throw 'Missing scripts directory' }
+.\scripts\verify_all.ps1
+```
+
+Coverlet measured 11,306/12,259 lines (92.22%) and 5,372/7,457 branches (72.03%) across RegForge.Core and RegForge.Cameo. The CLI, HSE, external dependencies and generated artifacts are excluded from those percentages.
+
+| Class | Lines | Branches |
+| --- | ---: | ---: |
+| CameoEmbedGenerator | 100% | 94.23% |
+| SocComposer | 97.81% | 87.50% |
+| SpecDiffAnalyzer | 65.33% | 56.75% |
+| DesignRuleChecker | 88.70% | 83.80% |
+| FieldDef | 100% | 69.04% |
+| RegForgeScriptBuilder | 77.05% | 49.86% |
+
+Tested Git blob IDs
+
+```
+42eda11ffca0f733980ba4249466e5a49779a741  src/RegForge.Cameo/CameoRegScriptHost.cs
+648e2a6e1564bfb7dd359aa4e101c2db98a9aaf9  src/RegForge.Core/Analysis/SocComposer.cs
+2fb6e18d0de00e7d6d28826f000450a456df2fa9  src/RegForge.Core/Analysis/SpecDiffAnalyzer.cs
+afce5f34dcbf051c3746f91b69f5a9afd6ef6503  src/RegForge.Core/Generators/Software/CameoEmbedGenerator.cs
+50812d9f4887e8c6af14cb26e634e3d73b71640f  src/RegForge.Core/Model/RegModel.cs
+e376ac822a07a50074a58c1aa6fd200c6cfb47b2  src/RegForge.Core/Validation/DesignRuleChecker.cs
+dc53317ad64dadd101d23df6d5c355714ebca1d0  tests/RegForge.Tests/ReviewRegressionTests.cs
+```
+
+## Repository gates
+
+The repository verification script reached all eight gates and the SharpTestBench compile check. It regenerated 11 examples. The SoC manifest was also composed into the checked-in example directory. The generated changes include CRC values across targets and updated bring-up scripts.
+
+- SystemVerilog simulation passed 381 generated checks and 1,194 directed checks, GHDL passed 53 checks, and all eight multi-HDL co-simulations passed.
+- VeloFormal reported 10 PROVED, 20 REACHED and 38 NON-VACUOUS entries for existing contracts. These results do not prove the new compiler behavior.
+- The Python suite passed 11 tests. The generated C# physical suites passed 40 checks. C99, C++20 static-allocation checks, Rust compilation, Verilator lint and Yosys checks completed.
+- The run was not warning-free. Five CS1591 warnings came from the external Cameo dependency. GHDL reported a time-zero numeric_std metavalue and Yosys reported two sync_pipe memory replacements. No changes to third-party code or warning settings were made.
+
+## Focused mutation test
+
+Stryker.NET 5.2.0 killed 19 of 20 selected mutants (95%). The sole survivor, ID 560, changes `delta > 0` to `delta >= 0` at DesignRuleChecker.cs line 314. It is equivalent by inspection because the preceding condition already rejects zero, including negative zero. Retain the measured score. Of 1,535 generated candidates, 80 failed compilation and 1,435 were filtered out.
+
+The first whole-project attempt failed framework detection. The explicit net11.0 retry generated 22,412 candidates and was stopped during slow rollback of unrelated compilation failures. An isolated Debug project used unchanged copies of the five Core files listed above plus the GeneratedFile record from RegForgePipeline.cs, targeting net11.0 with nullable and implicit usings enabled. Its xUnit project used the same test package versions, referenced the built Cameo.Language and Cameo.Runtime assemblies and ran the 19 regression cases outside the CSV frontend. All 19 passed before mutation. The CSV frontend was covered in the full Release suite only. The first line-number filter selected zero mutants. Use character offsets with the tested Windows checkout, recalculating for different line endings. From the isolated test project with the results directory checked as above, the successful invocation was
+
+```powershell
+dotnet stryker -p Core.csproj -c 2 --target-framework net11.0 -m "**/SocComposer.cs{4153..4226}" -m "**/SpecDiffAnalyzer.cs{6030..6067}" -m "**/DesignRuleChecker.cs{18002..18106}" -m "**/CameoEmbedGenerator.cs{1458..1551}" -r Json -r ClearText -O "$a\spans"
+```

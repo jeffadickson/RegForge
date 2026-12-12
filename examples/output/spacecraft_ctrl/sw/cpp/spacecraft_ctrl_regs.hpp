@@ -4,7 +4,7 @@
  *
  * @details
  * - Version       : 1.2.0
- * - Schema Hash   : 0x70267F44 (matches FPGA RF_SCHEMA_HASH & UART RFGP PING)
+ * - Schema Hash   : 0xA8F048DA (matches FPGA RF_SCHEMA_HASH & UART RFGP PING)
  * - Address Width : 12 bits | Data Width: 32 bits
  * - Endianness    : Logical=Little, Bus=Little, BitOrder=Lsb0
  * - Bit Packing   : Bitfields
@@ -36,7 +36,7 @@ struct BlockInfo {
     static constexpr const char* kName        = "spacecraft_ctrl";
     static constexpr const char* kVersion     = "1.2.0";
     static constexpr uint32_t    kMagicId     = 0x52464731U;
-    static constexpr uint32_t    kSchemaHash  = 0x70267F44U;
+    static constexpr uint32_t    kSchemaHash  = 0xA8F048DAU;
     static constexpr unsigned    kAddrWidth   = 12U;
     static constexpr unsigned    kDataWidth   = 32U;
     static constexpr unsigned    kByteWidth   = 4U;
@@ -2207,7 +2207,7 @@ namespace reg_rf_magic_id {
 } // namespace reg_rf_magic_id
 
 /**
- * @brief Register `RF_SCHEMA_HASH` at offset `0x104` (reset `0x70267F44`).
+ * @brief Register `RF_SCHEMA_HASH` at offset `0x104` (reset `0xA8F048DA`).
  * @details Deterministic CRC-32 schema hash matching .regmap.json and UART RFGP PING.
  * Hardening: None | WriteMask: ByteStrobe | Lock: none | Domain: bus_clk (None)
  *
@@ -2221,18 +2221,18 @@ namespace reg_rf_magic_id {
 namespace reg_rf_schema_hash {
     static constexpr uintptr_t kOffset       = 0x104U;
     static constexpr unsigned  kRegNum       = 65U;
-    static constexpr Word      kResetValue   = 0x70267F44U;
+    static constexpr Word      kResetValue   = 0xA8F048DAU;
     static constexpr bool      kUpperHalfMask= false;
     static constexpr bool      kIsShadowed   = false;
 
-    /// Field `HASH` [31:0] (RoConst, reset=0x70267F44) — Compile-time register map fingerprint.
+    /// Field `HASH` [31:0] (RoConst, reset=0xA8F048DA) — Compile-time register map fingerprint.
     struct HASH {
         static constexpr unsigned kLsb   = 0U;
         static constexpr unsigned kMsb   = 31U;
         static constexpr unsigned kWidth = 32U;
         static constexpr Word     kRawMask = 0xFFFFFFFFU;
         static constexpr Word     kMask  = 0xFFFFFFFFU;
-        static constexpr Word     kReset = 0x70267F44U;
+        static constexpr Word     kReset = 0xA8F048DAU;
         [[nodiscard]] static constexpr Word extract(Word reg_val) noexcept {
             return static_cast<Word>((reg_val >> kLsb) & kRawMask);
         }
@@ -3453,7 +3453,7 @@ public:
         {"RF_PKT_DATA", 0x64U, 0x0U, true, false},
         {"RF_PKT_COMMIT", 0x68U, 0x0U, true, false},
         {"RF_MAGIC_ID", 0x100U, 0x52464731U, false, false},
-        {"RF_SCHEMA_HASH", 0x104U, 0x70267F44U, false, false},
+        {"RF_SCHEMA_HASH", 0x104U, 0xA8F048DAU, false, false},
         {"RF_HEALTH_FLAGS", 0x108U, 0x0U, true, false},
         {"RF_FAULT_ADDR", 0x10CU, 0x0U, false, false},
         {"RF_ERR_COUNTERS", 0x110U, 0x0U, false, false},

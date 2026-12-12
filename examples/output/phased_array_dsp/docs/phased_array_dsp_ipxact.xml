@@ -5,7 +5,7 @@
   SPDX-License-Identifier: MIT
   Author: RF FPGA Architecture Team
   Generated from Cameo 1.0 (Cameo-script) + SharpUnits ISO 80000
-  File: docs/phased_array_dsp_ipxact.xml | Block: phased_array_dsp v1.0.0 | Schema: 0xF0BA1CA9
+  File: docs/phased_array_dsp_ipxact.xml | Block: phased_array_dsp v1.0.0 | Schema: 0xF7498B30
 -->
 <ipxact:component xmlns:ipxact="http://www.accellera.org/XMLSchema/IPXACT/1685-2014">
   <ipxact:vendor>RegForge</ipxact:vendor>
@@ -350,7 +350,7 @@
           <ipxact:addressOffset>0x104</ipxact:addressOffset>
           <ipxact:size>32</ipxact:size>
           <ipxact:reset>
-            <ipxact:value>0xF0BA1CA9</ipxact:value>
+            <ipxact:value>0xF7498B30</ipxact:value>
           </ipxact:reset>
           <ipxact:field>
             <ipxact:name>HASH</ipxact:name>

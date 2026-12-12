@@ -4,7 +4,7 @@
   SPDX-License-Identifier: MIT
   Author: RF FPGA Architecture Team
   Generated from Cameo 1.0 (Cameo-script) + SharpUnits ISO 80000
-  File: docs/svg/phased_array_dsp_memory_map.svg | Block: phased_array_dsp v1.0.0 | Schema: 0xF0BA1CA9
+  File: docs/svg/phased_array_dsp_memory_map.svg | Block: phased_array_dsp v1.0.0 | Schema: 0xF7498B30
 -->
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 608" width="860" height="608" font-family="'Segoe UI', Inter, system-ui, sans-serif">
   <rect x="0" y="0" width="860" height="608" rx="8" fill="#0f172a" stroke="#334155"/>
@@ -87,7 +87,7 @@
   <text x="16" y="447" fill="#38bdf8" font-size="10.5" font-family="monospace">0x0104</text>
   <rect x="150" y="432" width="692" height="22" rx="4" fill="#334155" stroke="#475569" stroke-width="0.9"/>
   <text x="162" y="447" fill="#f8fafc" font-size="11" font-weight="700">RF_SCHEMA_HASH</text>
-  <text x="410" y="447" fill="#e2e8f0" font-size="10" font-family="monospace">RST=0xF0BA1CA9</text>
+  <text x="410" y="447" fill="#e2e8f0" font-size="10" font-family="monospace">RST=0xF7498B30</text>
   <text x="830" y="447" fill="#cbd5e1" font-size="10" text-anchor="end" font-weight="600">STD</text>
   <text x="16" y="473" fill="#38bdf8" font-size="10.5" font-family="monospace">0x0108</text>
   <rect x="150" y="458" width="692" height="22" rx="4" fill="#334155" stroke="#475569" stroke-width="0.9"/>

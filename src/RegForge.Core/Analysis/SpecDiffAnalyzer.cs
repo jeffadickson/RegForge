@@ -104,8 +104,10 @@ public static class SpecDiffAnalyzer
                     changes.Add(new SpecChange(ChangeSeverity.Breaking, "Field", fKey, $"Access changed: {of_.Access} -> {nf.Access}"));
                 if (of_.IsSigned != nf.IsSigned)
                     changes.Add(new SpecChange(ChangeSeverity.Breaking, "Field", fKey, $"Signedness changed: {of_.IsSigned} -> {nf.IsSigned}"));
-                if (of_.Scale != nf.Scale || of_.PhysOffset != nf.PhysOffset || !string.Equals(of_.Units ?? "", nf.Units ?? "", StringComparison.Ordinal))
-                    changes.Add(new SpecChange(ChangeSeverity.Breaking, "Field", fKey, $"Physical calibration changed: scale={of_.Scale} units='{of_.Units}' -> scale={nf.Scale} units='{nf.Units}'"));
+                var before = of_.CalibrationDescription();
+                var after = nf.CalibrationDescription();
+                if (before != after)
+                    changes.Add(new SpecChange(ChangeSeverity.Breaking, "Field", fKey, $"Physical calibration changed: {before} -> {after}"));
                 if (of_.ResetValue != nf.ResetValue)
                     changes.Add(new SpecChange(ChangeSeverity.Info, "Field", fKey, $"Reset value changed: 0x{of_.ResetValue:X} -> 0x{nf.ResetValue:X}"));
             }

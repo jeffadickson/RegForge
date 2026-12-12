@@ -308,7 +308,7 @@ module spacecraft_ctrl_tb;
     reg [7:0]  ub [0:31]; integer ui; reg [15:0] ucrc;
 
     initial begin
-        $display("=== RegForge Self-Checking TB: spacecraft_ctrl (Schema 0x70267F44) ===");
+        $display("=== RegForge Self-Checking TB: spacecraft_ctrl (Schema 0xA8F048DA) ===");
         repeat (6) @(posedge clk);
         rst_n = 1'b1;
         adc_rst_n = 1'b1;
@@ -317,7 +317,7 @@ module spacecraft_ctrl_tb;
         bus_read(12'h100, rd_val, err_flag);
         check_eq("RF_MAGIC_ID", rd_val, 32'h52464731);
         bus_read(12'h104, rd_val, err_flag);
-        check_eq("RF_SCHEMA_HASH", rd_val, 32'h70267F44);
+        check_eq("RF_SCHEMA_HASH", rd_val, 32'hA8F048DA);
         bus_read(12'hFFC, rd_val, err_flag);
         check_eq("UNMAPPED_ERR", {31'd0, err_flag}, 32'd1);
         bus_write(12'h10, 32'h5A5A5A5A, {4{1'b1}}, err_flag);
@@ -463,7 +463,7 @@ module spacecraft_ctrl_tb;
             begin for (ui = 0; ui < 17; ui = ui + 1) uart_recv_byte(ub[ui]); end
         join
         check_eq("UART_PING_ST", {24'd0, ub[7]}, 32'h00);
-        check_eq("UART_PING_HASH", {ub[14], ub[13], ub[12], ub[11]}, 32'h70267F44);
+        check_eq("UART_PING_HASH", {ub[14], ub[13], ub[12], ub[11]}, 32'hA8F048DA);
         ucrc = 16'hFFFF;
         ucrc = tb_crc16(ucrc, 8'h01); ucrc = tb_crc16(ucrc, 8'h43); ucrc = tb_crc16(ucrc, 8'h07); ucrc = tb_crc16(ucrc, 8'h00); ucrc = tb_crc16(ucrc, 8'h00);
         fork

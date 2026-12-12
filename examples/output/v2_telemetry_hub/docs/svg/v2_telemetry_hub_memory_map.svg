@@ -2,7 +2,7 @@
   DO-254 DAL-B SHARED LIBRARY
   Copyright (c) 2026 RegForge Aerospace Systems
   SPDX-License-Identifier: MIT
-  File: docs/svg/v2_telemetry_hub_memory_map.svg | Block: v2_telemetry_hub v2.0.0 | Schema: 0xF450C57F
+  File: docs/svg/v2_telemetry_hub_memory_map.svg | Block: v2_telemetry_hub v2.0.0 | Schema: 0x0781348B
 -->
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 426" width="860" height="426" font-family="'Segoe UI', Inter, system-ui, sans-serif">
   <rect x="0" y="0" width="860" height="426" rx="8" fill="#0f172a" stroke="#334155"/>
@@ -50,7 +50,7 @@
   <text x="16" y="265" fill="#38bdf8" font-size="10.5" font-family="monospace">0x0104</text>
   <rect x="150" y="250" width="692" height="22" rx="4" fill="#334155" stroke="#475569" stroke-width="0.9"/>
   <text x="162" y="265" fill="#f8fafc" font-size="11" font-weight="700">RF_SCHEMA_HASH</text>
-  <text x="410" y="265" fill="#e2e8f0" font-size="10" font-family="monospace">RST=0xF450C57F</text>
+  <text x="410" y="265" fill="#e2e8f0" font-size="10" font-family="monospace">RST=0x781348B</text>
   <text x="830" y="265" fill="#cbd5e1" font-size="10" text-anchor="end" font-weight="600">STD</text>
   <text x="16" y="291" fill="#38bdf8" font-size="10.5" font-family="monospace">0x0108</text>
   <rect x="150" y="276" width="692" height="22" rx="4" fill="#334155" stroke="#475569" stroke-width="0.9"/>

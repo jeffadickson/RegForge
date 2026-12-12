@@ -4,11 +4,11 @@
 // SPDX-License-Identifier: MIT
 // Author: RF FPGA Architecture Team
 // Generated from Cameo 1.0 (Cameo-script) + SharpUnits ISO 80000
-// File: sw/c/phased_array_dsp_regs.h | Block: phased_array_dsp v1.0.0 | Schema: 0xF0BA1CA9
+// File: sw/c/phased_array_dsp_regs.h | Block: phased_array_dsp v1.0.0 | Schema: 0xF7498B30
 // -----------------------------------------------------------------------------
 /**
  * @file phased_array_dsp_regs.h
- * @brief Auto-generated C99 Register Map Header for `phased_array_dsp` (Schema 0xF0BA1CA9).
+ * @brief Auto-generated C99 Register Map Header for `phased_array_dsp` (Schema 0xF7498B30).
  */
 #ifndef REGFORGE_PHASED_ARRAY_DSP_REGS_H
 #define REGFORGE_PHASED_ARRAY_DSP_REGS_H
@@ -16,7 +16,7 @@
 #include <stdint.h>
 
 #define PHASED_ARRAY_DSP_MAGIC_ID     0x52464731U
-#define PHASED_ARRAY_DSP_SCHEMA_HASH  0xF0BA1CA9U
+#define PHASED_ARRAY_DSP_SCHEMA_HASH  0xF7498B30U
 #define PHASED_ARRAY_DSP_DATA_WIDTH   32U
 #define PHASED_ARRAY_DSP_DATA_MASK    0xFFFFFFFFU
 #define PHASED_ARRAY_DSP_ADDR_WIDTH   10U
@@ -466,7 +466,7 @@ static inline uint32_t phased_array_dsp_ch3_rssi_rssi_raw_from_dBm(double phys_v
  * +---------+
  */
 #define PHASED_ARRAY_DSP_RF_SCHEMA_HASH_OFFSET  0x104U
-#define PHASED_ARRAY_DSP_RF_SCHEMA_HASH_RESET   0xF0BA1CA9U
+#define PHASED_ARRAY_DSP_RF_SCHEMA_HASH_RESET   0xF7498B30U
 #define PHASED_ARRAY_DSP_RF_SCHEMA_HASH_HASH_LSB    0U
 #define PHASED_ARRAY_DSP_RF_SCHEMA_HASH_HASH_WIDTH  32U
 #define PHASED_ARRAY_DSP_RF_SCHEMA_HASH_HASH_MASK   0xFFFFFFFFU

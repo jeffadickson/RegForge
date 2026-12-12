@@ -2,7 +2,7 @@
   DO-254 DAL-B SHARED LIBRARY
   Copyright (c) 2026 RegForge Aerospace Systems
   SPDX-License-Identifier: MIT
-  File: docs/v2_telemetry_hub_datasheet.md | Block: v2_telemetry_hub v2.0.0 | Schema: 0xF450C57F
+  File: docs/v2_telemetry_hub_datasheet.md | Block: v2_telemetry_hub v2.0.0 | Schema: 0x0781348B
 -->
 # `v2_telemetry_hub` — Hardware Register Datasheet
 
@@ -13,7 +13,7 @@ Cameo-Reg v2 Showcase: imports, params, if/else, reusable groups, align/reserve,
 | Property | Value |
 | :--- | :--- |
 | Version | `2.0.0` |
-| Schema Hash (CRC-32) | `0xF450C57F` |
+| Schema Hash (CRC-32) | `0x0781348B` |
 | Address / Data Width | `10`-bit / `32`-bit |
 | Bus Interfaces | `Direct, Axi4Lite, TileLinkUl` |
 | Endianness / Bit Order | Logical `Little`, Bus `Little`, BitOrder `Lsb0` |
@@ -32,7 +32,7 @@ Cameo-Reg v2 Showcase: imports, params, if/else, reusable groups, align/reserve,
 | `0x50` | [`CH1_CTRL`](#ch1_ctrl) | `0xA00` | — | `ByteStrobe` | — | `bus_clk` | Channel Control Register (CH[1]) |
 | `0x54` | [`CH1_DATA`](#ch1_data) | `0x0` | — | `ByteStrobe` | — | `bus_clk` | Channel Sample Data Register (CH[1]) |
 | `0x100` | [`RF_MAGIC_ID`](#rf_magic_id) | `0x52464731` | — | `ByteStrobe` | — | `bus_clk` | RegForge constant identification word ('RFG1' = 0x52464731). |
-| `0x104` | [`RF_SCHEMA_HASH`](#rf_schema_hash) | `0xF450C57F` | — | `ByteStrobe` | — | `bus_clk` | Deterministic CRC-32 schema hash matching .regmap.json and UART RFGP PING. |
+| `0x104` | [`RF_SCHEMA_HASH`](#rf_schema_hash) | `0x781348B` | — | `ByteStrobe` | — | `bus_clk` | Deterministic CRC-32 schema hash matching .regmap.json and UART RFGP PING. |
 | `0x108` | [`RF_HEALTH_FLAGS`](#rf_health_flags) | `0x0` | — | `ByteStrobe` | — | `bus_clk` | Sticky hardware safety & security fault flags (write 1 to clear). |
 | `0x10C` | [`RF_FAULT_ADDR`](#rf_fault_addr) | `0x0` | — | `ByteStrobe` | — | `bus_clk` | Address offset of the most recent detected hardening, lock, or decode fault. |
 | `0x110` | [`RF_ERR_COUNTERS`](#rf_err_counters) | `0x0` | — | `ByteStrobe` | — | `bus_clk` | Saturating 8-bit SEU & hardening event counters (write any value to clear). |
@@ -150,7 +150,7 @@ RegForge constant identification word ('RFG1' = 0x52464731).
 
 ### `RF_SCHEMA_HASH`
 
-- **Offset:** `0x104` | **Reset:** `0xF450C57F` | **Hardening:** `None` | **Write Mask:** `ByteStrobe`
+- **Offset:** `0x104` | **Reset:** `0x781348B` | **Hardening:** `None` | **Write Mask:** `ByteStrobe`
 
 Deterministic CRC-32 schema hash matching .regmap.json and UART RFGP PING.
 
@@ -158,7 +158,7 @@ Deterministic CRC-32 schema hash matching .regmap.json and UART RFGP PING.
 
 | Bits | Field | SW | HW | Reset | Description |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `[31:0]` | `HASH` | `ROCONST` | `NONE` | `0xF450C57F` | Compile-time register map fingerprint. |
+| `[31:0]` | `HASH` | `ROCONST` | `NONE` | `0x781348B` | Compile-time register map fingerprint. |
 
 ### `RF_HEALTH_FLAGS`
 

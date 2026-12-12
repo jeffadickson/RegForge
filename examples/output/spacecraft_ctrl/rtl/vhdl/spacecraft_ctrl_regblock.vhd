@@ -1,6 +1,6 @@
 -- =============================================================================
 -- RegForge Auto-Generated VHDL-2008 Register Block: spacecraft_ctrl_regblock
--- Version: 1.2.0 | Schema Hash: 0x70267F44
+-- Version: 1.2.0 | Schema Hash: 0xA8F048DA
 -- Addr Width: 12 | Data Width: 32 | Endian: Little (Bus: Little) | BitOrder: Lsb0
 -- IEEE 1076-2008 Synthesizable | Zero Latches | GHDL --std=08 Verified
 -- =============================================================================
@@ -605,7 +605,7 @@ begin
                 end if;
                 if unsigned(req_addr) = to_unsigned(260, 12) then
                     v_matched := true;
-                    v_rdata := "01110000001001100111111101000100"; if bus_wr = '1' then v_err := '1'; end if;
+                    v_rdata := "10101000111100000100100011011010"; if bus_wr = '1' then v_err := '1'; end if;
                 end if;
                 if unsigned(req_addr) = to_unsigned(264, 12) then
                     v_matched := true;

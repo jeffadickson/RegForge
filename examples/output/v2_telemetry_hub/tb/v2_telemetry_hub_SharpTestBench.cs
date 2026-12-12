@@ -2,11 +2,11 @@
 // DO-254 DAL-B SHARED LIBRARY
 // Copyright (c) 2026 RegForge Aerospace Systems
 // SPDX-License-Identifier: MIT
-// File: tb/v2_telemetry_hub_SharpTestBench.cs | Block: v2_telemetry_hub v2.0.0 | Schema: 0xF450C57F
+// File: tb/v2_telemetry_hub_SharpTestBench.cs | Block: v2_telemetry_hub v2.0.0 | Schema: 0x0781348B
 // -----------------------------------------------------------------------------
 // =============================================================================
 // RegForge Auto-Generated SharpTestBench v0.8 C# RTL Testbench for `v2_telemetry_hub_regblock`
-// Schema Hash: 0xF450C57F | Addr: 10-bit | Data: 32-bit | Endian: Little (Bus: Little)
+// Schema Hash: 0x0781348B | Addr: 10-bit | Data: 32-bit | Endian: Little (Bus: Little)
 // Run with SharpTestBench (Icarus or Verilator native VPI backend)
 // =============================================================================
 using System;
@@ -130,7 +130,7 @@ public static class V2TelemetryHubSharpTestBench
         AssertEq("RF_MAGIC_ID", magic, 0x52464731UL);
         AssertEq("RF_MAGIC_OK", mErr ? 1UL : 0UL, 0UL);
         var (hash, hErr) = await bus.ReadAsync(0x104UL);
-        AssertEq("RF_SCHEMA_HASH", hash, 0xF450C57FUL);
+        AssertEq("RF_SCHEMA_HASH", hash, 0x781348BUL);
         AssertEq("RF_HASH_OK", hErr ? 1UL : 0UL, 0UL);
         var (_, uErr) = await bus.ReadAsync(0x3FCUL);
         AssertEq("UNMAPPED_ERR", uErr ? 1UL : 0UL, 1UL);

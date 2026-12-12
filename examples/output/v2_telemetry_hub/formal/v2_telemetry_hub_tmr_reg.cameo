@@ -2,7 +2,7 @@
 // DO-254 DAL-B SHARED LIBRARY
 // Copyright (c) 2026 RegForge Aerospace Systems
 // SPDX-License-Identifier: MIT
-// File: formal/v2_telemetry_hub_tmr_reg.cameo | Block: v2_telemetry_hub v2.0.0 | Schema: 0xF450C57F
+// File: formal/v2_telemetry_hub_tmr_reg.cameo | Block: v2_telemetry_hub v2.0.0 | Schema: 0x0781348B
 // -----------------------------------------------------------------------------
 // Cameo.Formal contract for every-cycle self-refreshing TMR register `v2_telemetry_hub_tmr_reg`
 @contract(module = "v2_telemetry_hub_tmr_reg", clock = "posedge clk", reset = "!rst_n")
