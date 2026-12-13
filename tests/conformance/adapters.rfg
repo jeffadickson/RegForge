@@ -1,0 +1,14 @@
+/// Register-only transport probe. All address units are bytes.
+@regblock(name = "adapter_probe", addr_width = 8, data_width = 32,
+    bus = "direct, axi4_lite, apb4, risc", auto_health = false,
+    reset = "async_low", cdc_bridge = true, cdc_bridge_timeout_w = 10)
+block adapter_probe {
+    @reg(offset = 0)
+    reg VALUE {
+        field DATA [31:0] : rw = 0x12345678
+    }
+    @reg(offset = 4)
+    reg CHECK {
+        field WORD [31:0] : rw = 0xABCDEF01
+    }
+}

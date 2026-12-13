@@ -1316,6 +1316,25 @@ public static class VerilogGenerator
         return sb.ToString();
     }
 
+    // One fall-through read slot per AXI4-Lite interface. READY depends only on
+    // registered state. Capture an accepted address if another request wins or
+    // the downstream bus stalls. A direct hit keeps the original read latency.
+    internal static void EmitReadSlot(StringBuilder sb, string sensitivity, string resetN, string accepted)
+    {
+        sb.AppendLine("    assign s_axi_arready = (~ar_hold) & (~rd_inflight) & (~s_axi_rvalid);");
+        sb.AppendLine($"    always @({sensitivity}) begin");
+        sb.AppendLine($"        if (!{resetN}) begin");
+        sb.AppendLine("            ar_hold <= 1'b0;");
+        sb.AppendLine("            ar_addr_r <= '0;");
+        sb.AppendLine($"        end else if ({accepted}) begin");
+        sb.AppendLine("            ar_hold <= 1'b0;");
+        sb.AppendLine("        end else if (s_axi_arvalid && s_axi_arready) begin");
+        sb.AppendLine("            ar_hold <= 1'b1;");
+        sb.AppendLine("            ar_addr_r <= s_axi_araddr;");
+        sb.AppendLine("        end");
+        sb.AppendLine("    end");
+    }
+
     public static string GenerateAxi4LiteWrapper(RegisterBlock block)
     {
         var sb = new StringBuilder();
@@ -1324,15 +1343,12 @@ public static class VerilogGenerator
         int dw = block.DataWidth;
         int bw = block.ByteWidth;
         string rstPort = HardeningPrimitives.ResetPortName(block.Reset);
-        string sens = HardeningPrimitives.ResetSensitivity(block.Reset, "s_axi_aclk", "s_axi_aresetn");
-        string rstCond = block.Reset is ResetStyle.AsyncHigh or ResetStyle.SyncHigh ? "s_axi_aresetn" : "!s_axi_aresetn";
         // Standard AXI4-Lite always uses active-low s_axi_aresetn!
         string axiSens = block.Reset is ResetStyle.SyncLow or ResetStyle.SyncHigh
             ? "posedge s_axi_aclk"
             : "posedge s_axi_aclk or negedge s_axi_aresetn";
         string regRstExpr = block.Reset is ResetStyle.AsyncHigh or ResetStyle.SyncHigh ? "~s_axi_aresetn" : "s_axi_aresetn";
-        _ = rstCond;
-        _ = sens;
+
 
         sb.AppendLine("// =============================================================================");
         sb.AppendLine($"// RegForge AMBA AXI4-Lite Slave Wrapper: {pfx}_axi4_lite");
@@ -1413,20 +1429,21 @@ public static class VerilogGenerator
         sb.AppendLine($"    reg  [{bw - 1}:0] w_strb_r;");
         sb.AppendLine("    reg               wr_inflight;");
         sb.AppendLine("    reg               rd_inflight;");
+        sb.AppendLine($"    reg ar_hold; reg [{aw - 1}:0] ar_addr_r;");
         sb.AppendLine();
         sb.AppendLine("    wire aw_avail = aw_hold | s_axi_awvalid;");
         sb.AppendLine("    wire w_avail  = w_hold  | s_axi_wvalid;");
         sb.AppendLine("    wire can_wr   = aw_avail & w_avail & (~wr_inflight) & (~rd_inflight) & (~s_axi_bvalid);");
-        sb.AppendLine("    wire can_rd   = s_axi_arvalid & (~can_wr) & (~wr_inflight) & (~rd_inflight) & (~s_axi_rvalid);");
+        sb.AppendLine("    wire can_rd   = (ar_hold | s_axi_arvalid) & (~can_wr) & (~wr_inflight) & (~rd_inflight) & (~s_axi_rvalid);");
         sb.AppendLine();
         sb.AppendLine("    assign s_axi_awready = (~aw_hold) & (~wr_inflight) & (~s_axi_bvalid);");
         sb.AppendLine("    assign s_axi_wready  = (~w_hold)  & (~wr_inflight) & (~s_axi_bvalid);");
-        sb.AppendLine("    assign s_axi_arready = can_rd;");
+        EmitReadSlot(sb, axiSens, "s_axi_aresetn", "can_rd");
         sb.AppendLine();
         sb.AppendLine($"    wire              req_valid = can_wr | can_rd;");
         sb.AppendLine($"    wire              req_ready;");
         sb.AppendLine($"    wire              req_write = can_wr;");
-        sb.AppendLine($"    wire [{aw - 1}:0] req_addr  = can_wr ? (aw_hold ? aw_addr_r : s_axi_awaddr) : s_axi_araddr;");
+        sb.AppendLine($"    wire [{aw - 1}:0] req_addr  = can_wr ? (aw_hold ? aw_addr_r : s_axi_awaddr) : (ar_hold ? ar_addr_r : s_axi_araddr);");
         sb.AppendLine($"    wire [{dw - 1}:0] req_wdata = w_hold ? w_data_r : s_axi_wdata;");
         sb.AppendLine($"    wire [{bw - 1}:0] req_wstrb = w_hold ? w_strb_r : s_axi_wstrb;");
         sb.AppendLine("    wire              resp_valid;");
@@ -1804,18 +1821,19 @@ public static class VerilogGenerator
             sb.AppendLine($"    reg aw_hold; reg [{aw - 1}:0] aw_addr_r;");
             sb.AppendLine($"    reg w_hold;  reg [{dw - 1}:0] w_data_r; reg [{bw - 1}:0] w_strb_r;");
             sb.AppendLine("    reg wr_inflight, rd_inflight;");
+            sb.AppendLine($"    reg ar_hold; reg [{aw - 1}:0] ar_addr_r;");
             sb.AppendLine("    wire req_ready, resp_valid, resp_err;");
             sb.AppendLine($"    wire [{dw - 1}:0] resp_rdata;");
             sb.AppendLine("    wire aw_avail = aw_hold | s_axi_awvalid;");
             sb.AppendLine("    wire w_avail  = w_hold  | s_axi_wvalid;");
             sb.AppendLine("    wire can_wr   = aw_avail & w_avail & req_ready & (~wr_inflight) & (~rd_inflight) & (~s_axi_bvalid);");
-            sb.AppendLine("    wire can_rd   = s_axi_arvalid & req_ready & (~can_wr) & (~wr_inflight) & (~rd_inflight) & (~s_axi_rvalid);");
+            sb.AppendLine("    wire can_rd   = (ar_hold | s_axi_arvalid) & req_ready & (~can_wr) & (~wr_inflight) & (~rd_inflight) & (~s_axi_rvalid);");
             sb.AppendLine("    assign s_axi_awready = (~aw_hold) & (~wr_inflight) & (~s_axi_bvalid);");
             sb.AppendLine("    assign s_axi_wready  = (~w_hold)  & (~wr_inflight) & (~s_axi_bvalid);");
-            sb.AppendLine("    assign s_axi_arready = can_rd;");
+            EmitReadSlot(sb, axiSens, "s_axi_aresetn", "can_rd");
             sb.AppendLine("    wire              req_valid = can_wr | can_rd;");
             sb.AppendLine("    wire              req_write = can_wr;");
-            sb.AppendLine($"    wire [{aw - 1}:0] req_addr  = can_wr ? (aw_hold ? aw_addr_r : s_axi_awaddr) : s_axi_araddr;");
+            sb.AppendLine($"    wire [{aw - 1}:0] req_addr  = can_wr ? (aw_hold ? aw_addr_r : s_axi_awaddr) : (ar_hold ? ar_addr_r : s_axi_araddr);");
             sb.AppendLine($"    wire [{dw - 1}:0] req_wdata = w_hold ? w_data_r : s_axi_wdata;");
             sb.AppendLine($"    wire [{bw - 1}:0] req_wstrb = w_hold ? w_strb_r : s_axi_wstrb;");
             sb.AppendLine();

@@ -78,19 +78,22 @@ public static class BusAdaptersGenerator
         sb.AppendLine($"    reg               aw_hold; reg [{aw - 1}:0] aw_addr_r;");
         sb.AppendLine($"    reg               w_hold;  reg [{dw - 1}:0] w_data_r; reg [{bw - 1}:0] w_strb_r;");
         sb.AppendLine("    reg               wr_inflight, rd_inflight;");
+        sb.AppendLine($"    reg ar_hold; reg [{aw - 1}:0] ar_addr_r;");
+        // Once a native read is presented, a later write cannot preempt it before grant.
+        sb.AppendLine("    reg read_wait;");
         sb.AppendLine();
         sb.AppendLine("    wire aw_avail = aw_hold | s_axi_awvalid;");
         sb.AppendLine("    wire w_avail  = w_hold  | s_axi_wvalid;");
-        sb.AppendLine("    wire can_wr   = aw_avail & w_avail & (~wr_inflight) & (~rd_inflight) & (~s_axi_bvalid);");
-        sb.AppendLine("    wire can_rd   = s_axi_arvalid & (~can_wr) & (~wr_inflight) & (~rd_inflight) & (~s_axi_rvalid);");
+        sb.AppendLine("    wire can_wr   = (~read_wait) & aw_avail & w_avail & (~wr_inflight) & (~rd_inflight) & (~s_axi_bvalid);");
+        sb.AppendLine("    wire can_rd   = (ar_hold | s_axi_arvalid) & (~can_wr) & (~wr_inflight) & (~rd_inflight) & (~s_axi_rvalid);");
         sb.AppendLine();
         sb.AppendLine("    assign s_axi_awready = (~aw_hold) & (~wr_inflight) & (~s_axi_bvalid);");
         sb.AppendLine("    assign s_axi_wready  = (~w_hold)  & (~wr_inflight) & (~s_axi_bvalid);");
-        sb.AppendLine("    assign s_axi_arready = can_rd & risc_gnt_i;");
+        VerilogGenerator.EmitReadSlot(sb, axiSens, "rst_n", "can_rd && risc_gnt_i");
         sb.AppendLine();
         sb.AppendLine("    assign risc_req_o   = can_wr | can_rd;");
         sb.AppendLine("    assign risc_we_o    = can_wr;");
-        sb.AppendLine("    assign risc_addr_o  = can_wr ? (aw_hold ? aw_addr_r : s_axi_awaddr) : s_axi_araddr;");
+        sb.AppendLine("    assign risc_addr_o  = can_wr ? (aw_hold ? aw_addr_r : s_axi_awaddr) : (ar_hold ? ar_addr_r : s_axi_araddr);");
         sb.AppendLine("    assign risc_wdata_o = w_hold ? w_data_r : s_axi_wdata;");
         sb.AppendLine($"    assign risc_be_o    = can_wr ? (w_hold ? w_strb_r : s_axi_wstrb) : {{{bw}{{1'b1}}}};");
         sb.AppendLine();
@@ -98,7 +101,7 @@ public static class BusAdaptersGenerator
         sb.AppendLine("        if (!rst_n) begin");
         sb.AppendLine($"            aw_hold <= 1'b0; aw_addr_r <= {aw}'d0;");
         sb.AppendLine($"            w_hold  <= 1'b0; w_data_r  <= {dw}'d0; w_strb_r <= {bw}'d0;");
-        sb.AppendLine("            wr_inflight <= 1'b0; rd_inflight <= 1'b0;");
+        sb.AppendLine("            wr_inflight <= 1'b0; rd_inflight <= 1'b0; read_wait <= 1'b0;");
         sb.AppendLine($"            s_axi_bvalid <= 1'b0; s_axi_bresp <= 2'b00;");
         sb.AppendLine($"            s_axi_rvalid <= 1'b0; s_axi_rdata <= {dw}'d0; s_axi_rresp <= 2'b00;");
         sb.AppendLine("        end else begin");
@@ -110,6 +113,7 @@ public static class BusAdaptersGenerator
         sb.AppendLine("                if (s_axi_awvalid && s_axi_awready) begin aw_hold <= 1'b1; aw_addr_r <= s_axi_awaddr; end");
         sb.AppendLine("                if (s_axi_wvalid  && s_axi_wready)  begin w_hold  <= 1'b1; w_data_r  <= s_axi_wdata; w_strb_r <= s_axi_wstrb; end");
         sb.AppendLine("            end");
+        sb.AppendLine("            read_wait <= can_rd && !risc_gnt_i;");
         sb.AppendLine("            if (can_rd && risc_gnt_i) rd_inflight <= 1'b1;");
         sb.AppendLine("            if (risc_rvalid_i) begin");
         sb.AppendLine("                if (wr_inflight && !s_axi_bvalid) begin");

@@ -261,18 +261,30 @@ module startracker_g4_axi4_lite_cdc #(
     reg aw_hold; reg [11:0] aw_addr_r;
     reg w_hold;  reg [31:0] w_data_r; reg [3:0] w_strb_r;
     reg wr_inflight, rd_inflight;
+    reg ar_hold; reg [11:0] ar_addr_r;
     wire req_ready, resp_valid, resp_err;
     wire [31:0] resp_rdata;
     wire aw_avail = aw_hold | s_axi_awvalid;
     wire w_avail  = w_hold  | s_axi_wvalid;
     wire can_wr   = aw_avail & w_avail & req_ready & (~wr_inflight) & (~rd_inflight) & (~s_axi_bvalid);
-    wire can_rd   = s_axi_arvalid & req_ready & (~can_wr) & (~wr_inflight) & (~rd_inflight) & (~s_axi_rvalid);
+    wire can_rd   = (ar_hold | s_axi_arvalid) & req_ready & (~can_wr) & (~wr_inflight) & (~rd_inflight) & (~s_axi_rvalid);
     assign s_axi_awready = (~aw_hold) & (~wr_inflight) & (~s_axi_bvalid);
     assign s_axi_wready  = (~w_hold)  & (~wr_inflight) & (~s_axi_bvalid);
-    assign s_axi_arready = can_rd;
+    assign s_axi_arready = (~ar_hold) & (~rd_inflight) & (~s_axi_rvalid);
+    always @(posedge s_axi_aclk or negedge s_axi_aresetn) begin
+        if (!s_axi_aresetn) begin
+            ar_hold <= 1'b0;
+            ar_addr_r <= '0;
+        end else if (can_rd) begin
+            ar_hold <= 1'b0;
+        end else if (s_axi_arvalid && s_axi_arready) begin
+            ar_hold <= 1'b1;
+            ar_addr_r <= s_axi_araddr;
+        end
+    end
     wire              req_valid = can_wr | can_rd;
     wire              req_write = can_wr;
-    wire [11:0] req_addr  = can_wr ? (aw_hold ? aw_addr_r : s_axi_awaddr) : s_axi_araddr;
+    wire [11:0] req_addr  = can_wr ? (aw_hold ? aw_addr_r : s_axi_awaddr) : (ar_hold ? ar_addr_r : s_axi_araddr);
     wire [31:0] req_wdata = w_hold ? w_data_r : s_axi_wdata;
     wire [3:0] req_wstrb = w_hold ? w_strb_r : s_axi_wstrb;
 

@@ -170,6 +170,42 @@ Verification via tests/conformance/Events.fsx and SpaceWire.fsx replayed by repl
 <<<
 
 [REQUIREMENT]
+UID: RF-ADAPTER-AR
+STATUS: Draft
+TITLE: AXI4-Lite address buffering
+STATEMENT: >>>
+The direct, dual-clock and native bridge AXI4-Lite slaves shall drive the AXI outputs independently of same-cycle input changes. An accepted read address shall remain available until issued, including on a concurrent write. A native read awaiting grant shall retain its address and direction.
+<<<
+COMMENT: >>>
+Inferred contract. Implementation under src/RegForge.Core/Generators/Rtl in VerilogGenerator.EmitReadSlot, GenerateAxi4LiteWrapper, GenerateCdcBusBridgeWrapper and BusAdaptersGenerator.GenerateAxiToRisc.
+Verification via tests/conformance/adapters.sv modes 0 through 2, adapters.sh output cone assertions and GitHub #15. Evidence in docs/engineering/pages/evidence.md.
+<<<
+
+[REQUIREMENT]
+UID: RF-ADAPTER-TRANSFER
+STATUS: Draft
+TITLE: AXI4-Lite channel accounting
+STATEMENT: >>>
+For the adapter fixture each paired write address and data transfer and each accepted read shall yield one corresponding response. The response shall remain stable until accepted. Reset shall discard incomplete writes. Independent AW and W arrivals shall preserve data and byte enables.
+<<<
+COMMENT: >>>
+Inferred contract. Implementation under src/RegForge.Core/Generators/Rtl in VerilogGenerator.cs and BusAdaptersGenerator.cs.
+Verification via tests/conformance/Adapters.fsx and adapters.sv modes 0 through 2. Evidence in docs/engineering/pages/evidence.md.
+<<<
+
+[REQUIREMENT]
+UID: RF-ADAPTER-APB
+STATUS: Draft
+TITLE: APB4 back-to-back requests
+STATEMENT: >>>
+For the adapter fixture, consecutive APB setup and access phases shall preserve byte enables, register contents and the error status for unmapped requests.
+<<<
+COMMENT: >>>
+Inferred contract. Implementation under src/RegForge.Core/Generators/Rtl in VerilogGenerator.GenerateApb4Wrapper.
+Verification via tests/conformance/Adapters.fsx and adapters.sv mode 3. Evidence in docs/engineering/pages/evidence.md.
+<<<
+
+[REQUIREMENT]
 UID: RF-LOG
 STATUS: Draft
 TITLE: Structured diagnostics

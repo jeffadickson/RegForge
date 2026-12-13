@@ -54,19 +54,32 @@ module startracker_g4_axi_to_risc (
     reg               aw_hold; reg [11:0] aw_addr_r;
     reg               w_hold;  reg [31:0] w_data_r; reg [3:0] w_strb_r;
     reg               wr_inflight, rd_inflight;
+    reg ar_hold; reg [11:0] ar_addr_r;
+    reg read_wait;
 
     wire aw_avail = aw_hold | s_axi_awvalid;
     wire w_avail  = w_hold  | s_axi_wvalid;
-    wire can_wr   = aw_avail & w_avail & (~wr_inflight) & (~rd_inflight) & (~s_axi_bvalid);
-    wire can_rd   = s_axi_arvalid & (~can_wr) & (~wr_inflight) & (~rd_inflight) & (~s_axi_rvalid);
+    wire can_wr   = (~read_wait) & aw_avail & w_avail & (~wr_inflight) & (~rd_inflight) & (~s_axi_bvalid);
+    wire can_rd   = (ar_hold | s_axi_arvalid) & (~can_wr) & (~wr_inflight) & (~rd_inflight) & (~s_axi_rvalid);
 
     assign s_axi_awready = (~aw_hold) & (~wr_inflight) & (~s_axi_bvalid);
     assign s_axi_wready  = (~w_hold)  & (~wr_inflight) & (~s_axi_bvalid);
-    assign s_axi_arready = can_rd & risc_gnt_i;
+    assign s_axi_arready = (~ar_hold) & (~rd_inflight) & (~s_axi_rvalid);
+    always @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
+            ar_hold <= 1'b0;
+            ar_addr_r <= '0;
+        end else if (can_rd && risc_gnt_i) begin
+            ar_hold <= 1'b0;
+        end else if (s_axi_arvalid && s_axi_arready) begin
+            ar_hold <= 1'b1;
+            ar_addr_r <= s_axi_araddr;
+        end
+    end
 
     assign risc_req_o   = can_wr | can_rd;
     assign risc_we_o    = can_wr;
-    assign risc_addr_o  = can_wr ? (aw_hold ? aw_addr_r : s_axi_awaddr) : s_axi_araddr;
+    assign risc_addr_o  = can_wr ? (aw_hold ? aw_addr_r : s_axi_awaddr) : (ar_hold ? ar_addr_r : s_axi_araddr);
     assign risc_wdata_o = w_hold ? w_data_r : s_axi_wdata;
     assign risc_be_o    = can_wr ? (w_hold ? w_strb_r : s_axi_wstrb) : {4{1'b1}};
 
@@ -74,7 +87,7 @@ module startracker_g4_axi_to_risc (
         if (!rst_n) begin
             aw_hold <= 1'b0; aw_addr_r <= 12'd0;
             w_hold  <= 1'b0; w_data_r  <= 32'd0; w_strb_r <= 4'd0;
-            wr_inflight <= 1'b0; rd_inflight <= 1'b0;
+            wr_inflight <= 1'b0; rd_inflight <= 1'b0; read_wait <= 1'b0;
             s_axi_bvalid <= 1'b0; s_axi_bresp <= 2'b00;
             s_axi_rvalid <= 1'b0; s_axi_rdata <= 32'd0; s_axi_rresp <= 2'b00;
         end else begin
@@ -86,6 +99,7 @@ module startracker_g4_axi_to_risc (
                 if (s_axi_awvalid && s_axi_awready) begin aw_hold <= 1'b1; aw_addr_r <= s_axi_awaddr; end
                 if (s_axi_wvalid  && s_axi_wready)  begin w_hold  <= 1'b1; w_data_r  <= s_axi_wdata; w_strb_r <= s_axi_wstrb; end
             end
+            read_wait <= can_rd && !risc_gnt_i;
             if (can_rd && risc_gnt_i) rd_inflight <= 1'b1;
             if (risc_rvalid_i) begin
                 if (wr_inflight && !s_axi_bvalid) begin
