@@ -6,6 +6,7 @@ Start with a register you can trace all the way from source to bus. In [minimal 
 
 | Goal | Start here | Then check |
 | --- | --- | --- |
+| Minimize register count | [Optimal packing](packing.md) | [Review the resulting ABI](diff.md) |
 | Bring up a first block | [GPIO walkthrough](design-03.md) | [Atomic writes](masks.md) and [direct RTL](out-rtl.md) |
 | Port an existing spec | [SystemRDL](rdl.md) or [YAML](yaml.md) | [ABI comparison](diff.md) |
 | Build a family of devices | [Parameters](variants.md) and [groups](groups.md) | [Programmatic Cameo](cameo-input.md) |
@@ -57,7 +58,7 @@ $map.registers | Select-Object name,offset_hex,reset_hex
 
 Look for GPIO_OUT at byte zero, GPIO_DIR at four, GPIO_IN at eight and PWM_CFG at twelve. Compute the PWM reset from its two nonzero fields. The period contributes 0x03FF0000 and the duty cycle contributes 0x8000. Check the sum against the final row. This verifies the generated map. To observe a transfer, run the independent replay below.\n\n## Reproduce the checks
 
-Start at the RegForge checkout root. Use the pinned .NET 11 SDK and the existing Release build. The software checks require GCC, G++, Python 3 and Rust. The HDL comparison uses Icarus Verilog, GHDL and Yosys. On Windows the harness uses Ubuntu-24.04 under WSL, with a Windows Rust compiler fallback.
+Start at the RegForge checkout root. Use the pinned .NET 11 SDK and the existing Release build. The full .NET tests require Z3 on PATH. The software checks require GCC, G++, Python 3 and Rust. The HDL comparison uses Icarus Verilog, GHDL and Yosys. On Windows the harness uses Ubuntu-24.04 under WSL, with a Windows Rust compiler fallback.
 
 ```powershell
 if (!(Test-Path -LiteralPath 'scripts' -PathType Container)) { throw 'Use the checkout root' }
@@ -104,7 +105,7 @@ When updating a block, compare its worked example with the regenerated manifest.
 
 - [Planning an address space](block.md)
 - [Offsets, register numbers and stride](stride.md)
-- [Automatic and explicit field positions](packing.md)
+- [Optimal packing and explicit field positions](packing.md)
 - [Logical values and physical byte lanes](lanes.md)
 - [Software ownership and live inputs](access.md)
 - [Atomic lower-half writes](masks.md)

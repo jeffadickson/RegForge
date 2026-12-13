@@ -273,6 +273,28 @@ Inferred. tests/RegForge.Proofs/Program.cs consumes HsiaoCode matrices, checks b
 <<<
 
 [REQUIREMENT]
+UID: RF-PACK-MIN
+STATUS: Draft
+TITLE: Minimum register count
+STATEMENT: >>>
+For an explicit packing request the planner shall minimize the number of natural-stride words, placing each field once without splitting, overlap or occupation of reserved bits. Field positions shall be multiples of their requested bit alignment. Each named atomic group shall share one word and each word shall have one access policy, clock domain and shadow setting. An inconclusive search shall produce no layout.
+<<<
+COMMENT: >>>
+Inferred from the request for optimal packing. Implementation in src/RegForge.Core/Packing/LayoutSolver.cs and RegisterPacker.cs. Verification via PackingTests including an independent byte-mask oracle. See docs/engineering/pages/packing.md and evidence.md.
+<<<
+
+[REQUIREMENT]
+UID: RF-PACK-PUBLISH
+STATUS: Draft
+TITLE: Explicit layout proposal
+STATEMENT: >>>
+The regforge.pack operation shall reject malformed or infeasible requests and check proposed source with the RegForge pipeline before publication. The CLI shall write a new .rfg without replacing existing files. Ordinary generation shall retain existing offsets and automatic placement behavior.
+<<<
+COMMENT: >>>
+Inferred. Typed PackingRequest and PackingResult in RegisterPacker.cs, CLI RunPack, examples/packing/sensor.json, PackingTests and tests/conformance/packing_tb.sv. Manual evidence in docs/engineering/pages/evidence.md. RegForge has no MCP command registry yet. Discovery and invocation via MCP remain open.
+<<<
+
+[REQUIREMENT]
 UID: RF-LOG
 STATUS: Draft
 TITLE: Structured diagnostics

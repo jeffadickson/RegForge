@@ -17,7 +17,7 @@ jobs:
       - name: Install HDL & C++ tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y iverilog verilator yosys ghdl g++ python3
+          sudo apt-get install -y iverilog verilator yosys ghdl g++ python3 z3
 
       - name: Setup .NET 11
         uses: actions/setup-dotnet@v4
@@ -29,6 +29,18 @@ jobs:
         run: |
           dotnet build src/RegForge.Cli/RegForge.Cli.csproj -c Release
           dotnet test tests/RegForge.Tests/RegForge.Tests.csproj -c Release
+
+      - name: Check optimal layout through CLI and simulated RTL
+        run: |
+          out="$(mktemp -d)"
+          cli=src/RegForge.Cli/bin/Release/net11.0/regforge.dll
+          dotnet "$cli" pack examples/packing/sensor.json -o "$out/sensor.rfg" --log-file "$out/pack.ndjson"
+          cp "$out/sensor.rfg" "$out/original.rfg"
+          if dotnet "$cli" pack examples/packing/sensor.json -o "$out/sensor.rfg"; then exit 1; fi
+          cmp "$out/original.rfg" "$out/sensor.rfg"
+          dotnet "$cli" generate "$out/sensor.rfg" -o "$out" --emit rtl,json,c
+          iverilog -g2012 -Wall -s packing_tb -o "$out/packing.vvp" "$out"/rtl/*.sv tests/conformance/packing_tb.sv
+          vvp "$out/packing.vvp"
 
       - name: Simulate All 6 Generated RTL Examples & 5 Exhaustive Directed Testers (Icarus Verilog)
         run: |

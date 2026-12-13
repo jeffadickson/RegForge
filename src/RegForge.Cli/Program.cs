@@ -26,6 +26,7 @@ public static class Program
             using var stage = RegForgeLog.Stage("command");
             int exitCode = command switch
             {
+                "pack" => RunPack(args[1..]),
                 "generate" or "gen" => RunGenerate(args[1..]),
                 "validate" or "check" => RunValidate(args[1..]),
                 "inspect" or "info" => RunInspect(args[1..]),
@@ -79,6 +80,51 @@ public static class Program
         }
         if (level != RegForge.Core.Diagnostics.LogForgeLevel.Off)
             RegForge.Core.Diagnostics.RegForgeLog.Configure(level, console, logFile, logUrl);
+    }
+
+    // Only publish after optimality, model validation and the compiler checks.
+    // A same-directory move without overwrite also protects a concurrent writer.
+    private static int RunPack(string[] args)
+    {
+        if (args.Length < 3 || args[1] is not ("-o" or "--out"))
+            throw new ArgumentException("Usage: regforge pack input.json -o new-layout.rfg");
+        for (int i = 3; i < args.Length; i++)
+        {
+            if (args[i] is "--trace" or "--debug" or "--verbose" or "-v") continue;
+            if ((args[i] is "--log-file" or "--logforge-url") && ++i < args.Length) continue;
+            throw new ArgumentException("Unexpected pack option or missing value.");
+        }
+        string output = Path.GetFullPath(args[2]);
+        if (!Path.GetExtension(output).Equals(".rfg", StringComparison.OrdinalIgnoreCase))
+            throw new ArgumentException("Choose a new .rfg file.");
+        if (File.Exists(output)) throw new IOException("Output already exists. Choose a new proposal path.");
+        string directory = Path.GetDirectoryName(output)!;
+        if (!Directory.Exists(directory)) throw new DirectoryNotFoundException(directory);
+        var plan = RegForge.Core.Packing.RegisterPacker.Pack(File.ReadAllText(args[0]));
+        if (!plan.Success)
+        {
+            Console.Error.WriteLine(plan.Error);
+            return 2;
+        }
+        string staging = Path.Combine(directory, Path.GetRandomFileName());
+        using (var stream = new FileStream(staging, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+        {
+            try
+            {
+                using var writer = new StreamWriter(stream);
+                writer.Write(plan.Source);
+            }
+            catch
+            {
+                stream.Dispose();
+                File.Delete(staging);
+                throw;
+            }
+        }
+        try { File.Move(staging, output); }
+        finally { if (File.Exists(staging)) File.Delete(staging); }
+        Console.WriteLine($"Optimal layout: {plan.RegisterCount} registers. Proposal: {output}");
+        return 0;
     }
 
     private static int RunGenerate(string[] args)
@@ -457,6 +503,7 @@ block {{name}} {
 RegForge — Aerospace-Grade Verilog/SystemVerilog Register Generator & HSE Toolchain
 
 Usage:
+  regforge pack      <fields.json> -o <new-layout.rfg>   (requires Z3 on PATH)
   regforge generate  <spec.(rfg|rdl|yaml|json)> -o <outdir> [--emit <targets>] [--bit-packing <mode>]
   regforge validate  <spec.(rfg|rdl|yaml|json)>
   regforge inspect   <spec.(rfg|rdl|yaml|json)>

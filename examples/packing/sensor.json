@@ -1,0 +1,16 @@
+{
+  "name": "packed_sensor",
+  "dataWidth": 16,
+  "reserved": [{ "lsb": 12, "width": 4 }],
+  "clocks": [{ "name": "adc_clk", "reset": "adc_rst_n", "mhz": 50 }],
+  "fields": [
+    { "name": "MODE_A", "width": 5, "access": "rw", "reset": 3 },
+    { "name": "MODE_B", "width": 5, "access": "rw" },
+    { "name": "LIMIT_A", "width": 7, "access": "rw" },
+    { "name": "LIMIT_B", "width": 7, "access": "rw" },
+    { "name": "PERIOD", "width": 8, "alignment": 4, "access": "rw", "group": "timing", "clock": "adc_clk" },
+    { "name": "DIVIDER", "width": 4, "access": "rw", "group": "timing", "clock": "adc_clk" },
+    { "name": "READY", "width": 1, "access": "ro" },
+    { "name": "CONFIG", "width": 4, "access": "rw", "shadow": true }
+  ]
+}

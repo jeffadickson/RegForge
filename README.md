@@ -34,6 +34,10 @@ From a single readable **Cameo-Reg (`.rfg`)**, **SystemRDL 2.0 (`.rdl`)**, **YAM
 
 ## Quick Start
 
+### Optimal register packing
+
+Use [the Z3 layout planner](docs/engineering/pages/packing.md) to generate an explicit .rfg from a JSON field inventory. It minimizes word count with alignment, reserved bits, atomic groups, clock domains, access modes and shadow policy. Install the Z3 executable on PATH for planning and the full .NET tests. Regular generation of existing specifications is unchanged.
+
 ### 1. Build & Run .NET Tests (.NET 11 / C# 15)
 ```powershell
 dotnet build RegForge.slnx -c Release
@@ -80,7 +84,7 @@ The [RegForge engineering manual](docs/engineering/pages/index.md) has 101 pages
 | :--- | :--- |
 | `src/RegForge.Core/` | Cameo-Reg lexer/parser, SystemRDL 2.0 / YAML / JSON importers, DRC validator, mathematical Hsiao SECDED solver, RTL / CDC / UART / Constraints / Testbench / VeloFormal / C++20 / `.regmap.json` / SVG / HTML / Markdown generators |
 | `src/RegForge.Hse/` | C# Ground Support Equipment (HSE/GSE) runtime: `.regmap.json` loader, wire-exact RFGP v1 CRC-16 codec, TCP & In-Memory Hardware Simulator transports, high-level `RegForgeClient` |
-| `src/RegForge.Cli/` | `regforge` CLI (`generate`, `validate`, `inspect`, `hse`) |
+| `src/RegForge.Cli/` | `regforge` CLI (`pack`, `generate`, `validate`, `inspect`, `hse`) |
 | `runtime/python/` | Python `regforge_hse` package (`RegMapManifest`, `RfgpProtocol`, Serial/TCP/Sim transports, Pythonic `dev.regs.REG.FIELD.write(...)` client & CLI) |
 | `samples/RegForge.GuiDemo/` | Buildable C# Windows Forms HSE Register Inspector & Bitfield Workbench (load `.regmap.json`, PING hash check, interactive bitfield & write-mask editor, auto-unlock, live health & SEU sim, RFGP packet monitor) |
 | `examples/` | 5 diverse input specifications (`01_spacecraft_telemetry.rfg`, `02_big_endian_spacewire.rfg`, `03_minimal_direct.rfg`, `04_sensor_hub.rdl`, `05_uart_peripheral.yaml`) |
