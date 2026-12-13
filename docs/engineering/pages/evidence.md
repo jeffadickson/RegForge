@@ -1,5 +1,14 @@
 # Verification evidence
 
+## Engineering manual validation
+
+The expanded edition uses the compiler at `d04fe42` with SDK 11.0.101. The [index](index.md) groups 100 pages into workflows, design topics, worked maps, target guides, diagnostics and verification. DocForge built all pages in strict mode with zero diagnostics. Navigation order also determines the intended book order. Keep the two lists synchronized.
+
+- Each of the 37 output guides names a single selector and an eligible input. RegForge generated each selection into a separate directory. Each named output was present. These checks establish file selection for the stated examples. They do not certify downstream integration.
+- The 11 inspect commands completed on the default block inputs. The worked maps use the default checked-in manifests. Parameter changes can alter the maps.
+- Additional CLI checks covered GPIO validation and generation, YAML validation, the two-channel Cameo override, PeakRDL translation and validation of the result, a same-input ABI comparison, SoC composition and a simulated PING and HEALTH exchange. The exercises that suggest changing a design or driving a simulator are instructions for the reader unless separate evidence records their execution.
+- The diagnostic reference groups 52 message templates from DesignRuleChecker.cs. Parser, frontend and downstream tool messages have separate sources.
+
 ## Calibration and error correction properties
 
 [Issue #16](https://github.com/jeffadickson/RegForge/issues/16) came from a Hedgehog failure. The first case shrank four times to exponent 53 and raw key 1. C#, C++ and Python returned 0 for a stored 1. The test now runs that case unconditionally before sampling fresh tables. Both slopes, unit conversion and interpolation at representable midpoints are checked. The [calibration corpus](calibration.md) preserves the same failure across all five clients.
@@ -60,7 +69,7 @@ On 2026-12-12 the extended checks used source tree `7772e774fb6916989ff492f6668a
 - MaskedEventSlicesRespectTheDataBoundary compiled 56 legal slices and required DRC053 without artifacts for 56 invalid extensions into the mask. Only 32-bit transactions were simulated. The 27 shared numeric cases passed again on each of the five clients.
 - Coverlet 10.1.1 measured 11,971/13,383 lines (89.44%) and 5,736/8,224 branches (69.74%) for Core, Cameo, HSE and the CLI with 78 tests passed, zero failures and zero skips. VhdlGenerator itself measured 99.73% lines and 98.18% branches. This measures generator execution. The CLI still reports zero in this in-process scope and no HDL coverage metric was collected.
 - Stryker.NET 5.2.0 with early cancellation disabled completed the previously interrupted routing scope on `87458d7`. Of 226 selected mutations, 187 were detected and 39 survived. Some removed a file from both individual and combined output. The new contract uses independent counts of 74, 57, 66 and 56 for the four reviewed example directories, checks each path and its content, exercises each storage protection separately and requires the static allocation diagnostic on both C++ files. The second run detected 226/226 with zero survivors and zero timeouts. The two JSON reports matched on selected IDs, lines and replacements. Both classified 42 compile errors and 170 ignored mutations outside the score. This score covers routing, not all generator internals. The separate empty-return campaign detected 55/55 replacements across eight inputs.
-- StrictDoc 0.33.1 exported 55 inferred compiler contracts and eight review contracts. The three new contracts remain drafts. The DocForge manual uses the same six-page configuration.
+- StrictDoc 0.33.1 exported 55 inferred compiler contracts and eight review contracts. The three new contracts remain drafts. That run used the original six-page DocForge configuration.
 
 ## Earlier verification
 
@@ -122,7 +131,7 @@ strictdoc export docs/compiler.sdoc docs/review.sdoc --formats html --output-dir
 if ($LASTEXITCODE) { throw 'StrictDoc export failed' }
 ```
 
-Use DocForge CLI from `c075304` built with SDK 10.0.404. Set DOCFORGE_BIN to the directory containing DocForge.Cli.dll. The strict six-page build writes to the ignored docs/engineering/site directory. Serve that directory as the website root because navigation and assets use root-relative paths.
+Use DocForge CLI from `c075304` built with SDK 10.0.404. Set DOCFORGE_BIN to the directory containing DocForge.Cli.dll. The strict 100-page build writes to the ignored docs/engineering/site directory. The ordered book editions are in `_docforge/book/print.html` and `_docforge/book/manual.epub` beneath that site. Serve that directory as the website root because navigation and assets use root-relative paths.
 
 ```powershell
 if (!(Test-Path -LiteralPath 'docs/engineering' -PathType Container)) { throw 'Use the repository root' }

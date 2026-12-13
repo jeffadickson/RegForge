@@ -63,9 +63,9 @@ python -m unittest discover -s runtime/python/tests -v
 PYTHONPATH=runtime/python python -m regforge_hse.cli examples/output/spacecraft_ctrl/config/spacecraft_ctrl.regmap.json --ping --health --dump
 ```
 
-### Verification manual
+### Engineering manual
 
-The [DocForge manual](docs/engineering/pages/index.md) explains physical conversions, the independent GPIO model and LogForge event validation. See the [verification record](docs/engineering/pages/evidence.md) for measured coverage and mutation scope. The [compiler contracts](docs/compiler.sdoc) and [review contracts](docs/review.sdoc) use StrictDoc.
+The [RegForge engineering manual](docs/engineering/pages/index.md) has 100 pages covering register design, 11 worked blocks, all 37 output selectors, diagnostics and verification. Start with the [GPIO transaction](docs/engineering/pages/design-03.md), [SoC composition](docs/engineering/pages/soc.md) or [LogForge events](docs/engineering/pages/logging.md). See the [verification record](docs/engineering/pages/evidence.md) for measured coverage and mutation scope. The [compiler contracts](docs/compiler.sdoc) and [review contracts](docs/review.sdoc) use StrictDoc.
 
 ### 5. Run Full-Stack Verification (C# + Icarus Verilog + Verilator + Yosys + G++20 + Python)
 ```powershell

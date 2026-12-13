@@ -10,6 +10,288 @@
       "page": "index.md"
     },
     {
+      "page": "rdl.md"
+    },
+    {
+      "page": "yaml.md"
+    },
+    {
+      "page": "cameo-input.md"
+    },
+    {
+      "page": "translate.md"
+    },
+    {
+      "page": "diff.md"
+    },
+    {
+      "page": "soc.md"
+    },
+    {
+      "page": "hse.md"
+    },
+    {
+      "page": "protocol.md"
+    },
+    {
+      "page": "properties.md"
+    },
+    {
+      "page": "pipeline.md"
+    },
+    {
+      "page": "block.md"
+    },
+    {
+      "page": "stride.md"
+    },
+    {
+      "page": "packing.md"
+    },
+    {
+      "page": "lanes.md"
+    },
+    {
+      "page": "access.md"
+    },
+    {
+      "page": "masks.md"
+    },
+    {
+      "page": "events.md"
+    },
+    {
+      "page": "enumerations.md"
+    },
+    {
+      "page": "banks.md"
+    },
+    {
+      "page": "groups.md"
+    },
+    {
+      "page": "variants.md"
+    },
+    {
+      "page": "aliases.md"
+    },
+    {
+      "page": "wide.md"
+    },
+    {
+      "page": "fifo.md"
+    },
+    {
+      "page": "windows.md"
+    },
+    {
+      "page": "counter.md"
+    },
+    {
+      "page": "locks.md"
+    },
+    {
+      "page": "parity.md"
+    },
+    {
+      "page": "secded.md"
+    },
+    {
+      "page": "tmr.md"
+    },
+    {
+      "page": "shadow.md"
+    },
+    {
+      "page": "crossing.md"
+    },
+    {
+      "page": "mailboxes.md"
+    },
+    {
+      "page": "invariants.md"
+    },
+    {
+      "page": "design-01.md"
+    },
+    {
+      "page": "design-02.md"
+    },
+    {
+      "page": "design-03.md"
+    },
+    {
+      "page": "design-04.md"
+    },
+    {
+      "page": "design-05.md"
+    },
+    {
+      "page": "design-06.md"
+    },
+    {
+      "page": "design-07.md"
+    },
+    {
+      "page": "design-08.md"
+    },
+    {
+      "page": "design-09.md"
+    },
+    {
+      "page": "design-10.md"
+    },
+    {
+      "page": "design-11.md"
+    },
+    {
+      "page": "out-rtl.md"
+    },
+    {
+      "page": "out-vhdl.md"
+    },
+    {
+      "page": "out-chisel.md"
+    },
+    {
+      "page": "out-spinal.md"
+    },
+    {
+      "page": "out-amaranth.md"
+    },
+    {
+      "page": "out-clash.md"
+    },
+    {
+      "page": "out-axi.md"
+    },
+    {
+      "page": "out-axi4.md"
+    },
+    {
+      "page": "out-tlul.md"
+    },
+    {
+      "page": "out-apb.md"
+    },
+    {
+      "page": "out-uart.md"
+    },
+    {
+      "page": "out-constraints.md"
+    },
+    {
+      "page": "out-cdc_bridge.md"
+    },
+    {
+      "page": "out-risc.md"
+    },
+    {
+      "page": "out-wishbone.md"
+    },
+    {
+      "page": "out-spi.md"
+    },
+    {
+      "page": "out-ext_chip.md"
+    },
+    {
+      "page": "out-cameo.md"
+    },
+    {
+      "page": "out-svd.md"
+    },
+    {
+      "page": "out-rust.md"
+    },
+    {
+      "page": "out-cpp.md"
+    },
+    {
+      "page": "out-c.md"
+    },
+    {
+      "page": "out-json.md"
+    },
+    {
+      "page": "out-tb.md"
+    },
+    {
+      "page": "out-cocotb.md"
+    },
+    {
+      "page": "out-stb.md"
+    },
+    {
+      "page": "out-uvm.md"
+    },
+    {
+      "page": "out-formal.md"
+    },
+    {
+      "page": "out-html.md"
+    },
+    {
+      "page": "out-md.md"
+    },
+    {
+      "page": "out-adoc.md"
+    },
+    {
+      "page": "out-rst.md"
+    },
+    {
+      "page": "out-tex.md"
+    },
+    {
+      "page": "out-csv.md"
+    },
+    {
+      "page": "out-wavedrom.md"
+    },
+    {
+      "page": "out-ipxact.md"
+    },
+    {
+      "page": "out-svg.md"
+    },
+    {
+      "page": "width.md"
+    },
+    {
+      "page": "address.md"
+    },
+    {
+      "page": "names.md"
+    },
+    {
+      "page": "kinds.md"
+    },
+    {
+      "page": "lock.md"
+    },
+    {
+      "page": "clocks.md"
+    },
+    {
+      "page": "protection.md"
+    },
+    {
+      "page": "mask.md"
+    },
+    {
+      "page": "fields.md"
+    },
+    {
+      "page": "range.md"
+    },
+    {
+      "page": "numeric.md"
+    },
+    {
+      "page": "mailbox.md"
+    },
+    {
       "page": "calibration.md"
     },
     {
@@ -24,5 +306,112 @@
     {
       "page": "evidence.md"
     }
-  ]
+  ],
+  "book": {
+    "title": "RegForge Engineering Manual",
+    "chapters": [
+      "index.md",
+      "rdl.md",
+      "yaml.md",
+      "cameo-input.md",
+      "translate.md",
+      "diff.md",
+      "soc.md",
+      "hse.md",
+      "protocol.md",
+      "properties.md",
+      "pipeline.md",
+      "block.md",
+      "stride.md",
+      "packing.md",
+      "lanes.md",
+      "access.md",
+      "masks.md",
+      "events.md",
+      "enumerations.md",
+      "banks.md",
+      "groups.md",
+      "variants.md",
+      "aliases.md",
+      "wide.md",
+      "fifo.md",
+      "windows.md",
+      "counter.md",
+      "locks.md",
+      "parity.md",
+      "secded.md",
+      "tmr.md",
+      "shadow.md",
+      "crossing.md",
+      "mailboxes.md",
+      "invariants.md",
+      "design-01.md",
+      "design-02.md",
+      "design-03.md",
+      "design-04.md",
+      "design-05.md",
+      "design-06.md",
+      "design-07.md",
+      "design-08.md",
+      "design-09.md",
+      "design-10.md",
+      "design-11.md",
+      "out-rtl.md",
+      "out-vhdl.md",
+      "out-chisel.md",
+      "out-spinal.md",
+      "out-amaranth.md",
+      "out-clash.md",
+      "out-axi.md",
+      "out-axi4.md",
+      "out-tlul.md",
+      "out-apb.md",
+      "out-uart.md",
+      "out-constraints.md",
+      "out-cdc_bridge.md",
+      "out-risc.md",
+      "out-wishbone.md",
+      "out-spi.md",
+      "out-ext_chip.md",
+      "out-cameo.md",
+      "out-svd.md",
+      "out-rust.md",
+      "out-cpp.md",
+      "out-c.md",
+      "out-json.md",
+      "out-tb.md",
+      "out-cocotb.md",
+      "out-stb.md",
+      "out-uvm.md",
+      "out-formal.md",
+      "out-html.md",
+      "out-md.md",
+      "out-adoc.md",
+      "out-rst.md",
+      "out-tex.md",
+      "out-csv.md",
+      "out-wavedrom.md",
+      "out-ipxact.md",
+      "out-svg.md",
+      "width.md",
+      "address.md",
+      "names.md",
+      "kinds.md",
+      "lock.md",
+      "clocks.md",
+      "protection.md",
+      "mask.md",
+      "fields.md",
+      "range.md",
+      "numeric.md",
+      "mailbox.md",
+      "calibration.md",
+      "rtl.md",
+      "logging.md",
+      "traceability.md",
+      "evidence.md"
+    ],
+    "printHtml": true,
+    "epub": true
+  }
 }
