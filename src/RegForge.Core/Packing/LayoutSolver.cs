@@ -37,17 +37,19 @@ internal static class LayoutSolver
             ? n : throw new InvalidDataException("Invalid Z3 position.");
 
         var items = new List<Item>();
-        int total = 0;
+        int total = 0, next = 0;
+        // Pinned addresses belong to their policy even before that policy is solved.
+        var fixedWords = request.Fields.Select(f => f.Word).OfType<int>().ToHashSet();
         try
         {
             foreach (var policy in request.Fields.GroupBy(f => f.Policy))
             {
                 token.ThrowIfCancellationRequested();
                 var fields = policy.ToArray();
-                input.WriteLine(Constraints(request, fields, token));
-                // All words have identical holes. Number occupied words densely,
-                // in first-use order, without eliminating any distinct placement.
-                int lower = (int)((fields.Sum(f => (long)f.Width) + capacity - 1) / capacity);
+                var anchors = fields.Select(f => f.Word).OfType<int>().Distinct().Order().ToArray();
+                input.WriteLine(Constraints(request, fields, anchors, token));
+                // Anchor labels are fixed. Only interchangeable free labels follow first-use order.
+                int lower = LowerBound(fields, capacity);
                 for (int count = lower; ; count++)
                 {
                     if (count > fields.Length)
@@ -62,6 +64,12 @@ internal static class LayoutSolver
                     }
                     if (status != "sat")
                         throw new InvalidDataException($"Minimum unresolved by Z3: {status}");
+                    var physical = anchors.ToList();
+                    while (physical.Count < count)
+                    {
+                        while (fixedWords.Contains(next)) next++;
+                        physical.Add(next++);
+                    }
                     var occupied = new ulong[count];
                     var groups = new Dictionary<string, int>();
                     for (int i = 0; i < fields.Length; i++)
@@ -71,14 +79,15 @@ internal static class LayoutSolver
                         int w = Number(), bit = Number();
                         var f = fields[i];
                         // Check the solution independently with physical bit masks.
-                        if (w >= count || bit > request.DataWidth - f.Width || bit % f.Alignment != 0 ||
+                        if (w >= count || (f.Word.HasValue && physical[w] != f.Word) ||
+                            (f.Bit.HasValue && bit != f.Bit) || bit > request.DataWidth - f.Width || bit % f.Alignment != 0 ||
                             (f.Group != null && !groups.TryAdd(f.Group, w) && groups[f.Group] != w))
                             throw new InvalidDataException($"Invalid placement of {f.Name}.");
                         ulong mask = Mask(bit, f.Width);
                         if ((occupied[w] & mask) != 0 || request.Reserved!.Any(r => (Mask(r.Lsb, r.Width) & mask) != 0))
                             throw new InvalidDataException($"Overlap at {f.Name}.");
                         occupied[w] |= mask;
-                        items.Add(new(f, total + w, bit));
+                        items.Add(new(f, physical[w], bit));
                     }
                     if (occupied.Contains(0UL)) throw new InvalidDataException("Nonminimal layout with empty words.");
                     total += count;
@@ -101,9 +110,13 @@ internal static class LayoutSolver
         finally { Stop(); }
     }
 
-    private static ulong Mask(int bit, int width) => (ulong.MaxValue >> (64 - width)) << bit;
+    internal static int LowerBound(PackingField[] fields, int capacity) =>
+        Math.Max(fields.Select(f => f.Word).OfType<int>().Distinct().Count(),
+            (int)((fields.Sum(f => (long)f.Width) + capacity - 1) / capacity));
 
-    private static string Constraints(PackingRequest request, PackingField[] fields, CancellationToken token)
+    internal static ulong Mask(int bit, int width) => (ulong.MaxValue >> (64 - width)) << bit;
+
+    private static string Constraints(PackingRequest request, PackingField[] fields, int[] anchors, CancellationToken token)
     {
         // Only integer indices and validated numeric constants enter SMT-LIB.
         var s = new StringBuilder("(reset)\n(set-logic QF_LIA)\n");
@@ -113,7 +126,13 @@ internal static class LayoutSolver
             var f = fields[i];
             s.AppendLine($"(declare-const w{i} Int) (declare-const b{i} Int) (declare-const high{i} Int)");
             s.AppendLine($"(assert (and (<= 0 b{i}) (<= b{i} {request.DataWidth - f.Width}) (= (mod b{i} {f.Alignment}) 0)))");
-            if (i == 0) s.AppendLine("(assert (and (= w0 0) (= high0 0)))");
+            if (f.Bit is int bit) s.AppendLine($"(assert (= b{i} {bit}))");
+            if (f.Word is int word) s.AppendLine($"(assert (= w{i} {Array.IndexOf(anchors, word)}))");
+            if (i == 0)
+            {
+                int n = anchors.Length;
+                s.AppendLine($"(assert (and (<= 0 w0) (<= w0 {n}) (= high0 (ite (= w0 {n}) {n} {Math.Max(0, n-1)}))))");
+            }
             else
             {
                 s.AppendLine($"(assert (and (<= 0 w{i}) (<= w{i} (+ high{i-1} 1))))");

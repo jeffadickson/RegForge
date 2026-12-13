@@ -106,13 +106,21 @@ public static class Program
             Console.Error.WriteLine(plan.Error);
             return 2;
         }
+        PublishNew(output, plan.Source!);
+        Console.WriteLine($"Optimal layout: {plan.RegisterCount} registers. Proposal: {output}");
+        return 0;
+    }
+
+    private static void PublishNew(string output, string content)
+    {
+        string directory = Path.GetDirectoryName(Path.GetFullPath(output))!;
         string staging = Path.Combine(directory, Path.GetRandomFileName());
         using (var stream = new FileStream(staging, FileMode.CreateNew, FileAccess.Write, FileShare.None))
         {
             try
             {
                 using var writer = new StreamWriter(stream);
-                writer.Write(plan.Source);
+                writer.Write(content);
             }
             catch
             {
@@ -123,14 +131,13 @@ public static class Program
         }
         try { File.Move(staging, output); }
         finally { if (File.Exists(staging)) File.Delete(staging); }
-        Console.WriteLine($"Optimal layout: {plan.RegisterCount} registers. Proposal: {output}");
-        return 0;
     }
 
     private static int RunGenerate(string[] args)
     {
         if (args.Length == 0) { Console.Error.WriteLine("Missing input specification file."); return 1; }
         string input = args[0];
+        string? report = null, locked = null;
         string outDir = "generated";
         string emitSpec = "all";
         BitPackingMode? bitPacking = null;
@@ -162,6 +169,14 @@ public static class Program
                 case "--author": cliAuth = args[++i]; break;
                 case "--classification": cliClass = args[++i]; break;
                 case "--emit" or "-e": emitSpec = args[++i]; break;
+                case "--packing-report" or "--freeze-layout":
+                    if (report != null || ++i == args.Length) throw new ArgumentException("Supply one new report path.");
+                    report = Path.GetFullPath(args[i]);
+                    break;
+                case "--locked-layout":
+                    if (locked != null || ++i == args.Length) throw new ArgumentException("Supply one lock path.");
+                    locked = Path.GetFullPath(args[i]);
+                    break;
                 case "--bit-packing":
                     bitPacking = args[++i].ToLowerInvariant() switch
                     {
@@ -174,6 +189,7 @@ public static class Program
             }
         }
 
+        var packing = new RegForge.Core.Packing.PackingSession(locked == null ? null : File.ReadAllText(locked));
         var targets = RegForgePipeline.ParseTargets(emitSpec);
         var result = CameoRegScriptHost.RunFromFile(input, targets, bitPacking, b =>
         {
@@ -183,10 +199,17 @@ public static class Program
             if (cliLic is not null) b.License = cliLic;
             if (cliAuth is not null) b.Author = cliAuth;
             if (cliClass is not null) b.Classification = cliClass;
-        }, paramOverrides.Count > 0 ? paramOverrides : null);
+        }, paramOverrides.Count > 0 ? paramOverrides : null, packing: packing);
         PrintDiagnostics(result.Diagnostics, jsonDiags);
         if (result.HasErrors) return 2;
 
+        foreach (var file in result.Files)
+        {
+            var target = Path.GetFullPath(RegForgePipeline.OutputPath(outDir, file, catDirs));
+            if (target.Equals(report, StringComparison.OrdinalIgnoreCase) || target.Equals(locked, StringComparison.OrdinalIgnoreCase))
+                throw new ArgumentException("Keep packing reports separate from generated files.");
+        }
+        if (report != null) PublishNew(report, packing.Export());
         RegForgePipeline.WriteFiles(outDir, result.Files, catDirs.Count > 0 ? catDirs : null);
         Console.WriteLine($"RegForge generated {result.Files.Count} file(s) for '{result.Block.Name}' (Schema 0x{result.Block.SchemaHash:X8}) -> {Path.GetFullPath(outDir)}");
         foreach (var f in result.Files)
@@ -441,6 +464,8 @@ block my_ip {
     reg THRESH { field VAL [15:0] : rw = 0 }
 }
 Rules: align offsets to data_width/8; no overlapping bits; upper_half fields must stay in [data_width/2-1:0].
+Native packing: pack CONTROL { field MODE (3) : rw = 0, alignment = 4 reserved [15:12] }
+Use generate --freeze-layout new.json and --locked-layout reviewed.json to stabilize positions.
 Validate: regforge validate my_ip.rfg | Generate: regforge generate my_ip.rfg -o out/ --emit all
 """);
         return 0;
@@ -503,6 +528,8 @@ block {{name}} {
 RegForge — Aerospace-Grade Verilog/SystemVerilog Register Generator & HSE Toolchain
 
 Usage:
+  regforge generate  <spec.rfg|script.cameo> -o <dir> [--freeze-layout new.json | --packing-report new.json]
+                     [--locked-layout reviewed.json]  (replay without Z3)
   regforge pack      <fields.json> -o <new-layout.rfg>   (requires Z3 on PATH)
   regforge generate  <spec.(rfg|rdl|yaml|json)> -o <outdir> [--emit <targets>] [--bit-packing <mode>]
   regforge validate  <spec.(rfg|rdl|yaml|json)>

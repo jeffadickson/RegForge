@@ -369,6 +369,8 @@ public sealed class UartDebugConfig
 
 public sealed class RegisterBlock
 {
+    /// <summary>Native packing evidence for this compilation.</summary>
+    public Packing.PackingSession Packing { get; set; } = new();
     public string Name { get; set; } = "regblock";
     public string Version { get; set; } = "1.0.0";
     public string Description { get; set; } = "";

@@ -36,7 +36,9 @@ From a single readable **Cameo-Reg (`.rfg`)**, **SystemRDL 2.0 (`.rdl`)**, **YAM
 
 ### Optimal register packing
 
-Use [the Z3 layout planner](docs/engineering/pages/packing.md) to generate an explicit .rfg from a JSON field inventory. It minimizes word count with alignment, reserved bits, atomic groups, clock domains, access modes and shadow policy. Install the Z3 executable on PATH for planning and the full .NET tests. Regular generation of existing specifications is unchanged.
+Use [native packing](docs/engineering/pages/packing.md) in [Cameo-Reg](examples/packing/native.rfg) and [Cameo-script](examples/packing/native.cameo). Mix manual registers with optimized regions. Pin a bit or word, reserve ranges and group fields that must share a register. Z3 minimizes occupied registers while separating incompatible access modes, clocks and shadow policies.
+
+Use `generate --freeze-layout new.json` to review utilization, policy minima and placements. Check in the report and use `generate --locked-layout new.json` to replay without Z3. Supply the input specification and output directory in both cases. External tools can still use `regforge pack` with a JSON inventory.
 
 ### 1. Build & Run .NET Tests (.NET 11 / C# 15)
 ```powershell

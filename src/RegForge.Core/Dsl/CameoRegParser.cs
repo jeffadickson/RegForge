@@ -7,7 +7,7 @@ namespace RegForge.Core.Dsl;
 /// Supports @regblock, @uart_debug, @clock_domain, @lock, @reg, @bank, enum, const,
 /// arithmetic expressions, enum default references (EnumName::Entry), and /// docstrings.
 /// </summary>
-public sealed class CameoRegParser
+public sealed partial class CameoRegParser
 {
     private readonly List<Token> _tokens;
     private readonly List<Diagnostic> _diagnostics;
@@ -15,6 +15,7 @@ public sealed class CameoRegParser
     private readonly Dictionary<string, ulong> _paramOverrides;
     private readonly HashSet<string> _visitedImports;
     private int _idx;
+    private Packing.PackingSession _packing = new();
 
     private CameoRegParser(
         List<Token> tokens,
@@ -34,7 +35,7 @@ public sealed class CameoRegParser
         string source,
         string file = "<input>",
         Dictionary<string, ulong>? paramOverrides = null,
-        HashSet<string>? visitedImports = null)
+        HashSet<string>? visitedImports = null, Packing.PackingSession? packing = null)
     {
         var diagnostics = new List<Diagnostic>();
         var lexer = new CameoRegLexer(source, file);
@@ -43,6 +44,7 @@ public sealed class CameoRegParser
         if (!string.IsNullOrEmpty(file) && File.Exists(file))
             visited.Add(Path.GetFullPath(file));
         var parser = new CameoRegParser(tokens, diagnostics, file, paramOverrides, visited);
+        parser._packing = packing ?? new();
         var block = parser.ParseDocument();
         return (block, diagnostics);
     }
@@ -194,7 +196,7 @@ public sealed class CameoRegParser
 
     private RegisterBlock ParseDocument()
     {
-        var block = new RegisterBlock();
+        var block = new RegisterBlock { Packing = _packing };
         foreach (var (k, v) in _paramOverrides)
             block.Params[k] = v;
 
@@ -568,6 +570,7 @@ public sealed class CameoRegParser
                 Match(TokenKind.Semi);
                 autoOffset += bytes;
             }
+            else if (CheckIdent("pack")) ParsePack(block, remainingAttrs, ref autoOffset);
             else if (CheckIdent("group"))
             {
                 var grp = ParseGroupDecl(block, doc);
@@ -1132,23 +1135,25 @@ public sealed class CameoRegParser
         return reg;
     }
 
-    private FieldDef ParseField(RegisterBlock block, RegisterDef reg, string doc, List<Attr> attrs, int nextAutoBit)
+    private FieldDef ParseField(RegisterBlock block, RegisterDef reg, string doc, List<Attr> attrs, int nextAutoBit, PackedModifiers? packing = null)
     {
         Next(); // 'field'
         var nameTok = Expect(TokenKind.Ident, "field name");
         int bitA, bitB;
         if (Match(TokenKind.LBracket))
         {
-            bitA = (int)ParseExpr(block);
+            bitA = packing == null ? (int)ParseExpr(block) : PackNumber(block);
+            if (packing != null) packing.Seen.Add("bit");
             bitB = bitA;
             if (Match(TokenKind.Colon))
-                bitB = (int)ParseExpr(block);
+                bitB = packing == null ? (int)ParseExpr(block) : PackNumber(block);
             Expect(TokenKind.RBracket, "']'");
         }
         else if (Match(TokenKind.LParen))
         {
             // Auto-bit-pack with explicit width: field MODE (3) : rw = 0
-            int w = Math.Max(1, (int)ParseExpr(block));
+            int w = packing == null ? Math.Max(1, (int)ParseExpr(block)) : PackNumber(block);
+            if (packing != null && (w < 1 || w > block.DataWidth)) { PackError("Invalid field width."); w = 1; }
             Expect(TokenKind.RParen, "')'");
             bitB = nextAutoBit;
             bitA = nextAutoBit + w - 1;
@@ -1159,6 +1164,8 @@ public sealed class CameoRegParser
             bitA = bitB = nextAutoBit;
         }
 
+        if (packing != null && (bitA >= block.DataWidth || bitB >= block.DataWidth))
+            PackError("Bit pin outside word.");
         int physMsb, physLsb, declHi, declLo;
         if (block.BitOrder == BitOrder.Msb0)
         {
@@ -1178,6 +1185,7 @@ public sealed class CameoRegParser
             declLo = physLsb;
         }
 
+        if (packing != null && packing.Seen.Contains("bit")) packing.Bit = physLsb;
         var field = new FieldDef
         {
             Name = nameTok.Text,
@@ -1231,8 +1239,17 @@ public sealed class CameoRegParser
             var keyTok = Expect(TokenKind.Ident, "field modifier key");
             Expect(TokenKind.Equals, "'='");
             string key = keyTok.Text.ToLowerInvariant();
+            if (packing != null && !packing.Seen.Add(key)) PackError($"Duplicate modifier '{key}'.");
             switch (key)
             {
+                case "bit" when packing != null: packing.Bit = PackNumber(block); break;
+                case "word" when packing != null: packing.Word = PackNumber(block); break;
+                case "alignment" when packing != null: packing.Alignment = PackNumber(block); break;
+                case "clock" when packing != null: packing.Clock = Expect(TokenKind.String, "clock name").Text; break;
+                case "shadow" when packing != null:
+                    if (!CheckIdent("true") && !CheckIdent("false")) PackError("Expected true or false.");
+                    packing.Shadow = ParseBool();
+                    break;
                 case "hw":
                     var hwTok = Expect(TokenKind.Ident, "hw access (r, w, rw, set, clear, none)");
                     field.HwAccess = ParseHwAccess(hwTok.Text, hwTok.Span);
@@ -1295,7 +1312,7 @@ public sealed class CameoRegParser
                     field.Description = Expect(TokenKind.String, "description string").Text;
                     break;
                 default:
-                    _diagnostics.Add(new Diagnostic(DiagnosticSeverity.Warning, "RF107",
+                    _diagnostics.Add(new Diagnostic(packing == null ? DiagnosticSeverity.Warning : DiagnosticSeverity.Error, "RF107",
                         $"Unknown field modifier '{keyTok.Text}'", keyTok.Span));
                     Next();
                     break;

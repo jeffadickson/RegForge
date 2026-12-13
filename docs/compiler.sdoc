@@ -785,3 +785,36 @@ COMMENT: >>>
 Inferred contract. Implementation under src/RegForge.Core/Generators/Docs/SvgBitfieldRenderer.cs.
 Verification via GeneratorContractTests.IndividualTargetsPartitionAllArtifacts, EmitTargets.Svg. Evidence in docs/engineering/pages/evidence.md.
 <<<
+
+[REQUIREMENT]
+UID: RF-PACK-NATIVE
+STATUS: Draft
+TITLE: Native register allocation
+STATEMENT: >>>
+Cameo-Reg pack and Cameo-script rf.pack shall optimize each region before design checks, preserve explicit registers and field metadata, and advance the byte cursor beyond the last occupied word.
+<<<
+COMMENT: >>>
+Inferred contract. Implementation in CameoRegParser.Packing.cs, ScriptPacking.cs and NativePack.cs. Verification in NativePackingTests and docs/engineering/pages/evidence.md.
+<<<
+
+[REQUIREMENT]
+UID: RF-PACK-PINS
+STATUS: Draft
+TITLE: Physical position constraints
+STATEMENT: >>>
+The shared solver shall honor optional relative word and physical bit pins in both native inputs and external inventories, minimize occupied words and reject infeasible combinations.
+<<<
+COMMENT: >>>
+Inferred contract. Implementation in RegisterPacker.cs and LayoutSolver.cs. Verification in PinPackingTests and NativePackingTests with evidence in docs/engineering/pages/evidence.md.
+<<<
+
+[REQUIREMENT]
+UID: RF-PACK-LOCK
+STATUS: Draft
+TITLE: Packing report and frozen layout
+STATEMENT: >>>
+Generation shall optionally export reviewed placements, utilization and per-policy bounds. Locked generation shall replay without solver execution and reject invalid placement, changed requests and changed register ABI before emitting files.
+<<<
+COMMENT: >>>
+Inferred contract. Implementation in NativePack.cs, RegForgePipeline.cs and RegForge.Cli/Program.cs. Verification in NativePackingTests and docs/engineering/pages/evidence.md.
+<<<

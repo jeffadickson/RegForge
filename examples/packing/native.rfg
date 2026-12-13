@@ -1,0 +1,21 @@
+@regblock(name = "sensor", addr_width = 10, data_width = 32, auto_health = false)
+block sensor {
+    @reg(offset = 0)
+    reg VERSION { field ID [7:0] : rw = 1 }
+
+    @pack(name = "CONTROL", optimize = "register_count")
+    pack CONTROL {
+        field ENABLE [0] : rw = 0, word = 0
+        field MODE (3) : rw = 0
+        field GAIN (8) : rw = 0, alignment = 4
+        @atomic_group(name = "timing")
+        group TIMING {
+            field PERIOD (8) : rw = 0
+            field DIVIDER (4) : rw = 0
+        }
+        reserved [15:12]
+        field LIMIT (8) : rw = 0, shadow = true
+    }
+
+    reg ENDPOINT { field ACTIVE [0] : ro = 0 }
+}

@@ -2,11 +2,83 @@
 
 [Manual](index.md) · Register design
 
-Use `regforge pack` to design a new register layout from a field inventory. The planner minimizes the number of registers under the requested constraints. It produces an ordinary Cameo-Reg file for review. Keep the accepted file under version control because equally small solutions can put fields at different addresses.
+Use `pack` in Cameo-Reg or `rf.pack` in Cameo-script when the compiler can choose positions. Give stable published registers explicit offsets. Keep JSON inventories for external tools. Both native languages build the same register model and run design checks before emitting hardware, headers or manifests.
 
-## Run the sensor example
+## Mix manual and optimized registers
 
-Use the [checkout setup](index.md) for the Release CLI and a new output directory. Put the [Z3 executable](https://github.com/Z3Prover/z3) on PATH. Only planning and the associated tests require Z3. Generating hardware from an accepted proposal does not invoke the solver.
+This is `examples/packing/native.rfg`. The manual VERSION register takes byte offset 0. CONTROL starts at the next free word. ENABLE stays at bit zero in CONTROL_0. The two timing fields must share one word. LIMIT requires shadow writes, so the planner assigns it its own word. ENDPOINT follows at byte offset 12.
+
+```text
+@regblock(name = "sensor", addr_width = 10, data_width = 32, auto_health = false)
+block sensor {
+    @reg(offset = 0)
+    reg VERSION { field ID [7:0] : rw = 1 }
+
+    @pack(name = "CONTROL", optimize = "register_count")
+    pack CONTROL {
+        field ENABLE [0] : rw = 0, word = 0
+        field MODE (3) : rw = 0
+        field GAIN (8) : rw = 0, alignment = 4
+        @atomic_group(name = "timing")
+        group TIMING {
+            field PERIOD (8) : rw = 0
+            field DIVIDER (4) : rw = 0
+        }
+        reserved [15:12]
+        field LIMIT (8) : rw = 0, shadow = true
+    }
+
+    reg ENDPOINT { field ACTIVE [0] : ro = 0 }
+}
+```
+
+A plain `pack CONTROL { ... }` already minimizes register count. Use `@pack(offset = 32)` for a fixed byte base. Word numbers start at zero relative to that base and use the block address stride. A word pin of 7 leaves room for gaps. Only occupied words count toward the minimum, and the next automatic register follows the highest word. The compiler checks collisions with manual registers. It never moves them to make space.
+
+A field without a width uses one bit. Parentheses give a width. Brackets pin the range in the block's declared bit order. The alternative `bit = 8` pins the physical least significant bit, including in msb0 blocks. Use one notation per field. Alignment, bit and reserved ranges use physical LSB-zero numbering. Use `clock = "adc_clk"` for a previously declared domain. Groups inside a pack are atomic. They do not create reusable register templates.
+
+## Generate fields in Cameo-script
+
+In `examples/packing/native.cameo`, set GAIN_WIDTH with `-P GAIN_WIDTH=6` to try another inventory. Use these calls between ordinary register declarations in a script after rf.block.
+
+```text
+let gainWidth: integer = rf.param("GAIN_WIDTH", 8)
+rf.pack("CONTROL", -1)
+rf.pack_field("ENABLE", 1, "rw", 0, 1, 0, 0, "", "", false)
+rf.pack_field("MODE", 3, "rw", 0, 1, -1, -1, "", "", false)
+rf.pack_field("GAIN", gainWidth, "rw", 0, 4, -1, -1, "", "", false)
+rf.pack_field("PERIOD", 8, "rw", 0, 1, -1, -1, "TIMING", "", false)
+rf.pack_field("DIVIDER", 4, "rw", 0, 1, -1, -1, "TIMING", "", false)
+rf.reserved(15, 12)
+rf.pack_field("LIMIT", 8, "rw", 0, 1, -1, -1, "", "", true)
+rf.end_pack()
+```
+
+The arguments of rf.pack_field are name, width, access, reset, alignment, bit, word, group, clock and shadow. Use -1 to let the compiler choose a bit, word or region base. Empty group and clock strings mean independent placement and the bus clock. Close the region with rf.end_pack before declaring another register.
+
+## Review and freeze the ABI
+
+Use the [checkout setup](index.md) to locate the Release CLI and an output directory. Put [Z3](https://github.com/Z3Prover/z3) on PATH for optimization. These commands also work with the script example. Keep the report in a separate file under version control.
+
+```powershell
+foreach ($d in @('examples/packing', $out)) {
+    if (!(Test-Path -LiteralPath $d -PathType Container)) { throw $d }
+}
+$spec = 'examples/packing/native.rfg'
+$lock = Join-Path $out 'sensor.lock.json'
+dotnet $cli generate $spec -o $out --emit json,verilog,cpp --freeze-layout $lock
+if ($LASTEXITCODE) { throw 'Packing failed' }
+Get-Content -LiteralPath $lock
+dotnet $cli generate $spec -o $out --emit json,verilog,cpp --locked-layout $lock
+if ($LASTEXITCODE) { throw 'Layout changed' }
+```
+
+The --packing-report option is an alias for --freeze-layout. Both require a new file in an existing directory. Read layout.regions for offsets, register counts and field positions. Utilization is payload bits divided by total occupied word bits, including reserved bits in the denominator. CONTROL uses 32 of 64 bits, or 50%. For each policy, lowerBound starts the search and minimum is the first satisfiable count. Every intermediate count was unsatisfiable. The report summarizes the search and contains no independently checkable proof certificate.
+
+Locked generation checks the request, revalidates the placements and verifies the final ABI including manual fields. It bypasses Z3 and reuses the recorded evidence. The checksum detects accidental edits. Review the file's provenance before trusting it. If constraints or offsets change, generate a fresh report under another name and compare the maps before adopting it. Without --locked-layout, equal minima may yield different layouts.
+
+## External JSON workflow
+
+Use `regforge pack` to turn an external field inventory into an explicit Cameo-Reg proposal. Review and version that file. Generating hardware from the explicit proposal requires no solver.
 
 ```powershell
 foreach ($d in @('examples/packing', $out)) {
@@ -52,6 +124,7 @@ The request uses case-sensitive JSON properties. Unknown and duplicate keys fail
 | dataWidth | 8, 16, 32 or 64 bits. Default 32. The output uses a direct bus, natural byte stride, 32 address bits and no automatic health words. |
 | reserved | Optional array of physical lsb and width pairs repeated in every word. Overlapping exclusions form a union. |
 | width | Positive number of adjacent bits. The planner never splits a field. |
+| bit and word | Optional nonnegative physical LSB and relative word pins, independently selectable. |
 | alignment | Positive LSB multiple in bits, up to the word width. Defaults to one. For byte alignment use 8. |
 | access | One of rw, ro, wo, w1c or w1p. Different access modes occupy separate words. A ro field has a hardware input and w1c has hardware set. |
 | reset | Unsigned integer raw code that fits the field. Default zero. |
@@ -63,13 +136,13 @@ Declare additional clocks with a top-level array such as `"clocks": [{"name":"ad
 
 ## How the minimum is established
 
-The planner partitions fields by access, clock and shadow policy. These classes cannot share words, so the global minimum is the sum of the class minima. For each class the initial lower bound is the total field width divided by usable bits per word, rounded up. Z3 checks successively larger counts. Aligned intervals must stay within the word, avoid reserved ranges and be disjoint from other fields in that word. The first satisfiable count is minimal because all smaller candidates are either below the capacity bound or unsatisfiable.
+The planner partitions fields by access, clock and shadow policy. These classes cannot share words, so the global minimum is the sum of the class minima. For each class the initial lower bound is the total field width divided by usable bits per word, rounded up, or the number of distinct pinned words if larger. Z3 checks successively larger counts. Aligned intervals must stay within the word, avoid reserved ranges and be disjoint from other fields in that word. The first satisfiable count is minimal because all smaller candidates are either below the capacity bound or unsatisfiable.
 
-Word numbering follows first use to remove equivalent permutations. Physical bit masks independently check the returned placements before RegForge parses the proposal and checks the elaborated fields. The objective counts registers. It does not minimize gates, routing, toggle activity or timing delay. There is no existing-address preservation objective, per-word hole list or optimization of an existing .rfg.
+Free word numbering follows first use to remove equivalent permutations. Physical bit masks independently check the returned placements before RegForge parses the proposal and checks the elaborated fields. The objective counts registers. It does not minimize gates, routing, toggle activity or timing delay. There is no existing-address preservation objective, per-word hole list or optimization of an existing .rfg.
 
 ## Failure and recovery
 
-An impossible group, inconsistent input, missing solver, unresolved answer, solver timeout or compiler error yields no proposal. The search has a 30-second budget. Keep the last accepted file. Revisit mandatory groups and alignment before reducing constraints. For example two one-bit fields aligned to bit multiples of eight cannot share an eight-bit word. No amount of extra words resolves that group.
+An impossible group, inconsistent input, missing solver, unresolved answer, solver timeout or compiler error yields no proposal. Each region has a 30-second solver budget. Keep the last accepted file. Revisit mandatory groups and alignment before reducing constraints. For example two one-bit fields aligned to bit multiples of eight cannot share an eight-bit word. No amount of extra words resolves that group.
 
 The CLI requires an existing parent directory and refuses to replace a destination. On success, inspect the file before adopting it. Compare candidate revisions with [diff](diff.md). Programmatic callers use `RegForge.Core.Packing.RegisterPacker.Pack` with a typed PackingRequest or a JSON string. Check PackingResult.Success before using Source or RegisterCount. The API itself writes no files. There is no MCP adapter for this operation yet.
 

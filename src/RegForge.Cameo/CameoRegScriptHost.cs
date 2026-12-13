@@ -17,7 +17,7 @@ public sealed record CameoRegScriptOptions(
     int MaxScriptBytes = 2 * 1024 * 1024,
     bool TypeCheck = true,
     string FileName = "design.cameo",
-    IReadOnlyDictionary<string, ulong>? ParamOverrides = null);
+    IReadOnlyDictionary<string, ulong>? ParamOverrides = null, Core.Packing.PackingSession? Packing = null);
 
 /// <summary>
 /// Resolves physical quantities passed from Cameo 1.0 scripts using SharpUnits' ISO 80000
@@ -124,6 +124,7 @@ public static class CameoRegScriptHost
         engine.State.Stdout = stdoutWriter;
 
         var builder = new RegForgeScriptBuilder(engine.State, diags, opts.ParamOverrides);
+        if (opts.Packing != null) builder.Block.Packing = opts.Packing;
         engine.Expose("rf", builder);
 
         if (opts.ParamOverrides is not null)
@@ -168,16 +169,16 @@ public static class CameoRegScriptHost
         BitPackingMode? bitPackingOverride = null,
         Action<BannerConfig>? configureBanner = null,
         Dictionary<string, ulong>? paramOverrides = null,
-        long maxSteps = 2_000_000)
+        long maxSteps = 2_000_000, Core.Packing.PackingSession? packing = null)
     {
         string src = File.ReadAllText(inputPath);
         if (!IsCameoScript(inputPath, src))
-            return RegForgePipeline.RunFromFile(inputPath, targets, bitPackingOverride, configureBanner, paramOverrides);
+            return RegForgePipeline.RunFromFile(inputPath, targets, bitPackingOverride, configureBanner, paramOverrides, packing);
 
         var (block, diags, _) = Evaluate(src, new CameoRegScriptOptions(
             MaxSteps: maxSteps,
             FileName: inputPath,
-            ParamOverrides: paramOverrides));
+            ParamOverrides: paramOverrides, Packing: packing));
         if (bitPackingOverride is { } bp) block.BitPacking = bp;
         configureBanner?.Invoke(block.Banner);
         return RegForgePipeline.ElaborateAndGenerate(block, diags, targets);
@@ -189,7 +190,7 @@ public static class CameoRegScriptHost
 /// Only <see cref="ExposeAttribute"/> methods are callable from scripts and registered
 /// automatically with Cameo's static type checker.
 /// </summary>
-public sealed class RegForgeScriptBuilder
+public sealed partial class RegForgeScriptBuilder
 {
     private readonly LuaState _state;
     private readonly List<Diagnostic> _diags;
@@ -399,6 +400,7 @@ public sealed class RegForgeScriptBuilder
         Value unlockTimeout = default,
         string desc = "")
     {
+        if (_pack != null) PackError("Close rf.pack before adding registers.");
         ulong resolvedOff = offset >= 0 ? (ulong)offset : _autoOffset;
         double seqSec = CameoUnitResolver.ResolveOptional(_state, seqTimeout, "s", $"rf.lock '{name}' seq_timeout", 0.0);
         double unlSec = CameoUnitResolver.ResolveOptional(_state, unlockTimeout, "s", $"rf.lock '{name}' unlock_timeout", 0.0);
@@ -542,6 +544,7 @@ public sealed class RegForgeScriptBuilder
     {
         if (_activeReg is not null) EndReg();
 
+        if (_pack != null) PackError("Close rf.pack before adding registers.");
         ulong resolvedOff = offset >= 0 ? (ulong)offset : (_activeGroup is not null ? _groupAutoOffset : _autoOffset);
         int regW = width > 0 ? width : Block.DataWidth;
         var scMode = ParseScrubMode(scrubMode);
@@ -866,6 +869,7 @@ public sealed class RegForgeScriptBuilder
 
     internal void FinalizeBlock()
     {
+        if (_pack != null) PackError("Missing rf.end_pack().");
         if (_activeReg is not null) EndReg();
         if (_activeMailboxName is not null) EndMailbox();
     }

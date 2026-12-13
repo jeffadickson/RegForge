@@ -69,9 +69,9 @@ public static class RegForgePipeline
         EmitTargets targets = EmitTargets.All,
         BitPackingMode? bitPackingOverride = null,
         Action<BannerConfig>? configureBanner = null,
-        Dictionary<string, ulong>? paramOverrides = null)
+        Dictionary<string, ulong>? paramOverrides = null, Packing.PackingSession? packing = null)
     {
-        var (block, diags) = SpecImporters.LoadAuto(inputPath, paramOverrides);
+        var (block, diags) = SpecImporters.LoadAuto(inputPath, paramOverrides, packing);
         if (bitPackingOverride is { } bp) block.BitPacking = bp;
         configureBanner?.Invoke(block.Banner);
         return ElaborateAndGenerate(block, diags, targets);
@@ -81,9 +81,9 @@ public static class RegForgePipeline
         string cameoRegSource,
         string fileName = "<input>",
         EmitTargets targets = EmitTargets.All,
-        Dictionary<string, ulong>? paramOverrides = null)
+        Dictionary<string, ulong>? paramOverrides = null, Packing.PackingSession? packing = null)
     {
-        var (block, diags) = Dsl.CameoRegParser.Parse(cameoRegSource, fileName, paramOverrides);
+        var (block, diags) = Dsl.CameoRegParser.Parse(cameoRegSource, fileName, paramOverrides, packing: packing);
         return ElaborateAndGenerate(block, diags, targets);
     }
 
@@ -94,6 +94,7 @@ public static class RegForgePipeline
         using (Diagnostics.RegForgeLog.Stage("drc"))
             allDiags.AddRange(DesignRuleChecker.ElaborateAndValidate(block));
 
+        block.Packing.Finish(block, allDiags);
         var files = new List<GeneratedFile>();
         if (allDiags.Any(d => d.Severity == DiagnosticSeverity.Error))
         {
@@ -286,18 +287,17 @@ public static class RegForgePipeline
     {
         foreach (var f in files)
         {
-            string baseDir = outputDir;
-            string rel = f.RelativePath;
-            if (categoryOutDirs is not null && categoryOutDirs.TryGetValue(f.Category, out var customDir))
-            {
-                baseDir = customDir;
-                rel = Path.GetFileName(f.RelativePath);
-            }
-            string full = Path.Combine(baseDir, rel);
+            string full = OutputPath(outputDir, f, categoryOutDirs);
             Directory.CreateDirectory(Path.GetDirectoryName(full)!);
             File.WriteAllText(full, f.Content);
         }
     }
+
+    /// <summary>Resolve exactly the destination used by WriteFiles, including flattened category overrides.</summary>
+    public static string OutputPath(string directory, GeneratedFile file, Dictionary<string, string>? overrides) =>
+        overrides != null && overrides.TryGetValue(file.Category, out var root)
+            ? Path.Combine(root, Path.GetFileName(file.RelativePath))
+            : Path.Combine(directory, file.RelativePath);
 
     public static EmitTargets ParseTargets(string spec)
     {

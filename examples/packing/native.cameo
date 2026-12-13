@@ -1,0 +1,21 @@
+// Generate the same register map as native.rfg with the Cameo-script host.
+rf.block("sensor", "1.0.0", 10, 32, 100MHz, "direct, axi4_lite", "little", "lsb0",
+    "packed_views", "generic", "async_low", false, "")
+rf.reg("VERSION", 0, 32, "none", "none", 0, "byte_strobe", "", "", "none", 2, "standard", false, "", false, false, false, "")
+rf.field("ID", 7, 0, "rw", 1, "", "", -1, -1, 0.0, "", "", false, "")
+rf.end_reg()
+
+let gainWidth: integer = rf.param("GAIN_WIDTH", 8)
+rf.pack("CONTROL", -1)
+rf.pack_field("ENABLE", 1, "rw", 0, 1, 0, 0, "", "", false)
+rf.pack_field("MODE", 3, "rw", 0, 1, -1, -1, "", "", false)
+rf.pack_field("GAIN", gainWidth, "rw", 0, 4, -1, -1, "", "", false)
+rf.pack_field("PERIOD", 8, "rw", 0, 1, -1, -1, "TIMING", "", false)
+rf.pack_field("DIVIDER", 4, "rw", 0, 1, -1, -1, "TIMING", "", false)
+rf.reserved(15, 12)
+rf.pack_field("LIMIT", 8, "rw", 0, 1, -1, -1, "", "", true)
+rf.end_pack()
+
+rf.reg("ENDPOINT", -1, 32, "none", "none", 0, "byte_strobe", "", "", "none", 2, "standard", false, "", false, false, false, "")
+rf.field("ACTIVE", 0, 0, "ro", 0, "", "", -1, -1, 0.0, "", "", false, "")
+rf.end_reg()

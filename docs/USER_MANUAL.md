@@ -414,7 +414,7 @@ Open `docs/{name}_datasheet.html` in any browser:
 
 ### Core Commands
 ```bash
-regforge generate  <spec> -o <dir> [--emit <targets>] [-P KEY=VAL] [--bit-packing <mode>] [--diagnostics-format json]
+regforge generate  <spec> -o <dir> [--freeze-layout new.json] [--locked-layout reviewed.json] [--emit <targets>] [-P KEY=VAL] [--bit-packing <mode>] [--diagnostics-format json]
 regforge validate  <spec> [-P KEY=VAL] [--diagnostics-format json]
 regforge inspect   <spec>
 regforge translate <input> [--from peakrdl|hdl-registers|opentitan|yaml|json|cameo] [--to cameo|...] [-o out]
@@ -476,3 +476,9 @@ The flagship end-to-end showcase lives in **`examples/09_startracker_flight_comp
 - Eligible ordinary RW words are saved, modified under a field mask, checked and restored even on a readback mismatch. This temporarily changes the field. A transport failure, interruption or concurrent writer can prevent restoration. Exercise the script only where those temporary changes are acceptable.
 
 See the [requirements](review.sdoc) and [regression evidence](review-verification.md) for the tested scope.
+
+## Optimal register packing
+
+Use [native packing](engineering/pages/packing.md) in [Cameo-Reg](../examples/packing/native.rfg) and [Cameo-script](../examples/packing/native.cameo). Mix manual registers with optimized regions. Pin a bit or word, reserve ranges and group fields that must share a register. Z3 minimizes occupied registers while separating incompatible access modes, clocks and shadow policies.
+
+Use `generate --freeze-layout new.json` to review utilization, policy minima and placements. Check in the report and use `generate --locked-layout new.json` to replay without Z3. Supply the input specification and output directory in both cases. External tools can still use `regforge pack` with a JSON inventory.

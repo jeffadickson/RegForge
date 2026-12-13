@@ -12,20 +12,20 @@ public static partial class SpecImporters
 {
     public static (RegisterBlock Block, List<Diagnostic> Diagnostics) LoadAuto(
         string filePath,
-        Dictionary<string, ulong>? paramOverrides = null)
+        Dictionary<string, ulong>? paramOverrides = null, Packing.PackingSession? packing = null)
     {
         string src = File.ReadAllText(filePath);
         string ext = Path.GetExtension(filePath).ToLowerInvariant();
         return ext switch
         {
-            ".rfg" or ".cameo" => Dsl.CameoRegParser.Parse(src, filePath, paramOverrides),
+            ".rfg" or ".cameo" => Dsl.CameoRegParser.Parse(src, filePath, paramOverrides, packing: packing),
             ".json" => ParseJson(src, filePath),
             ".yaml" or ".yml" => ParseYaml(src, filePath),
             ".rdl" => ParseSystemRdl(src, filePath),
             ".toml" => Translators.UtilityTranslators.ParseHdlRegistersToml(src, Path.GetFileNameWithoutExtension(filePath), filePath),
             ".hjson" => Translators.UtilityTranslators.ParseOpenTitanHjson(src, filePath),
             ".sv" or ".v" or ".vhd" or ".vhdl" => ParseHdlAnnotations(src, filePath),
-            _ => Dsl.CameoRegParser.Parse(src, filePath, paramOverrides)
+            _ => Dsl.CameoRegParser.Parse(src, filePath, paramOverrides, packing: packing)
         };
     }
 
