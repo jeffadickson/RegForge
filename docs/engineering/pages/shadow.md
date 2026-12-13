@@ -2,7 +2,7 @@
 
 [Manual](index.md) · Register design
 
-A shadowed update separates the candidate word from the committed word. A matching second write commits the candidate. A mismatched pair should be visible as an update error. Serialize writers across the pair.
+A shadowed update separates the candidate word from the committed word. A matching second write commits the candidate. A mismatched pair should be visible as an update error. Serialize writers across the pair. A software read of the shadowed register cancels a pending first write in the SystemVerilog primitive. Keep debugger polling and readback outside the pair. The register exposes the committed state. A group of related registers that must update together needs a separate protocol such as a [mailbox](mailboxes.md).
 
 ## In the specification
 

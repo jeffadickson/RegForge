@@ -304,6 +304,9 @@
       "page": "traceability.md"
     },
     {
+      "page": "proofs.md"
+    },
+    {
       "page": "evidence.md"
     }
   ],
@@ -409,6 +412,7 @@
       "rtl.md",
       "logging.md",
       "traceability.md",
+      "proofs.md",
       "evidence.md"
     ],
     "printHtml": true,

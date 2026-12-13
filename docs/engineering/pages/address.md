@@ -10,9 +10,11 @@ These are [checker templates](https://github.com/jeffadickson/RegForge/blob/main
 
 | Code | Severity | Message template |
 | --- | --- | --- |
-| DRC021 | Error | `Register '{reg.Name}' offset 0x{reg.Offset:X} is not aligned to {block.AddrStride}-byte stride (try 0x{suggested:X} or use reg_num = {suggested / block.AddrStride}).` |
-| DRC022 | Error | `Register '{reg.Name}' range [0x{reg.Offset:X}..0x{reg.Offset + regSpan - 1:X}] exceeds addr_width={block.AddrWidth} (max 0x{addrMax:X}).` |
-| DRC023 | Error | `Address collision at 0x{off:X} between '{existing}' and '{reg.Name}'.` |
+| DRC021 | Error | `Register '{reg.Name}' offset 0x{reg.Offset:X} requires a positive, aligned stride (configured {step}).` |
+| DRC022 | Error | `Register '{reg.Name}' has invalid byte range [0x{reg.Offset:X}, 0x{end:X}) for addr_width={block.AddrWidth}.` |
+| DRC023 | Error | `Address collision at 0x{reg.Offset:X} between '{owner}' and '{reg.Name}'.` |
+
+DRC022 prints an exclusive end. DRC023 identifies one previous owner per overlapping register. See [address proofs](proofs.md) for the arithmetic and its limits.
 
 ## Repair and retest
 

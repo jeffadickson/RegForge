@@ -1,4 +1,5 @@
 using RegForge.Core;
+using RegForge.Core.Model;
 using CsCheck;
 using Xunit;
 
@@ -30,7 +31,25 @@ public sealed class AddressProofTests
             Assert.Single(result.Files);
             return;
         }
-        Assert.Contains(result.Diagnostics, d => d.Code == error);
+        Assert.Contains(result.Diagnostics, d => d.Code == error && d.Message.Contains("BUF", StringComparison.Ordinal));
+        Assert.Empty(result.Files);
+    }
+
+    [Fact]
+    public void DirectModelRejectsEmptyWindowsButIgnoresDepthOnScalarRegisters()
+    {
+        // The text frontend normalizes zero depths. The public model also
+        // accepts caller-supplied metadata, including stale fields after edits.
+        var block = new RegisterBlock { Name = "bounds", AddrWidth = 8, AutoHealth = false };
+        block.Registers.Add(new RegisterDef { Name = "EMPTY_BUF", Kind = RegisterKind.MemWindow, MemDepth = 0 });
+        block.Registers.Add(new RegisterDef
+        {
+            Name = "LAST_WORD", Offset = 252, MemDepth = 10,
+            Fields = { new FieldDef { Name = "FLAG", Lsb = 0, Msb = 0 } }
+        });
+        var result = RegForgePipeline.ElaborateAndGenerate(block, [], EmitTargets.RegMapJson);
+        var error = Assert.Single(result.Diagnostics, d => d.Code == "DRC022");
+        Assert.Contains("EMPTY_BUF", error.Message);
         Assert.Empty(result.Files);
     }
 
@@ -81,7 +100,9 @@ public sealed class AddressProofTests
               @reg(offset = {{start}}) reg NEXT { field B [0] : rw = 0 }
             }
             """, targets: EmitTargets.RegMapJson);
-        Assert.Equal(overlaps ? 2 : 1, result.Diagnostics.Count(d => d.Code == "DRC023"));
+        var collisions = result.Diagnostics.Where(d => d.Code == "DRC023").ToArray();
+        Assert.Equal(overlaps ? 2 : 1, collisions.Length);
+        Assert.All(collisions, d => Assert.Contains("BUF", d.Message));
         Assert.Empty(result.Files);
     }
 }

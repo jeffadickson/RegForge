@@ -215,4 +215,5 @@ Find a code in the table, then use the message text to choose the repair. Some i
 - [Independent bus replay](rtl.md)
 - [LogForge event inspection](logging.md)
 - [Compiler contracts](traceability.md)
+- [Z3 and Dafny proofs](proofs.md)
 - [Verification evidence](evidence.md)

@@ -1,8 +1,26 @@
 # Verification evidence
 
+## Solver and compiler verification
+
+The [proof runner](proofs.md) and compiler changes use source tree `5b962611f6d1bc701d5ce5cdba08e45a71fd3b15` based on `7d4a3e2`. Manual edits are separate. The proof runner received a final whitespace cleanup. StrictDoc 0.33.1 exported the compiler and review documents. The four proof contracts remain inferred drafts.
+
+- Running `./scripts/check_proofs.ps1 -Results $root` with Z3 5.5.0 and Dafny 4.11.0 verified seven Dafny obligations without errors. The compiled C# reference agreed with RegForge on two address cases and 1,041 signed quarter steps.
+- All 80 Z3 counterexample queries returned unsat. Two model field operations, sixteen model wire order and length combinations, one establishes the syndrome parity implication and 61 check concrete Hsiao matrices. The implementation checks covered 2,080 field layouts and 61,836 one- or two-position corruptions of zero codewords.
+- As negative controls in disposable copies, changing the size comparison in Fits from inclusive to strict caused a failed Dafny postcondition. Removing the clearing mask from updated in the SMT query yielded sat. A small reproducer is width one, position zero, original word one and replacement zero. OR alone leaves the selected bit high.
+- The original Release CLI accepted a two-word memory at byte 0xFFFFFFFFFFFFFFFC with four-byte stride and eight address bits. The rebuilt CLI reports DRC022 and exits 2. AddressProofTests includes the malformed input, nested overlaps, zero stride, exact limits and 512 fresh CsCheck pairs compared with slot sets. Successful samples have no recorded seed. Preserve the printed seed if CsCheck fails.
+- SDK 11.0.101 ran 94 Release tests, with no failures or skips. Using the Coverlet 10.1.1 command below, the four selected assemblies recorded 12,002 of 13,406 lines and 5,760 of 8,226 branches. DesignRuleChecker reached 90.22% line and 85.71% branch coverage. Solver executables, the standalone proof runner and generated Dafny code are outside this instrumentation.
+
+### Address mutation follow-up
+
+All eight local gates passed on the production changes, including 94 .NET and 11 Python tests. A GHDL initialization warning and Yosys sync_pipe expansion warning remain. The later test-only revision of AddressProofTests.cs (Git blob `ce8fdf0b93bb6182e94b375766856d885dfb46e3`) passed all 95 .NET tests with zero skips. Final coverage was 12,003 of 13,406 lines (89.53%) and 5,761 of 8,226 branches (70.03%). DesignRuleChecker reached 90.45% and 86.05% respectively.
+
+Stryker.NET 5.2.0 tested 34 mutations in the address loop. Both the full Core source assembly and a smaller subject detected 28 initially. After adding diagnostic assertions and a direct model test for empty windows and scalar depth, the smaller subject detected 33 of 34 (97.06%). The remaining change replaces greater-than with greater-than-or-equal when recording the largest exclusive end. On a tie it can change the name in a later collision diagnostic, while keeping the same extent and rejection decision.
+
+To repeat, use isolated net11.0 Subject and Tests projects with the same package versions as RegForge.Tests. Copy AddressProofTests.cs into Tests. For the focused run keep DesignRuleChecker.cs and RegForgePipeline.cs in Subject. Reference a support assembly with the remaining Core sources excluding SocComposer.cs, granting Subject internal access and inlining the unchanged MagicId value 0x52464731u in the five software generators to avoid a circular dependency. In the checker text set start to the character offset of `ulong step = block.AddrStride` and end to the following `if (reg.Width != block.DataWidth)`. Run `dotnet stryker -p Subject.csproj --target-framework net11.0 -c 2 --disable-bail -m "**/DesignRuleChecker.cs{$start..$end}" -r Dots -r Json -r ClearText -O $results` from the checked Tests directory with a separate output directory. Excluded and noncompiling mutants are outside the score.
+
 ## Engineering manual validation
 
-The expanded edition uses the compiler at `d04fe42` with SDK 11.0.101. The [index](index.md) groups 100 pages into workflows, design topics, worked maps, target guides, diagnostics and verification. DocForge built all pages in strict mode with zero diagnostics. Navigation order also determines the intended book order. Keep the two lists synchronized.
+The expanded edition uses the compiler at `d04fe42` with SDK 11.0.101. The [index](index.md) originally grouped 100 pages into workflows, design topics, worked maps, target guides, diagnostics and verification. DocForge built all pages in strict mode with zero diagnostics. Navigation order also determines the intended book order. Keep the two lists synchronized.
 
 - Each of the 37 output guides names a single selector and an eligible input. RegForge generated each selection into a separate directory. Each named output was present. These checks establish file selection for the stated examples. They do not certify downstream integration.
 - The 11 inspect commands completed on the default block inputs. The worked maps use the default checked-in manifests. Parameter changes can alter the maps.
@@ -131,7 +149,7 @@ strictdoc export docs/compiler.sdoc docs/review.sdoc --formats html --output-dir
 if ($LASTEXITCODE) { throw 'StrictDoc export failed' }
 ```
 
-Use DocForge CLI from `c075304` built with SDK 10.0.404. Set DOCFORGE_BIN to the directory containing DocForge.Cli.dll. The strict 100-page build writes to the ignored docs/engineering/site directory. The ordered book editions are in `_docforge/book/print.html` and `_docforge/book/manual.epub` beneath that site. Serve that directory as the website root because navigation and assets use root-relative paths.
+Use DocForge CLI from `c075304` built with SDK 10.0.404. Set DOCFORGE_BIN to the directory containing DocForge.Cli.dll. The strict 101-page build writes to the ignored docs/engineering/site directory. The ordered book editions are in `_docforge/book/print.html` and `_docforge/book/manual.epub` beneath that site. Serve that directory as the website root because navigation and assets use root-relative paths.
 
 ```powershell
 if (!(Test-Path -LiteralPath 'docs/engineering' -PathType Container)) { throw 'Use the repository root' }

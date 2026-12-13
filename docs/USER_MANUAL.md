@@ -1,6 +1,6 @@
 # RegForge User Manual
 
-For worked examples, field maps, diagnostic messages and per-target integration checks, see the [100-page engineering manual](engineering/pages/index.md).
+For worked examples, field maps, diagnostic messages and per-target integration checks, see the [101-page engineering manual](engineering/pages/index.md).
 
 **Version:** 2.0 (Cameo-Reg v2)  
 **Target Stack:** .NET 11 / C# 15, IEEE 1800-2012 SystemVerilog, IEEE 1076-2008 VHDL-2008, Chisel 3/6, SpinalHDL, Amaranth/nMigen, Clash, Freestanding C++20, MISRA C99, Rust `#![no_std]`, Python 3, VeloFormal / `Cameo.Formal`  
