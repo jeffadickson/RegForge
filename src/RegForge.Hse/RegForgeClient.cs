@@ -32,8 +32,18 @@ public sealed class RegForgeClient : IDisposable
     public RegMapManifest Manifest { get; }
     public event Action<string, byte[], byte[]>? OnPacketExchange;
 
+    /// <summary>Timeout per transport attempt, in milliseconds.</summary>
+    public int TimeoutMs { get; }
+
+    /// <summary>Own the transport and allow one second per attempt.</summary>
     public RegForgeClient(RegMapManifest manifest, IRfgpTransport transport)
+        : this(manifest, transport, 1000) { }
+
+    /// <summary>Own the transport with a positive timeout in milliseconds for each attempt.</summary>
+    public RegForgeClient(RegMapManifest manifest, IRfgpTransport transport, int timeoutMs)
     {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(timeoutMs);
+        TimeoutMs = timeoutMs;
         Manifest = manifest;
         _transport = transport;
     }
@@ -44,9 +54,7 @@ public sealed class RegForgeClient : IDisposable
     public PingResult Ping()
     {
         var resp = SendCommand(RfgpCommand.Ping, ReadOnlySpan<byte>.Empty);
-        EnsureOk(resp, "PING");
-        if (resp.Payload.Length < 8)
-            throw new InvalidDataException("Short PING response.");
+        EnsureOk(resp, "PING", 8);
         uint hash = BitConverter.ToUInt32(resp.Payload, 4);
         return new PingResult(resp.Payload[1], resp.Payload[2], resp.Payload[3], hash, hash == Manifest.SchemaHash);
     }
@@ -54,7 +62,7 @@ public sealed class RegForgeClient : IDisposable
     public HealthTelemetry ReadHealth()
     {
         var resp = SendCommand(RfgpCommand.Health, ReadOnlySpan<byte>.Empty);
-        EnsureOk(resp, "HEALTH");
+        EnsureOk(resp, "HEALTH", 9);
         return new HealthTelemetry(
             resp.Payload[1], resp.Payload[2], resp.Payload[3], resp.Payload[4],
             resp.Payload[5], resp.Payload[6], resp.Payload[7], resp.Payload[8]);
@@ -62,16 +70,16 @@ public sealed class RegForgeClient : IDisposable
 
     public ulong ReadRaw(ulong offset)
     {
-        var payload = BitConverter.GetBytes((uint)offset);
+        var payload = BitConverter.GetBytes(checked((uint)offset));
         var resp = SendCommand(RfgpCommand.ReadReg, payload);
-        EnsureOk(resp, $"READ 0x{offset:X}");
+        EnsureOk(resp, $"READ 0x{offset:X}", 1 + Manifest.ByteWidth);
         return RfgpProtocol.UnpackWord(resp.Payload.AsSpan(1, Manifest.ByteWidth), Manifest.ByteWidth, Manifest.IsBigEndian);
     }
 
     public void WriteRaw(ulong offset, ulong value, byte wstrb = 0xFF)
     {
         var payload = new byte[5 + Manifest.ByteWidth];
-        BitConverter.GetBytes((uint)offset).CopyTo(payload, 0);
+        BitConverter.GetBytes(checked((uint)offset)).CopyTo(payload, 0);
         payload[4] = wstrb;
         RfgpProtocol.PackWord(value, payload.AsSpan(5, Manifest.ByteWidth), Manifest.ByteWidth, Manifest.IsBigEndian);
         var resp = SendCommand(RfgpCommand.WriteReg, payload);
@@ -82,22 +90,22 @@ public sealed class RegForgeClient : IDisposable
     {
         int bw = Manifest.ByteWidth;
         var payload = new byte[4 + 2 * bw];
-        BitConverter.GetBytes((uint)offset).CopyTo(payload, 0);
+        BitConverter.GetBytes(checked((uint)offset)).CopyTo(payload, 0);
         RfgpProtocol.PackWord(mask, payload.AsSpan(4, bw), bw, Manifest.IsBigEndian);
         RfgpProtocol.PackWord(value, payload.AsSpan(4 + bw, bw), bw, Manifest.IsBigEndian);
         var resp = SendCommand(RfgpCommand.RmwReg, payload);
-        EnsureOk(resp, $"RMW 0x{offset:X}");
+        EnsureOk(resp, $"RMW 0x{offset:X}", 1 + Manifest.ByteWidth);
         return RfgpProtocol.UnpackWord(resp.Payload.AsSpan(1, bw), bw, Manifest.IsBigEndian);
     }
 
     public ulong[] BurstRead(ulong offset, byte count, bool increment = true)
     {
         var payload = new byte[6];
-        BitConverter.GetBytes((uint)offset).CopyTo(payload, 0);
+        BitConverter.GetBytes(checked((uint)offset)).CopyTo(payload, 0);
         payload[4] = count;
         payload[5] = (byte)(increment ? 1 : 0);
         var resp = SendCommand(RfgpCommand.BurstRead, payload);
-        EnsureOk(resp, $"BURST_READ 0x{offset:X} x{count}");
+        EnsureOk(resp, $"BURST_READ 0x{offset:X} x{count}", 1 + count * Manifest.ByteWidth);
         var result = new ulong[count];
         for (int i = 0; i < count; i++)
             result[i] = RfgpProtocol.UnpackWord(resp.Payload.AsSpan(1 + i * Manifest.ByteWidth, Manifest.ByteWidth), Manifest.ByteWidth, Manifest.IsBigEndian);
@@ -249,21 +257,25 @@ public sealed class RegForgeClient : IDisposable
     {
         byte seq = ++_seq;
         byte[] tx = RfgpProtocol.EncodeFrame(seq, cmd, payload, isResponse: false);
-        byte[] rx = _transport.ExchangeFrame(tx);
+        byte[] rx = _transport.ExchangeFrame(tx, TimeoutMs);
         OnPacketExchange?.Invoke(cmd.ToString(), tx, rx);
         var frame = RfgpProtocol.DecodeFrame(rx);
+        if (frame.VerFlags != (RfgpProtocol.ResponseFlag | RfgpProtocol.ProtoVer) || frame.Command != cmd)
+            throw new InvalidDataException($"Expected an RFGP v1 response to {cmd}.");
         if (frame.Seq != seq)
             throw new InvalidDataException($"RFGP sequence mismatch: sent {seq}, got {frame.Seq}.");
         return frame;
     }
 
-    private static void EnsureOk(RfgpFrame resp, string op)
+    private static void EnsureOk(RfgpFrame resp, string op, int minimumBytes = 1)
     {
         if (resp.Payload.Length == 0)
             throw new InvalidDataException($"Empty RFGP response payload for {op}.");
         var st = (RfgpStatus)resp.Payload[0];
         if (st != RfgpStatus.Ok)
             throw new InvalidOperationException($"RFGP {op} failed with status {st} (0x{resp.Payload[0]:X2}).");
+        if (resp.Payload.Length < minimumBytes)
+            throw new InvalidDataException($"Short RFGP response for {op}.");
     }
 
     public void Dispose() => _transport.Dispose();

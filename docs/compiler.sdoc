@@ -319,6 +319,28 @@ Verification via TransportDecoratorChain_RecoversFromInjectedCrcFaultsAndTracksM
 <<<
 
 [REQUIREMENT]
+UID: RF-HSE-SERIAL
+STATUS: Draft
+TITLE: C# local serial link
+STATEMENT: >>>
+The C# library and hse CLI shall support local RFGP serial exchanges at 115200 baud by default and at a selected positive baud rate, with 8N1 framing. The receiver shall accept fragmented frames and overlapping sync markers within a finite exchange timeout. Closing the client shall release its port.
+<<<
+COMMENT: >>>
+Implementation in SerialRfgpTransport.cs, Transport.cs and RegForge.Cli/Program.cs. Verification via HseWireTests, HseParityTests and tests/RegForge.SerialLoopback. Evidence in docs/engineering/pages/evidence.md.
+<<<
+
+[REQUIREMENT]
+UID: RF-HSE-PARITY
+STATUS: Draft
+TITLE: C# equivalents for Python host workflows
+STATEMENT: >>>
+The C# host shall support simulation, TCP and serial for PING, HEALTH and explicit register dumps. The C# suite shall cover the eleven Python host scenarios using equivalent protocol, manifest, translation, conversion and simulator assertions.
+<<<
+COMMENT: >>>
+RegForgeClient.cs, RegMapManifest.cs, MissionConsole.cs and UtilityTranslators.cs. Verification via HseParityTests, HseAndDecoratorTests and Top3UtilityTranslators_CSharp_TranslateToCameoRegAndCompileCleanly. Evidence in docs/engineering/pages/evidence.md.
+<<<
+
+[REQUIREMENT]
 UID: RF-STATIC
 STATUS: Draft
 TITLE: Freestanding C++

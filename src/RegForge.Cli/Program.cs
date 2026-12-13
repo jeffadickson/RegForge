@@ -261,27 +261,60 @@ public static class Program
 
     private static int RunHse(string[] args)
     {
-        if (args.Length == 0) { Console.Error.WriteLine("Usage: regforge hse <file.regmap.json> [--sim | --tcp host:port] [--ping | --health | --dump]"); return 1; }
+        if (args.Length == 0) { Console.Error.WriteLine("Usage: regforge hse <file.regmap.json> [--sim | --tcp host:port | --serial PORT [--baud N]] [--ping] [--health] [--dump]"); return 1; }
         var manifest = RegMapManifest.LoadFromFile(args[0]);
-        IRfgpTransport transport = new InMemorySimTransport(manifest);
+        string? mode = null, endpoint = null;
+        int? baud = null;
         bool doPing = false, doHealth = false, doDump = false;
 
+        // Parse the entire request before touching a device, even for read-only operations.
         for (int i = 1; i < args.Length; i++)
         {
-            switch (args[i])
+            string option = args[i];
+            string Value()
             {
-                case "--sim": transport = new InMemorySimTransport(manifest); break;
-                case "--tcp":
-                    var parts = args[++i].Split(':');
-                    transport = new TcpRfgpTransport(parts[0], int.Parse(parts[1], CultureInfo.InvariantCulture));
+                if (++i >= args.Length || string.IsNullOrWhiteSpace(args[i]) || args[i].StartsWith('-'))
+                    throw new ArgumentException($"Missing value for {option}.");
+                return args[i];
+            }
+            switch (option)
+            {
+                case "--sim" or "--tcp" or "--serial":
+                    if (mode != null) throw new ArgumentException("Choose only one HSE transport.");
+                    mode = option;
+                    if (mode != "--sim") endpoint = Value();
+                    break;
+                case "--baud":
+                    if (baud != null || !int.TryParse(Value(), NumberStyles.None, CultureInfo.InvariantCulture, out int rate) || rate <= 0)
+                        throw new ArgumentException("Specify one positive --baud value.");
+                    baud = rate;
                     break;
                 case "--ping": doPing = true; break;
                 case "--health": doHealth = true; break;
                 case "--dump": doDump = true; break;
+                case "--trace" or "--debug" or "--verbose" or "-v": break;
+                case "--log-file" or "--logforge-url": Value(); break;
+                default: throw new ArgumentException($"Unknown HSE option '{option}'.");
             }
         }
-        if (!doPing && !doHealth && !doDump) { doPing = doHealth = doDump = true; }
+        if (baud != null && mode != "--serial") throw new ArgumentException("--baud requires --serial.");
+        if (!doPing && !doHealth && !doDump) doPing = doHealth = true;
 
+        static TcpRfgpTransport Connect(string address)
+        {
+            var parts = address.Split(':');
+            if (parts.Length != 2 || string.IsNullOrWhiteSpace(parts[0]) ||
+                !ushort.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out ushort port) || port == 0)
+                throw new ArgumentException("Expected --tcp host:port.");
+            return new TcpRfgpTransport(parts[0], port);
+        }
+
+        IRfgpTransport transport = mode switch
+        {
+            "--serial" => new SerialRfgpTransport(endpoint!, baud ?? 115200),
+            "--tcp" => Connect(endpoint!),
+            _ => new InMemorySimTransport(manifest)
+        };
         using var client = new RegForgeClient(manifest, transport);
         if (doPing)
         {
@@ -530,7 +563,7 @@ Usage:
   regforge generate  <spec.(rfg|rdl|yaml|json)> -o <outdir> [--emit <targets>] [--bit-packing <mode>]
   regforge validate  <spec.(rfg|rdl|yaml|json)>
   regforge inspect   <spec.(rfg|rdl|yaml|json)>
-  regforge hse       <file.regmap.json> [--sim | --tcp host:port] [--ping] [--health] [--dump]
+  regforge hse       <file.regmap.json> [--sim | --tcp host:port | --serial PORT [--baud N]] [--ping] [--health] [--dump]
   regforge init      <block_name> [-o file.rfg]
   regforge llm-guide
 

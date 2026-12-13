@@ -291,6 +291,14 @@ block bad_blk {
 
         // Emit Cameo-Reg (.rfg), re-parse it, and run full RegForge pipeline!
         string rfg = RegForge.Core.Translators.UtilityTranslators.Export("cameo", blk);
+        Assert.Contains($"block {expectedName}", rfg);
+        if (fmt == "peakrdl") Assert.Contains("hardening = \"parity_even\"", rfg);
+        if (fmt == "hdl-registers") Assert.Contains("enum ConfigBurstModeEnum", rfg);
+        if (fmt == "opentitan")
+        {
+            Assert.Contains("@lock(name = \"CTRL_REGWEN\"", rfg);
+            Assert.Contains("hardening = \"shadow\"", rfg);
+        }
         var pipe = RegForgePipeline.RunFromSource(rfg, $"{expectedName}.rfg", EmitTargets.Verilog | EmitTargets.Cpp | EmitTargets.Formal);
         Assert.False(pipe.HasErrors, $"Translated {fmt} failed RegForge DRC:\n{string.Join('\n', pipe.Diagnostics)}\n\n{rfg}");
 

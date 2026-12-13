@@ -141,7 +141,8 @@ public sealed class FieldManifest
         return (u, 1.0);
     }
 
-    private double ConvertUnit(double value, string fromUnit, string toUnit)
+    /// <summary>Convert compatible SI-prefixed units without quantizing a field value.</summary>
+    public double ConvertUnit(double value, string fromUnit, string toUnit)
     {
         var (bf, mf) = ParseSiUnit(fromUnit);
         var (bt, mt) = ParseSiUnit(toUnit);

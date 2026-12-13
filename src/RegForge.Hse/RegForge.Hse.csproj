@@ -3,4 +3,8 @@
     <RootNamespace>RegForge.Hse</RootNamespace>
     <AssemblyName>RegForge.Hse</AssemblyName>
   </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="System.IO.Ports" Version="11.0.0" />
+    <InternalsVisibleTo Include="RegForge.Tests" />
+  </ItemGroup>
 </Project>

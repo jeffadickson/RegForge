@@ -2,6 +2,12 @@
 
 **StarTracker-G4** (`examples/09_startracker_flight_computer.rfg`) is a complete flight-grade Attitude Determination & Control System (ADCS) register subsystem demonstrating **every** RegForge capability working together from a single Cameo-Reg specification:
 
+## Run the C# mission console
+
+From the repository root, run `dotnet run --project examples/startracker_e2e_demo -c Release`. The C# and Python consoles use the same generated StarTracker manifest. The C# example runs entirely in memory. Expect two retries, successful readback and an unchanged snapshot after the scrub. Any mismatch fails the run.
+
+For a read-only connection example see the [host manual](../../docs/engineering/pages/hse.md). Keep simulated fault injection separate from live equipment.
+
 ## What Is Generated from `09_startracker_flight_computer.rfg`
 1. **Silicon-Grade Documentation (`examples/output/startracker_g4/docs/`)**
    - `startracker_g4_datasheet.html` — Interactive HTML5 Silicon Reference Manual with DO-254 DAL-B `@banner` header/footer, Visual Address Space Memory Map SVG, Architecture Block Diagram SVG, Hsiao `(39,32)` SECDED XOR Fan-In Matrix, per-register interactive bitfield decoder with live C++20 / Python / C# snippets, Light/Dark mode, and Print-to-PDF layout.

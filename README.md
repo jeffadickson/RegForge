@@ -67,6 +67,15 @@ dotnet run --project src/RegForge.Cli -c Release -- inspect examples/01_spacecra
 dotnet run --project samples/RegForge.GuiDemo -c Release -- examples/output/spacecraft_ctrl/config/spacecraft_ctrl.regmap.json
 ```
 
+### Use the C# host from the checkout root
+
+```powershell
+dotnet run --project examples/startracker_e2e_demo -c Release
+dotnet run --project src/RegForge.Cli -c Release -- hse examples/output/spacecraft_ctrl/config/spacecraft_ctrl.regmap.json --sim
+```
+
+For a connected device, replace `--sim` with `--serial COM5 --baud 115200` or `--tcp localhost:9000`. PING and HEALTH run by default. Request `--dump` explicitly. See [Connecting a host client](docs/engineering/pages/hse.md) for the C# API and Linux examples.
+
 ### 4. Use the Python HSE/GSE Runtime
 ```bash
 python -m unittest discover -s runtime/python/tests -v
@@ -89,7 +98,7 @@ The [RegForge engineering manual](docs/engineering/pages/index.md) has 101 pages
 | Path | Description |
 | :--- | :--- |
 | `src/RegForge.Core/` | Cameo-Reg lexer/parser, SystemRDL 2.0 / YAML / JSON importers, DRC validator, mathematical Hsiao SECDED solver, RTL / CDC / UART / Constraints / Testbench / VeloFormal / C++20 / `.regmap.json` / SVG / HTML / Markdown generators |
-| `src/RegForge.Hse/` | C# Ground Support Equipment (HSE/GSE) runtime: `.regmap.json` loader, wire-exact RFGP v1 CRC-16 codec, TCP & In-Memory Hardware Simulator transports, high-level `RegForgeClient` |
+| `src/RegForge.Hse/` | C# Ground Support Equipment (HSE/GSE) runtime: `.regmap.json` loader, wire-exact RFGP v1 CRC-16 codec, serial, TCP and in-memory simulator transports, high-level `RegForgeClient` |
 | `src/RegForge.Cli/` | `regforge` CLI (`pack`, `generate`, `validate`, `inspect`, `hse`) |
 | `runtime/python/` | Python `regforge_hse` package (`RegMapManifest`, `RfgpProtocol`, Serial/TCP/Sim transports, Pythonic `dev.regs.REG.FIELD.write(...)` client & CLI) |
 | `samples/RegForge.GuiDemo/` | Buildable C# Windows Forms HSE Register Inspector & Bitfield Workbench (load `.regmap.json`, PING hash check, interactive bitfield & write-mask editor, auto-unlock, live health & SEU sim, RFGP packet monitor) |

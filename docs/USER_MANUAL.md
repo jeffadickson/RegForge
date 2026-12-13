@@ -342,9 +342,27 @@ void configure_adcs(uintptr_t base_addr) {
 RegForge generates a schema-hashed runtime manifest (`config/{name}.regmap.json`) consumed directly by both **Python (`runtime/python/regforge_hse`)** and **C# (`src/RegForge.Hse`)** with zero code generation needed on the host side.
 
 ### RFGP v1 Binary Framing
-`[0xA5, 0x5A] [SEQ] [CMD] [LEN_L, LEN_H] [PAYLOAD...] [CRC16_L, CRC16_H]` (CRC-16/CCITT-FALSE, polynomial `0x1021`, init `0xFFFF`).
+`[0xA5, 0x5A] [VER_FLAGS] [SEQ] [CMD] [LEN_L, LEN_H] [PAYLOAD...] [CRC16_H, CRC16_L]` (CRC-16/CCITT-FALSE, polynomial `0x1021`, init `0xFFFF`).
 - Commands: `PING (0x01)`, `READ (0x02)`, `WRITE (0x03)`, `BURST_READ (0x04)`, `BURST_WRITE (0x05)`, `RMW (0x06)`, `HEALTH (0x07)`.
-- `PING` verifies the FPGA bitstream's live `RF_SCHEMA_HASH` matches your manifest before issuing a single command.
+- PING returns the live schema hash. Check it and the word size before using the device.
+
+### Choose one transport
+
+Run from the repository root. The first command uses a simulator. The other two show alternatives for an available serial device or TCP bridge. Replace the example endpoint and match the UART baud rate to the bridge.
+
+```powershell
+$cli = 'src/RegForge.Cli/bin/Release/net11.0/regforge.dll'
+$map = 'examples/output/spacecraft_ctrl/config/spacecraft_ctrl.regmap.json'
+dotnet $cli hse $map --sim
+dotnet $cli hse $map --serial COM5 --baud 115200 --ping
+dotnet $cli hse $map --tcp localhost:9000 --ping --health
+```
+
+With no transport, C# uses simulation. With no operation, both host CLIs run PING and HEALTH. **Use --dump explicitly** to read all registers. Earlier C# versions included a dump by default. Reads can clear status or cancel pending shadow writes. Review those effects first.
+
+Use a local port name such as COM5 on Windows or /dev/ttyUSB0 on Linux. The serial default is 115200 baud, eight data bits, no parity, one stop bit and no flow control. Only --serial accepts --baud. The rate must be positive and supported by the driver. Close other applications using the port and check access permissions if opening fails.
+
+The [host chapter](engineering/pages/hse.md) covers timeouts, driver setup, the Python to C# API mapping and the Linux pseudo-terminal test. Run the offline C# example with `dotnet run --project examples/startracker_e2e_demo -c Release`.
 
 ### Composable Transport Decorators (Python & C#)
 Stack resilience, telemetry, logging, and fault injection around any transport (`Serial`, `TCP`, or `InMemorySim`):
@@ -364,14 +382,15 @@ metrics  = MetricsTransport(retried)
 
 dev = RegForgeDevice(manifest, metrics)
 assert dev.ping().matches_manifest
-dev.regs.ADCS_MODE_CTRL.write(0x27, auto_unlock=True)
-dev.trigger_ecc_scrub()
 print(dev.read_health())
+metrics.close()
 ```
 
 **C# (`RegForge.Hse`)**:
 ```csharp
-var manifest = RegMapManifest.LoadFromFile("startracker_g4.regmap.json");
+using RegForge.Hse;
+
+var manifest = RegMapManifest.LoadFromFile("examples/output/startracker_g4/config/startracker_g4.regmap.json");
 IRfgpTransport link = new MetricsTransport(
     new RetryTransport(
         new LoggingTransport(
@@ -381,7 +400,8 @@ IRfgpTransport link = new MetricsTransport(
 
 using var client = new RegForgeClient(manifest, link);
 var ping = client.Ping();
-client.WriteRegister("ADCS_MODE_CTRL", 0x27, autoUnlock: true);
+if (!ping.SchemaMatchesManifest || ping.DataBytes != manifest.ByteWidth) throw new InvalidDataException();
+Console.WriteLine(client.ReadHealth());
 ```
 
 A live interactive **WinForms GSE GUI** (`samples/RegForge.GuiDemo`) is also included for visual register inspection, field editing, health telemetry, and snapshot diffs.
@@ -418,7 +438,7 @@ regforge generate  <spec> -o <dir> [--freeze-layout new.json] [--locked-layout r
 regforge validate  <spec> [-P KEY=VAL] [--diagnostics-format json]
 regforge inspect   <spec>
 regforge translate <input> [--from peakrdl|hdl-registers|opentitan|yaml|json|cameo] [--to cameo|...] [-o out]
-regforge hse       <manifest.regmap.json> [--sim | --tcp host:port] [--ping] [--health] [--dump]
+regforge hse       <manifest.regmap.json> [--sim | --tcp host:port | --serial PORT [--baud N]] [--ping] [--health] [--dump]
 regforge init      <block_name> [-o file.rfg]
 regforge llm-guide
 ```

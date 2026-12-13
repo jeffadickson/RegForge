@@ -24,40 +24,8 @@ public sealed class TcpRfgpTransport : IRfgpTransport
 
     public byte[] ExchangeFrame(byte[] txFrame, int timeoutMs = 1000)
     {
-        _stream.ReadTimeout = timeoutMs;
-        _stream.WriteTimeout = timeoutMs;
-        _stream.Write(txFrame, 0, txFrame.Length);
-        _stream.Flush();
-
-        // Synchronize to SOF0/SOF1 then read header + payload + CRC
-        var hdr = new byte[7];
-        while (true)
-        {
-            int b0 = _stream.ReadByte();
-            if (b0 < 0) throw new TimeoutException("TCP stream closed awaiting RFGP SOF0.");
-            if (b0 == RfgpProtocol.Sof0)
-            {
-                int b1 = _stream.ReadByte();
-                if (b1 == RfgpProtocol.Sof1) { hdr[0] = RfgpProtocol.Sof0; hdr[1] = RfgpProtocol.Sof1; break; }
-            }
-        }
-        ReadExact(hdr.AsSpan(2, 5));
-        int len = hdr[5] | (hdr[6] << 8);
-        var full = new byte[9 + len];
-        hdr.CopyTo(full, 0);
-        ReadExact(full.AsSpan(7, len + 2));
-        return full;
-    }
-
-    private void ReadExact(Span<byte> dst)
-    {
-        int got = 0;
-        while (got < dst.Length)
-        {
-            int n = _stream.Read(dst[got..]);
-            if (n <= 0) throw new EndOfStreamException("Unexpected EOF reading RFGP frame.");
-            got += n;
-        }
+        return RfgpWire.Exchange(txFrame, timeoutMs, _stream.Write, _stream.Read,
+            ms => _stream.WriteTimeout = ms, ms => _stream.ReadTimeout = ms);
     }
 
     public void Dispose()

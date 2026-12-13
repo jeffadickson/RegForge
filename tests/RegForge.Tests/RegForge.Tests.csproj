@@ -17,4 +17,7 @@
     <ProjectReference Include="..\..\src\RegForge.Hse\RegForge.Hse.csproj" />
     <ProjectReference Include="..\..\src\RegForge.Cli\RegForge.Cli.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../../examples/startracker_e2e_demo/MissionConsole.cs" Link="MissionConsole.cs" />
+  </ItemGroup>
 </Project>
