@@ -685,7 +685,8 @@ namespace reg_temp_sns {
             if (r <= kLut[0].raw) return kLut[0].phys;
             if (r >= kLut[kLutSize - 1U].raw) return kLut[kLutSize - 1U].phys;
             for (size_t i = 0; i + 1U < kLutSize; ++i) {
-                if (r >= kLut[i].raw && r <= kLut[i + 1U].raw) {
+                if (r == kLut[i + 1U].raw) return kLut[i + 1U].phys;
+                if (r < kLut[i + 1U].raw) {
                     const double t = static_cast<double>(r - kLut[i].raw) / static_cast<double>(kLut[i + 1U].raw - kLut[i].raw);
                     return kLut[i].phys + t * (kLut[i + 1U].phys - kLut[i].phys);
                 }

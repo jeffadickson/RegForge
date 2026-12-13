@@ -163,7 +163,14 @@ public sealed class FieldManifest
                 pv = Lut[^1].Phys;
                 for (int i = 0; i + 1 < Lut.Count; i++)
                 {
-                    if (r >= Lut[i].Raw && r <= Lut[i + 1].Raw)
+                    // At a knot, interpolating from a much larger reading can
+                    // erase the stored value through cancellation. Still convert units below.
+                    if (r == Lut[i + 1].Raw)
+                    {
+                        pv = Lut[i + 1].Phys;
+                        break;
+                    }
+                    if (r < Lut[i + 1].Raw)
                     {
                         double t = (double)(r - Lut[i].Raw) / (double)(Lut[i + 1].Raw - Lut[i].Raw);
                         pv = Lut[i].Phys + t * (Lut[i + 1].Phys - Lut[i].Phys);

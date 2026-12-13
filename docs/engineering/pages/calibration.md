@@ -16,4 +16,6 @@ A raw-sorted lookup table can rise or fall. The inverse requires a strictly mono
 
 ## Common corpus
 
-Each row of `tests/conformance/vectors.txt` contains register, physical input, expected raw code and expected decoded value. Both directions are compared independently. The 27 cases use exact binary64 expectations and no tolerance. C99 and C++20 also run with undefined-behavior and floating-cast-overflow sanitizers. This corpus covers field APIs, not transport timing, display formatting or all possible unit conversions.
+At an exact raw key, read the stored value before converting units. Interpolate only between keys. For example, the KNOT fixture starts at −2⁵³ and stores 1 at raw code 1. Interpolating all the way to that key loses the 1 in binary64 subtraction and returns zero. The next two test rows check the midpoint of the following segment and its endpoint.
+
+Each row of `tests/conformance/vectors.txt` contains register, physical input, expected raw code and expected decoded value. Both directions are compared independently. The 30 cases use exact binary64 expectations and no tolerance. C99 and C++20 also run with undefined-behavior and floating-cast-overflow sanitizers. This corpus covers field APIs, not transport timing, display formatting or all possible unit conversions.

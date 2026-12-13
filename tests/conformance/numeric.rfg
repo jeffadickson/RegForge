@@ -10,6 +10,10 @@ block numeric_probe {
     @reg(offset = 16) reg BIPOLAR {
         field CODE [63:0] : rw = 0, signed = true, scale = -1.0, units = "V"
     }
+    // At the middle knot, interpolation from -2^53 loses the stored +1.
+    @reg(offset = 32) reg KNOT {
+        field CODE [11:0] : rw = 0, lut = [(0,-9007199254740992.0),(1,1.0),(3,2.0)], units = "V"
+    }
     @reg(offset = 24) reg SENSOR {
         field CODE [11:0] : rw = 0, lut = [(0,100.0),(12,40.0),(100,18.0)], units = "V"
     }

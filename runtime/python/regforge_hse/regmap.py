@@ -70,7 +70,11 @@ class FieldSpec:
                 for i in range(len(self.lut) - 1):
                     r0, y0 = self.lut[i]
                     r1, y1 = self.lut[i + 1]
-                    if r0 <= r <= r1:
+                    # Avoid cancellation at an exact interior calibration key.
+                    if r == r1:
+                        pv = y1
+                        break
+                    if r < r1:
                         pv = y0 + ((r - r0) / (r1 - r0)) * (y1 - y0)
                         break
         else:

@@ -206,6 +206,29 @@ Verification via tests/conformance/Adapters.fsx and adapters.sv mode 3. Evidence
 <<<
 
 [REQUIREMENT]
+UID: RF-PROP-KNOT
+STATUS: Draft
+TITLE: Exact calibration readings
+STATEMENT: >>>
+At each exact raw key of a valid calibration table, clients shall return the stored physical value before any requested unit conversion. Interpolation shall apply only between adjacent keys.
+<<<
+COMMENT: >>>
+Inferred from RF-LANGUAGES and issue #16. Implementation in RegMapManifest.cs, CppHeaderGenerator.cs, regmap.py and PhysicalCode.cs.
+Verification via RegisterPropertyTests.InteriorKnotRetainsStoredValue and tests/conformance/vectors.txt. Evidence in docs/engineering/pages/evidence.md.
+<<<
+
+[REQUIREMENT]
+UID: RF-PROP-BOUNDARIES
+STATUS: Draft
+TITLE: Conversion, validation and error correction properties
+STATEMENT: >>>
+Linear encoding shall round ties away from zero and saturate to the field range. Duplicate raw calibration keys shall yield DRC068 and no artifacts. For 64-bit Hsiao words a single data fault shall be corrected and a simultaneous data and check fault shall be reported as a double error.
+<<<
+COMMENT: >>>
+Inferred test contracts for FieldManifest, DesignRuleChecker and HsiaoCode. Verification via RegisterPropertyTests and NumericContractTests. Evidence in docs/engineering/pages/evidence.md.
+<<<
+
+[REQUIREMENT]
 UID: RF-LOG
 STATUS: Draft
 TITLE: Structured diagnostics

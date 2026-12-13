@@ -15,11 +15,12 @@ fn main() {
             "WIDE" => (reg_wide::code_from_v(v), reg_wide::code_to_v(raw)),
             "BIPOLAR" => (reg_bipolar::code_from_v(v), reg_bipolar::code_to_v(raw)),
             "SENSOR" => (reg_sensor::code_from_v(v), reg_sensor::code_to_v(raw)),
+            "KNOT" => (reg_knot::code_from_v(v), reg_knot::code_to_v(raw)),
             _ => panic!("unknown register"),
         };
         assert_eq!(result, (raw, physical), "{}", row);
         count += 1;
     }
-    assert_eq!(count, 27);
+    assert_eq!(count, 30);
     println!("{count} Rust vectors passed");
 }

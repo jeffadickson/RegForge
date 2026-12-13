@@ -75,7 +75,7 @@ public sealed class NumericContractTests
         Assert.False(result.HasErrors, string.Join("\n", result.Diagnostics));
         var manifest = RegMapManifest.LoadFromJson(Assert.Single(result.Files).Content);
         var rows = File.ReadAllLines(Path.Combine(dir, "vectors.txt"));
-        Assert.Equal(27, rows.Length);
+        Assert.Equal(30, rows.Length);
         var culture = System.Globalization.CultureInfo.InvariantCulture;
         foreach (var row in rows)
         {

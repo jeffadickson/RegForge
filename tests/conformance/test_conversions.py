@@ -5,7 +5,7 @@ from regforge_hse.regmap import RegMapManifest
 
 manifest = RegMapManifest.load(sys.argv[1])
 rows = Path(__file__).with_name("vectors.txt").read_text(encoding="utf-8").splitlines()
-if len(rows) != 27:
+if len(rows) != 30:
     raise ValueError("Incomplete numeric corpus")
 for row in rows:
     register, value, code, physical = row.split()

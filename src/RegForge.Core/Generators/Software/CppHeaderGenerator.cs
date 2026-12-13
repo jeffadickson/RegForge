@@ -321,7 +321,9 @@ public static class CppHeaderGenerator
                         sb.AppendLine("            if (r <= kLut[0].raw) return kLut[0].phys;");
                         sb.AppendLine("            if (r >= kLut[kLutSize - 1U].raw) return kLut[kLutSize - 1U].phys;");
                         sb.AppendLine("            for (size_t i = 0; i + 1U < kLutSize; ++i) {");
-                        sb.AppendLine("                if (r >= kLut[i].raw && r <= kLut[i + 1U].raw) {");
+                        // Preserve exact table values across large changes in magnitude.
+                        sb.AppendLine("                if (r == kLut[i + 1U].raw) return kLut[i + 1U].phys;");
+                        sb.AppendLine("                if (r < kLut[i + 1U].raw) {");
                         sb.AppendLine("                    const double t = static_cast<double>(r - kLut[i].raw) / static_cast<double>(kLut[i + 1U].raw - kLut[i].raw);");
                         sb.AppendLine("                    return kLut[i].phys + t * (kLut[i + 1U].phys - kLut[i].phys);");
                         sb.AppendLine("                }");

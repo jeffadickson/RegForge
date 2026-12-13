@@ -25,6 +25,7 @@ int main(void) {
         else if (!strcmp(reg, "WIDE")) CHECK(wide);
         else if (!strcmp(reg, "BIPOLAR")) CHECK(bipolar);
         else if (!strcmp(reg, "SENSOR")) CHECK(sensor);
+        else if (!strcmp(reg, "KNOT")) CHECK(knot);
         else return 2;
         if (bits != expected || decoded != physical) {
             fprintf(stderr, "%s row %u: got %" PRIu64 " and %.17g\n", reg, count + 1, bits, decoded);
@@ -33,5 +34,5 @@ int main(void) {
         ++count;
     }
     printf("%u native vectors passed\n", count);
-    return feof(stdin) && count == 27 ? 0 : 2;
+    return feof(stdin) && count == 30 ? 0 : 2;
 }
