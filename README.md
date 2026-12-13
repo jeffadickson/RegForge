@@ -34,6 +34,10 @@ From a single readable **Cameo-Reg (`.rfg`)**, **SystemRDL 2.0 (`.rdl`)**, **YAM
 
 ## Quick Start
 
+### Mandatory generation audit
+
+Run `regforge audit examples/packing/audit.rfg` to review a fresh build without writing files. Every generation runs the [audit](docs/engineering/pages/packing.md) automatically. Install Icarus Verilog and Yosys on PATH for SystemVerilog and default all-target generation. A failed check withholds the new artifacts. On success read `audit/<block>.audit.json` under the output root for evidence and SHA-256 hashes.
+
 ### Optimal register packing
 
 Use [native packing](docs/engineering/pages/packing.md) in [Cameo-Reg](examples/packing/native.rfg) and [Cameo-script](examples/packing/native.cameo). Mix manual registers with optimized regions. Pin a bit or word, reserve ranges and group fields that must share a register. The built-in C# optimizer minimizes occupied words while separating incompatible access modes, clocks and shadow policies. No Z3 installation is needed for the default mode. Use `--packing-mode fast` for a greedy estimate or `--packing-mode verified` for an independent Z3 check on pack or generate.

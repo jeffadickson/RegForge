@@ -63,7 +63,8 @@ public sealed class GeneratorContractTests
         var rejected = result.Diagnostics.Where(d => d.Code == "RF_CPP_HEAP_OP").Select(d => d.Span?.File);
         Assert.Contains("sw/cpp/malloc_regs.hpp", rejected);
         Assert.Contains("sw/cpp/malloc_unit_tests.cpp", rejected);
-        Assert.Contains(result.Files, f => f.RelativePath == "tb/malloc_HseUnitTests.cs");
+        Assert.Empty(result.Files);
+        Assert.False(result.Audit!.Passed);
     }
 
     [Fact]

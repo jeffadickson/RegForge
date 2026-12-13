@@ -3,6 +3,7 @@ using System.Security;
 using System.Text;
 using System.Text.Json;
 using RegForge.Core.Model;
+using RegForge.Core.Validation;
 
 namespace RegForge.Core.Analysis;
 
@@ -29,6 +30,9 @@ public sealed record SocComposeResult(
     List<Diagnostic> Diagnostics,
     List<GeneratedFile> Files)
 {
+    /// <summary>Composition evidence after successful input validation.</summary>
+    public AuditReport? Audit => (Files as AuditedBatch)?.Report;
+
     public bool HasErrors => Diagnostics.Any(d => d.Severity == DiagnosticSeverity.Error);
 }
 
@@ -131,6 +135,8 @@ public static class SocComposer
             files.Add(new GeneratedFile($"soc/{pfx}_soc_manual.html", EmitSocHtml(manifest, sorted), "docs"));
         }
 
+        if (files.Count != 0)
+            files = new AuditedBatch(DeepAudit.Soc(manifest, sorted, files, diags), files);
         return new SocComposeResult(manifest, sorted, diags, files);
     }
 

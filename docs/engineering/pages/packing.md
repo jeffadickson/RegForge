@@ -4,6 +4,39 @@
 
 Use `pack` in Cameo-Reg or `rf.pack` in Cameo-script when the compiler can choose positions. Give stable published registers explicit offsets. Keep JSON inventories for external tools. Both native languages build the same register model and run design checks before emitting hardware, headers or manifests.
 
+## Mandatory deep audit
+
+Run `regforge audit examples/packing/native.rfg` for a read-only review. This command builds the requested representations in memory and prints the evidence as JSON. Use the same arguments for a .cameo file. A normal generation runs the same checks automatically. There is no bypass switch. An audit checks a fresh generation. It does not scan a directory of previously edited files.
+
+Place Icarus Verilog (iverilog) and Yosys on PATH for SystemVerilog generation, including the default all-target build. These tools are distinct from optional Z3 packing verification. Both must run successfully within the tool deadline. Treat unavailable tools, an inconclusive proof and a nonzero exit as failed checks. Generation without RTL still runs the model and applicable artifact checks. The commands below assume the [checkout setup](index.md) has defined the Release CLI and an output directory.
+
+```powershell
+foreach ($d in @('examples/packing', $out)) {
+    if (!(Test-Path -LiteralPath $d -PathType Container)) { throw $d }
+}
+dotnet $cli audit examples/packing/native.rfg --emit verilog,json,c,cpp,md
+if ($LASTEXITCODE) { throw 'Review the failing rule' }
+dotnet $cli generate examples/packing/native.cameo -o $out --emit verilog,json,c,cpp,md
+if ($LASTEXITCODE) { throw 'Generation rejected' }
+$reports = Join-Path $out 'audit'
+if (!(Test-Path -LiteralPath $reports -PathType Container)) { throw $reports }
+Get-Content -LiteralPath (Join-Path $reports 'sensor.audit.json')
+```
+
+| Rule | Evidence |
+| --- | --- |
+| AUD001 | Repeated attribute arguments or field modifiers are input errors. Keep a single assignment. |
+| AUD100 | Unique output paths, nonempty content and SHA-256 digests of UTF-8 output bytes. |
+| AUD101 | Independent address intervals, bit owners, mask and reset reconstruction, clock and shadow checks. |
+| AUD102 | Original constraints against final packed fields. Capacity and pinned words bound the minimum. Where needed a separate search tests one fewer word. Unused bits include reservations. |
+| AUD103 | Semantic comparisons for selected JSON, C, C++, Markdown, HTML, CSV and VHDL representations. |
+| AUD104 | Icarus elaboration of the requested SystemVerilog bundle, Yosys driver, loop and latch checks on the core, plus SAT checks. |
+| AUD105 | SoC window and base-address consistency in C, C++, SVD and HTML. |
+
+The SAT harness extracts byte-mask assignments from the generated register core and compares them with the expected lane for every bit. For shadowed blocks it also instantiates the emitted shadow primitive and compares committed data and mismatch flags with a separate reference for four steps from reset. This is bounded evidence. CDC checks inspect the digital connections and stages. Physical timing, metastability, complete peripheral behavior and unbounded equivalence are outside these checks. Additional output formats have inventory and hash checks. A digest alone cannot establish semantic correctness.
+
+On success the CLI writes `audit/<block>.audit.json` under the main output directory. The external pack command writes a sibling .audit.json beside the new proposal. These reports record checks, milliseconds, evidence, diagnostics and hashes. Keep a separate packing lock for ABI stability. The publication transaction stages files next to their destinations, rejects collisions and restores earlier files after a failed replacement. If recovery itself fails, retain the reported backup paths. This is rollback for handled failures, without a guarantee of atomic visibility to readers or crash recovery across directories. The compiler API exposes PipelineResult.Audit and requires the unchanged result.Files collection for publication.
+
 ## Choose a search mode
 
 Both `generate` and `pack` accept `--packing-mode`. The choice applies to all new regions in the operation.

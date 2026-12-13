@@ -17,6 +17,11 @@ public sealed class PackingSession
     private sealed record Envelope(Report Layout, string Sha256);
     private static readonly JsonSerializerOptions Pretty = new(RegisterPacker.Options) { WriteIndented = true };
     private readonly List<Region> _regions = [];
+    private readonly List<PackingRequest> _inputs = [];
+
+    internal string Audit(RegisterBlock block) => _inputs.Count == 0 ? "No packed regions" :
+        string.Join("; ", _inputs.Select((request, i) => PackingAudit.Check(request, block, request.Name,
+            _regions[i].Offset, _regions[i].Registers, _mode != PackingMode.Fast)));
     private readonly Report? _locked;
     private readonly PackingMode _mode;
     private string? _abi;
@@ -141,6 +146,7 @@ public sealed class PackingSession
         }
         cursor = Math.Max(cursor, checked(regs[^1].Offset + block.AddrStride));
         block.Registers.AddRange(regs);
+        _inputs.Add(request);
         _regions.Add(regionReport);
         RegForgeLog.Info("pack", $"{(_locked == null ? _mode.ToString() : "Replayed lock")}", ("region", name), ("registers", plan.Count), ("probes", plan.Probes));
     }

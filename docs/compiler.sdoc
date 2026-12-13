@@ -829,3 +829,36 @@ The default optimal mode shall find a minimum using native mask search without i
 COMMENT: >>>
 Inferred mode contracts. NativeSolver.cs, RegisterPacker.cs, NativePack.cs and CLI Program.cs implement the policy. ExactPackingTests, scripts/PackingCampaign.cs, RegisterMath.dfy and the sensor CI simulation exercise RF-PACK-MIN and RF-PACK-SEARCH. Scope, seeds and limitations in docs/engineering/pages/evidence.md. The mask identities do not verify the C# search.
 <<<
+
+[REQUIREMENT]
+UID: RF-AUDIT-GATE
+STATUS: Draft
+TITLE: Mandatory generation audit
+STATEMENT: >>>
+Every register generation shall independently reconstruct address and bit ownership and compare the applicable generated representations before releasing files. Each packed region shall be compared to its original constraints. An exact result shall fail if a smaller layout is feasible. A failed check shall produce diagnostics and withhold outputs.
+<<<
+COMMENT: >>>
+DeepAudit, ArtifactChecks, PackingAudit, RegForgePipeline, CameoRegParser, SocComposer. DeepAuditTests, ExactPackingTests, PinPackingTests and GeneratorContractTests. Engineering manual evidence.md. The audit command has no MCP registry adapter yet.
+<<<
+
+[REQUIREMENT]
+UID: RF-AUDIT-HDL
+STATUS: Draft
+TITLE: Generated hardware checks
+STATEMENT: >>>
+For SystemVerilog RTL generation RegForge shall elaborate the complete requested bundle, check the core for conflicting drivers, combinational loops and unexpected latches, and require the byte-lane property and applicable bounded shadow checks to pass. Unavailable tools, timeout and inconclusive proofs shall fail generation.
+<<<
+COMMENT: >>>
+HardwareAudit.cs and DeepAuditTests. Inferred proof scope. No timing, physical CDC or unbounded protocol guarantee. See engineering pages packing.md and evidence.md.
+<<<
+
+[REQUIREMENT]
+UID: RF-AUDIT-PUBLISH
+STATUS: Draft
+TITLE: Publication and evidence
+STATEMENT: >>>
+A successful publication shall include per-check outcomes, elapsed times, diagnostics and SHA-256 digests. Reject changed or unreviewed output lists. Stage all outputs before replacement, reject conflicting destinations and attempt restoration if a later move fails.
+<<<
+COMMENT: >>>
+Inferred transaction semantics. AuditPublisher, RegForgePipeline, Program and DeepAuditTests. Cross-volume crash atomicity is outside this contract. Evidence in engineering pages evidence.md.
+<<<

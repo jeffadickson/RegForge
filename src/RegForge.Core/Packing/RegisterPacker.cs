@@ -31,6 +31,9 @@ public sealed record PackingResult(int RegisterCount, string? Source, string? Er
     /// <summary>True for a validated minimum. Greedy layouts never claim optimality.</summary>
     public bool IsOptimal { get; init; }
 
+    /// <summary>Proposal audit, including the digest of the exact source.</summary>
+    public Validation.AuditReport? Audit { get; init; }
+
     /// <summary>Number of native placements attempted across all search bounds.</summary>
     public long Probes { get; init; }
 
@@ -105,7 +108,14 @@ public static class RegisterPacker
                     throw new InvalidDataException($"Compiler did not preserve {field.Name}.");
             }
             RegForgeLog.Info("pack", $"{mode} layout validated", ("registers", solution.Count), ("fields", p.Fields.Length));
-            return new(solution.Count, source, null) { IsOptimal = mode != PackingMode.Fast, Probes = solution.Probes };
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            string evidence = PackingAudit.Check(p, compiled.Block, "PACKED", 0, solution.Count, mode != PackingMode.Fast);
+            var checks = compiled.Audit!.Checks.Where(c => c.Rule != "AUD102").ToList();
+            checks.Add(new("AUD102", true, evidence, clock.Elapsed.TotalMilliseconds));
+            var digest = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(source)));
+            var audit = new Validation.AuditReport(p.Name, checks.AsReadOnly(),
+                new Dictionary<string, string> { ["proposal.rfg"] = digest }.AsReadOnly(), compiled.Audit.Diagnostics);
+            return new(solution.Count, source, null) { IsOptimal = mode != PackingMode.Fast, Probes = solution.Probes, Audit = audit };
         }
         catch (OperationCanceledException)
         {

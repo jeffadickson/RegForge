@@ -28,3 +28,6 @@ build/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Runtime audit reports include elapsed times and are regenerated for each run.
+/examples/output/**/audit/*.audit.json

@@ -118,7 +118,8 @@ public sealed partial class CameoRegParser
                 {
                     var keyTok = Expect(TokenKind.Ident, "attribute argument name");
                     Expect(TokenKind.Equals, "'='");
-                    args[keyTok.Text] = ParseAttrValue(block);
+                    if (!args.TryAdd(keyTok.Text, ParseAttrValue(block)))
+                        _diagnostics.Add(new(DiagnosticSeverity.Error, "AUD001", $"Duplicate attribute argument '{keyTok.Text}'.", keyTok.Span));
                     if (!Match(TokenKind.Comma)) break;
                 }
                 Expect(TokenKind.RParen, "')'");
@@ -1234,12 +1235,14 @@ public sealed partial class CameoRegParser
         }
 
         // Optional trailing key=value modifiers: , hw = w, enum = Foo, strobe = true, units = "mV", scale = 0.1
+        var modifiers = packing?.Seen ?? new HashSet<string>();
         while (Match(TokenKind.Comma))
         {
             var keyTok = Expect(TokenKind.Ident, "field modifier key");
             Expect(TokenKind.Equals, "'='");
             string key = keyTok.Text.ToLowerInvariant();
-            if (packing != null && !packing.Seen.Add(key)) PackError($"Duplicate modifier '{key}'.");
+            if (!modifiers.Add(key == "sw_strobe" ? "strobe" : key))
+                _diagnostics.Add(new(DiagnosticSeverity.Error, "AUD001", $"Duplicate field modifier '{key}'.", keyTok.Span));
             switch (key)
             {
                 case "bit" when packing != null: packing.Bit = PackNumber(block); break;

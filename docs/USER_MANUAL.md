@@ -477,6 +477,10 @@ The flagship end-to-end showcase lives in **`examples/09_startracker_flight_comp
 
 See the [requirements](review.sdoc) and [regression evidence](review-verification.md) for the tested scope.
 
+## Mandatory generation audit
+
+Use `regforge audit examples/packing/audit.rfg` to check a fresh generation in memory. Normal generation always runs the same applicable checks and publishes a report in the output root under `audit/<block>.audit.json`. Install iverilog and yosys on PATH for SystemVerilog or all-target generation. See the [audit rules and proof scope](engineering/pages/packing.md). An ABI lock and an audit report serve separate purposes. The lock fixes field positions. The audit report records measured evidence for one run.
+
 ## Optimal register packing
 
 Use [native packing](engineering/pages/packing.md) in [Cameo-Reg](../examples/packing/native.rfg) and [Cameo-script](../examples/packing/native.cameo). Mix manual registers with optimized regions. Pin a bit or word, reserve ranges and group fields that must share a register. The built-in C# optimizer minimizes occupied words while separating incompatible access modes, clocks and shadow policies. No Z3 installation is needed for the default mode. Use `--packing-mode fast` for a greedy estimate or `--packing-mode verified` for an independent Z3 check on pack or generate.

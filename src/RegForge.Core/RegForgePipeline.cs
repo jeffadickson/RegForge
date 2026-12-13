@@ -59,6 +59,9 @@ public sealed record PipelineResult(
     List<Diagnostic> Diagnostics,
     List<GeneratedFile> Files)
 {
+    /// <summary>Deep audit evidence, or null when compilation stopped before generation.</summary>
+    public AuditReport? Audit => (Files as AuditedBatch)?.Report;
+
     public bool HasErrors => Diagnostics.Any(d => d.Severity == DiagnosticSeverity.Error);
 }
 
@@ -280,17 +283,31 @@ public static class RegForgePipeline
                 ("calibrated", fields.Length), ("decreasing", fields.Count(f => f.Scale < 0)),
                 ("tables", fields.Count(f => f.CalibrationLut.Count >= 2)), ("files", wrapped.Count));
         }
-        return new PipelineResult(block, allDiags, wrapped);
+        var report = DeepAudit.Inspect(block, wrapped, targets, allDiags);
+        return new PipelineResult(block, allDiags, new AuditedBatch(report, wrapped));
     }
 
     public static void WriteFiles(string outputDir, IEnumerable<GeneratedFile> files, Dictionary<string, string>? categoryOutDirs = null)
     {
-        foreach (var f in files)
-        {
-            string full = OutputPath(outputDir, f, categoryOutDirs);
-            Directory.CreateDirectory(Path.GetDirectoryName(full)!);
-            File.WriteAllText(full, f.Content);
-        }
+        AuditPublisher.Publish(outputDir, files, categoryOutDirs, null, null, null);
+    }
+
+    /// <summary>Publish a verified generation and its optional lock in the same rollback transaction.</summary>
+    public static void Publish(string outputDir, PipelineResult result, Dictionary<string, string>? categoryOutDirs,
+        string? freeze, string? locked)
+    {
+        if (result.HasErrors) throw new InvalidDataException("Cannot publish a failed generation.");
+        AuditPublisher.Publish(outputDir, result.Files, categoryOutDirs, freeze,
+            freeze == null ? null : result.Block.Packing.Export(), locked);
+    }
+
+    /// <summary>Create a new external proposal and its evidence, without replacing earlier outputs.</summary>
+    public static void WriteProposal(string output, Packing.PackingResult plan)
+    {
+        if (!plan.Success || plan.Audit is not { Passed: true } audit ||
+            audit.Sha256["proposal.rfg"] != Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
+                System.Text.Encoding.UTF8.GetBytes(plan.Source!)))) throw new InvalidDataException("Unaudited proposal.");
+        AuditPublisher.Commit([(output, plan.Source!, false), (output + ".audit.json", audit.ToJson(), false)], null);
     }
 
     /// <summary>Resolve exactly the destination used by WriteFiles, including flattened category overrides.</summary>

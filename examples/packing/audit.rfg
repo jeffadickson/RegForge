@@ -1,0 +1,17 @@
+// Normal generate and read-only audit both inspect the same register map.
+// VERSION is manually pinned. TRIM uses two identical writes to commit.
+@regblock(name="audit_demo", addr_width=12, data_width=32, auto_health=false)
+block audit_demo {
+    @reg(offset=0)
+    reg VERSION { field ID [7:0] : rw = 1 }
+
+    pack CONTROL {
+        field ENABLE [0] : rw = 0, word = 0
+        group RATE {
+            field PERIOD (8) : rw = 8, alignment = 4
+            field DIVIDER (4) : rw = 1
+        }
+        reserved [15:12]
+        field TRIM (8) : rw = 0, shadow = true
+    }
+}

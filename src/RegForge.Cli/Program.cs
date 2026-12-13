@@ -27,6 +27,7 @@ public static class Program
             int exitCode = command switch
             {
                 "pack" => RunPack(args[1..]),
+                "audit" => RunGenerate(args[1..], auditOnly: true),
                 "generate" or "gen" => RunGenerate(args[1..]),
                 "validate" or "check" => RunValidate(args[1..]),
                 "inspect" or "info" => RunInspect(args[1..]),
@@ -116,34 +117,12 @@ public static class Program
             Console.Error.WriteLine(plan.Error);
             return 2;
         }
-        PublishNew(output, plan.Source!);
+        RegForgePipeline.WriteProposal(output, plan);
         Console.WriteLine($"{(plan.IsOptimal ? "Optimal" : "Greedy")} layout: {plan.RegisterCount} registers, {plan.Probes} probes. Proposal: {output}");
         return 0;
     }
 
-    private static void PublishNew(string output, string content)
-    {
-        string directory = Path.GetDirectoryName(Path.GetFullPath(output))!;
-        string staging = Path.Combine(directory, Path.GetRandomFileName());
-        using (var stream = new FileStream(staging, FileMode.CreateNew, FileAccess.Write, FileShare.None))
-        {
-            try
-            {
-                using var writer = new StreamWriter(stream);
-                writer.Write(content);
-            }
-            catch
-            {
-                stream.Dispose();
-                File.Delete(staging);
-                throw;
-            }
-        }
-        try { File.Move(staging, output); }
-        finally { if (File.Exists(staging)) File.Delete(staging); }
-    }
-
-    private static int RunGenerate(string[] args)
+    private static int RunGenerate(string[] args, bool auditOnly = false)
     {
         if (args.Length == 0) { Console.Error.WriteLine("Missing input specification file."); return 1; }
         string input = args[0];
@@ -218,16 +197,14 @@ public static class Program
             if (cliClass is not null) b.Classification = cliClass;
         }, paramOverrides.Count > 0 ? paramOverrides : null, packing: packing);
         PrintDiagnostics(result.Diagnostics, jsonDiags);
-        if (result.HasErrors) return 2;
-
-        foreach (var file in result.Files)
+        if (auditOnly && result.Audit != null) Console.WriteLine(result.Audit.ToJson());
+        if (result.HasErrors)
         {
-            var target = Path.GetFullPath(RegForgePipeline.OutputPath(outDir, file, catDirs));
-            if (target.Equals(report, StringComparison.OrdinalIgnoreCase) || target.Equals(locked, StringComparison.OrdinalIgnoreCase))
-                throw new ArgumentException("Keep packing reports separate from generated files.");
+            if (!auditOnly && result.Audit != null) Console.Error.WriteLine(result.Audit.ToJson());
+            return 2;
         }
-        if (report != null) PublishNew(report, packing.Export());
-        RegForgePipeline.WriteFiles(outDir, result.Files, catDirs.Count > 0 ? catDirs : null);
+        if (auditOnly) return 0;
+        RegForgePipeline.Publish(outDir, result, catDirs, report, locked);
         Console.WriteLine($"RegForge generated {result.Files.Count} file(s) for '{result.Block.Name}' (Schema 0x{result.Block.SchemaHash:X8}) -> {Path.GetFullPath(outDir)}");
         foreach (var f in result.Files)
             Console.WriteLine($"  [{f.Category,-11}] {f.RelativePath}");
@@ -547,6 +524,7 @@ RegForge — Aerospace-Grade Verilog/SystemVerilog Register Generator & HSE Tool
 Usage:
   regforge generate  <spec.rfg|script.cameo> -o <dir> [--freeze-layout new.json | --packing-report new.json]
                      [--locked-layout reviewed.json]  (replay without Z3)
+  regforge audit     <spec> [--emit <targets>]  (mandatory checks only, prints evidence, writes nothing)
   regforge pack      <fields.json> -o <new-layout.rfg>
   pack and generate  [--packing-mode optimal|fast|verified]  (only verified requires Z3 on PATH)
   regforge generate  <spec.(rfg|rdl|yaml|json)> -o <outdir> [--emit <targets>] [--bit-packing <mode>]
