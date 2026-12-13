@@ -1,5 +1,29 @@
 # Verification evidence
 
+## Calibration and error correction properties
+
+[Issue #16](https://github.com/jeffadickson/RegForge/issues/16) came from a Hedgehog failure. The first case shrank four times to exponent 53 and raw key 1. C#, C++ and Python returned 0 for a stored 1. The test now runs that case unconditionally before sampling fresh tables. Both slopes, unit conversion and interpolation at representable midpoints are checked. The [calibration corpus](calibration.md) preserves the same failure across all five clients.
+
+- RF-PROP-KNOT replay tokens from the failing property were `0_7138870178949033722_8091252983329210377_2-4-5-6` and `0_10114475555886301257_1678304777469709527_6`. The literal regression is independent of the original shrink path.
+- RF-PROP-BOUNDARIES uses [CsCheck 5.0.2](https://www.nuget.org/packages/CsCheck/5.0.2) for two single-threaded samples of 4,096 cases each. The integer reference rounds quarter steps and clamps to a signed or unsigned width of 2 through 32 bits. The second sample varies 64-bit data, a damaged data bit and an additional check bit. It supplements the fixed-word exhaustive position tests.
+- [Hedgehog 2.0.4](https://www.nuget.org/packages/Hedgehog/2.0.4) supplies shrinking for table inputs and malformed source. Repeated raw keys with increasing readings must yield DRC068 and no files. The fixed malformed corpus retains seed 87009. Both packages are private test dependencies under Apache-2.0. Hedgehog adds F# dependencies to the test runner.
+- Run `dotnet test tests/RegForge.Tests -c Release --filter FullyQualifiedName~RegisterPropertyTests` from the checkout after checking that the test directory exists. Keep the CsCheck seed printed on failure for the Sample seed argument, or the Hedgehog token for Recheck with unchanged generators. Successful random samples use fresh seeds. The shared corpus and minimized case run on every invocation of the full suite.
+
+Verification used tree `57f07ad94663618d7a162337eb3af833e53bf2dd` based on `216ddf4` before adding this evidence. SDK 11.0.101 ran 83 Release tests with zero failures or skips. All 30 shared vectors passed per client after regenerating with the rebuilt CLI. A run started during the build used the previous C++ header and reproduced the original failure. Confirm the CLI build has completed before running check_conformance.ps1. LogForge accepted 56 records from four invocations. StrictDoc exported both requirements documents.
+
+Coverlet collector 10.1.1 reported 11,995 of 13,403 lines (89.49%) and 5,750 of 8,222 branches (69.93%). FieldManifest reached 95.23% and 90.00%, CppHeaderGenerator 97.99% and 77.55%. CLI subprocesses contributed no coverage. These percentages exclude Python and generated clients. To repeat after a Release build, set adapter to the collector's build/net8.0 directory and a to a fresh results directory.
+
+```powershell
+foreach ($path in @('tests/RegForge.Tests', $adapter, $a)) {
+    if (!(Test-Path -LiteralPath $path -PathType Container)) { throw $path }
+}
+dotnet test tests/RegForge.Tests -c Release --no-build -p:BuildProjectReferences=false -m:2 --test-adapter-path $adapter --collect 'XPlat Code Coverage' --results-directory $a -- 'DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.Include=[RegForge.Core]*,[RegForge.Cameo]*,[RegForge.Hse]*,[regforge]*'
+```
+
+Stryker.NET 5.2.0 killed 6 of 8 mutations in the exact-key branch and following comparison (75%). The surviving change from less-than to less-than-or-equal only affects equality, which the preceding branch already handles. Removing the break recomputes the same sample at the next segment's lower bound. No difference appeared for these inputs. Signed zero was not distinguished. This score excludes 222 ignored mutations and 23 compile errors outside the selected lines.
+
+To reproduce that narrow scope, copy RegMapManifest.cs alone to a net11.0 Subject project and reference it from an isolated xUnit project with the same package versions as RegForge.Tests. Keep only InteriorKnotRetainsStoredValue and its ExactKnot helper, omitting both RegForge.Core imports. Set start and end to the character offsets of the first exact-key condition and the next double t declaration in the copied file. From the isolated test directory run `dotnet stryker -p Subject.csproj --target-framework net11.0 -c 2 --disable-bail -m "**/RegMapManifest.cs{$start..$end}" -r Dots -r Json -r ClearText -O $m` with a checked output directory. No mutation score is claimed for other clients or properties.
+
 ## AXI4-Lite and APB4 verification
 
 The adapter checks use RegForge source tree `b5fafbbdc9f4de7244c0db6f8fb79219a0e2c128` based on `b278f57`, with the pinned SDK 11.0.100. Manual updates are separate. All eight local gates passed, including 79 .NET and 11 Python tests. The two builds reported 5 and 440 CS1591 documentation warnings in Cameo and SharpTestBench respectively. The verification script accepts these warnings. Use the [setup commands](index.md) to run the adapter fixture. It runs at the end of check_conformance.ps1 and in the existing Linux CI job.
