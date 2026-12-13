@@ -1,5 +1,18 @@
 # Verification evidence
 
+## Optimal packing
+
+The [planner](packing.md) was tested on Windows with SDK 11.0.101 and Z3 5.5.0. RegForge source tree `798862daef7ac8cdf2d98600cd29ea16c6b8d642` includes the example, solver and tests before final documentation edits. The planner uses the same Z3 executable as the proof runner through SMT-LIB. This reuses the existing tool without adding a native solver dependency to the compiler. A capacity-only bin packing model would miss bit positions, alignment and reserved holes.
+
+- RF-PACK-MIN passed 23 cases in PackingTests. Run `dotnet test tests/RegForge.Tests -c Release --filter FullyQualifiedName~PackingTests` after checking the test directory. The independent exhaustive byte-mask search uses seed 14803 for 16 small inventories with varying widths, alignment and one excluded bit. No mismatch was found. A separate test with three five-bit fields in eight-bit words rejects the two-word capacity bound and finds three.
+- RF-PACK-PUBLISH used the CLI instructions on the packing page. The eight-field example produced five words, one additional clock domain and schema 0x84777144 on this run. LogForge recorded eight fields and five registers. A second pack to the same destination failed and left the original hash unchanged. The proposal passed validation and generated SystemVerilog, C99 and JSON.
+- Icarus Verilog compiled the three generated RTL files and tests/conformance/packing_tb.sv with `-g2012 -Wall -s packing_tb`. Simulation passed reserved bits, adjacent-word isolation, delivery of the timing group across two clocks, the live input and the two-write shadow commit. The RegForge CI workflow contains the full replay commands. This is a single simulation case. The optimizer certifies word count only for its declared constraints.
+- Coverlet 10.1.1 ran 118 tests with zero failures or skips. LayoutSolver measured 92.00% line and 73.91% branch coverage. RegisterPacker measured 91.20% and 77.63%. The four-assembly measurement recorded 11,750 of 13,622 lines and 5,703 of 8,470 branches. Cameo and the CLI reported zero coverage in this run. A simultaneous build and test attempt conflicted with instrumentation of the shared Release directory. Avoid comparing aggregate percentages across runs. Run verify_all separately from coverage.
+
+Stryker.NET 5.2.0 killed 8 of 10 selected search-bound mutations. Two survived. Subtraction in place of addition and Max in place of Sum weaken the starting bound. They can add unsuccessful probes while still reaching the correct minimum. The tests check the answer and do not assert a probe count. No broader mutation score is claimed.
+
+To reproduce the focused mutation run, reference the other Core sources as a support assembly from an isolated net11.0 Subject project containing the two Packing files. In a matching xUnit project use PackingTests with the example path resolved against the checkout and omit the randomized oracle for this mutation pass. Set start and end to the character offsets of `int lower =` and the following push command's input.WriteLine statement in LayoutSolver.cs. Run `dotnet stryker -p Subject.csproj --target-framework net11.0 -c 2 --disable-bail -m "**/LayoutSolver.cs{$start..$end}" -r Dots -r Json -r ClearText -O $results` from the test directory with an isolated destination.
+
 ## Solver and compiler verification
 
 The [proof runner](proofs.md) and compiler changes use source tree `5b962611f6d1bc701d5ce5cdba08e45a71fd3b15` based on `7d4a3e2`. Manual edits are separate. The proof runner received a final whitespace cleanup. StrictDoc 0.33.1 exported the compiler and review documents. The four proof contracts remain inferred drafts.

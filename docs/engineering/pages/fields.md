@@ -21,5 +21,5 @@ A three-bit field at bits 5 through 3 can hold codes 0 to 7. Use reset code 5 to
 
 ## Trace the cause
 
-- [Automatic and explicit field positions](packing.md)
+- [Optimal packing and explicit field positions](packing.md)
 - [LogForge event inspection](logging.md)
