@@ -4,6 +4,22 @@
 
 Use `pack` in Cameo-Reg or `rf.pack` in Cameo-script when the compiler can choose positions. Give stable published registers explicit offsets. Keep JSON inventories for external tools. Both native languages build the same register model and run design checks before emitting hardware, headers or manifests.
 
+## Choose a search mode
+
+Both `generate` and `pack` accept `--packing-mode`. The choice applies to all new regions in the operation.
+
+| Mode | Guarantee on success | Needs Z3 |
+| --- | --- | --- |
+| optimal (default) | Fewest occupied words under the declared constraints | No |
+| fast | First-fit placement with no minimum claim | No |
+| verified | Native minimum with a second minimum computed by Z3 | Yes |
+
+For example, `regforge generate examples/packing/native.rfg -o out --packing-mode verified` cross-checks the number of occupied words. The placements may differ. RegForge keeps the native placement and checks its physical constraints. Supply Z3 on PATH only for this mode. An inconclusive result, missing executable or count disagreement aborts verified generation. An infeasible native search stops without publishing a layout.
+
+Fast mode processes pinned groups first and then works by decreasing group width. It backtracks within an atomic group and never revisits an earlier group. If placement fails, try optimal mode. Widths 12, 11, 3, 2, 2 and 2 in a 16-bit region illustrate the tradeoff. First fit puts 3 beside 12 and needs three words. The exact solution fits 12 + 2 + 2 and 11 + 3 + 2 in two words. Certified reports require optimal or verified. Use locked replay without a mode override.
+
+For .NET callers use `RegisterPacker.Pack(request, PackingMode.Optimal)` or supply a `PackingSession` to the native frontend. Check Success, IsOptimal and RegisterCount separately. Probes counts attempted placements across bounds, including backtracked choices. For native regions the pack log records the mode, count and probes.
+
 ## Mix manual and optimized registers
 
 This is `examples/packing/native.rfg`. The manual VERSION register takes byte offset 0. CONTROL starts at the next free word. ENABLE stays at bit zero in CONTROL_0. The two timing fields must share one word. LIMIT requires shadow writes, so the planner assigns it its own word. ENDPOINT follows at byte offset 12.
@@ -57,7 +73,7 @@ The arguments of rf.pack_field are name, width, access, reset, alignment, bit, w
 
 ## Review and freeze the ABI
 
-Use the [checkout setup](index.md) to locate the Release CLI and an output directory. Put [Z3](https://github.com/Z3Prover/z3) on PATH for optimization. These commands also work with the script example. Keep the report in a separate file under version control.
+Use the [checkout setup](index.md) to locate the Release CLI and an output directory. These commands also work with the script example. Keep the report in a separate file under version control.
 
 ```powershell
 foreach ($d in @('examples/packing', $out)) {
@@ -74,7 +90,7 @@ if ($LASTEXITCODE) { throw 'Layout changed' }
 
 The --packing-report option is an alias for --freeze-layout. Both require a new file in an existing directory. Read layout.regions for offsets, register counts and field positions. Utilization is payload bits divided by total occupied word bits, including reserved bits in the denominator. CONTROL uses 32 of 64 bits, or 50%. For each policy, lowerBound starts the search and minimum is the first satisfiable count. Every intermediate count was unsatisfiable. The report summarizes the search and contains no independently checkable proof certificate.
 
-Locked generation checks the request, revalidates the placements and verifies the final ABI including manual fields. It bypasses Z3 and reuses the recorded evidence. The checksum detects accidental edits. Review the file's provenance before trusting it. If constraints or offsets change, generate a fresh report under another name and compare the maps before adopting it. Without --locked-layout, equal minima may yield different layouts.
+Locked generation checks the request, revalidates the placements and verifies the final ABI including manual fields. It bypasses Z3 and reuses the recorded evidence. The checksum detects accidental edits. Review the file's provenance before trusting it. If constraints or offsets change, generate a fresh report under another name and compare the maps before adopting it. Without --locked-layout, equal minima may yield different layouts. Before switching from the earlier Z3 default, freeze the published layout with the earlier compiler or keep its explicit .rfg. Existing version 1 locks are replayable.
 
 ## External JSON workflow
 
@@ -136,13 +152,13 @@ Declare additional clocks with a top-level array such as `"clocks": [{"name":"ad
 
 ## How the minimum is established
 
-The planner partitions fields by access, clock and shadow policy. These classes cannot share words, so the global minimum is the sum of the class minima. For each class the initial lower bound is the total field width divided by usable bits per word, rounded up, or the number of distinct pinned words if larger. Z3 checks successively larger counts. Aligned intervals must stay within the word, avoid reserved ranges and be disjoint from other fields in that word. The first satisfiable count is minimal because all smaller candidates are either below the capacity bound or unsatisfiable.
+The planner partitions fields by access, clock and shadow policy. These classes cannot share words, so the global minimum is the sum of the class minima. For each class the initial lower bound is the total field width divided by usable bits per word, rounded up, or the number of distinct pinned words if larger. The C# search tries successively larger word counts. It precomputes allowed positions and tests collisions with 64-bit masks. After pinned groups are placed, words with identical occupancy admit the same suffix placements. The search can skip equivalent choices and cache exhausted states. A bounded cache limits storage, and explicit search frames avoid deep recursion. Aligned intervals must stay within the word, avoid reserved ranges and be disjoint from other fields in that word. The first satisfiable count is minimal because all smaller candidates are either below the capacity bound or unsatisfiable.
 
 Free word numbering follows first use to remove equivalent permutations. Physical bit masks independently check the returned placements before RegForge parses the proposal and checks the elaborated fields. The objective counts registers. It does not minimize gates, routing, toggle activity or timing delay. There is no existing-address preservation objective, per-word hole list or optimization of an existing .rfg.
 
 ## Failure and recovery
 
-An impossible group, inconsistent input, missing solver, unresolved answer, solver timeout or compiler error yields no proposal. Each region has a 30-second solver budget. Keep the last accepted file. Revisit mandatory groups and alignment before reducing constraints. For example two one-bit fields aligned to bit multiples of eight cannot share an eight-bit word. No amount of extra words resolves that group.
+An impossible group, inconsistent input, search timeout or compiler error yields no proposal. Each region has a 30-second search budget shared with any requested cross-check. A large or tightly constrained search can still take exponential time. Keep the last accepted file. Revisit mandatory groups and alignment before reducing constraints. For example two one-bit fields aligned to bit multiples of eight cannot share an eight-bit word. No amount of extra words resolves that group.
 
 The CLI requires an existing parent directory and refuses to replace a destination. On success, inspect the file before adopting it. Compare candidate revisions with [diff](diff.md). Programmatic callers use `RegForge.Core.Packing.RegisterPacker.Pack` with a typed PackingRequest or a JSON string. Check PackingResult.Success before using Source or RegisterCount. The API itself writes no files. There is no MCP adapter for this operation yet.
 

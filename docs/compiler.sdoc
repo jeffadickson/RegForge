@@ -818,3 +818,14 @@ Generation shall optionally export reviewed placements, utilization and per-poli
 COMMENT: >>>
 Inferred contract. Implementation in NativePack.cs, RegForgePipeline.cs and RegForge.Cli/Program.cs. Verification in NativePackingTests and docs/engineering/pages/evidence.md.
 <<<
+
+[REQUIREMENT]
+UID: RF-PACK-SEARCH
+STATUS: Draft
+TITLE: Solver-independent placement
+STATEMENT: >>>
+The default optimal mode shall find a minimum using native mask search without invoking an external solver. Fast mode shall return only validated greedy layouts with no optimality claim or certified report. Verified mode shall require Z3 agreement on the minimum before publishing a new layout. Inconclusive searches shall return no proposal.
+<<<
+COMMENT: >>>
+Inferred mode contracts. NativeSolver.cs, RegisterPacker.cs, NativePack.cs and CLI Program.cs implement the policy. ExactPackingTests, scripts/PackingCampaign.cs, RegisterMath.dfy and the sensor CI simulation exercise RF-PACK-MIN and RF-PACK-SEARCH. Scope, seeds and limitations in docs/engineering/pages/evidence.md. The mask identities do not verify the C# search.
+<<<

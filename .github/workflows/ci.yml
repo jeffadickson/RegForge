@@ -34,7 +34,7 @@ jobs:
         run: |
           out="$(mktemp -d)"
           cli=src/RegForge.Cli/bin/Release/net11.0/regforge.dll
-          dotnet "$cli" pack examples/packing/sensor.json -o "$out/sensor.rfg" --log-file "$out/pack.ndjson"
+          dotnet "$cli" pack examples/packing/sensor.json -o "$out/sensor.rfg" --packing-mode verified --log-file "$out/pack.ndjson"
           cp "$out/sensor.rfg" "$out/original.rfg"
           if dotnet "$cli" pack examples/packing/sensor.json -o "$out/sensor.rfg"; then exit 1; fi
           cmp "$out/original.rfg" "$out/sensor.rfg"

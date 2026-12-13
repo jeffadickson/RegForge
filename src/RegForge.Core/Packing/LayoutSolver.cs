@@ -8,7 +8,10 @@ namespace RegForge.Core.Packing;
 internal static class LayoutSolver
 {
     internal sealed record Item(PackingField Field, int Word, int Bit);
-    internal sealed record Layout(int Count, List<Item> Items);
+    internal sealed record Layout(int Count, List<Item> Items)
+    {
+        internal long Probes { get; init; }
+    }
 
     internal static Layout Solve(PackingRequest request, int capacity, CancellationToken token)
     {

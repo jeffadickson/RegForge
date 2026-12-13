@@ -25,14 +25,20 @@ public sealed record PackingField(string Name, int Width, string Access, int Ali
 public sealed record PackingRequest(string Name, PackingField[] Fields, int DataWidth = 32,
     ReservedBits[]? Reserved = null, PackingClock[]? Clocks = null);
 
-/// <summary>Only validated optimal layouts carry source. Error describes invalid, infeasible or unresolved inputs.</summary>
+/// <summary>Only validated layouts carry source. Error describes invalid, infeasible or unresolved inputs.</summary>
 public sealed record PackingResult(int RegisterCount, string? Source, string? Error)
 {
+    /// <summary>True for a validated minimum. Greedy layouts never claim optimality.</summary>
+    public bool IsOptimal { get; init; }
+
+    /// <summary>Number of native placements attempted across all search bounds.</summary>
+    public long Probes { get; init; }
+
     /// <summary>True only after model validation and compiler design checks.</summary>
     public bool Success => Source is not null && Error is null;
 }
 
-/// <summary>Exact register minimization with a separate Z3 process and a bounded search lifetime.</summary>
+/// <summary>Native register planning with optional Z3 cross-checking and a bounded search lifetime.</summary>
 public static class RegisterPacker
 {
     internal static readonly JsonSerializerOptions Options = new()
@@ -45,12 +51,15 @@ public static class RegisterPacker
     };
 
     /// <summary>Read a strict JSON request. Unknown settings and duplicate properties are errors.</summary>
-    public static PackingResult Pack(string json)
+    public static PackingResult Pack(string json) => Pack(json, PackingMode.Optimal);
+
+    /// <summary>Read an external inventory and run the selected algorithm.</summary>
+    public static PackingResult Pack(string json, PackingMode mode)
     {
         try
         {
             return Pack(JsonSerializer.Deserialize<PackingRequest>(json, Options)
-                ?? throw new ArgumentException("A packing request is required."));
+                ?? throw new ArgumentException("A packing request is required."), mode);
         }
         catch (Exception e) when (e is JsonException or ArgumentException)
         {
@@ -59,7 +68,10 @@ public static class RegisterPacker
     }
 
     /// <summary>Plan a new block. A timeout, solver failure or invalid layout never returns partial source.</summary>
-    public static PackingResult Pack(PackingRequest request)
+    public static PackingResult Pack(PackingRequest request) => Pack(request, PackingMode.Optimal);
+
+    /// <summary>Plan a new block with the selected algorithm and validate the emitted source.</summary>
+    public static PackingResult Pack(PackingRequest request, PackingMode mode)
     {
         using var stage = RegForgeLog.Stage("pack");
         try
@@ -75,7 +87,7 @@ public static class RegisterPacker
             if (p.Clocks.Any(c => c.Mhz > int.MaxValue || c.Mhz != Math.Truncate(c.Mhz)))
                 throw new ArgumentException("External clocks require positive integer mhz.");
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
-            var solution = LayoutSolver.Solve(p, capacity, timeout.Token);
+            var solution = NativeSolver.Solve(p, capacity, mode, timeout.Token);
             string source = Render(p, solution);
             var compiled = RegForgePipeline.RunFromSource(source, targets: EmitTargets.None);
             if (compiled.HasErrors)
@@ -92,8 +104,8 @@ public static class RegisterPacker
                     (reg.Hardening == Model.HardeningKind.Shadow) != field.Shadow)
                     throw new InvalidDataException($"Compiler did not preserve {field.Name}.");
             }
-            RegForgeLog.Info("pack", $"Optimal layout verified", ("registers", solution.Count), ("fields", p.Fields.Length));
-            return new(solution.Count, source, null);
+            RegForgeLog.Info("pack", $"{mode} layout validated", ("registers", solution.Count), ("fields", p.Fields.Length));
+            return new(solution.Count, source, null) { IsOptimal = mode != PackingMode.Fast, Probes = solution.Probes };
         }
         catch (OperationCanceledException)
         {

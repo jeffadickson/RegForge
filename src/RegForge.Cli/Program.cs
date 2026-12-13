@@ -84,12 +84,22 @@ public static class Program
 
     // Only publish after optimality, model validation and the compiler checks.
     // A same-directory move without overwrite also protects a concurrent writer.
+    private static RegForge.Core.Packing.PackingMode ParseMode(string value) => value switch
+    {
+        "fast" => RegForge.Core.Packing.PackingMode.Fast,
+        "optimal" => RegForge.Core.Packing.PackingMode.Optimal,
+        "verified" => RegForge.Core.Packing.PackingMode.Verified,
+        _ => throw new ArgumentException("Choose --packing-mode fast, optimal or verified.")
+    };
+
     private static int RunPack(string[] args)
     {
         if (args.Length < 3 || args[1] is not ("-o" or "--out"))
             throw new ArgumentException("Usage: regforge pack input.json -o new-layout.rfg");
+        var mode = RegForge.Core.Packing.PackingMode.Optimal;
         for (int i = 3; i < args.Length; i++)
         {
+            if (args[i] == "--packing-mode" && i + 1 < args.Length) { mode = ParseMode(args[++i]); continue; }
             if (args[i] is "--trace" or "--debug" or "--verbose" or "-v") continue;
             if ((args[i] is "--log-file" or "--logforge-url") && ++i < args.Length) continue;
             throw new ArgumentException("Unexpected pack option or missing value.");
@@ -100,14 +110,14 @@ public static class Program
         if (File.Exists(output)) throw new IOException("Output already exists. Choose a new proposal path.");
         string directory = Path.GetDirectoryName(output)!;
         if (!Directory.Exists(directory)) throw new DirectoryNotFoundException(directory);
-        var plan = RegForge.Core.Packing.RegisterPacker.Pack(File.ReadAllText(args[0]));
+        var plan = RegForge.Core.Packing.RegisterPacker.Pack(File.ReadAllText(args[0]), mode);
         if (!plan.Success)
         {
             Console.Error.WriteLine(plan.Error);
             return 2;
         }
         PublishNew(output, plan.Source!);
-        Console.WriteLine($"Optimal layout: {plan.RegisterCount} registers. Proposal: {output}");
+        Console.WriteLine($"{(plan.IsOptimal ? "Optimal" : "Greedy")} layout: {plan.RegisterCount} registers, {plan.Probes} probes. Proposal: {output}");
         return 0;
     }
 
@@ -138,6 +148,7 @@ public static class Program
         if (args.Length == 0) { Console.Error.WriteLine("Missing input specification file."); return 1; }
         string input = args[0];
         string? report = null, locked = null;
+        var mode = RegForge.Core.Packing.PackingMode.Optimal;
         string outDir = "generated";
         string emitSpec = "all";
         BitPackingMode? bitPacking = null;
@@ -169,6 +180,10 @@ public static class Program
                 case "--author": cliAuth = args[++i]; break;
                 case "--classification": cliClass = args[++i]; break;
                 case "--emit" or "-e": emitSpec = args[++i]; break;
+                case "--packing-mode":
+                    if (++i >= args.Length) throw new ArgumentException("Missing packing mode.");
+                    mode = ParseMode(args[i]);
+                    break;
                 case "--packing-report" or "--freeze-layout":
                     if (report != null || ++i == args.Length) throw new ArgumentException("Supply one new report path.");
                     report = Path.GetFullPath(args[i]);
@@ -189,7 +204,9 @@ public static class Program
             }
         }
 
-        var packing = new RegForge.Core.Packing.PackingSession(locked == null ? null : File.ReadAllText(locked));
+        if (report != null && mode == RegForge.Core.Packing.PackingMode.Fast)
+            throw new ArgumentException("Use optimal or verified for a certified report.");
+        var packing = new RegForge.Core.Packing.PackingSession(locked == null ? null : File.ReadAllText(locked), mode);
         var targets = RegForgePipeline.ParseTargets(emitSpec);
         var result = CameoRegScriptHost.RunFromFile(input, targets, bitPacking, b =>
         {
@@ -530,7 +547,8 @@ RegForge — Aerospace-Grade Verilog/SystemVerilog Register Generator & HSE Tool
 Usage:
   regforge generate  <spec.rfg|script.cameo> -o <dir> [--freeze-layout new.json | --packing-report new.json]
                      [--locked-layout reviewed.json]  (replay without Z3)
-  regforge pack      <fields.json> -o <new-layout.rfg>   (requires Z3 on PATH)
+  regforge pack      <fields.json> -o <new-layout.rfg>
+  pack and generate  [--packing-mode optimal|fast|verified]  (only verified requires Z3 on PATH)
   regforge generate  <spec.(rfg|rdl|yaml|json)> -o <outdir> [--emit <targets>] [--bit-packing <mode>]
   regforge validate  <spec.(rfg|rdl|yaml|json)>
   regforge inspect   <spec.(rfg|rdl|yaml|json)>

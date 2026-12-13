@@ -51,6 +51,32 @@ module RegisterMath {
     if q < lo then lo else if q > hi then hi else q
   }
 
+  // RF-PACK-SEARCH. An undo must restore all prior payload and reserved bits.
+  function Undo(used: bv64, added: bv64): bv64
+    requires (used & added) == 0
+    ensures Undo(used, added) == used
+  {
+    (used | added) ^ added
+  }
+
+  // Equivalent occupancies admit exactly the same next bit masks.
+  lemma EquivalentWords(left: bv64, right: bv64, field: bv64)
+    requires left == right
+    ensures ((left & field) == 0) <==> ((right & field) == 0)
+    ensures (left | field) == (right | field)
+  {}
+
+  // Any candidate below the ceiling bound lacks capacity.
+  lemma Insufficient(bits: nat, capacity: nat, words: nat)
+    requires capacity > 0
+    requires words < (bits + capacity - 1) / capacity
+    ensures words * capacity < bits
+  {
+    var n := bits + capacity - 1;
+    assert (words + 1) * capacity <= (n / capacity) * capacity;
+    assert n == (n / capacity) * capacity + n % capacity;
+  }
+
   method Main() {
     print Fits(252, 4, 256), " ", Fits(18446744073709551612, 8, 256), "\n";
     // Supply independent, exact quarter-step results to the .NET runner.

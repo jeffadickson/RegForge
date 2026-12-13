@@ -45,6 +45,10 @@ RF-PROOF-ROUND defines exact rounding for an integer numerator and positive inte
 
 The compiled reference supplies quarter steps from −130 through 130 to a signed eight-bit field with scale one. These values are exact in binary64. The proof does not generalize to arbitrary floating-point slopes, unit conversions or interpolation. See [calibration](calibration.md) for those tests.
 
+## Register placement
+
+RF-PACK-SEARCH adds Dafny contracts for mask rollback after inserting disjoint bits, equality of legal insertions for identical masks and the capacity lower bound. Their scope is the mathematical operations. The C# search ordering, cache and termination are outside these proofs. See the [packing chapter](packing.md) and [campaign results](evidence.md) for executable checks.
+
 ## Replaying a failure
 
 Locate the failing claim by its comment in registers.smt2. Keep the declarations and constraints, place `(get-model)` immediately after the failing `(check-sat)` and before its `(pop)` in a copy, then rerun Z3 on that copy. A model gives candidate inputs for a regression test. An unknown result warrants checking the timeout and solver version. It is never counted as a proof.

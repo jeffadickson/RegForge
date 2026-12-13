@@ -18,14 +18,24 @@ public sealed class PackingSession
     private static readonly JsonSerializerOptions Pretty = new(RegisterPacker.Options) { WriteIndented = true };
     private readonly List<Region> _regions = [];
     private readonly Report? _locked;
+    private readonly PackingMode _mode;
     private string? _abi;
 
     private static string Hash<T>(T value) => Convert.ToHexString(
         SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(value, RegisterPacker.Options)));
 
     /// <summary>Read an optional v1 report. The checksum detects accidental edits, not hostile replacement.</summary>
-    public PackingSession(string? frozen = null)
+    public PackingSession(string? frozen = null) : this(frozen, PackingMode.Optimal) { }
+
+    /// <summary>Select the same algorithm for all regions in one compilation.</summary>
+    public PackingSession(PackingMode mode) : this(null, mode) { }
+
+    /// <summary>Locked replay cannot be combined with greedy placement or cross-checking.</summary>
+    public PackingSession(string? frozen, PackingMode mode)
     {
+        if (!Enum.IsDefined(mode) || (frozen != null && mode != PackingMode.Optimal))
+            throw new ArgumentException("Locked replay cannot request a new search.");
+        _mode = mode;
         if (frozen is null) return;
         var file = JsonSerializer.Deserialize<Envelope>(frozen, RegisterPacker.Options);
         if (file?.Layout is not { Version: 1 } layout || Hash(layout) != file.Sha256 ||
@@ -37,6 +47,7 @@ public sealed class PackingSession
     /// <summary>Export a reusable lock only after successful elaboration and design checks.</summary>
     public string Export()
     {
+        if (_mode == PackingMode.Fast) throw new InvalidOperationException("Greedy results cannot certify a minimum.");
         if (_abi is null || _regions.Count == 0) throw new InvalidOperationException("No verified pack regions.");
         var report = new Report(1, _abi, _regions.ToArray());
         return JsonSerializer.Serialize(new Envelope(report, Hash(report)), Pretty);
@@ -98,7 +109,7 @@ public sealed class PackingSession
         else
         {
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
-            plan = LayoutSolver.Solve(request, capacity, timeout.Token);
+            plan = NativeSolver.Solve(request, capacity, _mode, timeout.Token);
         }
 
         var byName = plan.Items.ToDictionary(x => x.Field.Name);
@@ -131,7 +142,7 @@ public sealed class PackingSession
         cursor = Math.Max(cursor, checked(regs[^1].Offset + block.AddrStride));
         block.Registers.AddRange(regs);
         _regions.Add(regionReport);
-        RegForgeLog.Info("pack", $"{(_locked == null ? "Optimized" : "Replayed lock")}", ("region", name), ("registers", plan.Count));
+        RegForgeLog.Info("pack", $"{(_locked == null ? _mode.ToString() : "Replayed lock")}", ("region", name), ("registers", plan.Count), ("probes", plan.Probes));
     }
 }
 
