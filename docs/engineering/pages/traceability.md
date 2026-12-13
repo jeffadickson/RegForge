@@ -8,6 +8,8 @@ The frontends produce the shared register model. Design rule checks elaborate th
 
 RF-BUS-ORDER and RF-BUS-STEP trace to the SpaceWire model. RF-BUS-W1C uses both that model and the masked event truth table. MaskedEventSlicesRespectTheDataBoundary checks legal and malformed 16-, 32- and 64-bit layouts. The executable bus tests cover 32-bit designs.
 
+RF-ADAPTER-AR, RF-ADAPTER-TRANSFER and RF-ADAPTER-APB connect the shared address buffer and wrapper generators to the executable adapter checks. See [adapter traffic](rtl.md) for timing, addressing and stall conventions. AdapterContractTests covers reset variants and generated port and parameter lists separately from bus behavior.
+
 ## Output inventory
 
 - RF-EMIT-VERILOG covers SystemVerilog block and applicable hardening and clock crossing primitives in `Rtl/VerilogGenerator.cs`.

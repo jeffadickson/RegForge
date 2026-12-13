@@ -4,7 +4,7 @@ This manual follows a register from source text through a generated driver to a 
 
 ## Reproduce the checks
 
-Start at the RegForge checkout root. Use the pinned .NET 11 SDK and the existing Release build. The software checks require GCC, G++, Python 3 and Rust. The HDL comparison uses Icarus Verilog and GHDL. On Windows the harness uses Ubuntu-24.04 under WSL, with a Windows Rust compiler fallback.
+Start at the RegForge checkout root. Use the pinned .NET 11 SDK and the existing Release build. The software checks require GCC, G++, Python 3 and Rust. The HDL comparison uses Icarus Verilog, GHDL and Yosys. On Windows the harness uses Ubuntu-24.04 under WSL, with a Windows Rust compiler fallback.
 
 ```powershell
 if (!(Test-Path -LiteralPath 'scripts' -PathType Container)) { throw 'Use the checkout root' }
@@ -19,7 +19,7 @@ if ($LASTEXITCODE) { throw 'Release tests failed' }
 ./scripts/check_conformance.ps1 -Results $out
 ```
 
-The xUnit suite exercises the C# client and checks selected files against the reviewed examples. The conformance script compiles the probe for the other software targets and replays three independent traces on both HDL backends. Regenerate examples deliberately after a generator change and inspect the patch before accepting new reference output.
+The xUnit suite exercises the C# client and checks selected files against the reviewed examples. The conformance script compiles the probe for the other software targets and replays three independent traces on both HDL backends. The SystemVerilog adapter probe adds four paths with a shared byte-array reference. Regenerate examples deliberately after a generator change and inspect the patch before accepting new reference output.
 
 ## Reading failures
 

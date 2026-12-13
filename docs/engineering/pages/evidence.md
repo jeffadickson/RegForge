@@ -1,5 +1,32 @@
 # Verification evidence
 
+## AXI4-Lite and APB4 verification
+
+The adapter checks use RegForge source tree `b5fafbbdc9f4de7244c0db6f8fb79219a0e2c128` based on `b278f57`, with the pinned SDK 11.0.100. Manual updates are separate. All eight local gates passed, including 79 .NET and 11 Python tests. The two builds reported 5 and 440 CS1591 documentation warnings in Cameo and SharpTestBench respectively. The verification script accepts these warnings. Use the [setup commands](index.md) to run the adapter fixture. It runs at the end of check_conformance.ps1 and in the existing Linux CI job.
+
+- RF-ADAPTER-AR reproduced issue #15 before the fix. The idle read slot was unavailable and the Yosys combinational fan-in check rejected the original io_hub AXI4-Lite slave, watchdog_ctrl AXI4-Lite CDC slave and io_hub AXI-to-RISC bridge. The previous bridge included the native grant in the output cone. The same three checked-in designs passed after regeneration. The script repeats the check on all eight AXI output ports of each generated probe. Yosys 0.33 reports register expansion of the CDC sync_pipe array.
+- RF-ADAPTER-TRANSFER and RF-ADAPTER-APB used seed 51972 for 2,053 byte-model requests per path. Icarus passed 8,212 replay requests. In addition, each AXI path completed 64 reads and 64 writes with both sources saturated. Measured durations for that burst were 320 bus cycles on the direct wrapper, 1,436 across the clock crossing and 513 with the throttled native grant. These figures describe the [test conditions](rtl.md) only. APB ran consecutive transfers and finished its trace including setup in 4,116 cycles.
+- Coverlet 10.1.1 reported 79 .NET tests passed, zero failed and zero skipped. It measured 11,990/13,399 lines (89.48%) and 5,745/8,222 branches (69.87%) in Core, Cameo, HSE and CLI. The in-process collector reports zero for the separate CLI process. Both GenerateAxi4LiteWrapper and GenerateApb4Wrapper reached 100% lines and branches. GenerateCdcBusBridgeWrapper measured 95.75% and 79.62%, GenerateAxiToRisc 92.45% and 50%. These percentages describe C# methods, not RTL coverage.
+- StrictDoc 0.33.1 exported both files with 58 compiler contracts and eight review contracts. The three adapter contracts are inferred drafts. The separate empty-return campaign detected 55/55 faults on eight inputs.
+
+### Adapter mutation scope
+
+The isolated Stryker.NET 5.2.0 subject contains the original source of EmitReadSlot, GenerateAxi4LiteWrapper and GenerateApb4Wrapper. Other helper methods remain in the support assembly. The test compares complete outputs against reviewed examples and checks reset expressions and parameter lists. CDC and RISC wrapper bodies are outside this Stryker scope. The traffic simulations run separately from Stryker.
+
+The first full run detected 507 mutations. Eight survived and four were uncovered. All twelve involved comma placement when a wrapper passes multiple timeout parameters. Three further mutations did not compile and 13 were excluded by Stryker. The test now exercises four parameters on both wrappers using the watchdog register model. A focused second run detected all 36 changes on the four affected lines, including the 12 that escaped the first run. The two reports account for 519 distinct detected mutations, with 24 overlapping detections. This is a combined result, not a single full rerun.
+
+Run this from the checkout after [setup](index.md). Keep reference examples stable during the campaign.
+
+```powershell
+if (!(Test-Path -LiteralPath 'scripts' -PathType Container)) { throw 'Use the repository root' }
+if (!(Test-Path -LiteralPath $out -PathType Container)) { throw 'Missing results directory' }
+$adapters = Join-Path $out 'adapter-mutations'
+if (!(Test-Path -LiteralPath $adapters -PathType Container)) { New-Item -ItemType Directory -Path $adapters | Out-Null }
+./scripts/mutate_generators.ps1 -Adapters -Results $adapters
+```
+
+To retry after improving tests, keep the original JSON report and pass its path via `-RetryReport` alongside `-Adapters` and a fresh results directory. The script checks the subject text, reselects the affected lines and verifies that each formerly undetected mutation matches by ID, location and replacement and was killed. If the generated subject changes, start a new full campaign.
+
 ## Extended RTL and routing verification
 
 On 2026-12-12 the extended checks used source tree `7772e774fb6916989ff492f6668a2be3067aecfb` on base `87458d7`. That tree includes the regenerated examples, tests and requirements. Manual pages are separate. All eight local verification gates passed, including 78 .NET and 11 Python tests. Use the commands below with the same tool versions. Run the full routing campaign without `-NativeOnly`. Finish regenerating the examples before starting the campaign and leave its reference files unchanged until it finishes.

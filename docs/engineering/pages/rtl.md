@@ -25,6 +25,27 @@ The third reference in `tests/conformance/Events.fsx` uses a dedicated 32-bit fi
 
 The harness generates all three designs with the Release CLI before compiling them. Each simulator receives identical traces. A new GHDL work library prevents a previous analysis from providing obsolete entities.
 
+## Adapter traffic and backpressure
+
+The direct interfaces and AMBA interfaces share a single register bank model in the compiler. The independent F# adapter reference uses two arrays of four bytes. It never calls a generator. Address 0 resets to 0x12345678, address 4 resets to 0xABCDEF01 and address 8 must return an error. Each row of `adapters.txt` contains write flag, byte address, data, byte strobes, expected error, expected read data, signed AW/W skew and response stall length.
+
+Run `scripts/check_conformance.ps1` as described in the [setup](index.md). RegForge generates the register block and adapters using `tests/conformance/adapters.rfg`. The CLI records each generation in a separate LogForge NDJSON file under the results directory. Icarus runs the same 2,053 requests in each of four modes. Each mode starts from a fresh reset.
+
+| Mode | Adapter | Extra stimulus |
+| --- | --- | --- |
+| 0 | AXI4-Lite | Independent address and data arrivals |
+| 1 | AXI4-Lite CDC | 10 ns bus clock and 14 ns register clock |
+| 2 | AXI4-Lite to native RISC | Grant every fourth cycle and a late competing write |
+| 3 | APB4 | Consecutive setup and access phases with continuous select |
+
+### Read acceptance
+
+The AXI read address channel advertises capacity using registered state. The read can issue immediately. When a write wins arbitration or the downstream bus stalls, the slave saves the accepted address. It refuses further read addresses until the previous response has been consumed. During a delayed native grant a selected read keeps its address and direction. A later write waits. Reset flushes partial transactions.
+
+The AXI tests vary address and data skew from −3 to +3 cycles and stall the response channels for zero to seven cycles. They also reset after an address without data and issue a simultaneous read and write to different registers. Independent handshake counters catch extra or missing responses. A separate burst keeps reads and writes active together for 64 transactions in each direction with alternating valid and invalid addresses and independently stalled responses.
+
+The structural check implements the input-to-output isolation rule in [Arm IHI 0022H, section A3.2](https://developer.arm.com/-/media/Arm%20Developer%20Community/PDF/IHI0022H_amba_axi_protocol_spec.pdf#page=41). Yosys lowers the processes, flattens the implementation and checks the combinational fan-in of all eight AXI output ports for paths from top-level inputs. The assertion fails if the expected port count changes. This check covers the generated probe. It does not establish complete AXI compliance, asynchronous metastability performance or timing closure.
+
 ## Diagnosing a failure
 
 Row 3 was the first observed mismatch on the original VHDL backend. The live input was 0x4137 and the response was zero. Replaying the same seed also exercises partial writes. Preserve the failing trace before regenerating it with a different SDK or seed.
