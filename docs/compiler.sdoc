@@ -229,6 +229,50 @@ Inferred test contracts for FieldManifest, DesignRuleChecker and HsiaoCode. Veri
 <<<
 
 [REQUIREMENT]
+UID: RF-PROOF-ADDRESS
+STATUS: Draft
+TITLE: Address bounds and interval separation
+STATEMENT: >>>
+For elaborated register windows with positive stride and depth, validation shall reject byte ranges that exceed the block address space or intersect an earlier range. An exclusive end exactly at the limit shall be accepted. Zero stride shall be diagnosed before alignment arithmetic in the checker.
+<<<
+COMMENT: >>>
+Inferred. DesignRuleChecker.cs uses widened arithmetic. RegisterMath.dfy proves the end bound and ordered disjointness. AddressProofTests exercises the implementation. See docs/engineering/pages/proofs.md for scope and replay.
+<<<
+
+[REQUIREMENT]
+UID: RF-PROOF-ROUND
+STATUS: Draft
+TITLE: Exact fixed-point reference
+STATEMENT: >>>
+The integer reference shall round a signed numerator over a positive scale to nearest, resolve ties away from zero and saturate to ordered inclusive limits.
+<<<
+COMMENT: >>>
+Inferred. tests/RegForge.Proofs/RegisterMath.dfy defines and verifies the reference. RegisterPropertyTests checks a binary64 subset separately. See docs/engineering/pages/proofs.md.
+<<<
+
+[REQUIREMENT]
+UID: RF-PROOF-WORD
+STATUS: Draft
+TITLE: Field and wire identities
+STATEMENT: >>>
+For a nonempty contiguous field contained in a 64-bit word, reading after insertion shall recover the low field-width bits and insertion shall preserve all unselected bits. Packing and unpacking one to eight bytes with matching order shall recover the transmitted bits.
+<<<
+COMMENT: >>>
+Inferred. FieldManifest and RfgpProtocol are exercised against the identities by tests/RegForge.Proofs/Program.cs. See docs/engineering/pages/proofs.md.
+<<<
+
+[REQUIREMENT]
+UID: RF-PROOF-ECC
+STATUS: Draft
+TITLE: Hsiao matrix checks
+STATEMENT: >>>
+For each data width from 4 through 64 bits the emitted data and identity columns shall be distinct and have odd weight. Two distinct single-bit errors shall yield a nonzero even syndrome.
+<<<
+COMMENT: >>>
+Inferred. tests/RegForge.Proofs/Program.cs consumes HsiaoCode matrices, checks basis syndromes and executes decoder fault patterns. See docs/engineering/pages/proofs.md.
+<<<
+
+[REQUIREMENT]
 UID: RF-LOG
 STATUS: Draft
 TITLE: Structured diagnostics

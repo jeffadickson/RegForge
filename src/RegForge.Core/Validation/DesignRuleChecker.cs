@@ -149,7 +149,9 @@ public static class DesignRuleChecker
         }
 
         var seenRegNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var seenOffsets = new Dictionary<ulong, string>();
+        // Registers are sorted by start. Track the furthest exclusive end, even across nested windows.
+        UInt128 occupiedEnd = 0;
+        string owner = string.Empty;
         ulong addrMax = (1UL << block.AddrWidth) - 1UL;
 
         foreach (var reg in block.Registers)
@@ -161,25 +163,26 @@ public static class DesignRuleChecker
             if (reservedKeywords.Contains(reg.Name))
                 diags.Add(new Diagnostic(DiagnosticSeverity.Error, "DRC070", $"Register name '{reg.Name}' collides with a reserved HDL/C++/Rust keyword.", reg.Span));
 
-            if (reg.Offset % block.AddrStride != 0)
-            {
-                ulong suggested = ((reg.Offset + block.AddrStride - 1) / block.AddrStride) * block.AddrStride;
+            ulong step = block.AddrStride;
+            if (step == 0 || reg.Offset % step != 0)
                 diags.Add(new Diagnostic(DiagnosticSeverity.Error, "DRC021",
-                    $"Register '{reg.Name}' offset 0x{reg.Offset:X} is not aligned to {block.AddrStride}-byte stride (try 0x{suggested:X} or use reg_num = {suggested / block.AddrStride}).", reg.Span));
-            }
+                    $"Register '{reg.Name}' offset 0x{reg.Offset:X} requires a positive, aligned stride (configured {step}).", reg.Span));
 
-            ulong regSpan = reg.Kind == RegisterKind.MemWindow ? (ulong)reg.MemDepth * block.AddrStride : block.AddrStride;
-            if (reg.Offset + regSpan - 1 > addrMax)
+            // RF-PROOF-ADDRESS. A 64-bit stride times an int depth plus a 64-bit
+            // start fits in UInt128. Never wrap a malformed input into the map.
+            int depth = reg.Kind == RegisterKind.MemWindow ? reg.MemDepth : 1;
+            UInt128 end = reg.Offset + (UInt128)step * (uint)Math.Max(0, depth);
+            if (depth <= 0 || end > (UInt128)addrMax + 1)
                 diags.Add(new Diagnostic(DiagnosticSeverity.Error, "DRC022",
-                    $"Register '{reg.Name}' range [0x{reg.Offset:X}..0x{reg.Offset + regSpan - 1:X}] exceeds addr_width={block.AddrWidth} (max 0x{addrMax:X}).", reg.Span));
+                    $"Register '{reg.Name}' has invalid byte range [0x{reg.Offset:X}, 0x{end:X}) for addr_width={block.AddrWidth}.", reg.Span));
 
-            for (ulong off = reg.Offset; off < reg.Offset + regSpan; off += block.AddrStride)
+            if (reg.Offset < occupiedEnd)
+                diags.Add(new Diagnostic(DiagnosticSeverity.Error, "DRC023",
+                    $"Address collision at 0x{reg.Offset:X} between '{owner}' and '{reg.Name}'.", reg.Span));
+            if (end > occupiedEnd)
             {
-                if (seenOffsets.TryGetValue(off, out var existing))
-                    diags.Add(new Diagnostic(DiagnosticSeverity.Error, "DRC023",
-                        $"Address collision at 0x{off:X} between '{existing}' and '{reg.Name}'.", reg.Span));
-                else
-                    seenOffsets[off] = reg.Name;
+                occupiedEnd = end;
+                owner = reg.Name;
             }
 
             if (reg.Width != block.DataWidth)
