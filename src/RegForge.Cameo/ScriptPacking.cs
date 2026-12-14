@@ -33,7 +33,15 @@ public sealed partial class RegForgeScriptBuilder
         else _pack.Reserve(high, low);
     }
 
-    /// <summary>Add a field. -1 leaves a physical bit or relative word free. Equal group names co-locate.</summary>
+    /// <summary>Declare group rules before adding members. Set together false for a soft preference.</summary>
+    [Expose("pack_group")]
+    public void PackGroup(string name, bool together, bool contiguous, bool exclusive, bool preferTogether, bool ordered)
+    {
+        if (_pack == null || !_pack.DefineGroup(name, new(together, contiguous, exclusive, preferTogether, ordered)))
+            PackError($"Declare group {name} once inside a pack before its members.");
+    }
+
+    /// <summary>Add a field. -1 leaves a physical bit or relative word free. Groups default to co-location.</summary>
     [Expose("pack_field")]
     public void PackField(string name, int width, string access = "rw", long reset = 0, int alignment = 1,
         int bit = -1, int word = -1, string group = "", string clock = "", bool shadow = false)

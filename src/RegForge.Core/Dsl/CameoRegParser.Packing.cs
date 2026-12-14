@@ -68,9 +68,35 @@ public sealed partial class CameoRegParser
             {
                 Next();
                 string id = Expect(TokenKind.Ident, "atomic group name").Text;
-                if (attrs.Count > 1 || attrs.Any(a => a.Name != "atomic_group" ||
-                    a.Args.Any(pair => pair.Key != "name" || !id.Equals(pair.Value.StrVal, StringComparison.OrdinalIgnoreCase))))
-                    PackError("Expected matching @atomic_group name.");
+                bool? together = null;
+                bool contiguous = false, exclusive = false, prefer = false, ordered = false;
+                var options = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var attr in attrs)
+                {
+                    if (attr.Name != "group" && (attr.Name != "atomic_group" || attrs.Count > 1))
+                        PackError("Expected @group settings or a single @atomic_group.");
+                    foreach (var (key, value) in attr.Args)
+                    {
+                        if (!options.Add(key)) PackError($"Duplicate grouping option '{key}'.");
+                        if (key == "name" && id.Equals(value.StrVal, StringComparison.OrdinalIgnoreCase)) continue;
+                        if (attr.Name == "atomic_group" || value.BoolVal is not bool enabled)
+                        {
+                            PackError($"Invalid {attr.Name} option '{key}' for {id}.");
+                            continue;
+                        }
+                        switch (key)
+                        {
+                            case "together": together = enabled; break;
+                            case "contiguous": contiguous = enabled; break;
+                            case "exclusive": exclusive = enabled; break;
+                            case "prefer_together": prefer = enabled; break;
+                            case "ordered": ordered = enabled; break;
+                            default: PackError($"Unknown grouping option '{key}'."); break;
+                        }
+                    }
+                }
+                if (!pack.DefineGroup(id, new(together ?? !prefer, contiguous, exclusive, prefer, ordered)))
+                    PackError($"Duplicate packing group {id}.");
                 ParsePackBody(block, pack, id);
             }
             else if (group == null && CheckIdent("reserved"))

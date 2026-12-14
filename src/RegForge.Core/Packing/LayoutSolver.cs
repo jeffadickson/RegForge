@@ -53,11 +53,14 @@ internal static class LayoutSolver
                 input.WriteLine(Constraints(request, fields, anchors, token));
                 // Anchor labels are fixed. Only interchangeable free labels follow first-use order.
                 int lower = LowerBound(fields, capacity);
-                for (int count = lower; ; count++)
+                int preferences = fields.Where(f => f.Soft).Select(f => f.Group).Distinct().Count();
+                int count = lower;
+                for (int splits = 0; ; splits++)
                 {
+                    if (splits > preferences) { count++; splits = 0; }
                     if (count > fields.Length)
                         throw new InvalidDataException($"No layout fits the group or reserved bits near {fields[0].Name}.");
-                    input.WriteLine($"(push) (assert (< high{fields.Length - 1} {count})) (check-sat)");
+                    input.WriteLine($"(push) (assert (< high{fields.Length - 1} {count})) (assert (<= splits {splits})) (check-sat)");
                     input.Flush();
                     string status = Read();
                     if (status == "unsat")
@@ -84,7 +87,7 @@ internal static class LayoutSolver
                         // Check the solution independently with physical bit masks.
                         if (w >= count || (f.Word.HasValue && physical[w] != f.Word) ||
                             (f.Bit.HasValue && bit != f.Bit) || bit > request.DataWidth - f.Width || bit % f.Alignment != 0 ||
-                            (f.Group != null && !groups.TryAdd(f.Group, w) && groups[f.Group] != w))
+                            (f.Atomic != null && !groups.TryAdd(f.Atomic, w) && groups[f.Atomic] != w))
                             throw new InvalidDataException($"Invalid placement of {f.Name}.");
                         ulong mask = Mask(bit, f.Width);
                         if ((occupied[w] & mask) != 0 || request.Reserved!.Any(r => (Mask(r.Lsb, r.Width) & mask) != 0))
@@ -145,11 +148,34 @@ internal static class LayoutSolver
                 s.AppendLine($"(assert (or (<= (+ b{i} {f.Width}) {r.Lsb}) (>= b{i} {r.Lsb+r.Width})))");
             for (int j = 0; j < i; j++)
             {
-                if (f.Group != null && f.Group == fields[j].Group)
+                if (f.Atomic != null && f.Atomic == fields[j].Atomic)
+                {
                     s.AppendLine($"(assert (= w{i} w{j}))");
+                    if (f.Rules?.Ordered == true) s.AppendLine($"(assert (< b{j} b{i}))");
+                }
+                else if (f.Rules?.Exclusive == true || fields[j].Rules?.Exclusive == true)
+                    s.AppendLine($"(assert (distinct w{i} w{j}))");
                 s.AppendLine($"(assert (or (distinct w{i} w{j}) (<= (+ b{i} {f.Width}) b{j}) (<= (+ b{j} {fields[j].Width}) b{i})))");
             }
         }
+        // One envelope per gapless group. Non-overlap and total width force exact coverage.
+        var penalties = new List<string>();
+        foreach (var g in Enumerable.Range(0, fields.Length).Where(i => fields[i].Group != null)
+            .GroupBy(i => fields[i].Group))
+        {
+            int first = g.First();
+            if (fields[first].Rules?.Contiguous == true)
+            {
+                int width = g.Sum(i => fields[i].Width);
+                s.AppendLine($"(declare-const lo{first} Int)");
+                foreach (int i in g)
+                    s.AppendLine($"(assert (and (<= lo{first} b{i}) (<= (+ b{i} {fields[i].Width}) (+ lo{first} {width}))))");
+            }
+            if (fields[first].Soft && g.Count() > 1)
+                penalties.Add($"(ite (= {string.Join(" ", g.Select(i => $"w{i}"))}) 0 1)");
+        }
+        string cost = penalties.Count == 0 ? "0" : $"(+ 0 {string.Join(" ", penalties)})";
+        s.AppendLine($"(define-fun splits () Int {cost})");
         return s.ToString();
     }
 }

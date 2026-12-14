@@ -1,0 +1,20 @@
+@regblock(name = "settings", addr_width = 10, data_width = 32, auto_health = false)
+block settings {
+    pack CONTROL {
+        @group(together = true, contiguous = true, ordered = true)
+        group TIMING {
+            field DIVIDER (4) : rw = 0
+            field PERIOD (12) : rw = 0
+        }
+        @group(exclusive = true)
+        group CALIBRATION {
+            field TRIM (8) : rw = 0
+            field SCALE (8) : rw = 0
+        }
+        @group(prefer_together = true)
+        group DISPLAY {
+            field LEVEL (8) : rw = 0
+            field COLOR (8) : rw = 0
+        }
+    }
+}

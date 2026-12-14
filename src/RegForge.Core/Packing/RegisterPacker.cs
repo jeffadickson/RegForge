@@ -13,11 +13,22 @@ public sealed record PackingClock(string Name, string Reset, double Mhz);
 /// <summary>A contiguous exclusion in every word, in physical LSB-zero coordinates.</summary>
 public sealed record ReservedBits(int Lsb, int Width);
 
-/// <summary>Alignment is the required LSB multiple. Equal group names require one register.</summary>
+/// <summary>Hard groups share a word by default. Preferred groups may split, while
+/// ordered and contiguous constraints refer to physical low-to-high bit positions.</summary>
+public sealed record PackingGroup(bool Together = true, bool Contiguous = false, bool Exclusive = false,
+    bool PreferTogether = false, bool Ordered = false);
+
+/// <summary>Alignment is the required LSB multiple. Group names are local to one region.</summary>
 public sealed record PackingField(string Name, int Width, string Access, int Alignment = 1,
     ulong Reset = 0, string? Clock = null, string? Group = null, bool Shadow = false,
     int? Bit = null, int? Word = null)
 {
+    /// <summary>Optional group rules. Omission preserves the original atomic group and v1 lock digest.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public PackingGroup? Rules { get; init; }
+
+    internal bool Soft => Rules?.PreferTogether == true;
+    internal string? Atomic => Rules is { Together: false } ? null : Group;
     internal (string Access, string? Clock, bool Shadow) Policy => (Access, Clock, Shadow);
 }
 
@@ -160,12 +171,19 @@ public static class RegisterPacker
                 throw new ArgumentException($"Invalid pin for {f.Name}.");
             if (f.Access is not ("ro" or "rw" or "wo" or "w1c" or "w1p") ||
                 (f.Clock != null && (!p.Clocks!.Any(c => c.Name == f.Clock) || f.Access is not ("rw" or "ro"))) ||
-                (f.Group != null && !Id(f.Group)) || (f.Shadow && (f.Access != "rw" || f.Clock != null)))
+                (f.Group == null ? f.Rules != null : !Id(f.Group)) || (f.Shadow && (f.Access != "rw" || f.Clock != null)))
                 throw new ArgumentException($"Unsupported access, clock, group or shadow policy for {f.Name}.");
         }
         foreach (var g in p.Fields.Where(f => f.Group != null).GroupBy(f => f.Group))
-            if (g.Sum(f => (long)f.Width) > capacity || g.Any(f => f.Policy != g.First().Policy))
+        {
+            var rule = g.First().Rules ?? new PackingGroup();
+            if (g.Any(f => (f.Rules ?? new PackingGroup()) != rule) ||
+                (rule.PreferTogether && rule.Together) ||
+                (!rule.Together && (rule.Contiguous || rule.Ordered || rule.Exclusive)))
+                throw new ArgumentException($"Inconsistent grouping options for {g.Key}.");
+            if (rule.Together && (g.Sum(f => (long)f.Width) > capacity || g.Any(f => f.Policy != g.First().Policy)))
                 throw new ArgumentException($"Group {g.Key} exceeds capacity or mixes incompatible policies.");
+        }
         foreach (var g in p.Fields.Where(f => f.Word.HasValue).GroupBy(f => f.Word))
             if (g.Any(f => f.Policy != g.First().Policy))
                 throw new ArgumentException($"Word {g.Key} mixes incompatible policies.");

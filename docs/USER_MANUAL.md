@@ -503,6 +503,18 @@ Use `regforge audit examples/packing/audit.rfg` to check a fresh generation in m
 
 ## Optimal register packing
 
+Use [the Cameo-Reg group example](../examples/packing/groups.rfg) or [its Cameo-script equivalent](../examples/packing/groups.cameo) to keep related fields together. Inside a pack region write the following for an uninterrupted sequence.
+
+```text
+@group(together = true, contiguous = true, ordered = true)
+group TIMING {
+    field DIVIDER (4) : rw = 0
+    field PERIOD (12) : rw = 0
+}
+```
+
+For Cameo-script call `rf.pack_group("TIMING", true, true, false, false, true)` before declaring the members. The flags are together, contiguous, exclusive, preferTogether and ordered. Exclusive gives the group its own word. Ordered uses increasing physical starting bits. To allow splitting, use `@group(prefer_together = true)` or `rf.pack_group("TIMING", false, false, false, true, false)`. The optimizer minimizes words first and then split groups per policy. See the [grouping rules and audit examples](engineering/pages/packing.md).
+
 Use [native packing](engineering/pages/packing.md) in [Cameo-Reg](../examples/packing/native.rfg) and [Cameo-script](../examples/packing/native.cameo). Mix manual registers with optimized regions. Pin a bit or word, reserve ranges and group fields that must share a register. The built-in C# optimizer minimizes occupied words while separating incompatible access modes, clocks and shadow policies. No Z3 installation is needed for the default mode. Use `--packing-mode fast` for a greedy estimate or `--packing-mode verified` for an independent Z3 check on pack or generate.
 
 Use `generate --freeze-layout new.json` to review utilization, policy minima and placements. Check in the report and use `generate --locked-layout new.json` to replay without Z3. Supply the input specification and output directory in both cases. External tools can still use `regforge pack` with a JSON inventory.

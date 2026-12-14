@@ -842,6 +842,17 @@ Inferred contract. Implementation in NativePack.cs, RegForgePipeline.cs and RegF
 <<<
 
 [REQUIREMENT]
+UID: RF-PACK-GROUPS
+STATUS: Draft
+TITLE: Explicit placement rules and preferred co-location
+STATEMENT: >>>
+Cameo-Reg and Cameo-script shall support together, contiguous, exclusive, prefer_together and ordered inside packing regions. Atomic groups shall retain their same-word default. A contiguous group shall have no holes, an exclusive group shall own its word, and ordered members shall have increasing physical LSBs in declaration order. Preferred groups may split. Exact modes shall first minimize occupied words and then minimize the number of split preferred groups within each compatible policy. An invalid or contradictory declaration shall withhold output. The deep audit shall check group rules on the emitted and replayed layout and independently check both exact objectives.
+<<<
+COMMENT: >>>
+Inferred tie-break and physical ordering conventions. CameoRegParser.Packing.cs, ScriptPacking.cs and NativePack.cs feed RegisterPacker.cs, NativeSolver.cs, LayoutSolver.cs and PackingAudit.cs. PackingGroupTests covers native examples, lock identity, small exhaustive references and corrupted placements. See RF-PACK-MIN, RF-PACK-LOCK, RF-PACK-SEARCH and docs/engineering/pages/evidence.md.
+<<<
+
+[REQUIREMENT]
 UID: RF-PACK-SEARCH
 STATUS: Draft
 TITLE: Solver-independent placement

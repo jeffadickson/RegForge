@@ -97,7 +97,7 @@ public sealed class PackingSession
             }).ToArray();
             RegisterPacker.Validate(request with { Fields = pins });
             var items = pins.Select(f => new LayoutSolver.Item(f, f.Word!.Value, f.Bit!.Value)).ToList();
-            foreach (var group in items.Where(x => x.Field.Group != null).GroupBy(x => x.Field.Group))
+            foreach (var group in items.Where(x => x.Field.Atomic != null).GroupBy(x => x.Field.Group))
                 if (group.Any(x => x.Word != group.First().Word)) throw new ArgumentException("Split atomic group.");
             foreach (var word in items.GroupBy(x => x.Word))
             {
@@ -159,6 +159,12 @@ public sealed class NativePack(string name, ulong start)
     private readonly Dictionary<string, FieldDef> _originals = [];
     private readonly List<ReservedBits> _reserved = [];
 
+    private readonly Dictionary<string, PackingGroup> _groups = [];
+
+    /// <summary>Declare a group's rules before any of its fields.</summary>
+    public bool DefineGroup(string id, PackingGroup rules) =>
+        !string.IsNullOrWhiteSpace(id) && !_fields.Any(f => f.Group == id) && _groups.TryAdd(id, rules);
+
     /// <summary>Reserve an inclusive physical bit range in every occupied word.</summary>
     public void Reserve(int high, int low) => _reserved.Add(new(low, checked(high - low + 1)));
 
@@ -166,7 +172,11 @@ public sealed class NativePack(string name, ulong start)
     public void Add(FieldDef field, int alignment, int? bit, int? word, string? group, string? clock, bool shadow)
     {
         _fields.Add(new(field.Name, field.Width, field.Access.ToString().ToLowerInvariant(), alignment,
-            field.ResetValue, clock, group, shadow, bit, word));
+            field.ResetValue, clock, group, shadow, bit, word)
+        {
+            Rules = group != null && _groups.TryGetValue(group, out var rules) && rules != new PackingGroup()
+                ? rules : null
+        });
         _originals[field.Name] = field;
     }
 
@@ -174,6 +184,12 @@ public sealed class NativePack(string name, ulong start)
     public void Complete(RegisterBlock block, List<Diagnostic> diagnostics, ref ulong cursor)
     {
         if (diagnostics.Any(d => d.Severity == DiagnosticSeverity.Error)) return;
+        foreach (string id in _groups.Keys)
+            if (!_fields.Any(f => f.Group == id))
+            {
+                diagnostics.Add(new(DiagnosticSeverity.Error, "RF_PACK", $"Empty packing group {id}."));
+                return;
+            }
         try { block.Packing.Place(block, name, _fields, _reserved, _originals, start, ref cursor); }
         catch (Exception e) when (e is ArgumentException or IOException or InvalidDataException or OverflowException
             or Win32Exception or OperationCanceledException)

@@ -28,7 +28,7 @@ Get-Content -LiteralPath (Join-Path $reports 'sensor.audit.json')
 | AUD001 | Repeated attribute arguments or field modifiers are input errors. Keep a single assignment. |
 | AUD100 | Unique output paths, nonempty content and SHA-256 digests of UTF-8 output bytes. |
 | AUD101 | Independent address intervals, bit owners, mask and reset reconstruction, clock and shadow checks. |
-| AUD102 | Original constraints against final packed fields. Capacity and pinned words bound the minimum. Where needed a separate search tests one fewer word. Unused bits include reservations. |
+| AUD102 | Original constraints against final packed fields. Capacity and pinned words bound the minimum. A separate search checks word count and preferred group splits when needed. Unused bits include reservations. |
 | AUD103 | Semantic comparisons for selected JSON, C, C++, Markdown, HTML, CSV and VHDL representations. |
 | AUD104 | Icarus elaboration of the requested SystemVerilog bundle, Yosys driver, loop and latch checks on the core, plus SAT checks. |
 | AUD105 | SoC window and base-address consistency in C, C++, SVD and HTML. |
@@ -47,11 +47,92 @@ Both `generate` and `pack` accept `--packing-mode`. The choice applies to all ne
 | fast | First-fit placement with no minimum claim | No |
 | verified | Native minimum with a second minimum computed by Z3 | Yes |
 
-For example, `regforge generate examples/packing/native.rfg -o out --packing-mode verified` cross-checks the number of occupied words. The placements may differ. RegForge keeps the native placement and checks its physical constraints. Supply Z3 on PATH only for this mode. An inconclusive result, missing executable or count disagreement aborts verified generation. An infeasible native search stops without publishing a layout.
+For example, `regforge generate examples/packing/native.rfg -o out --packing-mode verified` cross-checks the occupied word count and preferred group splits. The placements may differ. RegForge keeps the native placement and checks its physical constraints. Supply Z3 on PATH only for this mode. An inconclusive result, missing executable or count disagreement aborts verified generation. An infeasible native search stops without publishing a layout.
 
 Fast mode processes pinned groups first and then works by decreasing group width. It backtracks within an atomic group and never revisits an earlier group. If placement fails, try optimal mode. Widths 12, 11, 3, 2, 2 and 2 in a 16-bit region illustrate the tradeoff. First fit puts 3 beside 12 and needs three words. The exact solution fits 12 + 2 + 2 and 11 + 3 + 2 in two words. Certified reports require optimal or verified. Use locked replay without a mode override.
 
 For .NET callers use `RegisterPacker.Pack(request, PackingMode.Optimal)` or supply a `PackingSession` to the native frontend. Check Success, IsOptimal and RegisterCount separately. Probes counts attempted placements across bounds, including backtracked choices. For native regions the pack log records the mode, count and probes.
+
+## Keep related fields together
+
+Use a group inside a pack region to describe one set of fields. A plain group or an existing @atomic_group keeps its members in one word. No other options are required. This is independent of reusable declaration groups outside pack regions.
+
+| Option | Placement rule |
+| --- | --- |
+| together | Members share a register. Other fields can use the remaining bits. This is the default. |
+| contiguous | All members occupy a single run of physical bits. Reserved bits, gaps and intervening fields break the run. The compiler can permute members. |
+| ordered | Physical starting bits increase in declaration order. Gaps are allowed. Combine with contiguous for a fixed sequence without gaps. |
+| exclusive | Only members of this group can occupy the word. Unused bits stay free of other fields. |
+| prefer_together | The compiler may split the group. Exact modes minimize words first, then the number of split preferred groups within each compatible access, clock and shadow policy. |
+
+Contiguous, ordered and exclusive each require together. In Cameo-Reg, prefer_together alone turns off the default together. Explicitly requesting both is an error. Use together=false alone to leave fields independent. A group name is case-sensitive, scoped to the region and must have at least one member. Declare each group once. Multiple @group attributes may specify different options. A repeated setting is an error.
+
+### Cameo-Reg example
+
+```text
+@regblock(name = "settings", addr_width = 10, data_width = 32, auto_health = false)
+block settings {
+    pack CONTROL {
+        @group(together = true, contiguous = true, ordered = true)
+        group TIMING {
+            field DIVIDER (4) : rw = 0
+            field PERIOD (12) : rw = 0
+        }
+        @group(exclusive = true)
+        group CALIBRATION {
+            field TRIM (8) : rw = 0
+            field SCALE (8) : rw = 0
+        }
+        @group(prefer_together = true)
+        group DISPLAY {
+            field LEVEL (8) : rw = 0
+            field COLOR (8) : rw = 0
+        }
+    }
+}
+```
+
+The two timing fields occupy 16 consecutive bits with DIVIDER at the lower end. Even on an msb0 block the ordering rule follows physical LSB numbers. The two display fields fill the remaining 16 bits. The calibration fields own the second word and leave 16 bits unused. Sharing a register allows a single bus update when the software writes all required lanes. Grouping alone adds no hardware commit mechanism.
+
+### Equivalent Cameo-script example
+
+```text
+// Same inventory and grouping constraints as groups.rfg.
+rf.block("settings", "1.0.0", 10, 32, 100MHz, "direct, axi4_lite", "little", "lsb0",
+    "packed_views", "generic", "async_low", false, "")
+rf.pack("CONTROL", -1)
+// After name: together, contiguous, exclusive, preferTogether, ordered.
+rf.pack_group("TIMING", true, true, false, false, true)
+rf.pack_group("CALIBRATION", true, false, true, false, false)
+rf.pack_group("DISPLAY", false, false, false, true, false)
+rf.pack_field("DIVIDER", 4, "rw", 0, 1, -1, -1, "TIMING", "", false)
+rf.pack_field("PERIOD", 12, "rw", 0, 1, -1, -1, "TIMING", "", false)
+rf.pack_field("TRIM", 8, "rw", 0, 1, -1, -1, "CALIBRATION", "", false)
+rf.pack_field("SCALE", 8, "rw", 0, 1, -1, -1, "CALIBRATION", "", false)
+rf.pack_field("LEVEL", 8, "rw", 0, 1, -1, -1, "DISPLAY", "", false)
+rf.pack_field("COLOR", 8, "rw", 0, 1, -1, -1, "DISPLAY", "", false)
+rf.end_pack()
+```
+
+Call rf.pack_group inside rf.pack, before the first member. Pass the name followed by five Booleans in order — together, contiguous, exclusive, preferTogether, ordered. Use exactly the same name in rf.pack_field. Existing scripts that only specify the group string retain their same-word rule.
+
+### When a preference splits
+
+In an 8-bit word, two independent 5-bit fields each leave 3 bits. A preferred pair of 3-bit fields splits across the two words. Mark the same pair together and it needs a third word. At equal minimum word counts, keeping one extra preferred group intact wins. Splitting one group across three words costs one preference, just like splitting it across two. Incompatible policies are placed separately and each compatible subset is scored independently. Fast mode tries an earlier member's word first and makes no optimality claim.
+
+### Check both inputs
+
+From the checkout root after the Release build, follow the [checkout setup](index.md) for $cli.
+
+```powershell
+if (!(Test-Path -LiteralPath 'examples/packing' -PathType Container)) { throw 'Run from the repository root' }
+foreach ($ext in 'rfg', 'cameo') {
+    dotnet $cli audit "examples/packing/groups.$ext" --emit json
+    if ($LASTEXITCODE) { throw "Grouping failed for $ext" }
+}
+```
+
+AUD102 checks each final placement, including locked replay. For exact modes it checks for a smaller feasible layout and, if a preferred group split, a layout using the same word count with fewer splits. Verified mode also compares both objectives with Z3. Changing a rule invalidates a reviewed lock even when the new layout could use the same offsets. Regenerate and review the lock before adopting the change.
 
 ## Mix manual and optimized registers
 
@@ -177,7 +258,8 @@ The request uses case-sensitive JSON properties. Unknown and duplicate keys fail
 | alignment | Positive LSB multiple in bits, up to the word width. Defaults to one. For byte alignment use 8. |
 | access | One of rw, ro, wo, w1c or w1p. Different access modes occupy separate words. A ro field has a hardware input and w1c has hardware set. |
 | reset | Unsigned integer raw code that fits the field. Default zero. |
-| group | Same case-sensitive identifier requires the same register. Members can have gaps. Ungrouped fields can occupy remaining space. |
+| group | Same case-sensitive identifier requires the same register. Members can have gaps. Ungrouped fields can occupy remaining space by default. |
+| rules | Optional object repeated identically on each member. Use together, contiguous, exclusive, preferTogether and ordered. For a preference specify `{"together":false,"preferTogether":true}`. |
 | clock | Omit for the bus clock. Otherwise match a declared clock by name. Only rw and ro use the multi-cycle handshake in this planner. |
 | shadow | Default false. True requires bus-clock rw. The entire word follows the [shadow commit protocol](shadow.md). |
 
@@ -185,7 +267,7 @@ Declare additional clocks with a top-level array such as `"clocks": [{"name":"ad
 
 ## How the minimum is established
 
-The planner partitions fields by access, clock and shadow policy. These classes cannot share words, so the global minimum is the sum of the class minima. For each class the initial lower bound is the total field width divided by usable bits per word, rounded up, or the number of distinct pinned words if larger. The C# search tries successively larger word counts. It precomputes allowed positions and tests collisions with 64-bit masks. After pinned groups are placed, words with identical occupancy admit the same suffix placements. The search can skip equivalent choices and cache exhausted states. A bounded cache limits storage, and explicit search frames avoid deep recursion. Aligned intervals must stay within the word, avoid reserved ranges and be disjoint from other fields in that word. The first satisfiable count is minimal because all smaller candidates are either below the capacity bound or unsatisfiable.
+The planner partitions fields by access, clock and shadow policy. These classes cannot share words, so the global minimum is the sum of the class minima. For each class the initial lower bound is the total field width divided by usable bits per word, rounded up, or the number of distinct pinned words if larger. The C# search tries successively larger word counts. It precomputes allowed positions and tests collisions with 64-bit masks. After pinned groups are placed, words with identical occupancy admit the same suffix placements when no soft preferences apply. When preferences matter the search distinguishes nonempty words by membership and disables occupancy-only caching. The search can skip equivalent choices and cache exhausted states. A bounded cache limits storage, and explicit search frames avoid deep recursion. Aligned intervals must stay within the word, avoid reserved ranges and be disjoint from other fields in that word. The first satisfiable count is minimal because all smaller candidates are either below the capacity bound or unsatisfiable.
 
 Free word numbering follows first use to remove equivalent permutations. Physical bit masks independently check the returned placements before RegForge parses the proposal and checks the elaborated fields. The objective counts registers. It does not minimize gates, routing, toggle activity or timing delay. There is no existing-address preservation objective, per-word hole list or optimization of an existing .rfg.
 
