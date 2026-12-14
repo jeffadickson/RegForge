@@ -159,7 +159,15 @@ public static class DeepAudit
                 (reg.CdcStages is >= 2 and <= 4 && block.ClockDomains.Count(d => d.Name == reg.ClockDomain) == 1)),
                 $"Incomplete CDC for {reg.Name}.");
             if (domain) crossings++;
-            if (reg.Hardening == HardeningKind.Shadow)
+            if (reg.AliasOf is { } name)
+            {
+                var target = block.Registers.SingleOrDefault(r => r.Name == name);
+                Require(target != null && target.AliasOf == null && target.Kind == RegisterKind.Standard &&
+                    target.LockName == reg.LockName && target.WriteMask == reg.WriteMask &&
+                    target.Hardening == reg.Hardening && target.Fields.SequenceEqual(reg.Fields),
+                    $"Incorrect backing semantics for {reg.Name}.");
+            }
+            else if (reg.Hardening == HardeningKind.Shadow)
             {
                 shadows++;
                 Require(!domain && reg.Kind == RegisterKind.Standard && !reg.IsExternal && reg.AliasOf == null &&

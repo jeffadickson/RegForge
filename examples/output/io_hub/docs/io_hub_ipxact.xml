@@ -132,17 +132,24 @@
           </ipxact:reset>
           <ipxact:field>
             <ipxact:name>ENABLE</ipxact:name>
-            <ipxact:description></ipxact:description>
+            <ipxact:description>Master enable</ipxact:description>
             <ipxact:bitOffset>0</ipxact:bitOffset>
             <ipxact:bitWidth>1</ipxact:bitWidth>
             <ipxact:access>read-write</ipxact:access>
           </ipxact:field>
           <ipxact:field>
             <ipxact:name>LOOPBACK</ipxact:name>
-            <ipxact:description></ipxact:description>
+            <ipxact:description>Loopback diagnostic mode</ipxact:description>
             <ipxact:bitOffset>1</ipxact:bitOffset>
             <ipxact:bitWidth>1</ipxact:bitWidth>
             <ipxact:access>read-write</ipxact:access>
+          </ipxact:field>
+          <ipxact:field>
+            <ipxact:name>GO</ipxact:name>
+            <ipxact:description>Trigger waveform DMA burst</ipxact:description>
+            <ipxact:bitOffset>2</ipxact:bitOffset>
+            <ipxact:bitWidth>1</ipxact:bitWidth>
+            <ipxact:access>write-only</ipxact:access>
           </ipxact:field>
         </ipxact:register>
         <ipxact:register>
@@ -231,7 +238,7 @@
           <ipxact:addressOffset>0x104</ipxact:addressOffset>
           <ipxact:size>32</ipxact:size>
           <ipxact:reset>
-            <ipxact:value>0x63F717C3</ipxact:value>
+            <ipxact:value>0x2078FE33</ipxact:value>
           </ipxact:reset>
           <ipxact:field>
             <ipxact:name>HASH</ipxact:name>

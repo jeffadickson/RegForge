@@ -8,7 +8,7 @@
   <peripherals>
     <peripheral>
       <name>STARTRACKER_ADCS</name>
-      <description>StarTracker-G4 Autonomous Attitude Determination &amp; Control (ADCS) Flight Computer Killer Flagship End-to-End Example demonstrating EVERY RegForge feature together: - Controlled DO-254 DAL-B per-file-type @banner headers &amp; footers - 3-Byte Timed Sequence Lock (ADCS_SAFE_LOCK: 0x53-&gt;0x54-&gt;0x41, 10ms seq, 60s unlock, auto-relock) - Every-Cycle Self-Refreshing TMR (ADCS_MODE_CTRL) + Hsiao (39,32) SECDED + Scrub (PID_KP, PID_KD) - Shadowed Dual-Write (THRUSTER_ARM) + Atomic Upper-Half Write-Mask (POWER_SWITCHES) - 96-Bit 3-Register Atomic CDC Mailbox (SLEW_TARGET) + Universal Whole-Block CDC Bus Bridge - Hardware FIFOs (STAR_CENTROID_FIFO RX, TELEM_DOWNLINK_FIFO TX), 16-Word Burst Memory Window (STAR_CATALOG_LUT) - Saturating Hardware Counter (FRAME_COUNTER), Zero-Flop Alias (MODE_ALIAS), 128-Bit Wide Key (MISSION_AUTH_KEY) - Direct + AXI4-Lite + AXI4-Full + APB4 + RISC + Wishbone + TileLink-UL + SPI Slave + Ext-Chip SPI + Debug UART + VHDL-2008! (Block startracker_g4 v2.4.0, Schema 0xF6852A34)</description>
+      <description>StarTracker-G4 Autonomous Attitude Determination &amp; Control (ADCS) Flight Computer Killer Flagship End-to-End Example demonstrating EVERY RegForge feature together: - Controlled DO-254 DAL-B per-file-type @banner headers &amp; footers - 3-Byte Timed Sequence Lock (ADCS_SAFE_LOCK: 0x53-&gt;0x54-&gt;0x41, 10ms seq, 60s unlock, auto-relock) - Every-Cycle Self-Refreshing TMR (ADCS_MODE_CTRL) + Hsiao (39,32) SECDED + Scrub (PID_KP, PID_KD) - Shadowed Dual-Write (THRUSTER_ARM) + Atomic Upper-Half Write-Mask (POWER_SWITCHES) - 96-Bit 3-Register Atomic CDC Mailbox (SLEW_TARGET) + Universal Whole-Block CDC Bus Bridge - Hardware FIFOs (STAR_CENTROID_FIFO RX, TELEM_DOWNLINK_FIFO TX), 16-Word Burst Memory Window (STAR_CATALOG_LUT) - Saturating Hardware Counter (FRAME_COUNTER), Zero-Flop Alias (MODE_ALIAS), 128-Bit Wide Key (MISSION_AUTH_KEY) - Direct + AXI4-Lite + AXI4-Full + APB4 + RISC + Wishbone + TileLink-UL + SPI Slave + Ext-Chip SPI + Debug UART + VHDL-2008! (Block startracker_g4 v2.4.0, Schema 0xC63A3359)</description>
       <baseAddress>0x40000000</baseAddress>
       <addressBlock>
         <offset>0x0</offset>
@@ -74,20 +74,34 @@
           <description>Zero-Flop Alias of ADCS_MODE_CTRL for Fast Telemetry Readback</description>
           <addressOffset>0x8</addressOffset>
           <size>32</size>
-          <resetValue>0x0</resetValue>
+          <resetValue>0x20</resetValue>
           <fields>
             <field>
               <name>WHEEL_EN</name>
-              <description></description>
+              <description>Reaction wheel torque master enable</description>
               <bitOffset>0</bitOffset>
               <bitWidth>1</bitWidth>
               <access>read-write</access>
             </field>
             <field>
               <name>MODE</name>
-              <description></description>
+              <description>Autonomous attitude operating mode</description>
               <bitOffset>1</bitOffset>
               <bitWidth>3</bitWidth>
+              <access>read-write</access>
+            </field>
+            <field>
+              <name>EXPOSE_TRIG</name>
+              <description>Trigger optical star-centroid exposure</description>
+              <bitOffset>4</bitOffset>
+              <bitWidth>1</bitWidth>
+              <access>write-only</access>
+            </field>
+            <field>
+              <name>KALMAN_EN</name>
+              <description>Closed-loop Kalman filter enable</description>
+              <bitOffset>5</bitOffset>
+              <bitWidth>1</bitWidth>
               <access>read-write</access>
             </field>
           </fields>
@@ -429,7 +443,7 @@
           <description>Deterministic CRC-32 schema hash matching .regmap.json and UART RFGP PING.</description>
           <addressOffset>0x104</addressOffset>
           <size>32</size>
-          <resetValue>0xF6852A34</resetValue>
+          <resetValue>0xC63A3359</resetValue>
           <fields>
             <field>
               <name>HASH</name>
@@ -1182,7 +1196,7 @@
     </peripheral>
     <peripheral>
       <name>IO_HUB</name>
-      <description>Multi-Bus Adapter, Hardware FIFO &amp; Burst Memory Window Showcase Demonstrates: - AXI4-Lite -&gt; RISC / OBI Native Bus Adapter + RISC Slave + Wishbone B4 Slave - 4-Wire SPI Mode 0 Slave Register Bridge (@spi_slave) - Off-Chip External SPI Master Device Adapter (@ext_chip) - First-class Hardware FIFO registers (fifo_tx, fifo_rx, fifo_bi) with full/empty SLVERR - Contiguous 16-word Burst Memory Window (WAVE_RAM @ 0x040..0x07C) - CMSIS-SVD, UVM RAL, and Rust #![no_std] ecosystem exports! (Block io_hub v1.0.0, Schema 0x63F717C3)</description>
+      <description>Multi-Bus Adapter, Hardware FIFO &amp; Burst Memory Window Showcase Demonstrates: - AXI4-Lite -&gt; RISC / OBI Native Bus Adapter + RISC Slave + Wishbone B4 Slave - 4-Wire SPI Mode 0 Slave Register Bridge (@spi_slave) - Off-Chip External SPI Master Device Adapter (@ext_chip) - First-class Hardware FIFO registers (fifo_tx, fifo_rx, fifo_bi) with full/empty SLVERR - Contiguous 16-word Burst Memory Window (WAVE_RAM @ 0x040..0x07C) - CMSIS-SVD, UVM RAL, and Rust #![no_std] ecosystem exports! (Block io_hub v1.0.0, Schema 0x2078FE33)</description>
       <baseAddress>0x40020000</baseAddress>
       <addressBlock>
         <offset>0x0</offset>
@@ -1309,17 +1323,24 @@
           <fields>
             <field>
               <name>ENABLE</name>
-              <description></description>
+              <description>Master enable</description>
               <bitOffset>0</bitOffset>
               <bitWidth>1</bitWidth>
               <access>read-write</access>
             </field>
             <field>
               <name>LOOPBACK</name>
-              <description></description>
+              <description>Loopback diagnostic mode</description>
               <bitOffset>1</bitOffset>
               <bitWidth>1</bitWidth>
               <access>read-write</access>
+            </field>
+            <field>
+              <name>GO</name>
+              <description>Trigger waveform DMA burst</description>
+              <bitOffset>2</bitOffset>
+              <bitWidth>1</bitWidth>
+              <access>write-only</access>
             </field>
           </fields>
         </register>
@@ -1408,7 +1429,7 @@
           <description>Deterministic CRC-32 schema hash matching .regmap.json and UART RFGP PING.</description>
           <addressOffset>0x104</addressOffset>
           <size>32</size>
-          <resetValue>0x63F717C3</resetValue>
+          <resetValue>0x2078FE33</resetValue>
           <fields>
             <field>
               <name>HASH</name>

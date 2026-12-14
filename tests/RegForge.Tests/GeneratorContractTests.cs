@@ -16,7 +16,7 @@ public sealed class GeneratorContractTests
     private static readonly (string Input, int Count)[] Inputs =
     [
         ("01_spacecraft_telemetry.rfg", 74), ("06_watchdog_seq_lock.rfg", 57),
-        ("08_bus_adapters_fifo_mem.rfg", 66), ("10_cameoreg_v2_showcase.rfg", 56)
+        ("08_bus_adapters_fifo_mem.rfg", 69), ("10_cameoreg_v2_showcase.rfg", 56)
     ];
 
     [Theory]

@@ -416,6 +416,13 @@ public static class DesignRuleChecker
                 diags.Add(new Diagnostic(DiagnosticSeverity.Error, "DRC083", $"Mailbox group '{grp.Key}' has {commits} commit registers; at most 1 is allowed.", members[0].Span));
         }
 
+        WideRegisters.Validate(block, diags);
+        // A full-word alias inherits storage policy after field validation and before
+        // deriving the ABI. This also puts alias addresses into the lock controller.
+        RegisterViews.BindBanks(block, diags);
+        RegisterViews.BindConditions(block, diags);
+        RegisterViews.NormalizeAliases(block, diags);
+
         // Hash the elaborated calibration (derived scale, bounds and raw-sorted LUT).
         block.SchemaHash = ComputeSchemaHash(block);
         var hashReg = block.Registers.FirstOrDefault(r => r.Name == "RF_SCHEMA_HASH");
@@ -595,6 +602,12 @@ public static class DesignRuleChecker
         foreach (var r in block.Registers)
         {
             if (r.Name == "RF_SCHEMA_HASH") continue;
+            if (r.CommitGroup != null || r.SnapshotGroup != null)
+                sb.Append("sequence:").Append(r.CommitGroup).Append('/').Append(r.SnapshotGroup).Append('\n');
+            if (r.AliasOf != null) sb.Append("alias:").Append(r.AliasOf).Append('\n');
+            if (r.ReadCondition != null) sb.Append("read_when:").Append(r.ReadCondition).Append('\n');
+            if (r.Indirect != null) sb.Append("indirect:").Append(r.Indirect).Append('\n');
+            if (r.WriteCondition != null) sb.Append("write_when:").Append(r.WriteCondition).Append('\n');
             sb.Append(r.Name).Append('@').Append(r.Offset).Append(':').Append(r.Hardening)
               .Append(':').Append(r.LockName ?? "").Append(':').Append(r.ClockDomain ?? "").Append(':').Append(r.CdcKind).Append('\n');
             foreach (var f in r.Fields.OrderBy(x => x.Lsb))

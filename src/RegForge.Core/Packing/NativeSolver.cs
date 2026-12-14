@@ -21,6 +21,7 @@ internal static class NativeSolver
     internal static LayoutSolver.Layout Solve(PackingRequest p, int capacity, PackingMode mode, CancellationToken token)
     {
         if (!Enum.IsDefined(mode)) throw new ArgumentException("Invalid packing mode.");
+        if (PhysicalPacking.Required(p)) return PhysicalPacking.Solve(p, capacity, mode, token);
         var items = new List<LayoutSolver.Item>();
         var pinned = p.Fields.Select(f => f.Word).OfType<int>().ToHashSet();
         ulong reserved = p.Reserved!.Aggregate(0UL, (mask, r) => mask | LayoutSolver.Mask(r.Lsb, r.Width));

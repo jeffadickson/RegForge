@@ -108,6 +108,12 @@ public sealed partial class CameoRegParser
                 int low = Match(TokenKind.Colon) ? PackNumber(block) : high;
                 Expect(TokenKind.RBracket, "']'");
                 if (high >= block.DataWidth || high < low) PackError("Invalid physical reserved range.");
+                else if (CheckIdent("word"))
+                {
+                    Next();
+                    Expect(TokenKind.Equals, "'='");
+                    pack.ReserveWord(PackNumber(block), high, low);
+                }
                 else pack.Reserve(high, low);
                 Match(TokenKind.Semi);
             }

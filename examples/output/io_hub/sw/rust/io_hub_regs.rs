@@ -1,9 +1,9 @@
 //! Auto-generated `#![no_std]` Rust Register HAL for `io_hub`.
-//! Version: 1.0.0 | Schema Hash: 0x63F717C3 | Width: 32-bit (Little)
+//! Version: 1.0.0 | Schema Hash: 0x2078FE33 | Width: 32-bit (Little)
 #![allow(dead_code, non_camel_case_types)]
 
 pub const MAGIC_ID: u32 = 0x52464731;
-pub const SCHEMA_HASH: u32 = 0x63F717C3;
+pub const SCHEMA_HASH: u32 = 0x2078FE33;
 pub const DATA_WIDTH: usize = 32;
 pub const DATA_MASK: u32 = 0xFFFFFFFF;
 pub const ADDR_STRIDE: usize = 4;
@@ -127,12 +127,12 @@ pub mod reg_pkt_counter {
 
 /// Register `HUB_CTRL_ALIAS` @ `0x84` — Zero-Flop Register Alias sharing HUB_CTRL storage at offset 0x084
 /// ```text
-/// +--------+----------+--------+
-/// | [31:2] |   [1]    |  [0]   |
-/// +--------+----------+--------+
-/// |  rsvd  | LOOPBACK | ENABLE |
-/// |   --   |    RW    |   RW   |
-/// +--------+----------+--------+
+/// +--------+------+----------+--------+
+/// | [31:3] | [2]  |   [1]    |  [0]   |
+/// +--------+------+----------+--------+
+/// |  rsvd  |  GO  | LOOPBACK | ENABLE |
+/// |   --   | W1P  |    RW    |   RW   |
+/// +--------+------+----------+--------+
 /// ```
 pub mod reg_hub_ctrl_alias {
     pub const OFFSET: usize = 0x84;
@@ -145,6 +145,10 @@ pub mod reg_hub_ctrl_alias {
     pub const LOOPBACK_MASK: u32 = 0x2;
     #[inline] pub const fn get_loopback(v: u32) -> u32 { (v >> 1) & 0x1 }
     #[inline] pub const fn set_loopback(reg: u32, v: u32) -> u32 { (reg & !0x2) | ((v & 0x1) << 1) }
+    pub const GO_LSB: u32 = 2;
+    pub const GO_MASK: u32 = 0x4;
+    #[inline] pub const fn get_go(v: u32) -> u32 { (v >> 2) & 0x1 }
+    #[inline] pub const fn set_go(reg: u32, v: u32) -> u32 { (reg & !0x4) | ((v & 0x1) << 2) }
 }
 
 /// Register `AES_KEY_128_W0` @ `0x90` — Wide 128-Bit AES Key Auto-Split into 4 Consecutive 32-Bit Words (0x090..0x09C) (Wide 128-bit word 0: bits [31:0])
@@ -248,7 +252,7 @@ pub mod reg_rf_magic_id {
 /// ```
 pub mod reg_rf_schema_hash {
     pub const OFFSET: usize = 0x104;
-    pub const RESET: u32 = 0x63F717C3;
+    pub const RESET: u32 = 0x2078FE33;
     pub const HASH_LSB: u32 = 0;
     pub const HASH_MASK: u32 = 0xFFFFFFFF;
     #[inline] pub const fn get_hash(v: u32) -> u32 { (v >> 0) & 0xFFFFFFFF }

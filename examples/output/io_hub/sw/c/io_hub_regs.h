@@ -1,6 +1,6 @@
 /**
  * @file io_hub_regs.h
- * @brief Auto-generated C99 Register Map Header for `io_hub` (Schema 0x63F717C3).
+ * @brief Auto-generated C99 Register Map Header for `io_hub` (Schema 0x2078FE33).
  */
 #ifndef REGFORGE_IO_HUB_REGS_H
 #define REGFORGE_IO_HUB_REGS_H
@@ -8,7 +8,7 @@
 #include <stdint.h>
 
 #define IO_HUB_MAGIC_ID     0x52464731U
-#define IO_HUB_SCHEMA_HASH  0x63F717C3U
+#define IO_HUB_SCHEMA_HASH  0x2078FE33U
 #define IO_HUB_DATA_WIDTH   32U
 #define IO_HUB_DATA_MASK    0xFFFFFFFFU
 #define IO_HUB_ADDR_WIDTH   10U
@@ -121,12 +121,12 @@
 #define IO_HUB_PKT_COUNTER_COUNT_SET(v) (((((uint32_t)(v)) & 0xFFFFFFFFU) << IO_HUB_PKT_COUNTER_COUNT_LSB))
 
 /* HUB_CTRL_ALIAS @ 0x84 — Zero-Flop Register Alias sharing HUB_CTRL storage at offset 0x084
- * +--------+----------+--------+
- * | [31:2] |   [1]    |  [0]   |
- * +--------+----------+--------+
- * |  rsvd  | LOOPBACK | ENABLE |
- * |   --   |    RW    |   RW   |
- * +--------+----------+--------+
+ * +--------+------+----------+--------+
+ * | [31:3] | [2]  |   [1]    |  [0]   |
+ * +--------+------+----------+--------+
+ * |  rsvd  |  GO  | LOOPBACK | ENABLE |
+ * |   --   | W1P  |    RW    |   RW   |
+ * +--------+------+----------+--------+
  */
 #define IO_HUB_HUB_CTRL_ALIAS_OFFSET  0x84U
 #define IO_HUB_HUB_CTRL_ALIAS_RESET   0x1U
@@ -140,6 +140,11 @@
 #define IO_HUB_HUB_CTRL_ALIAS_LOOPBACK_MASK   0x2U
 #define IO_HUB_HUB_CTRL_ALIAS_LOOPBACK_GET(v) ((((uint32_t)(v)) >> IO_HUB_HUB_CTRL_ALIAS_LOOPBACK_LSB) & 0x1U)
 #define IO_HUB_HUB_CTRL_ALIAS_LOOPBACK_SET(v) (((((uint32_t)(v)) & 0x1U) << IO_HUB_HUB_CTRL_ALIAS_LOOPBACK_LSB))
+#define IO_HUB_HUB_CTRL_ALIAS_GO_LSB    2U
+#define IO_HUB_HUB_CTRL_ALIAS_GO_WIDTH  1U
+#define IO_HUB_HUB_CTRL_ALIAS_GO_MASK   0x4U
+#define IO_HUB_HUB_CTRL_ALIAS_GO_GET(v) ((((uint32_t)(v)) >> IO_HUB_HUB_CTRL_ALIAS_GO_LSB) & 0x1U)
+#define IO_HUB_HUB_CTRL_ALIAS_GO_SET(v) (((((uint32_t)(v)) & 0x1U) << IO_HUB_HUB_CTRL_ALIAS_GO_LSB))
 
 /* AES_KEY_128_W0 @ 0x90 — Wide 128-Bit AES Key Auto-Split into 4 Consecutive 32-Bit Words (0x090..0x09C) (Wide 128-bit word 0: bits [31:0])
  * +--------+
@@ -230,7 +235,7 @@
  * +---------+
  */
 #define IO_HUB_RF_SCHEMA_HASH_OFFSET  0x104U
-#define IO_HUB_RF_SCHEMA_HASH_RESET   0x63F717C3U
+#define IO_HUB_RF_SCHEMA_HASH_RESET   0x2078FE33U
 #define IO_HUB_RF_SCHEMA_HASH_HASH_LSB    0U
 #define IO_HUB_RF_SCHEMA_HASH_HASH_WIDTH  32U
 #define IO_HUB_RF_SCHEMA_HASH_HASH_MASK   0xFFFFFFFFU

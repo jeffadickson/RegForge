@@ -28,6 +28,7 @@ public static class Program
             int exitCode = command switch
             {
                 "pack" => RunPack(args[1..]),
+                "measure-pack" => RunMeasurePack(args[1..]),
                 "audit" => RunGenerate(args[1..], auditOnly: true),
                 "generate" or "gen" => RunGenerate(args[1..]),
                 "validate" or "check" => RunValidate(args[1..]),
@@ -94,6 +95,24 @@ public static class Program
         _ => throw new ArgumentException("Choose --packing-mode fast, optimal or verified.")
     };
 
+    private static int RunMeasurePack(string[] args)
+    {
+        if (args.Length < 4)
+            throw new ArgumentException("Usage: regforge measure-pack <objective> <empty-directory> <first-spec> <second-spec> ...");
+        string output = Path.GetFullPath(args[1]);
+        if (!Directory.Exists(output) || Directory.EnumerateFileSystemEntries(output).Any())
+            throw new ArgumentException("Supply an existing empty measurement directory.");
+        var candidates = args.Skip(2).Select(path => new RegForge.Core.Packing.PackingCandidate(Path.GetFileName(path),
+            CameoRegScriptHost.RunFromFile(path, EmitTargets.None))).ToArray();
+        var result = RegForge.Core.Packing.PackingCost.Measure(candidates, args[0], output);
+        string json = System.Text.Json.JsonSerializer.Serialize(result, new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
+        string file = Path.Combine(output, "selection.json");
+        using (var stream = new FileStream(file, FileMode.CreateNew, FileAccess.Write))
+        using (var writer = new StreamWriter(stream)) writer.Write(json);
+        Console.WriteLine(json);
+        return 0;
+    }
+
     private static int RunPack(string[] args)
     {
         if (args.Length < 3 || args[1] is not ("-o" or "--out"))
@@ -127,7 +146,8 @@ public static class Program
     {
         if (args.Length == 0) { Console.Error.WriteLine("Missing input specification file."); return 1; }
         string input = args[0];
-        string? report = null, locked = null;
+        string? report = null, locked = null, prior = null;
+        bool preserve = false;
         var mode = RegForge.Core.Packing.PackingMode.Optimal;
         string outDir = "generated";
         string emitSpec = "all";
@@ -164,6 +184,11 @@ public static class Program
                     if (++i >= args.Length) throw new ArgumentException("Missing packing mode.");
                     mode = ParseMode(args[i]);
                     break;
+                case "--preserve-layout" or "--prefer-layout":
+                    preserve = args[i] == "--preserve-layout";
+                    if (prior != null || ++i == args.Length) throw new ArgumentException("Supply one previous specification.");
+                    prior = Path.GetFullPath(args[i]);
+                    break;
                 case "--packing-report" or "--freeze-layout":
                     if (report != null || ++i == args.Length) throw new ArgumentException("Supply one new report path.");
                     report = Path.GetFullPath(args[i]);
@@ -186,7 +211,16 @@ public static class Program
 
         if (report != null && mode == RegForge.Core.Packing.PackingMode.Fast)
             throw new ArgumentException("Use optimal or verified for a certified report.");
-        var packing = new RegForge.Core.Packing.PackingSession(locked == null ? null : File.ReadAllText(locked), mode);
+        RegForge.Core.Packing.PackingSession packing;
+        if (prior != null)
+        {
+            if (locked != null) throw new ArgumentException("Cannot optimize during locked replay.");
+            var baseline = CameoRegScriptHost.RunFromFile(prior, EmitTargets.None);
+            if (baseline.HasErrors || baseline.Audit?.Passed != true)
+                throw new ArgumentException($"Invalid previous map: {string.Join(" ", baseline.Diagnostics)}");
+            packing = new(baseline.Block, preserve, mode);
+        }
+        else packing = new(locked == null ? null : File.ReadAllText(locked), mode);
         var targets = RegForgePipeline.ParseTargets(emitSpec);
         var result = CameoRegScriptHost.RunFromFile(input, targets, bitPacking, b =>
         {
@@ -595,10 +629,12 @@ RegForge — Aerospace-Grade Verilog/SystemVerilog Register Generator & HSE Tool
 Usage:
   regforge generate  <spec.rfg|script.cameo> -o <dir> [--freeze-layout new.json | --packing-report new.json]
                      [--locked-layout reviewed.json]  (replay without Z3)
+                     [--preserve-layout previous.rfg | --prefer-layout previous.rfg]
   regforge audit     <spec> [--emit <targets>]  (mandatory checks only, prints evidence, writes nothing)
   regforge diff      <old> <new> [--system] [--md]  (--system compares SoC layout locks)
   regforge soc       <system.soc.rfg|system.soc.cameo|soc.json> [-o <dir>] [--jobs N] [--prefer-layout old.json] [--packages catalog.json] [--views file.views.rfg] [--hierarchy] [--audit] [--freeze-layout file | --locked-layout file]
   regforge pack      <fields.json> -o <new-layout.rfg>
+  regforge measure-pack <area|routing|switching|frequency> <empty-directory> <first-spec> <second-spec> ...
   pack and generate  [--packing-mode optimal|fast|verified]  (only verified requires Z3 on PATH)
   regforge generate  <spec.(rfg|rdl|yaml|json)> -o <outdir> [--emit <targets>] [--bit-packing <mode>]
   regforge validate  <spec.(rfg|rdl|yaml|json)>

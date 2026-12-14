@@ -77,20 +77,34 @@
           <description>Zero-Flop Alias of ADCS_MODE_CTRL for Fast Telemetry Readback</description>
           <addressOffset>0x8</addressOffset>
           <size>32</size>
-          <resetValue>0x0</resetValue>
+          <resetValue>0x20</resetValue>
           <fields>
             <field>
               <name>WHEEL_EN</name>
-              <description></description>
+              <description>Reaction wheel torque master enable</description>
               <bitOffset>0</bitOffset>
               <bitWidth>1</bitWidth>
               <access>read-write</access>
             </field>
             <field>
               <name>MODE</name>
-              <description></description>
+              <description>Autonomous attitude operating mode</description>
               <bitOffset>1</bitOffset>
               <bitWidth>3</bitWidth>
+              <access>read-write</access>
+            </field>
+            <field>
+              <name>EXPOSE_TRIG</name>
+              <description>Trigger optical star-centroid exposure</description>
+              <bitOffset>4</bitOffset>
+              <bitWidth>1</bitWidth>
+              <access>write-only</access>
+            </field>
+            <field>
+              <name>KALMAN_EN</name>
+              <description>Closed-loop Kalman filter enable</description>
+              <bitOffset>5</bitOffset>
+              <bitWidth>1</bitWidth>
               <access>read-write</access>
             </field>
           </fields>
@@ -430,7 +444,7 @@
           <description>Deterministic CRC-32 schema hash matching .regmap.json and UART RFGP PING.</description>
           <addressOffset>0x104</addressOffset>
           <size>32</size>
-          <resetValue>0xF6852A34</resetValue>
+          <resetValue>0xC63A3359</resetValue>
           <fields>
             <field>
               <name>HASH</name>

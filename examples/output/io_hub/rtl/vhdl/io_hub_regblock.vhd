@@ -1,6 +1,6 @@
 -- =============================================================================
 -- RegForge Auto-Generated VHDL-2008 Register Block: io_hub_regblock
--- Version: 1.0.0 | Schema Hash: 0x63F717C3
+-- Version: 1.0.0 | Schema Hash: 0x2078FE33
 -- Addr Width: 10 | Data Width: 32 | Endian: Little (Bus: Little) | BitOrder: Lsb0
 -- IEEE 1076-2008 Synthesizable | Zero Latches | GHDL --std=08 Verified
 -- =============================================================================
@@ -344,7 +344,7 @@ begin
                 end if;
                 if unsigned(req_addr) = to_unsigned(260, 10) then
                     v_matched := true;
-                    v_rdata := "01100011111101110001011111000011"; if bus_wr = '1' then v_err := '1'; end if;
+                    v_rdata := "00100000011110001111111000110011"; if bus_wr = '1' then v_err := '1'; end if;
                 end if;
                 if unsigned(req_addr) = to_unsigned(264, 10) then
                     v_matched := true;

@@ -149,7 +149,23 @@ public static class RegMapJsonGenerator
             }).ToArray()
         };
 
-        return JsonSerializer.Serialize(payload, new JsonSerializerOptions { WriteIndented = true });
+        if (block.Registers.All(r => r.Indirect == null && r.AliasOf == null && r.ReadCondition == null && r.WriteCondition == null)) return SequenceApi.Manifest(block, payload);
+        // Keep the manifest byte-identical for maps with no address views.
+        var root = JsonSerializer.SerializeToNode(payload)!;
+        var registers = root["registers"]!.AsArray();
+        for (int i = 0; i < registers.Count; i++)
+        {
+            var reg = block.Registers[i];
+            var slot = registers[i]!;
+            if (reg.AliasOf is { } target) slot["alias_of"] = target;
+            if (reg.Indirect != null)
+                slot["indirect"] = JsonSerializer.SerializeToNode(reg.Indirect, JsonSerializerOptions.Web);
+            if (reg.ReadCondition != null)
+                slot["read_when"] = JsonSerializer.SerializeToNode(reg.ReadCondition, JsonSerializerOptions.Web);
+            if (reg.WriteCondition != null)
+                slot["write_when"] = JsonSerializer.SerializeToNode(reg.WriteCondition, JsonSerializerOptions.Web);
+        }
+        return SequenceApi.Manifest(block, root);
     }
 
     private static object BuildSecdedInfo(int dataWidth)

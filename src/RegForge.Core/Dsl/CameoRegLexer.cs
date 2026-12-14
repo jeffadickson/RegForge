@@ -246,6 +246,8 @@ public sealed class CameoRegLexer
             int digitsStart = _pos;
             while (_pos < _src.Length && (_src[_pos] is '0' or '1' or '_')) Advance();
             string clean = _src[digitsStart.._pos].Replace("_", "");
+            if (clean.Length == 0 || clean.TrimStart('0').Length > 64)
+                diagnostics.Add(new Diagnostic(DiagnosticSeverity.Error, "RF003", "Invalid or oversized binary literal.", span));
             ulong v = 0;
             foreach (char ch in clean)
                 v = (v << 1) | (uint)(ch - '0');

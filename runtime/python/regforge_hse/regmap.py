@@ -129,6 +129,33 @@ class FieldSpec:
 
 
 @dataclass(frozen=True)
+class BankRoute:
+    """Byte-address route resolved from a committed selector word."""
+
+    source: str
+    offset: int
+    mask: int
+    shift: int
+    start: int
+    stride: int
+    count: int
+
+
+@dataclass(frozen=True)
+class AccessPredicate:
+    """Bound software gate evaluated against the current selector word."""
+
+    source: str
+    offset: int
+    mask: int
+    expected: int
+    invert: bool
+
+    def allows(self, word: int) -> bool:
+        return ((word & self.mask) == self.expected) != self.invert
+
+
+@dataclass(frozen=True)
 class RegisterSpec:
     name: str
     offset: int
@@ -146,6 +173,10 @@ class RegisterSpec:
     mailbox_group: Optional[str] = None
     mailbox_commit: bool = False
     fields: List[FieldSpec] = field(default_factory=list)
+    alias_of: Optional[str] = None
+    indirect: Optional[BankRoute] = None
+    read_when: Optional[AccessPredicate] = None
+    write_when: Optional[AccessPredicate] = None
 
     @property
     def uses_upper_half_write_mask(self) -> bool:
@@ -267,6 +298,10 @@ class RegMapManifest:
                     mailbox_group=r.get("mailbox_group"),
                     mailbox_commit=bool(r.get("mailbox_commit", False)),
                     fields=fields,
+                    alias_of=r.get("alias_of"),
+                    indirect=BankRoute(**r["indirect"]) if "indirect" in r else None,
+                    read_when=AccessPredicate(**r["read_when"]) if "read_when" in r else None,
+                    write_when=AccessPredicate(**r["write_when"]) if "write_when" in r else None,
                 )
             )
 

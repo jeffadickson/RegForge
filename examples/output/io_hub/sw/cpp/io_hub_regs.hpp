@@ -4,7 +4,7 @@
  *
  * @details
  * - Version       : 1.0.0
- * - Schema Hash   : 0x63F717C3 (matches FPGA RF_SCHEMA_HASH & UART RFGP PING)
+ * - Schema Hash   : 0x2078FE33 (matches FPGA RF_SCHEMA_HASH & UART RFGP PING)
  * - Address Width : 10 bits | Data Width: 32 bits
  * - Endianness    : Logical=Little, Bus=Little, BitOrder=Lsb0
  * - Bit Packing   : PackedViews
@@ -36,7 +36,7 @@ struct BlockInfo {
     static constexpr const char* kName        = "io_hub";
     static constexpr const char* kVersion     = "1.0.0";
     static constexpr uint32_t    kMagicId     = 0x52464731U;
-    static constexpr uint32_t    kSchemaHash  = 0x63F717C3U;
+    static constexpr uint32_t    kSchemaHash  = 0x2078FE33U;
     static constexpr unsigned    kAddrWidth   = 10U;
     static constexpr unsigned    kDataWidth   = 32U;
     static constexpr unsigned    kByteWidth   = 4U;
@@ -583,14 +583,14 @@ namespace reg_pkt_counter {
 /**
  * @brief Register `HUB_CTRL_ALIAS` at offset `0x84` (reset `0x1`).
  * @details Zero-Flop Register Alias sharing HUB_CTRL storage at offset 0x084
- * Hardening: None | WriteMask: ByteStrobe | Lock: none | Domain: bus_clk (None)
+ * Hardening: Tmr | WriteMask: ByteStrobe | Lock: none | Domain: bus_clk (None)
  *
- * +--------+----------+--------+
- * | [31:2] |   [1]    |  [0]   |
- * +--------+----------+--------+
- * |  rsvd  | LOOPBACK | ENABLE |
- * |   --   |    RW    |   RW   |
- * +--------+----------+--------+
+ * +--------+------+----------+--------+
+ * | [31:3] | [2]  |   [1]    |  [0]   |
+ * +--------+------+----------+--------+
+ * |  rsvd  |  GO  | LOOPBACK | ENABLE |
+ * |   --   | W1P  |    RW    |   RW   |
+ * +--------+------+----------+--------+
  */
 namespace reg_hub_ctrl_alias {
     static constexpr uintptr_t kOffset       = 0x84U;
@@ -599,7 +599,7 @@ namespace reg_hub_ctrl_alias {
     static constexpr bool      kUpperHalfMask= false;
     static constexpr bool      kIsShadowed   = false;
 
-    /// Field `ENABLE` [0:0] (Rw, reset=0x1)
+    /// Field `ENABLE` [0:0] (Rw, reset=0x1) — Master enable
     struct ENABLE {
         static constexpr unsigned kLsb   = 0U;
         static constexpr unsigned kMsb   = 0U;
@@ -617,13 +617,31 @@ namespace reg_hub_ctrl_alias {
             return (reg_val & static_cast<Word>(~kMask)) | encode(v);
         }
     };
-    /// Field `LOOPBACK` [1:1] (Rw, reset=0x0)
+    /// Field `LOOPBACK` [1:1] (Rw, reset=0x0) — Loopback diagnostic mode
     struct LOOPBACK {
         static constexpr unsigned kLsb   = 1U;
         static constexpr unsigned kMsb   = 1U;
         static constexpr unsigned kWidth = 1U;
         static constexpr Word     kRawMask = 0x1U;
         static constexpr Word     kMask  = 0x2U;
+        static constexpr Word     kReset = 0x0U;
+        [[nodiscard]] static constexpr Word extract(Word reg_val) noexcept {
+            return static_cast<Word>((reg_val >> kLsb) & kRawMask);
+        }
+        [[nodiscard]] static constexpr Word encode(Word v) noexcept {
+            return (static_cast<Word>(v) & kRawMask) << kLsb;
+        }
+        [[nodiscard]] static constexpr Word insert(Word reg_val, Word v) noexcept {
+            return (reg_val & static_cast<Word>(~kMask)) | encode(v);
+        }
+    };
+    /// Field `GO` [2:2] (W1p, reset=0x0) — Trigger waveform DMA burst
+    struct GO {
+        static constexpr unsigned kLsb   = 2U;
+        static constexpr unsigned kMsb   = 2U;
+        static constexpr unsigned kWidth = 1U;
+        static constexpr Word     kRawMask = 0x1U;
+        static constexpr Word     kMask  = 0x4U;
         static constexpr Word     kReset = 0x0U;
         [[nodiscard]] static constexpr Word extract(Word reg_val) noexcept {
             return static_cast<Word>((reg_val >> kLsb) & kRawMask);
@@ -655,6 +673,10 @@ namespace reg_hub_ctrl_alias {
         [[nodiscard]] constexpr Word get_loopback() const noexcept { return LOOPBACK::extract(value); }
         /// Set field `LOOPBACK` [1:1] and return *this for fluent chaining.
         constexpr Packed& set_loopback(Word v) noexcept { value = LOOPBACK::insert(value, v); return *this; }
+        /// Get field `GO` [2:2].
+        [[nodiscard]] constexpr Word get_go() const noexcept { return GO::extract(value); }
+        /// Set field `GO` [2:2] and return *this for fluent chaining.
+        constexpr Packed& set_go(Word v) noexcept { value = GO::insert(value, v); return *this; }
     };
     static_assert(sizeof(Packed) == sizeof(Word), "Packed view must match register word size");
 } // namespace reg_hub_ctrl_alias
@@ -945,7 +967,7 @@ namespace reg_rf_magic_id {
 } // namespace reg_rf_magic_id
 
 /**
- * @brief Register `RF_SCHEMA_HASH` at offset `0x104` (reset `0x63F717C3`).
+ * @brief Register `RF_SCHEMA_HASH` at offset `0x104` (reset `0x2078FE33`).
  * @details Deterministic CRC-32 schema hash matching .regmap.json and UART RFGP PING.
  * Hardening: None | WriteMask: ByteStrobe | Lock: none | Domain: bus_clk (None)
  *
@@ -959,18 +981,18 @@ namespace reg_rf_magic_id {
 namespace reg_rf_schema_hash {
     static constexpr uintptr_t kOffset       = 0x104U;
     static constexpr unsigned  kRegNum       = 65U;
-    static constexpr Word      kResetValue   = 0x63F717C3U;
+    static constexpr Word      kResetValue   = 0x2078FE33U;
     static constexpr bool      kUpperHalfMask= false;
     static constexpr bool      kIsShadowed   = false;
 
-    /// Field `HASH` [31:0] (RoConst, reset=0x63F717C3) — Compile-time register map fingerprint.
+    /// Field `HASH` [31:0] (RoConst, reset=0x2078FE33) — Compile-time register map fingerprint.
     struct HASH {
         static constexpr unsigned kLsb   = 0U;
         static constexpr unsigned kMsb   = 31U;
         static constexpr unsigned kWidth = 32U;
         static constexpr Word     kRawMask = 0xFFFFFFFFU;
         static constexpr Word     kMask  = 0xFFFFFFFFU;
-        static constexpr Word     kReset = 0x63F717C3U;
+        static constexpr Word     kReset = 0x2078FE33U;
         [[nodiscard]] static constexpr Word extract(Word reg_val) noexcept {
             return static_cast<Word>((reg_val >> kLsb) & kRawMask);
         }
@@ -1929,13 +1951,13 @@ public:
         {"STREAM_FIFO", 0xCU, 0x0U, true, false},
         {"WAVE_RAM", 0x40U, 0x0U, true, false},
         {"PKT_COUNTER", 0x80U, 0x0U, true, false},
-        {"HUB_CTRL_ALIAS", 0x84U, 0x1U, true, false},
+        {"HUB_CTRL_ALIAS", 0x84U, 0x1U, true, true},
         {"AES_KEY_128_W0", 0x90U, 0x0U, true, false},
         {"AES_KEY_128_W1", 0x94U, 0x0U, true, false},
         {"AES_KEY_128_W2", 0x98U, 0x0U, true, false},
         {"AES_KEY_128_W3", 0x9CU, 0x0U, true, false},
         {"RF_MAGIC_ID", 0x100U, 0x52464731U, false, false},
-        {"RF_SCHEMA_HASH", 0x104U, 0x63F717C3U, false, false},
+        {"RF_SCHEMA_HASH", 0x104U, 0x2078FE33U, false, false},
         {"RF_HEALTH_FLAGS", 0x108U, 0x0U, true, false},
         {"RF_FAULT_ADDR", 0x10CU, 0x0U, false, false},
         {"RF_ERR_COUNTERS", 0x110U, 0x0U, false, false},

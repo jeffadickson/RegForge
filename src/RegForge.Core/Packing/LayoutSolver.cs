@@ -13,7 +13,7 @@ internal static class LayoutSolver
         internal long Probes { get; init; }
     }
 
-    internal static Layout Solve(PackingRequest request, int capacity, CancellationToken token)
+    internal static Layout Solve(PackingRequest request, int capacity, CancellationToken token, Layout? incumbent = null)
     {
         using var solver = Process.Start(new ProcessStartInfo("z3")
         {
@@ -45,6 +45,50 @@ internal static class LayoutSolver
         var fixedWords = request.Fields.Select(f => f.Word).OfType<int>().ToHashSet();
         try
         {
+            if (incumbent != null)
+            {
+                // First validate the proposed assignment, then ask if a strictly
+                // smaller lexicographic score exists anywhere in the physical domain.
+                var labels = PhysicalPacking.Words(request);
+                input.WriteLine(Constraints(request, request.Fields, labels, token, physical: true));
+                string sum = string.Join(" ", labels.Select(w => $"(ite (or {string.Join(" ", Enumerable.Range(0, request.Fields.Length).Select(i => $"(= w{i} {w})"))}) 1 0)"));
+                input.WriteLine($"(define-fun used () Int (+ 0 {sum}))");
+                var penalties = new List<string>();
+                int moved = 0;
+                foreach (var old in request.Previous ?? [])
+                {
+                    int i = Array.FindIndex(request.Fields, f => f.Name == old.Name);
+                    var item = incumbent.Items[i];
+                    if (old.Word != item.Word || old.Bit != item.Bit || old.Width != item.Field.Width) moved++;
+                    penalties.Add(old.Width != request.Fields[i].Width || old.Word == null
+                        ? "1" : $"(ite (and (= w{i} {old.Word}) (= b{i} {old.Bit})) 0 1)");
+                }
+                input.WriteLine($"(define-fun moved () Int (+ 0 0 {string.Join(" ", penalties)}))");
+                if (request.Preserve) input.WriteLine("(assert (= moved 0))");
+                int splits = incumbent.Items.Where(x => x.Field.Soft).GroupBy(x => (x.Field.Policy, x.Field.Group))
+                    .Count(g => g.Select(x => x.Word).Distinct().Count() > 1);
+                input.WriteLine("(push)");
+                for (int i = 0; i < incumbent.Items.Count; i++)
+                {
+                    var point = incumbent.Items[i];
+                    input.WriteLine($"(assert (and (= w{i} {point.Word}) (= b{i} {point.Bit})))");
+                }
+                input.WriteLine($"(assert (and (= moved {moved}) (= used {incumbent.Count}) (= splits {splits}))) (check-sat)");
+                input.Flush();
+                if (Read() != "sat") throw new InvalidDataException("Z3 rejected the physical assignment or score.");
+                input.WriteLine($"(pop) (assert (or (< moved {moved}) (and (= moved {moved}) (< used {incumbent.Count})) " +
+                    $"(and (= moved {moved}) (= used {incumbent.Count}) (< splits {splits})))) (check-sat)");
+                input.Flush();
+                if (Read() != "unsat") throw new InvalidDataException("Z3 did not confirm the physical minimum.");
+                input.WriteLine("(exit)");
+                input.Close();
+                string tail = solver.StandardOutput.ReadToEnd();
+                solver.WaitForExit();
+                token.ThrowIfCancellationRequested();
+                if (solver.ExitCode != 0 || !string.IsNullOrWhiteSpace(tail))
+                    throw new InvalidDataException("Unexpected physical verification result.");
+                return incumbent;
+            }
             foreach (var policy in request.Fields.GroupBy(f => f.Policy))
             {
                 token.ThrowIfCancellationRequested();
@@ -122,7 +166,7 @@ internal static class LayoutSolver
 
     internal static ulong Mask(int bit, int width) => (ulong.MaxValue >> (64 - width)) << bit;
 
-    private static string Constraints(PackingRequest request, PackingField[] fields, int[] anchors, CancellationToken token)
+    private static string Constraints(PackingRequest request, PackingField[] fields, int[] anchors, CancellationToken token, bool physical = false)
     {
         // Only integer indices and validated numeric constants enter SMT-LIB.
         var s = new StringBuilder("(reset)\n(set-logic QF_LIA)\n");
@@ -133,8 +177,10 @@ internal static class LayoutSolver
             s.AppendLine($"(declare-const w{i} Int) (declare-const b{i} Int) (declare-const high{i} Int)");
             s.AppendLine($"(assert (and (<= 0 b{i}) (<= b{i} {request.DataWidth - f.Width}) (= (mod b{i} {f.Alignment}) 0)))");
             if (f.Bit is int bit) s.AppendLine($"(assert (= b{i} {bit}))");
-            if (f.Word is int word) s.AppendLine($"(assert (= w{i} {Array.IndexOf(anchors, word)}))");
-            if (i == 0)
+            if (f.Word is int word) s.AppendLine($"(assert (= w{i} {(physical ? word : Array.IndexOf(anchors, word))}))");
+            if (physical)
+                s.AppendLine($"(assert (or {string.Join(" ", anchors.Select(n => $"(= w{i} {n})"))}))");
+            else if (i == 0)
             {
                 int n = anchors.Length;
                 s.AppendLine($"(assert (and (<= 0 w0) (<= w0 {n}) (= high0 (ite (= w0 {n}) {n} {Math.Max(0, n-1)}))))");
@@ -145,7 +191,10 @@ internal static class LayoutSolver
                 s.AppendLine($"(assert (= high{i} (ite (> w{i} high{i-1}) w{i} high{i-1})))");
             }
             foreach (var r in request.Reserved!)
-                s.AppendLine($"(assert (or (<= (+ b{i} {f.Width}) {r.Lsb}) (>= b{i} {r.Lsb+r.Width})))");
+            {
+                string other = r.Word == null ? "" : $"(distinct w{i} {r.Word}) ";
+                s.AppendLine($"(assert (or {other}(<= (+ b{i} {f.Width}) {r.Lsb}) (>= b{i} {r.Lsb+r.Width})))");
+            }
             for (int j = 0; j < i; j++)
             {
                 if (f.Atomic != null && f.Atomic == fields[j].Atomic)
@@ -153,7 +202,7 @@ internal static class LayoutSolver
                     s.AppendLine($"(assert (= w{i} w{j}))");
                     if (f.Rules?.Ordered == true) s.AppendLine($"(assert (< b{j} b{i}))");
                 }
-                else if (f.Rules?.Exclusive == true || fields[j].Rules?.Exclusive == true)
+                else if (f.Policy != fields[j].Policy || f.Rules?.Exclusive == true || fields[j].Rules?.Exclusive == true)
                     s.AppendLine($"(assert (distinct w{i} w{j}))");
                 s.AppendLine($"(assert (or (distinct w{i} w{j}) (<= (+ b{i} {f.Width}) b{j}) (<= (+ b{j} {fields[j].Width}) b{i})))");
             }
@@ -161,7 +210,7 @@ internal static class LayoutSolver
         // One envelope per gapless group. Non-overlap and total width force exact coverage.
         var penalties = new List<string>();
         foreach (var g in Enumerable.Range(0, fields.Length).Where(i => fields[i].Group != null)
-            .GroupBy(i => fields[i].Group))
+            .GroupBy(i => (fields[i].Policy, fields[i].Group)))
         {
             int first = g.First();
             if (fields[first].Rules?.Contiguous == true)

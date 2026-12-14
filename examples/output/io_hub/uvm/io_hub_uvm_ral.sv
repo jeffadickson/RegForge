@@ -1,6 +1,6 @@
 // =============================================================================
 // RegForge Auto-Generated IEEE 1800 UVM Register Abstraction Layer (io_hub_ral_pkg)
-// Schema Hash: 0x63F717C3 | Data Width: 32 | Endian: Little
+// Schema Hash: 0x2078FE33 | Data Width: 32 | Endian: Little
 // =============================================================================
 package io_hub_ral_pkg;
     import uvm_pkg::*;
@@ -76,6 +76,7 @@ package io_hub_ral_pkg;
         `uvm_object_utils(io_hub_reg_hub_ctrl_alias)
         rand uvm_reg_field enable;
         rand uvm_reg_field loopback;
+        rand uvm_reg_field go;
         function new(string name = "HUB_CTRL_ALIAS");
             super.new(name, 32, UVM_NO_COVERAGE);
         endfunction
@@ -84,6 +85,8 @@ package io_hub_ral_pkg;
             enable.configure(this, 1, 0, "RW", 0, 32'h1, 1, 1, 0);
             loopback = uvm_reg_field::type_id::create("loopback");
             loopback.configure(this, 1, 1, "RW", 0, 32'h0, 1, 1, 0);
+            go = uvm_reg_field::type_id::create("go");
+            go.configure(this, 1, 2, "WO", 0, 32'h0, 1, 1, 0);
         endfunction
     endclass
 
@@ -155,7 +158,7 @@ package io_hub_ral_pkg;
         endfunction
         virtual function void build();
             hash = uvm_reg_field::type_id::create("hash");
-            hash.configure(this, 32, 0, "RO", 0, 32'h63F717C3, 1, 1, 0);
+            hash.configure(this, 32, 0, "RO", 0, 32'h2078FE33, 1, 1, 0);
         endfunction
     endclass
 

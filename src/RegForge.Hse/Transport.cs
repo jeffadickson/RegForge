@@ -72,7 +72,7 @@ public sealed class InMemorySimTransport : IRfgpTransport
         HealthFlags = ParityErrors = SecdedSbeCount = SecdedDbeCount = TmrMismatchCount = LockErrors = ShadowErrors = BusErrors = 0;
         FaultAddr = 0;
 
-        foreach (var r in _manifest.Registers)
+        foreach (var r in _manifest.Registers.Where(reg => reg.Indirect == null && reg.AliasOf == null))
             _regs[r.Offset] = r.ResetValue;
         foreach (var l in _manifest.Locks)
         {
@@ -222,14 +222,34 @@ public sealed class InMemorySimTransport : IRfgpTransport
         }
     }
 
+    // Resolve once at request acceptance. A reserved selector is an unmapped
+    // access; neither the selector nor any backing word changes.
+    private RegisterManifest? ResolveAddress(ulong address)
+    {
+        var reg = _manifest.Registers.FirstOrDefault(r => r.Offset == address);
+        if (reg?.Indirect is not { } route) return reg;
+        ulong index = (_regs[route.Offset] & route.Mask) >> route.Shift;
+        if (index >= (ulong)route.Count) return null;
+        ulong physical = checked(route.Start + index * route.Stride);
+        return _manifest.Registers.FirstOrDefault(r => r.Offset == physical);
+    }
+
     private (bool Ok, ulong Value) BusRead(ulong addr)
     {
-        var reg = _manifest.Registers.FirstOrDefault(r => r.Offset == addr);
+        var reg = ResolveAddress(addr);
+        // A read through any address sees and cancels the same shadow stage.
+        if (reg?.AliasOf is { } target)
+        {
+            reg = _manifest.GetRegister(target);
+            addr = reg.Offset;
+        }
         if (reg is null)
         {
             HealthFlags |= 0x80; if (BusErrors < 255) BusErrors++; FaultAddr = addr;
             return (false, 0);
         }
+        addr = reg.Offset;
+        if (reg.ReadWhen is { } guard && !guard.Allows(_regs[guard.Offset])) return (false, 0);
         if (reg.Name == "RF_HEALTH_FLAGS") return (true, HealthFlags);
         if (reg.Name == "RF_FAULT_ADDR") return (true, FaultAddr);
         if (reg.Name == "RF_ERR_COUNTERS") return (true, (ulong)ParityErrors | ((ulong)SecdedSbeCount << 8) | ((ulong)SecdedDbeCount << 16) | ((ulong)TmrMismatchCount << 24));
@@ -253,12 +273,15 @@ public sealed class InMemorySimTransport : IRfgpTransport
 
     private bool BusWrite(ulong addr, ulong data, byte wstrb)
     {
-        var reg = _manifest.Registers.FirstOrDefault(r => r.Offset == addr);
+        var reg = ResolveAddress(addr);
+        // Keep the requested byte address for fault reporting.
+        if (reg?.AliasOf is { } target) reg = _manifest.GetRegister(target);
         if (reg is null)
         {
             HealthFlags |= 0x80; if (BusErrors < 255) BusErrors++; FaultAddr = addr;
             return false;
         }
+        if (reg.WriteWhen is { } guard && !guard.Allows(_regs[guard.Offset])) return false;
         if (reg.Name is "RF_MAGIC_ID" or "RF_SCHEMA_HASH" or "RF_FAULT_ADDR") return false;
         if (reg.Name == "RF_HEALTH_FLAGS") { HealthFlags &= (byte)~(data & 0xFF); return true; }
         if (reg.Name == "RF_ERR_COUNTERS") { ParityErrors = SecdedSbeCount = SecdedDbeCount = TmrMismatchCount = 0; return true; }
@@ -314,7 +337,7 @@ public sealed class InMemorySimTransport : IRfgpTransport
             wmask = (wmask & loM) & hiEnable;
         }
 
-        ulong cur = _regs.GetValueOrDefault(addr, reg.ResetValue);
+        ulong cur = _regs.GetValueOrDefault(reg.Offset, reg.ResetValue);
         ulong next = cur;
         bool anyWritable = false;
         foreach (var f in reg.Fields)
@@ -338,24 +361,24 @@ public sealed class InMemorySimTransport : IRfgpTransport
 
         if (reg.Hardening.Equals("shadow", StringComparison.OrdinalIgnoreCase))
         {
-            var st = _shadows.TryGetValue(addr, out var existing) ? existing : (Staged: false, ShadowVal: cur);
+            var st = _shadows.TryGetValue(reg.Offset, out var existing) ? existing : (Staged: false, ShadowVal: cur);
             if (!st.Staged)
             {
-                _shadows[addr] = (true, next);
+                _shadows[reg.Offset] = (true, next);
                 return true;
             }
             if (st.ShadowVal == next)
             {
-                _regs[addr] = next;
-                _shadows[addr] = (false, next);
+                _regs[reg.Offset] = next;
+                _shadows[reg.Offset] = (false, next);
                 return true;
             }
-            _shadows[addr] = (false, cur);
+            _shadows[reg.Offset] = (false, cur);
             HealthFlags |= 0x20; if (ShadowErrors < 255) ShadowErrors++; FaultAddr = addr;
             return false;
         }
 
-        _regs[addr] = next;
+        _regs[reg.Offset] = next;
         return true;
     }
 

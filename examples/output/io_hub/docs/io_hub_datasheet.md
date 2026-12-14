@@ -7,7 +7,7 @@ Multi-Bus Adapter, Hardware FIFO & Burst Memory Window Showcase Demonstrates: - 
 | Property | Value |
 | :--- | :--- |
 | Version | `1.0.0` |
-| Schema Hash (CRC-32) | `0x63F717C3` |
+| Schema Hash (CRC-32) | `0x2078FE33` |
 | Address / Data Width | `10`-bit / `32`-bit |
 | Bus Interfaces | `Direct, Axi4Lite, Axi4Full, Apb4, Risc, Wishbone, TileLinkUl` |
 | Endianness / Bit Order | Logical `Little`, Bus `Little`, BitOrder `Lsb0` |
@@ -24,13 +24,13 @@ Multi-Bus Adapter, Hardware FIFO & Burst Memory Window Showcase Demonstrates: - 
 | `0xC` | [`STREAM_FIFO`](#stream_fifo) | `0x0` | — | `ByteStrobe` | — | `bus_clk` | Bidirectional Hardware FIFO Data Port (writes push TX FIFO, reads pop RX FIFO) |
 | `0x40` | [`WAVE_RAM`](#wave_ram) | `0x0` | — | `ByteStrobe` | — | `bus_clk` | 16-Word (64-Byte) Contiguous Burst Memory Window at 0x040..0x07C |
 | `0x80` | [`PKT_COUNTER`](#pkt_counter) | `0x0` | — | `ByteStrobe` | — | `bus_clk` | Hardware Event Counter (saturating; increments via cnt_pkt_counter_incr_i) |
-| `0x84` | [`HUB_CTRL_ALIAS`](#hub_ctrl_alias) | `0x1` | — | `ByteStrobe` | — | `bus_clk` | Zero-Flop Register Alias sharing HUB_CTRL storage at offset 0x084 |
+| `0x84` | [`HUB_CTRL_ALIAS`](#hub_ctrl_alias) | `0x1` | Tmr+Scrub | `ByteStrobe` | — | `bus_clk` | Zero-Flop Register Alias sharing HUB_CTRL storage at offset 0x084 |
 | `0x90` | [`AES_KEY_128_W0`](#aes_key_128_w0) | `0x0` | — | `ByteStrobe` | — | `bus_clk` | Wide 128-Bit AES Key Auto-Split into 4 Consecutive 32-Bit Words (0x090..0x09C) (Wide 128-bit word 0: bits [31:0]) |
 | `0x94` | [`AES_KEY_128_W1`](#aes_key_128_w1) | `0x0` | — | `ByteStrobe` | — | `bus_clk` | Wide 128-Bit AES Key Auto-Split into 4 Consecutive 32-Bit Words (0x090..0x09C) (Wide 128-bit word 1: bits [63:32]) |
 | `0x98` | [`AES_KEY_128_W2`](#aes_key_128_w2) | `0x0` | — | `ByteStrobe` | — | `bus_clk` | Wide 128-Bit AES Key Auto-Split into 4 Consecutive 32-Bit Words (0x090..0x09C) (Wide 128-bit word 2: bits [95:64]) |
 | `0x9C` | [`AES_KEY_128_W3`](#aes_key_128_w3) | `0x0` | — | `ByteStrobe` | — | `bus_clk` | Wide 128-Bit AES Key Auto-Split into 4 Consecutive 32-Bit Words (0x090..0x09C) (Wide 128-bit word 3: bits [127:96]) |
 | `0x100` | [`RF_MAGIC_ID`](#rf_magic_id) | `0x52464731` | — | `ByteStrobe` | — | `bus_clk` | RegForge constant identification word ('RFG1' = 0x52464731). |
-| `0x104` | [`RF_SCHEMA_HASH`](#rf_schema_hash) | `0x63F717C3` | — | `ByteStrobe` | — | `bus_clk` | Deterministic CRC-32 schema hash matching .regmap.json and UART RFGP PING. |
+| `0x104` | [`RF_SCHEMA_HASH`](#rf_schema_hash) | `0x2078FE33` | — | `ByteStrobe` | — | `bus_clk` | Deterministic CRC-32 schema hash matching .regmap.json and UART RFGP PING. |
 | `0x108` | [`RF_HEALTH_FLAGS`](#rf_health_flags) | `0x0` | — | `ByteStrobe` | — | `bus_clk` | Sticky hardware safety & security fault flags (write 1 to clear). |
 | `0x10C` | [`RF_FAULT_ADDR`](#rf_fault_addr) | `0x0` | — | `ByteStrobe` | — | `bus_clk` | Address offset of the most recent detected hardening, lock, or decode fault. |
 | `0x110` | [`RF_ERR_COUNTERS`](#rf_err_counters) | `0x0` | — | `ByteStrobe` | — | `bus_clk` | Saturating 8-bit SEU & hardening event counters (write any value to clear). |
@@ -115,7 +115,7 @@ Hardware Event Counter (saturating; increments via cnt_pkt_counter_incr_i)
 
 ### `HUB_CTRL_ALIAS`
 
-- **Offset:** `0x84` | **Reset:** `0x1` | **Hardening:** `None` | **Write Mask:** `ByteStrobe`
+- **Offset:** `0x84` | **Reset:** `0x1` | **Hardening:** `Tmr` (Auto-Scrub) | **Write Mask:** `ByteStrobe`
 
 Zero-Flop Register Alias sharing HUB_CTRL storage at offset 0x084
 
@@ -123,8 +123,9 @@ Zero-Flop Register Alias sharing HUB_CTRL storage at offset 0x084
 
 | Bits | Field | SW | HW | Reset | Description |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `[1]` | `LOOPBACK` | `RW` | `READ` | `0x0` |  |
-| `[0]` | `ENABLE` | `RW` | `READ` | `0x1` |  |
+| `[2]` | `GO` | `W1P` | `READ` | `0x0` | Trigger waveform DMA burst |
+| `[1]` | `LOOPBACK` | `RW` | `READ` | `0x0` | Loopback diagnostic mode |
+| `[0]` | `ENABLE` | `RW` | `READ` | `0x1` | Master enable |
 
 ### `AES_KEY_128_W0`
 
@@ -188,7 +189,7 @@ RegForge constant identification word ('RFG1' = 0x52464731).
 
 ### `RF_SCHEMA_HASH`
 
-- **Offset:** `0x104` | **Reset:** `0x63F717C3` | **Hardening:** `None` | **Write Mask:** `ByteStrobe`
+- **Offset:** `0x104` | **Reset:** `0x2078FE33` | **Hardening:** `None` | **Write Mask:** `ByteStrobe`
 
 Deterministic CRC-32 schema hash matching .regmap.json and UART RFGP PING.
 
@@ -196,7 +197,7 @@ Deterministic CRC-32 schema hash matching .regmap.json and UART RFGP PING.
 
 | Bits | Field | SW | HW | Reset | Description |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `[31:0]` | `HASH` | `ROCONST` | `NONE` | `0x63F717C3` | Compile-time register map fingerprint. |
+| `[31:0]` | `HASH` | `ROCONST` | `NONE` | `0x2078FE33` | Compile-time register map fingerprint. |
 
 ### `RF_HEALTH_FLAGS`
 

@@ -711,6 +711,18 @@ Verification via GeneratorContractTests.IndividualTargetsPartitionAllArtifacts, 
 <<<
 
 [REQUIREMENT]
+UID: RF-EMIT-SEQUENCES
+STATUS: Draft
+TITLE: Ordered sequence callbacks
+STATEMENT: >>>
+For a block with software-visible logical words or groups, selecting sequences shall generate C# and Python callbacks in physical transaction order. Selecting only RegMapJson shall emit only the manifest. The CHeader target owns the C callback header.
+<<<
+COMMENT: >>>
+Inferred contract. SequenceApi.Generate in src/RegForge.Core/Generators/Software implements this selection.
+Verification via WideSequenceTests, HseAndDecoratorTests and GeneratorContractTests.IndividualTargetsPartitionAllArtifacts. Evidence in docs/engineering/pages/evidence.md.
+<<<
+
+[REQUIREMENT]
 UID: RF-EMIT-REGMAPJSON
 STATUS: Draft
 TITLE: RegMapJson emission
@@ -1026,4 +1038,70 @@ G24 and G25 require deterministic incremental outputs, dependency tracking and v
 <<<
 COMMENT: >>>
 SocDependencies, SocPackages, SocDependenciesTests and SocPackageTests. See engineering/pages/evidence.md for scope.
+<<<
+
+[REQUIREMENT]
+UID: RF-WIDE-BUS
+STATUS: Draft
+TITLE: Lower logical registers into addressed bus words
+STATEMENT: >>>
+G26 and G27 require logical registers wider than 64 bits to retain field positions and reset bits across physical bus words. Word suffixes follow ascending byte addresses. Logical word order and byte order within a word shall remain independent.
+<<<
+COMMENT: >>>
+WideRegisters, CameoRegParser, CameoRegScriptHost and WideSequenceTests. See engineering/pages/wide.md and examples/coherent.
+<<<
+
+[REQUIREMENT]
+UID: RF-ATOMIC-GROUPS
+STATUS: Draft
+TITLE: Commit and capture ordered groups coherently
+STATEMENT: >>>
+G28–G31 require serialized software transactions to stage multiword and multi-register updates until the commit transfer, and to read one coherent snapshot of changing telemetry. Reject unsupported sequences and incompatible groups before publishing output.
+<<<
+COMMENT: >>>
+The JSON target must emit only the manifest. Select sequences for C# and Python callbacks and the C header target for C callbacks. SequenceRtl, SequenceApi, WideSequenceTests, examples/coherent/wide_probe.sv and wide_probe.vhd. The caller must exclude interleaving masters. See engineering/pages/wide.md.
+<<<
+
+[REQUIREMENT]
+UID: RF-PACK-REVISION
+STATUS: Draft
+TITLE: Preserve or prefer published physical field placements
+STATEMENT: >>>
+G32, G33 and G35 require word-specific reservations, hard preservation of compatible existing field positions, and a distinct incremental optimization mode minimizing movement. Check placement and objective independently. Reject infeasible preservation without publishing a partial result.
+<<<
+COMMENT: >>>
+PackingRevision, PhysicalPacking, PhysicalAudit and PhysicalPackingTests. See engineering/pages/packing.md and examples/packing/revision.rfg.
+<<<
+
+[REQUIREMENT]
+UID: RF-PACK-COST
+STATUS: Draft
+TITLE: Compare measured implementation costs
+STATEMENT: >>>
+G34 requires comparable physical layouts to be evaluated under the same workload and implementation constraints. Report the chosen objective, results and identifying evidence. Restrict conclusions to the measured candidates.
+<<<
+COMMENT: >>>
+PackingCost, PhysicalPackingTests and examples/packing/cost_a.rfg and cost_b.rfg. See engineering/pages/packing.md for replay and limitations.
+<<<
+
+[REQUIREMENT]
+UID: RF-REGISTER-VIEWS
+STATUS: Draft
+TITLE: Gate register accesses and preserve shared storage
+STATEMENT: >>>
+G36 and G38 require validated predicates over stored fields, consistent protection and side effects on every alias, and no software state changes for a denied write. Rejected reads shall return zero with an error. Distinguish address selector equivalence from end-to-end sequential behavior.
+<<<
+COMMENT: >>>
+RegisterViews, HardwareAudit, RegisterConditionTests, AliasViewTests, RegisterViewRtlTests and examples/relationships. See engineering/pages/aliases.md.
+<<<
+
+[REQUIREMENT]
+UID: RF-INDEXED-BANK
+STATUS: Draft
+TITLE: Select a register bank member through an indirect port
+STATEMENT: >>>
+G37 requires the selected direct member and indexed port to access the same state. Honor byte enables, reject invalid routes, and reject an out-of-range index without altering any member.
+<<<
+COMMENT: >>>
+RegisterViews, RegForgeClient, IndexedAccessTests, RegisterViewRtlTests, runtime/python/tests/test_indexed.py and examples/relationships/indexed.rfg. See engineering/pages/aliases.md.
 <<<

@@ -19,7 +19,7 @@
   <rect x="334" y="96" width="122" height="32" rx="4" fill="#1e293b" stroke="#475569"/>
   <text x="395" y="116" fill="#f8fafc" font-size="10" font-weight="600" text-anchor="middle">Locks: 0</text>
   <rect x="464" y="96" width="122" height="32" rx="4" fill="#065f46" stroke="#475569"/>
-  <text x="525" y="116" fill="#f8fafc" font-size="10" font-weight="600" text-anchor="middle">TMR: 1</text>
+  <text x="525" y="116" fill="#f8fafc" font-size="10" font-weight="600" text-anchor="middle">TMR: 2</text>
   <rect x="334" y="138" width="122" height="32" rx="4" fill="#1e293b" stroke="#475569"/>
   <text x="395" y="158" fill="#f8fafc" font-size="10" font-weight="600" text-anchor="middle">SECDED+Scrub: 0</text>
   <rect x="464" y="138" width="122" height="32" rx="4" fill="#1e293b" stroke="#475569"/>

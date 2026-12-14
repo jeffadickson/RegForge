@@ -86,7 +86,7 @@ class InMemorySimTransport:
 
     def __init__(self, manifest: RegMapManifest):
         self.manifest = manifest
-        self.regs: Dict[int, int] = {r.offset: r.reset_value for r in manifest.registers}
+        self.regs: Dict[int, int] = {r.offset: r.reset_value for r in manifest.registers if r.indirect is None and r.alias_of is None}
         self.lock_steps: Dict[str, int] = {lk.name.lower(): 0 for lk in manifest.locks}
         self.lock_rst_unlocked: Dict[str, bool] = {lk.name.lower(): True for lk in manifest.locks}
         self.shadows: Dict[int, Tuple[bool, int]] = {}
@@ -167,7 +167,14 @@ class InMemorySimTransport:
     def _find_reg(self, addr: int):
         for r in self.manifest.registers:
             if r.offset == addr:
-                return r
+                if r.indirect:
+                    route = r.indirect
+                    index = (self.regs[route.offset] & route.mask) >> route.shift
+                    if index >= route.count:
+                        return None
+                    physical = route.start + index * route.stride
+                    return next((word for word in self.manifest.registers if word.offset == physical), None)
+                return self.manifest.get_register(r.alias_of) if r.alias_of else r
         return None
 
     def _bus_read(self, addr: int) -> Tuple[bool, int]:
@@ -176,6 +183,8 @@ class InMemorySimTransport:
             self.health_flags |= 0x80
             self.bus_err = min(255, self.bus_err + 1)
             self.fault_addr = addr
+            return False, 0
+        if r.read_when and not r.read_when.allows(self.regs[r.read_when.offset]):
             return False, 0
         if r.name == "RF_HEALTH_FLAGS":
             return True, self.health_flags
@@ -187,7 +196,9 @@ class InMemorySimTransport:
                 return True, 1 if self.lock_rst_unlocked[lk.name.lower()] else 0
             st = self.lock_steps[lk.name.lower()]
             return True, (st << 1) | (1 if st >= len(lk.keys) else 0)
-        return True, self.regs.get(addr, r.reset_value)
+        # A read through either address cancels the same pending shadow write.
+        self.shadows.pop(r.offset, None)
+        return True, self.regs.get(r.offset, r.reset_value)
 
     def _bus_write(self, addr: int, data: int, wstrb: int) -> bool:
         r = self._find_reg(addr)
@@ -195,6 +206,8 @@ class InMemorySimTransport:
             self.health_flags |= 0x80
             self.bus_err = min(255, self.bus_err + 1)
             self.fault_addr = addr
+            return False
+        if r.write_when and not r.write_when.allows(self.regs[r.write_when.offset]):
             return False
         if r.name in ("RF_MAGIC_ID", "RF_SCHEMA_HASH", "RF_FAULT_ADDR"):
             return False
@@ -241,6 +254,8 @@ class InMemorySimTransport:
             lo_m = (1 << half) - 1
             wmask = (wmask & lo_m) & ((data >> half) & lo_m)
 
+        # All views reference the same word, including any staged update.
+        addr = r.offset
         cur = self.regs.get(addr, r.reset_value)
         nxt = cur
         for f in r.fields:
@@ -251,6 +266,10 @@ class InMemorySimTransport:
                 continue
             if f.access == "w1c":
                 nxt &= ~(data & fm)
+            elif f.access == "w0c":
+                nxt &= data | ~fm
+            elif f.access == "w0s":
+                nxt |= ~data & fm
             elif f.access == "w1s":
                 nxt |= (data & fm)
             elif f.access == "w1t":

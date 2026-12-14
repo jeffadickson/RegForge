@@ -4,11 +4,11 @@
 #include <cstdint>
 
 namespace regforge::soc::flight_avionics_soc {
-static constexpr uintptr_t kBase_STARTRACKER_ADCS = 0x40000000UL; // startracker_g4 (Schema 0xF6852A34, 4096 bytes)
-static constexpr uint32_t  kHash_STARTRACKER_ADCS = 0xF6852A34U;
+static constexpr uintptr_t kBase_STARTRACKER_ADCS = 0x40000000UL; // startracker_g4 (Schema 0xC63A3359, 4096 bytes)
+static constexpr uint32_t  kHash_STARTRACKER_ADCS = 0xC63A3359U;
 static constexpr uintptr_t kBase_PHASED_ARRAY_DSP = 0x40010000UL; // phased_array_dsp (Schema 0xF7498B30, 4096 bytes)
 static constexpr uint32_t  kHash_PHASED_ARRAY_DSP = 0xF7498B30U;
-static constexpr uintptr_t kBase_IO_HUB = 0x40020000UL; // io_hub (Schema 0x63F717C3, 4096 bytes)
-static constexpr uint32_t  kHash_IO_HUB = 0x63F717C3U;
+static constexpr uintptr_t kBase_IO_HUB = 0x40020000UL; // io_hub (Schema 0x2078FE33, 4096 bytes)
+static constexpr uint32_t  kHash_IO_HUB = 0x2078FE33U;
 } // namespace regforge::soc::flight_avionics_soc
 #endif // REGFORGE_SOC_FLIGHT_AVIONICS_SOC_HPP

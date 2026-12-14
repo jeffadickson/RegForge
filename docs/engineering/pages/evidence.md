@@ -1,5 +1,14 @@
 # Verification evidence
 
+## G26–G38 • coherent words, placement and register views
+
+Windows with .NET SDK 11.0.101. Source and regenerated examples at tree `0f8c1b59e51a25974f3baf3046c2898daeec219b` before this evidence entry. The final packing guide clarification followed test startup.
+
+- `./scripts/verify_all.ps1` with DOTNET_PROCESSOR_COUNT=2. All eight gates passed with 382 xUnit tests, no skips or failures, and 13 Python tests. First run found a JSON-only selection regression and a Yosys timeout. The next run caught the missing RF-EMIT-SEQUENCES contract. CLI smoke checks on examples/coherent/wide.rfg produced only the manifest with `--emit json` and only the two callbacks with `--emit sequences`, each alongside its audit record.
+- The isolated integration build ran 59 tests in WideSequenceTests, PhysicalPackingTests, RegisterConditionTests, AliasViewTests, IndexedAccessTests, RegisterViewRtlTests and AxiBurstWidthTests with `dotnet test -c Release --collect "XPlat Code Coverage"`. Before the selector correction, Coverlet measured 4,213/17,458 lines and 3,214/12,738 branches across four assemblies. Selected line/branch percentages were WideRegisters 94.04/77.56, SequenceRtl 100/98.61, SequenceApi 100/94, PhysicalPacking 96.15/76.92, PhysicalAudit 100/58.33, PackingRevision 82.22/58.69, PackingCost 23.84/38.19 and RegisterViews 100/85.09. Emitted code was not instrumented.
+- Wide reset seed 261031, physical grid seed 54235. Checks include 48 small independent placement grids, reserved selectors, malformed groups and contradictory aliases. Both coherent probes passed in Icarus and GHDL. Exposing staged data before commit was detected by the probe. The Python alias and indexed suites passed on the regenerated inputs. No section-wide Stryker campaign or unrestricted grammar fuzzing.
+- The [measurement example](packing.md) used iCE40 HX8K CT256, auto pins and a 25 MHz request. Sixty-four common transfers produced 273/278 request transitions. Candidates A/B each used 49 logic cells, with 9.468/9.482 ns routing contribution and estimated Fmax 278.16/222.32 MHz. The routing objective picked A. These are tool estimates for the two candidates. No board measurement or global optimum is implied.
+
 ## G11–G25 • subsystem composition and reuse
 
 Windows, .NET SDK 11.0.101, test tree `0c6b015ab598461d3f470b0c2d231111b08bdbbd` before this evidence entry.

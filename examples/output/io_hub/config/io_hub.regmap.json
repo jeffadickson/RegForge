@@ -5,8 +5,8 @@
   "version": "1.0.0",
   "description": "Multi-Bus Adapter, Hardware FIFO \u0026 Burst Memory Window Showcase Demonstrates: - AXI4-Lite -\u003E RISC / OBI Native Bus Adapter \u002B RISC Slave \u002B Wishbone B4 Slave - 4-Wire SPI Mode 0 Slave Register Bridge (@spi_slave) - Off-Chip External SPI Master Device Adapter (@ext_chip) - First-class Hardware FIFO registers (fifo_tx, fifo_rx, fifo_bi) with full/empty SLVERR - Contiguous 16-word Burst Memory Window (WAVE_RAM @ 0x040..0x07C) - CMSIS-SVD, UVM RAL, and Rust #![no_std] ecosystem exports!",
   "magic_id": "0x52464731",
-  "schema_hash": "0x63F717C3",
-  "schema_hash_u32": 1677137859,
+  "schema_hash": "0x2078FE33",
+  "schema_hash_u32": 544800307,
   "addr_width": 10,
   "data_width": 32,
   "byte_width": 4,
@@ -431,9 +431,9 @@
       "reset_value": 1,
       "reset_hex": "0x1",
       "description": "Zero-Flop Register Alias sharing HUB_CTRL storage at offset 0x084",
-      "hardening": "none",
-      "scrub": false,
-      "scrub_mode": "none",
+      "hardening": "tmr",
+      "scrub": true,
+      "scrub_mode": "auto",
       "scrub_period": 0,
       "write_mask": "bytestrobe",
       "lock": null,
@@ -472,7 +472,7 @@
           "min": null,
           "max": null,
           "format": null,
-          "description": ""
+          "description": "Master enable"
         },
         {
           "name": "LOOPBACK",
@@ -499,9 +499,37 @@
           "min": null,
           "max": null,
           "format": null,
-          "description": ""
+          "description": "Loopback diagnostic mode"
+        },
+        {
+          "name": "GO",
+          "lsb": 2,
+          "msb": 2,
+          "width": 1,
+          "declared_high": 2,
+          "declared_low": 2,
+          "mask": 4,
+          "mask_hex": "0x4",
+          "access": "w1p",
+          "hw_access": "read",
+          "reset_value": 0,
+          "reset_hex": "0x0",
+          "enum_type": null,
+          "units": null,
+          "unit_suffix": null,
+          "scale": null,
+          "phys_offset": null,
+          "phys_min": null,
+          "phys_max": null,
+          "signed": false,
+          "lut": null,
+          "min": null,
+          "max": null,
+          "format": null,
+          "description": "Trigger waveform DMA burst"
         }
-      ]
+      ],
+      "alias_of": "HUB_CTRL"
     },
     {
       "name": "AES_KEY_128_W0",
@@ -779,8 +807,8 @@
       "offset": 260,
       "offset_hex": "0x104",
       "width": 32,
-      "reset_value": 1677137859,
-      "reset_hex": "0x63F717C3",
+      "reset_value": 544800307,
+      "reset_hex": "0x2078FE33",
       "description": "Deterministic CRC-32 schema hash matching .regmap.json and UART RFGP PING.",
       "hardening": "none",
       "scrub": false,
@@ -809,8 +837,8 @@
           "mask_hex": "0xFFFFFFFF",
           "access": "roconst",
           "hw_access": "none",
-          "reset_value": 1677137859,
-          "reset_hex": "0x63F717C3",
+          "reset_value": 544800307,
+          "reset_hex": "0x2078FE33",
           "enum_type": null,
           "units": null,
           "unit_suffix": null,
@@ -1503,5 +1531,36 @@
       ]
     }
   ],
-  "invariants": []
+  "invariants": [],
+  "logical_words": [
+    {
+      "register": "AES_KEY_128_W0",
+      "logical_register": "AES_KEY_128",
+      "total_bits": 128,
+      "address_index": 0,
+      "logical_lsb": 0
+    },
+    {
+      "register": "AES_KEY_128_W1",
+      "logical_register": "AES_KEY_128",
+      "total_bits": 128,
+      "address_index": 1,
+      "logical_lsb": 32
+    },
+    {
+      "register": "AES_KEY_128_W2",
+      "logical_register": "AES_KEY_128",
+      "total_bits": 128,
+      "address_index": 2,
+      "logical_lsb": 64
+    },
+    {
+      "register": "AES_KEY_128_W3",
+      "logical_register": "AES_KEY_128",
+      "total_bits": 128,
+      "address_index": 3,
+      "logical_lsb": 96
+    }
+  ],
+  "sequences": []
 }

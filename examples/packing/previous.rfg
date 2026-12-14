@@ -1,0 +1,8 @@
+// First release with two individually addressed controls.
+@regblock(name="panel", data_width=32, addr_width=10, auto_health=false)
+block panel {
+    @reg(offset=0)
+    reg COLOR_0 { field RED [7:0] : rw = 1 }
+    @reg(offset=4)
+    reg COLOR_1 { field BLUE [7:0] : rw = 2 }
+}

@@ -33,6 +33,15 @@ public sealed partial class RegForgeScriptBuilder
         else _pack.Reserve(high, low);
     }
 
+    /// <summary>Reserve a physical inclusive bit range only at this region-relative word.</summary>
+    [Expose("reserved_word")]
+    public void ReservePackedWord(int word, int high, int low)
+    {
+        if (_pack == null || word < 0 || low < 0 || high < low || high >= Block.DataWidth)
+            PackError("Invalid word-specific reservation or no open pack.");
+        else _pack.ReserveWord(word, high, low);
+    }
+
     /// <summary>Declare group rules before adding members. Set together false for a soft preference.</summary>
     [Expose("pack_group")]
     public void PackGroup(string name, bool together, bool contiguous, bool exclusive, bool preferTogether, bool ordered)

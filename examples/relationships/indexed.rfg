@@ -1,0 +1,10 @@
+// Index 3 is reserved. The direct byte addresses remain available.
+@regblock(name = "indexed", data_width = 32, addr_width = 8, auto_health = false, bus = "direct")
+block indexed {
+    @reg(offset = 0)
+    reg SELECTOR { field CHANNEL [5:4] : rw = 0 }
+    @reg(offset = 4, indexed_bank = "CH", index_by = "SELECTOR.CHANNEL")
+    reg DATA_PORT { field VALUE [15:0] : rw = 0 }
+    @bank(name = "CH", count = 3, offset = 0x20, stride = 8)
+    reg DEVICE { field VALUE [15:0] : rw = 0 }
+}

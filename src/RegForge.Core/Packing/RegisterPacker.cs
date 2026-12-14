@@ -10,8 +10,13 @@ namespace RegForge.Core.Packing;
 /// <summary>A named non-bus clock with its actual reset and frequency in MHz.</summary>
 public sealed record PackingClock(string Name, string Reset, double Mhz);
 
-/// <summary>A contiguous exclusion in every word, in physical LSB-zero coordinates.</summary>
-public sealed record ReservedBits(int Lsb, int Width);
+/// <summary>A contiguous exclusion in physical LSB-zero coordinates. Omit Word to reserve every word.</summary>
+public sealed record ReservedBits(int Lsb, int Width)
+{
+    /// <summary>Optional physical region-relative word. Repeated exclusions are combined by union.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? Word { get; init; }
+}
 
 /// <summary>Hard groups share a word by default. Preferred groups may split, while
 /// ordered and contiguous constraints refer to physical low-to-high bit positions.</summary>
@@ -34,7 +39,20 @@ public sealed record PackingField(string Name, int Width, string Access, int Ali
 
 /// <summary>Input to the opt-in regforge.pack operation. Source layouts are never edited.</summary>
 public sealed record PackingRequest(string Name, PackingField[] Fields, int DataWidth = 32,
-    ReservedBits[]? Reserved = null, PackingClock[]? Clocks = null);
+    ReservedBits[]? Reserved = null, PackingClock[]? Clocks = null)
+{
+    /// <summary>Surviving fields to score before occupied-word and soft-split counts.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public PriorField[]? Previous { get; init; }
+
+    /// <summary>Require the previous field positions. Native preservation also checks the whole block ABI.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Preserve { get; init; }
+
+    // Native callers narrow the existing 32-bit external register-address convention.
+    internal int? RegionEnd { get; init; }
+    internal int LastWord => RegionEnd ?? (int)Math.Min((ulong)int.MaxValue, uint.MaxValue / (ulong)(DataWidth / 8));
+}
 
 /// <summary>Only validated layouts carry source. Error describes invalid, infeasible or unresolved inputs.</summary>
 public sealed record PackingResult(int RegisterCount, string? Source, string? Error)
@@ -94,6 +112,7 @@ public static class RegisterPacker
             var p = request with
             {
                 Fields = request.Fields?.ToArray() ?? [],
+                Previous = request.Previous?.ToArray(),
                 Clocks = request.Clocks?.ToArray() ?? [],
                 Reserved = request.Reserved?.ToArray() ?? []
             };
@@ -150,9 +169,9 @@ public static class RegisterPacker
         var reserved = new bool[p.DataWidth];
         foreach (var r in p.Reserved!)
         {
-            if (r is null || r.Lsb < 0 || r.Width < 1 || r.Width > p.DataWidth - r.Lsb)
+            if (r is null || r.Word < 0 || r.Word > p.LastWord || r.Lsb < 0 || r.Width < 1 || r.Width > p.DataWidth - r.Lsb)
                 throw new ArgumentException("Invalid reserved range.");
-            Array.Fill(reserved, true, r.Lsb, r.Width);
+            if (r.Word == null) Array.Fill(reserved, true, r.Lsb, r.Width);
         }
         int capacity = reserved.Count(b => !b);
         var pins = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "bus_clk", "clk", "rst_n" };
@@ -167,7 +186,7 @@ public static class RegisterPacker
             if (f.Width < 1 || f.Width > capacity || f.Alignment < 1 || f.Alignment > p.DataWidth ||
                 (f.Width < 64 && (f.Reset >> f.Width) != 0))
                 throw new ArgumentException($"Invalid width, alignment or reset for {f.Name}.");
-            if (f.Word < 0 || f.Bit < 0 || f.Bit > p.DataWidth - f.Width || f.Bit % f.Alignment > 0)
+            if (f.Word < 0 || f.Word > p.LastWord || f.Bit < 0 || f.Bit > p.DataWidth - f.Width || f.Bit % f.Alignment > 0)
                 throw new ArgumentException($"Invalid pin for {f.Name}.");
             if (f.Access is not ("ro" or "rw" or "wo" or "w1c" or "w1p") ||
                 (f.Clock != null && (!p.Clocks!.Any(c => c.Name == f.Clock) || f.Access is not ("rw" or "ro"))) ||
@@ -187,6 +206,26 @@ public static class RegisterPacker
         foreach (var g in p.Fields.Where(f => f.Word.HasValue).GroupBy(f => f.Word))
             if (g.Any(f => f.Policy != g.First().Policy))
                 throw new ArgumentException($"Word {g.Key} mixes incompatible policies.");
+        if (p.Preserve && p.Previous is not { Length: > 0 })
+            throw new ArgumentException("Preservation requires a nonempty baseline.");
+        var priorNames = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var entry in p.Previous ?? [])
+        {
+            if (entry == null || !priorNames.Add(entry.Name) ||
+                !p.Fields.Any(f => f.Name == entry.Name) || entry.Word < 0 || entry.Word > p.LastWord ||
+                entry.Bit < 0 || entry.Width < 1 || entry.Width > p.DataWidth - entry.Bit)
+                throw new ArgumentException("Invalid or duplicate prior position.");
+        }
+        foreach (var word in (p.Previous ?? []).Where(x => x.Word != null).GroupBy(x => x.Word))
+        {
+            ulong mask = 0;
+            foreach (var entry in word)
+            {
+                ulong next = LayoutSolver.Mask(entry.Bit, entry.Width);
+                if ((mask & next) != 0) throw new ArgumentException("Overlapping prior positions.");
+                mask |= next;
+            }
+        }
         return capacity;
     }
 

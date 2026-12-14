@@ -38,6 +38,8 @@ public enum EmitTargets : ulong
     Formal         = 1UL << 7,
     Cpp            = 1UL << 8,
     CHeader        = 1UL << 9,
+    /// <summary>Ordered C# and Python software callbacks for logical words and groups.</summary>
+    Sequences      = 1UL << 37,
     RegMapJson     = 1UL << 10,
     Html           = 1UL << 11,
     Markdown       = 1UL << 12,
@@ -49,7 +51,7 @@ public enum EmitTargets : ulong
     IpXact         = 1UL << 18,
     Svg            = 1UL << 19,
     AllDocs        = Html | Markdown | AsciiDoc | Rst | Latex | Csv | WaveDrom | IpXact | CmsisSvd | Svg,
-    All            = Verilog | Vhdl | Chisel | SpinalHdl | Amaranth | Clash | CameoEmbed | Axi4Lite | Axi4Full | TileLinkUl | Apb4 | Risc | Wishbone | Uart | SpiSlave | ExtChip | CdcBridge | Constraints | Testbench | Cocotb | SharpTestBench | Formal | UvmRal | Cpp | CHeader | Rust | RegMapJson | AllDocs
+    All            = Verilog | Vhdl | Chisel | SpinalHdl | Amaranth | Clash | CameoEmbed | Axi4Lite | Axi4Full | TileLinkUl | Apb4 | Risc | Wishbone | Uart | SpiSlave | ExtChip | CdcBridge | Constraints | Testbench | Cocotb | SharpTestBench | Formal | UvmRal | Cpp | CHeader | Rust | RegMapJson | Sequences | AllDocs
 }
 
 public sealed record GeneratedFile(string RelativePath, string Content, string Category);
@@ -271,6 +273,8 @@ public static class RegForgePipeline
                 files.Add(new GeneratedFile($"docs/svg/{pfx}_rfgp_frame.svg", SvgBitfieldRenderer.RenderRfgpPacketSvg(), "svg"));
         }
 
+        SequenceApi.Generate(block, targets, files);
+
         // Apply configurable per-file-type comment headers & footers (@banner / CLI overrides)
         var wrapped = files.Select(f =>
             f with { Content = Generators.FileBannerFormatter.Wrap(block, f.RelativePath, f.Category, f.Content) }).ToList();
@@ -354,6 +358,7 @@ public static class RegForgePipeline
                 "c" or "c99" or "h" => EmitTargets.CHeader,
                 "rust" or "rs" => EmitTargets.Rust,
                 "svd" or "cmsis-svd" => EmitTargets.CmsisSvd,
+                "sequences" => EmitTargets.Sequences,
                 "json" or "config" or "regmap" => EmitTargets.RegMapJson,
                 "html" => EmitTargets.Html,
                 "md" or "markdown" => EmitTargets.Markdown,

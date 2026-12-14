@@ -482,6 +482,10 @@ public sealed partial class RegForgeScriptBuilder
                     MemDepth = tmpl.MemDepth,
                     IsIrqRegister = tmpl.IsIrqRegister,
                     IsExternal = tmpl.IsExternal,
+                    IndexedBank = tmpl.IndexedBank,
+                    IndexBy = tmpl.IndexBy,
+                    ReadWhen = tmpl.ReadWhen,
+                    WriteWhen = tmpl.WriteWhen,
                     BankName = prefix,
                     BankIndex = isArray ? i : null
                 };
@@ -546,6 +550,8 @@ public sealed partial class RegForgeScriptBuilder
 
         if (_pack != null) PackError("Close rf.pack before adding registers.");
         ulong resolvedOff = offset >= 0 ? (ulong)offset : (_activeGroup is not null ? _groupAutoOffset : _autoOffset);
+        if (width is < 0 or > WideRegisters.MaximumBits)
+            _diags.Add(new(DiagnosticSeverity.Error, "RF_WIDE", "Register width out of range."));
         int regW = width > 0 ? width : Block.DataWidth;
         var scMode = ParseScrubMode(scrubMode);
         if (scrubPeriod > 0 && scMode == ScrubMode.None) scMode = ScrubMode.Periodic;
@@ -578,6 +584,27 @@ public sealed partial class RegForgeScriptBuilder
 
         _activeReg = r;
         _nextAutoBit = 0;
+    }
+
+    /// <summary>Bind the open register to the selected member of an instantiated bank.</summary>
+    [Expose("indexed")]
+    public void Indexed(string bank, string selector)
+    {
+        var register = _activeReg ?? throw new InvalidOperationException("Open a register before rf.indexed.");
+        if (register.IndexedBank != null) throw new InvalidDataException("Duplicate indexed bank binding.");
+        register.IndexedBank = bank;
+        register.IndexBy = selector;
+    }
+
+    /// <summary>Set local field predicates on the open register. Empty arguments allow that direction.</summary>
+    [Expose("guard")]
+    public void Guard(string readWhen, string writeWhen)
+    {
+        var register = _activeReg ?? throw new InvalidOperationException("Open a register before rf.guard.");
+        if (register.ReadWhen != null || register.WriteWhen != null || readWhen.Length + writeWhen.Length == 0)
+            throw new InvalidDataException("Expected a single nonempty access policy.");
+        register.ReadWhen = string.IsNullOrEmpty(readWhen) ? null : readWhen;
+        register.WriteWhen = string.IsNullOrEmpty(writeWhen) ? null : writeWhen;
     }
 
     [Expose("field")]
@@ -756,6 +783,34 @@ public sealed partial class RegForgeScriptBuilder
         _nextAutoBit = Math.Max(_nextAutoBit, fMsb + 1);
     }
 
+    /// <summary>Stage the active register until the final write of this group.</summary>
+    [Expose("commit_group")]
+    public void CommitGroup(string name)
+    {
+        if (_activeReg == null || _activeReg.CommitGroup != null || _activeGroup != null)
+            throw new InvalidDataException("Call commit_group once inside a top-level register.");
+        _activeReg.CommitGroup = name;
+    }
+
+    /// <summary>Sample the active register on the first read of this group.</summary>
+    [Expose("snapshot_group")]
+    public void SnapshotGroup(string name)
+    {
+        if (_activeReg == null || _activeReg.SnapshotGroup != null || _activeGroup != null)
+            throw new InvalidDataException("Call snapshot_group once inside a top-level register.");
+        _activeReg.SnapshotGroup = name;
+    }
+
+    /// <summary>Set the preceding wide field's unsigned hexadecimal reset without passing through a host integer.</summary>
+    [Expose("wide_reset")]
+    public void WideReset(string value)
+    {
+        if (_activeReg == null || _activeReg.Width <= Block.DataWidth || _activeReg.Fields.Count == 0 ||
+            _activeReg.Fields[^1].WideResetHex != null || _activeReg.Fields[^1].ResetValue != 0)
+            throw new InvalidDataException("Call wide_reset once after a wide field with the default reset.");
+        _activeReg.Fields[^1].WideResetHex = value;
+    }
+
     [Expose("end_reg")]
     public void EndReg()
     {
@@ -765,30 +820,10 @@ public sealed partial class RegForgeScriptBuilder
 
         if (r.Width > Block.DataWidth)
         {
-            int words = (r.Width + Block.DataWidth - 1) / Block.DataWidth;
-            for (int wIdx = 0; wIdx < words; wIdx++)
+            if (_activeGroup != null || _activeMailboxName != null)
+                _diags.Add(new(DiagnosticSeverity.Error, "RF_WIDE", "Use wide words directly in a block."));
+            else foreach (var part in WideRegisters.Split(Block, r, _diags))
             {
-                int logical = Block.Endian == Endianness.Big ? (words - 1 - wIdx) : wIdx;
-                int sliceLo = logical * Block.DataWidth;
-                int sliceHi = Math.Min(r.Width - 1, sliceLo + Block.DataWidth - 1);
-                var part = new RegisterDef
-                {
-                    Name = $"{r.Name}_W{wIdx}",
-                    Offset = r.Offset + (ulong)wIdx * Block.AddrStride,
-                    Width = Block.DataWidth,
-                    Description = $"{r.Description} (Wide {r.Width}-bit word {wIdx}: bits [{sliceHi}:{sliceLo}])".Trim(),
-                    Hardening = r.Hardening,
-                    Scrub = r.Scrub,
-                    ScrubMode = r.ScrubMode,
-                    ScrubPeriod = r.ScrubPeriod,
-                    LockName = r.LockName,
-                    WideGroup = r.Name,
-                    WideWordIndex = wIdx,
-                    WideTotalBits = r.Width
-                };
-                var acc = r.Fields.Count > 0 ? r.Fields[0].Access : FieldAccess.Rw;
-                var hw = r.Fields.Count > 0 ? r.Fields[0].HwAccess : HwAccess.Read;
-                part.Fields.Add(new FieldDef { Name = $"WORD{wIdx}", Lsb = 0, Msb = sliceHi - sliceLo, DeclaredLow = 0, DeclaredHigh = sliceHi - sliceLo, Access = acc, HwAccess = hw });
                 Block.Registers.Add(part);
                 _autoOffset = Math.Max(_autoOffset, part.Offset + Block.AddrStride);
             }

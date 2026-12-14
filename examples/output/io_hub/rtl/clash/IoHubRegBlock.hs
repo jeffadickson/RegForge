@@ -1,6 +1,6 @@
 -- =============================================================================
 -- RegForge Auto-Generated Clash (Haskell HDL) Wrapper for `io_hub`
--- Schema Hash: 0x63F717C3 | Data Width: 32 | Addr Width: 10
+-- Schema Hash: 0x2078FE33 | Data Width: 32 | Addr Width: 10
 -- =============================================================================
 {-# LANGUAGE DataKinds, DeriveGeneric, DeriveAnyClass, TemplateHaskell #-}
 module RegForge.IoHubRegBlock where
@@ -16,7 +16,7 @@ magicId :: BitVector 32
 magicId = 0x52464731
 
 schemaHash :: BitVector 32
-schemaHash = 0x63F717C3
+schemaHash = 0x2078FE33
 
 addrHUBCTRL :: RegAddr
 addrHUBCTRL = 0x0

@@ -124,9 +124,22 @@ internal static class ArtifactChecks
         foreach (var r in b.Registers)
         {
             var reg = registers[r.Name];
+            void CheckPolicy(string key, AccessCondition? expected)
+            {
+                bool present = reg.TryGetProperty(key, out var policy);
+                Require(expected == null ? !present : present && policy.Deserialize<AccessCondition>(JsonSerializerOptions.Web) == expected,
+                    $"Incorrect {key} predicate for {r.Name}.");
+            }
+            CheckPolicy("read_when", r.ReadCondition);
+            bool indexed = reg.TryGetProperty("indirect", out var route);
+            Require(r.Indirect == null ? !indexed : indexed && route.Deserialize<IndexedAccess>(JsonSerializerOptions.Web) == r.Indirect,
+                $"Incorrect bank mapping for {r.Name}.");
+            CheckPolicy("write_when", r.WriteCondition);
             var fields = reg.GetProperty("fields").EnumerateArray().ToDictionary(f => f.GetProperty("name").GetString()!);
             Require(fields.Count == r.Fields.Count && reg.GetProperty("offset").GetUInt64() == r.Offset &&
                 reg.GetProperty("reset_value").GetUInt64() == r.ResetValue &&
+                reg.GetProperty("lock").GetString() == r.LockName &&
+                (reg.TryGetProperty("alias_of", out var storage) ? storage.GetString() : null) == r.AliasOf &&
                 reg.GetProperty("clock_domain").GetString() == (r.ClockDomain ?? "bus_clk") &&
                 reg.GetProperty("cdc").GetString() == Lower(r.CdcKind) &&
                 reg.GetProperty("hardening").GetString() == Lower(r.Hardening) &&

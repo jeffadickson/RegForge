@@ -1,0 +1,13 @@
+// CONFIG and its full-word alias use the same predicate. Selection reads
+// the current MODE field in the committed CONTROL register.
+@regblock(name = "gated", data_width = 32, addr_width = 8, auto_health = false, bus = "direct")
+block gated {
+    @reg(offset = 0)
+    reg CONTROL {
+        field MODE [7:4] : rw = 0
+    }
+    @reg(offset = 4, read_when = "CONTROL.MODE != 0", write_when = "CONTROL.MODE & 3 == 2")
+    reg CONFIG { field PAYLOAD [15:0] : rw = 0 }
+    @reg(offset = 8, alias_of = "CONFIG")
+    reg MIRROR { field PAYLOAD [15:0] : rw = 0 }
+}

@@ -32,7 +32,7 @@
   <text x="410" y="187" fill="#e2e8f0" font-size="10" font-family="monospace">RST=0x0</text>
   <text x="830" y="187" fill="#cbd5e1" font-size="10" text-anchor="end" font-weight="600">COUNTER</text>
   <text x="16" y="213" fill="#38bdf8" font-size="10.5" font-family="monospace">0x0084</text>
-  <rect x="150" y="198" width="692" height="22" rx="4" fill="#1e3a8a" stroke="#475569" stroke-width="0.9"/>
+  <rect x="150" y="198" width="692" height="22" rx="4" fill="#065f46" stroke="#475569" stroke-width="0.9"/>
   <text x="162" y="213" fill="#f8fafc" font-size="11" font-weight="700">HUB_CTRL_ALIAS</text>
   <text x="410" y="213" fill="#e2e8f0" font-size="10" font-family="monospace">RST=0x1</text>
   <text x="830" y="213" fill="#cbd5e1" font-size="10" text-anchor="end" font-weight="600">ALIAS-&gt;HUB_CTRL</text>
@@ -64,7 +64,7 @@
   <text x="16" y="369" fill="#38bdf8" font-size="10.5" font-family="monospace">0x0104</text>
   <rect x="150" y="354" width="692" height="22" rx="4" fill="#334155" stroke="#475569" stroke-width="0.9"/>
   <text x="162" y="369" fill="#f8fafc" font-size="11" font-weight="700">RF_SCHEMA_HASH</text>
-  <text x="410" y="369" fill="#e2e8f0" font-size="10" font-family="monospace">RST=0x63F717C3</text>
+  <text x="410" y="369" fill="#e2e8f0" font-size="10" font-family="monospace">RST=0x2078FE33</text>
   <text x="830" y="369" fill="#cbd5e1" font-size="10" text-anchor="end" font-weight="600">STD</text>
   <text x="16" y="395" fill="#38bdf8" font-size="10.5" font-family="monospace">0x0108</text>
   <rect x="150" y="380" width="692" height="22" rx="4" fill="#334155" stroke="#475569" stroke-width="0.9"/>

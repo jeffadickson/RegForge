@@ -112,6 +112,22 @@ public sealed class RegForgeClient : IDisposable
         return result;
     }
 
+    private ulong SelectMember(string name, int index)
+    {
+        var port = Manifest.GetRegister(name);
+        var route = port.Indirect ?? throw new ArgumentException($"Register '{name}' has no bank.", nameof(name));
+        if (index < 0 || index >= route.Count) throw new ArgumentOutOfRangeException(nameof(index));
+        WriteRaw(route.Offset, (ulong)index << route.Shift);
+        return port.Offset;
+    }
+
+    /// <summary>Write the dedicated selector, then read the data port. Serialize other bus masters externally.</summary>
+    public ulong ReadIndexed(string name, int index) => ReadRaw(SelectMember(name, index));
+
+    /// <summary>Write the dedicated selector and data port as two ordered bus operations.</summary>
+    public void WriteIndexed(string name, int index, ulong value, byte wstrb = 0xFF) =>
+        WriteRaw(SelectMember(name, index), value, wstrb);
+
     public ulong ReadRegister(string regName) => ReadRaw(Manifest.GetRegister(regName).Offset);
 
     public void WriteRegister(string regName, ulong value, bool autoUnlock = false)

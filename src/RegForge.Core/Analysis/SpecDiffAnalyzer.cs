@@ -79,8 +79,15 @@ public static class SpecDiffAnalyzer
                 changes.Add(new SpecChange(ChangeSeverity.Breaking, "Register", rName, $"Register removed (was at 0x{or_.Offset:X})."));
                 continue;
             }
+            if (!string.Equals(or_.AliasOf, nr.AliasOf, StringComparison.OrdinalIgnoreCase))
+                changes.Add(new SpecChange(ChangeSeverity.Breaking, "Register", rName,
+                    $"Backing register changed from {or_.AliasOf ?? "self"} to {nr.AliasOf ?? "self"}."));
             if (or_.Offset != nr.Offset)
                 changes.Add(new SpecChange(ChangeSeverity.Breaking, "Register", rName, $"Register offset moved: 0x{or_.Offset:X} -> 0x{nr.Offset:X}"));
+            if (or_.Indirect != nr.Indirect)
+                changes.Add(new SpecChange(ChangeSeverity.Breaking, "Register", rName, "Indexed addressing changed."));
+            if (or_.ReadCondition != nr.ReadCondition || or_.WriteCondition != nr.WriteCondition)
+                changes.Add(new SpecChange(ChangeSeverity.Breaking, "Register", rName, "Software access predicate changed."));
             if (or_.WriteMask != nr.WriteMask)
                 changes.Add(new SpecChange(ChangeSeverity.Breaking, "Register", rName, $"write_mask changed: {or_.WriteMask} -> {nr.WriteMask}"));
             if (!string.Equals(or_.LockName ?? "", nr.LockName ?? "", StringComparison.OrdinalIgnoreCase))

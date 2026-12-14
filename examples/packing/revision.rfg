@@ -1,0 +1,10 @@
+// Add a control without consuming the high byte of the first word.
+@regblock(name="panel", data_width=32, addr_width=10, auto_health=false)
+block panel {
+    pack COLOR {
+        reserved [31:24] word = 0;
+        field RED (8) : rw = 1
+        field BLUE (8) : rw = 2
+        field GREEN (8) : rw = 3
+    }
+}

@@ -90,7 +90,7 @@ PYTHONPATH=runtime/python python -m regforge_hse.cli examples/output/spacecraft_
 
 ### Engineering manual
 
-The [RegForge engineering manual](docs/engineering/pages/index.md) has 101 pages covering register design, 11 worked blocks, all 37 output selectors, diagnostics and verification. Start with the [GPIO transaction](docs/engineering/pages/design-03.md), [SoC composition](docs/engineering/pages/soc.md) or [LogForge events](docs/engineering/pages/logging.md). See [Z3 and Dafny proofs](docs/engineering/pages/proofs.md) and the [verification record](docs/engineering/pages/evidence.md) for measured coverage and mutation scope. The [compiler contracts](docs/compiler.sdoc) and [review contracts](docs/review.sdoc) use StrictDoc.
+The [RegForge engineering manual](docs/engineering/pages/index.md) has 101 pages covering register design, 11 worked blocks, all 38 output selectors including [sequence callbacks](docs/engineering/pages/wide.md), diagnostics and verification. Start with the [GPIO transaction](docs/engineering/pages/design-03.md), [SoC composition](docs/engineering/pages/soc.md) or [LogForge events](docs/engineering/pages/logging.md). See [Z3 and Dafny proofs](docs/engineering/pages/proofs.md) and the [verification record](docs/engineering/pages/evidence.md) for measured coverage and mutation scope. The [compiler contracts](docs/compiler.sdoc) and [review contracts](docs/review.sdoc) use StrictDoc.
 
 ### 5. Run Full-Stack Verification (C# + Icarus Verilog + Verilator + Yosys + G++20 + Python)
 ```powershell

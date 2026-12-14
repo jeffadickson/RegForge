@@ -1,5 +1,5 @@
 """RegForge Auto-Generated Amaranth / nMigen HDL Wrapper for `io_hub`.
-Schema Hash: 0x63F717C3 | Data Width: 32 | Addr Width: 10
+Schema Hash: 0x2078FE33 | Data Width: 32 | Addr Width: 10
 """
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ except ImportError:  # Fallback for legacy nMigen installations
 class IoHubRegs:
     """Compile-time register map constants for Amaranth/nMigen testbenches & SoCs."""
     MAGIC_ID    = 0x52464731
-    SCHEMA_HASH = 0x63F717C3
+    SCHEMA_HASH = 0x2078FE33
     ADDR_WIDTH  = 10
     DATA_WIDTH  = 32
     BYTE_WIDTH  = 4

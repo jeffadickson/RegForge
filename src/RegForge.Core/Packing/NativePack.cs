@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Security.Cryptography;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using RegForge.Core.Model;
 using RegForge.Core.Diagnostics;
 
@@ -12,7 +13,13 @@ public sealed class PackingSession
     private sealed record Position(string Name, int Word, int Bit, int Width);
     private sealed record Evidence(string Access, string? Clock, bool Shadow, int LowerBound, int Minimum);
     private sealed record Region(string Name, ulong Offset, string RequestHash, int Registers,
-        double Utilization, Position[] Fields, Evidence[] Policies);
+        double Utilization, Position[] Fields, Evidence[] Policies)
+    {
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public PriorField[]? Previous { get; init; }
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+        public bool Preserve { get; init; }
+    }
     private sealed record Report(int Version, string AbiHash, Region[] Regions);
     private sealed record Envelope(Report Layout, string Sha256);
     private static readonly JsonSerializerOptions Pretty = new(RegisterPacker.Options) { WriteIndented = true };
@@ -24,6 +31,7 @@ public sealed class PackingSession
             _regions[i].Offset, _regions[i].Registers, _mode != PackingMode.Fast)));
     private readonly Report? _locked;
     private readonly PackingMode _mode;
+    private readonly PackingRevision? _revision;
     private string? _abi;
 
     private static string Hash<T>(T value) => Convert.ToHexString(
@@ -34,6 +42,15 @@ public sealed class PackingSession
 
     /// <summary>Select the same algorithm for all regions in one compilation.</summary>
     public PackingSession(PackingMode mode) : this(null, mode) { }
+
+    /// <summary>Optimize against a previously elaborated map, enforcing its existing ABI
+    /// when preserve is true, otherwise minimizing relocations of surviving fields first.</summary>
+    public PackingSession(RegisterBlock previous, bool preserve, PackingMode mode) : this(null, mode)
+    {
+        ArgumentNullException.ThrowIfNull(previous);
+        if (mode == PackingMode.Fast) throw new ArgumentException("Previous positions require exact search.");
+        _revision = new(previous, preserve);
+    }
 
     /// <summary>Locked replay cannot be combined with greedy placement or cross-checking.</summary>
     public PackingSession(string? frozen, PackingMode mode)
@@ -60,6 +77,9 @@ public sealed class PackingSession
 
     internal void Finish(RegisterBlock block, List<Diagnostic> diagnostics)
     {
+        if (_revision != null && !diagnostics.Any(d => d.Severity == DiagnosticSeverity.Error) &&
+            _revision.Check(block) is string conflict)
+            diagnostics.Add(new(DiagnosticSeverity.Error, "RF_PACK", conflict));
         if (_locked is null && _regions.Count == 0) return;
         if (diagnostics.Any(d => d.Severity == DiagnosticSeverity.Error)) return;
         var abi = Hash(new { block.Name, block.DataWidth, block.AddrStride, block.SchemaHash,
@@ -80,6 +100,14 @@ public sealed class PackingSession
             throw new ArgumentException($"Duplicate pack region {name}.");
         var request = new PackingRequest(name, fields.ToArray(), block.DataWidth, reserved.ToArray(),
             block.ClockDomains.Select(c => new PackingClock(c.Name, c.ResetName, c.FreqMhz)).ToArray());
+        if (block.AddrWidth is < 1 or > 32 || block.AddrStride == 0 || start >= (1UL << block.AddrWidth))
+            throw new ArgumentException("Invalid packing region extent.");
+        int last = (int)Math.Min((ulong)int.MaxValue, ((1UL << block.AddrWidth) - start - 1) / block.AddrStride);
+        request = request with { RegionEnd = last };
+        var lockedRegion = _locked?.Regions.ElementAtOrDefault(_regions.Count);
+        var previous = _revision?.Prior(request, start, block.AddrStride) ?? lockedRegion?.Previous;
+        bool preserve = previous != null && (_revision?.Preserve ?? lockedRegion?.Preserve ?? false);
+        request = request with { Previous = previous, Preserve = preserve };
         int capacity = RegisterPacker.Validate(request);
         string key = Hash(new { request, start, block.AddrStride, block.BitOrder });
         LayoutSolver.Layout plan;
@@ -101,7 +129,7 @@ public sealed class PackingSession
                 if (group.Any(x => x.Word != group.First().Word)) throw new ArgumentException("Split atomic group.");
             foreach (var word in items.GroupBy(x => x.Word))
             {
-                ulong mask = reserved.Aggregate(0UL, (m, r) => m | LayoutSolver.Mask(r.Lsb, r.Width));
+                ulong mask = reserved.Where(r => r.Word == null || r.Word == word.Key).Aggregate(0UL, (m, r) => m | LayoutSolver.Mask(r.Lsb, r.Width));
                 foreach (var item in word)
                 {
                     ulong bits = LayoutSolver.Mask(item.Bit, item.Field.Width);
@@ -122,7 +150,8 @@ public sealed class PackingSession
             fields.Sum(f => (double)f.Width) / (plan.Count * (double)block.DataWidth),
             fields.Select(f => new Position(f.Name, byName[f.Name].Word, byName[f.Name].Bit, f.Width)).ToArray(),
             fields.GroupBy(f => f.Policy).Select(g => new Evidence(g.Key.Access, g.Key.Clock, g.Key.Shadow,
-                LayoutSolver.LowerBound(g.ToArray(), capacity), g.Select(f => byName[f.Name].Word).Distinct().Count())).ToArray());
+                LayoutSolver.LowerBound(g.ToArray(), capacity), g.Select(f => byName[f.Name].Word).Distinct().Count())).ToArray())
+            { Previous = previous, Preserve = preserve };
         if (_locked != null && Hash(regionReport) != Hash(_locked.Regions[_regions.Count]))
             throw new ArgumentException("Inconsistent lock evidence.");
         var regs = new List<RegisterDef>();
@@ -167,6 +196,10 @@ public sealed class NativePack(string name, ulong start)
 
     /// <summary>Reserve an inclusive physical bit range in every occupied word.</summary>
     public void Reserve(int high, int low) => _reserved.Add(new(low, checked(high - low + 1)));
+
+    /// <summary>Reserve an inclusive physical range in a single region-relative word.</summary>
+    public void ReserveWord(int word, int high, int low) =>
+        _reserved.Add(new(low, checked(high - low + 1)) { Word = word });
 
     /// <summary>Retain native metadata while sending only constraints to the solver.</summary>
     public void Add(FieldDef field, int alignment, int? bit, int? word, string? group, string? clock, bool shadow)

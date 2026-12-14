@@ -1,0 +1,10 @@
+// A and D share a hardware word in this candidate.
+@regblock(name="colors", data_width=8, addr_width=8, auto_health=false)
+block colors {
+    pack PIXEL {
+        field A [3:0] : rw = 0, word = 0
+        field B [7:4] : rw = 0, word = 1
+        field C [3:0] : rw = 0, word = 1
+        field D [7:4] : rw = 0, word = 0
+    }
+}

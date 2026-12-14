@@ -267,9 +267,48 @@ Declare additional clocks with a top-level array such as `"clocks": [{"name":"ad
 
 ## How the minimum is established
 
-The planner partitions fields by access, clock and shadow policy. These classes cannot share words, so the global minimum is the sum of the class minima. For each class the initial lower bound is the total field width divided by usable bits per word, rounded up, or the number of distinct pinned words if larger. The C# search tries successively larger word counts. It precomputes allowed positions and tests collisions with 64-bit masks. After pinned groups are placed, words with identical occupancy admit the same suffix placements when no soft preferences apply. When preferences matter the search distinguishes nonempty words by membership and disables occupancy-only caching. The search can skip equivalent choices and cache exhausted states. A bounded cache limits storage, and explicit search frames avoid deep recursion. Aligned intervals must stay within the word, avoid reserved ranges and be disjoint from other fields in that word. The first satisfiable count is minimal because all smaller candidates are either below the capacity bound or unsatisfiable.
+When all words share one reservation mask and no baseline is supplied, the planner partitions fields by access, clock and shadow policy. These classes cannot share words, so the global minimum is the sum of the class minima. For each class the initial lower bound is the total field width divided by usable bits per word, rounded up, or the number of distinct pinned words if larger. The C# search tries successively larger word counts. It precomputes allowed positions and tests collisions with 64-bit masks. After pinned groups are placed, words with identical occupancy admit the same suffix placements when no soft preferences apply. When preferences matter the search distinguishes nonempty words by membership and disables occupancy-only caching. The search can skip equivalent choices and cache exhausted states. A bounded cache limits storage, and explicit search frames avoid deep recursion. Aligned intervals must stay within the word, avoid reserved ranges and be disjoint from other fields in that word. The first satisfiable count is minimal because all smaller candidates are either below the capacity bound or unsatisfiable.
 
-Free word numbering follows first use to remove equivalent permutations. Physical bit masks independently check the returned placements before RegForge parses the proposal and checks the elaborated fields. The objective counts registers. It does not minimize gates, routing, toggle activity or timing delay. There is no existing-address preservation objective, per-word hole list or optimization of an existing .rfg.
+Free word numbering follows first use to remove equivalent permutations. Physical bit masks independently check the returned placements before RegForge parses the proposal and checks the elaborated fields. The objective counts registers. It does not minimize gates, routing, toggle activity or timing delay. Supply a previous map or per-word reservations to select the joint placement search described below. Use `measure-pack` to compare implementation costs across legal candidates.
+
+## Physical reservations and changes to a published map
+
+A reservation such as `reserved [31:24] word = 0` applies only to the first word of the region. Omitting the word keeps the old behavior of repeating the mask in every word. The equivalent script call is `rf.reserved_word(0, 31, 24)`. An external JSON reservation may include the integer `word` alongside `lsb` and `width`. Overlapping exclusions form a union. An unused, completely excluded physical word contributes zero occupied registers.
+
+The original map in `examples/packing/previous.rfg` stores RED at byte 0, bit 0 and BLUE at byte 4, bit 0. The revised inventory adds GREEN and reserves the first word's high byte. From the checkout root, use the Release compiler with an existing output directory.
+
+```powershell
+foreach ($dir in @('examples/packing', $out)) {
+    if (!(Test-Path -LiteralPath $dir -PathType Container)) { throw $dir }
+}
+$old = 'examples/packing/previous.rfg'
+dotnet $cli generate examples/packing/revision.rfg -o $out --preserve-layout $old --emit json,verilog
+if ($LASTEXITCODE) { throw 'ABI preservation failed' }
+dotnet $cli audit examples/packing/revision.cameo --prefer-layout $old --emit json,verilog
+if ($LASTEXITCODE) { throw 'Incremental placement failed' }
+```
+
+Supply a reviewed baseline specification with explicit positions. An old optimizing script re-evaluates under today's compiler. A baseline register such as COLOR_1 supplies the previous positions for fields in pack COLOR. Each baseline field is identified by its region and unique field name. To reuse manually assigned layouts, keep existing ordinary registers outside the pack and associate a candidate region with numbered registers using this convention. Width and stride must match. Plan each pack inside a free address interval. Final DRC rejects any overlap with other regions or manual registers.
+
+Preserve mode checks the old contract and refuses incompatible placement. Prefer mode counts a surviving field once if its absolute byte offset, physical LSB or width changed. It minimizes that count before occupied words and split preferences. Removed fields do not participate in this score. Adding a field is free. An ordinary optimization may put all three channels in one word, but preserving both positions requires two. This is a positional compatibility objective. Review the ABI diff for removals and behavioral changes before publishing. Use `--locked-layout` separately for exact replay. A fresh `--freeze-layout` report records the prior points for independent auditing.
+
+Word-specific masks or prior positions require a joint search across all access, clock and shadow policies. The solver keeps distinguished physical labels and at most one ordinary label per field. The independent interval audit reconstructs the occupied words and prior-position cost. In verified mode Z3 first checks the assignment, then checks whether a strictly better tuple exists. A timeout or disagreement prevents publication.
+
+## Compare measured FPGA implementations
+
+`measure-pack` compares 2 to 16 user-supplied candidates on the iCE40 HX8K CT256 target. Use distinct filenames and an existing empty directory outside the source tree. The command requires the native Icarus, Yosys and nextpnr-ice40 executables on PATH. It accepts a common block name and matching geometry with 1 to 64 uniquely named, plain hardware-readable RW fields in active-low, little-endian 8, 16 or 32-bit direct blocks. Omit automatic health, external registers, locks and hardening for this experiment.
+
+```powershell
+foreach ($dir in @('examples/packing', $measure)) {
+    if (!(Test-Path -LiteralPath $dir -PathType Container)) { throw $dir }
+}
+dotnet $cli measure-pack routing $measure examples/packing/cost_a.rfg examples/packing/cost_b.rfg
+if ($LASTEXITCODE) { throw 'Candidate measurement failed' }
+```
+
+Each layout runs the same seed 54235 logical trace with eight writes and eight readbacks per field, remapped to the actual bus positions. The workflow checks readbacks, captures address and write-data transitions in a VCD and performs synthesis and placement and routing with a 25 MHz clock constraint and identical seed. The route tool chooses pin locations, so use these figures for this bounded experiment only. Preserve the VCD, trace, report, netlist, source and logs to reproduce a result.
+
+The `area` objective minimizes routed logic-cell usage. `routing` minimizes the largest sum of routing delays on a reported critical path in ns. `switching` minimizes address and write-data bit changes on the sampled trace. `frequency` maximizes estimated achieved MHz. `selection.json` reports the selected layout, nondominated candidates, measured data and source and trace hashes. Results compare these implementations only. They provide no board timing, power or universal optimality guarantee.
 
 ## Failure and recovery
 

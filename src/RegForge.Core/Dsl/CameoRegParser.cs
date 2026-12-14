@@ -688,46 +688,8 @@ public sealed partial class CameoRegParser
                 }
                 else if (regTemplate.Width > block.DataWidth)
                 {
-                    // Auto-split wide (>data_width, e.g. 128-bit / 256-bit) register across consecutive aligned words!
-                    int words = (regTemplate.Width + block.DataWidth - 1) / block.DataWidth;
-                    for (int wIdx = 0; wIdx < words; wIdx++)
+                    foreach (var part in WideRegisters.Split(block, regTemplate, _diagnostics))
                     {
-                        int logicalWord = block.Endian == Endianness.Big ? (words - 1 - wIdx) : wIdx;
-                        int sliceLo = logicalWord * block.DataWidth;
-                        int sliceHi = Math.Min(regTemplate.Width - 1, sliceLo + block.DataWidth - 1);
-                        int sliceW = sliceHi - sliceLo + 1;
-                        var part = new RegisterDef
-                        {
-                            Name = $"{regTemplate.Name}_W{wIdx}",
-                            Offset = regTemplate.Offset + (ulong)wIdx * block.AddrStride,
-                            Width = block.DataWidth,
-                            Description = $"{regTemplate.Description} (Wide {regTemplate.Width}-bit word {wIdx}: bits [{sliceHi}:{sliceLo}])".Trim(),
-                            Hardening = regTemplate.Hardening,
-                            Scrub = regTemplate.Scrub,
-                            ScrubMode = regTemplate.ScrubMode,
-                            ScrubPeriod = regTemplate.ScrubPeriod,
-                            LockName = regTemplate.LockName,
-                            ClockDomain = regTemplate.ClockDomain,
-                            CdcKind = regTemplate.CdcKind,
-                            CdcStages = regTemplate.CdcStages,
-                            WideGroup = regTemplate.Name,
-                            WideWordIndex = wIdx,
-                            WideTotalBits = regTemplate.Width,
-                            Span = regTemplate.Span
-                        };
-                        var acc = regTemplate.Fields.Count > 0 ? regTemplate.Fields[0].Access : FieldAccess.Rw;
-                        var hw = regTemplate.Fields.Count > 0 ? regTemplate.Fields[0].HwAccess : HwAccess.Read;
-                        part.Fields.Add(new FieldDef
-                        {
-                            Name = $"WORD{wIdx}",
-                            Lsb = 0,
-                            Msb = sliceW - 1,
-                            DeclaredLow = 0,
-                            DeclaredHigh = sliceW - 1,
-                            Access = acc,
-                            HwAccess = hw,
-                            Description = $"Bits [{sliceHi}:{sliceLo}] of {regTemplate.Width}-bit register {regTemplate.Name}."
-                        });
                         block.Registers.Add(part);
                         autoOffset = Math.Max(autoOffset, part.Offset + block.AddrStride);
                     }
@@ -1049,7 +1011,16 @@ public sealed partial class CameoRegParser
             if (regAttr.Args.TryGetValue("offset", out var off) && off.IntVal is { } offv) reg.Offset = offv;
             else if (regAttr.Args.TryGetValue("reg_num", out var rn) && rn.IntVal is { } rnv) { reg.RegNum = rnv; reg.Offset = rnv * block.AddrStride; }
             else if (regAttr.Args.TryGetValue("index", out var ix) && ix.IntVal is { } ixv) { reg.RegNum = ixv; reg.Offset = ixv * block.AddrStride; }
-            if (regAttr.Args.TryGetValue("width", out var w) && w.IntVal is { } wv) reg.Width = (int)wv;
+            if (regAttr.Args.TryGetValue("width", out var w) && w.IntVal is { } wv)
+            {
+                if (wv == 0 || wv > WideRegisters.MaximumBits)
+                    _diagnostics.Add(new(DiagnosticSeverity.Error, "RF_WIDE", "Register width out of range.", regAttr.Span));
+                else reg.Width = (int)wv;
+            }
+            if (regAttr.Args.TryGetValue("commit_group", out var commit))
+                reg.CommitGroup = commit.StrVal ?? "";
+            if (regAttr.Args.TryGetValue("snapshot_group", out var capture))
+                reg.SnapshotGroup = capture.StrVal ?? "";
             if (regAttr.Args.TryGetValue("desc", out var d) && d.StrVal is not null) reg.Description = d.StrVal;
             if (regAttr.Args.TryGetValue("hardening", out var h) && h.StrVal is not null)
                 reg.Hardening = ParseHardening(h.StrVal, regAttr.Span);
@@ -1075,6 +1046,10 @@ public sealed partial class CameoRegParser
             }
             if (regAttr.Args.TryGetValue("lock", out var lk) && lk.StrVal is not null) reg.LockName = lk.StrVal;
             if (regAttr.Args.TryGetValue("protected_by", out var pb) && pb.StrVal is not null) reg.LockName = pb.StrVal;
+            if (regAttr.Args.TryGetValue("read_when", out var readWhen)) reg.ReadWhen = readWhen.StrVal ?? "";
+            if (regAttr.Args.TryGetValue("index_by", out var by)) reg.IndexBy = by.StrVal ?? "";
+            if (regAttr.Args.TryGetValue("indexed_bank", out var bank)) reg.IndexedBank = bank.StrVal ?? "";
+            if (regAttr.Args.TryGetValue("write_when", out var writeWhen)) reg.WriteWhen = writeWhen.StrVal ?? "";
             if (regAttr.Args.TryGetValue("domain", out var dm) && dm.StrVal is not null) reg.ClockDomain = dm.StrVal;
             if (regAttr.Args.TryGetValue("cdc", out var cdc) && cdc.StrVal is not null)
                 reg.CdcKind = ParseCdcKind(cdc.StrVal, regAttr.Span);
@@ -1142,20 +1117,27 @@ public sealed partial class CameoRegParser
     {
         Next(); // 'field'
         var nameTok = Expect(TokenKind.Ident, "field name");
+        int FieldPosition()
+        {
+            ulong position = ParseExpr(block);
+            if (position <= WideRegisters.MaximumBits) return (int)position;
+            _diagnostics.Add(new(DiagnosticSeverity.Error, "RF_WIDE", "Invalid field index or width.", nameTok.Span));
+            return 0;
+        }
         int bitA, bitB;
         if (Match(TokenKind.LBracket))
         {
-            bitA = packing == null ? (int)ParseExpr(block) : PackNumber(block);
+            bitA = packing == null ? FieldPosition() : PackNumber(block);
             if (packing != null) packing.Seen.Add("bit");
             bitB = bitA;
             if (Match(TokenKind.Colon))
-                bitB = packing == null ? (int)ParseExpr(block) : PackNumber(block);
+                bitB = packing == null ? FieldPosition() : PackNumber(block);
             Expect(TokenKind.RBracket, "']'");
         }
         else if (Match(TokenKind.LParen))
         {
             // Auto-bit-pack with explicit width: field MODE (3) : rw = 0
-            int w = packing == null ? Math.Max(1, (int)ParseExpr(block)) : PackNumber(block);
+            int w = packing == null ? Math.Max(1, FieldPosition()) : PackNumber(block);
             if (packing != null && (w < 1 || w > block.DataWidth)) { PackError("Invalid field width."); w = 1; }
             Expect(TokenKind.RParen, "')'");
             bitB = nextAutoBit;
@@ -1229,6 +1211,10 @@ public sealed partial class CameoRegParser
                         $"Unknown enum constant '{enumName}::{memberName}'", nameTok.Span));
                 else
                     field.ResetValue = entry.Value;
+            }
+            else if (reg.Width > block.DataWidth && Check(TokenKind.String))
+            {
+                field.WideResetHex = Next().Text;
             }
             else
             {
@@ -1449,6 +1435,10 @@ public sealed partial class CameoRegParser
             ScrubPeriod = src.ScrubPeriod,
             WriteMask = src.WriteMask,
             LockName = src.LockName,
+            ReadWhen = src.ReadWhen,
+            IndexedBank = src.IndexedBank,
+            IndexBy = src.IndexBy,
+            WriteWhen = src.WriteWhen,
             ClockDomain = src.ClockDomain,
             CdcKind = src.CdcKind,
             CdcStages = src.CdcStages,
@@ -1458,6 +1448,8 @@ public sealed partial class CameoRegParser
             MemDepth = src.MemDepth,
             Saturate = src.Saturate,
             AliasOf = src.AliasOf,
+            CommitGroup = src.CommitGroup,
+            SnapshotGroup = src.SnapshotGroup,
             BankName = bankName,
             BankIndex = bankIdx,
             Span = src.Span

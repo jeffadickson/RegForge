@@ -236,14 +236,14 @@ module io_hub_tb;
     reg [7:0]  ub [0:31]; integer ui; reg [15:0] ucrc;
 
     initial begin
-        $display("=== RegForge Self-Checking TB: io_hub (Schema 0x63F717C3) ===");
+        $display("=== RegForge Self-Checking TB: io_hub (Schema 0x2078FE33) ===");
         repeat (6) @(posedge clk);
         rst_n = 1'b1;
         repeat (6) @(posedge clk);
         bus_read(10'h100, rd_val, err_flag);
         check_eq("RF_MAGIC_ID", rd_val, 32'h52464731);
         bus_read(10'h104, rd_val, err_flag);
-        check_eq("RF_SCHEMA_HASH", rd_val, 32'h63F717C3);
+        check_eq("RF_SCHEMA_HASH", rd_val, 32'h2078FE33);
         bus_read(10'h3FC, rd_val, err_flag);
         check_eq("UNMAPPED_ERR", {31'd0, err_flag}, 32'd1);
         bus_write(10'h0, 32'h3, {4{1'b1}}, err_flag);
@@ -279,7 +279,7 @@ module io_hub_tb;
             begin for (ui = 0; ui < 17; ui = ui + 1) uart_recv_byte(ub[ui]); end
         join
         check_eq("UART_PING_ST", {24'd0, ub[7]}, 32'h00);
-        check_eq("UART_PING_HASH", {ub[14], ub[13], ub[12], ub[11]}, 32'h63F717C3);
+        check_eq("UART_PING_HASH", {ub[14], ub[13], ub[12], ub[11]}, 32'h2078FE33);
         ucrc = 16'hFFFF;
         ucrc = tb_crc16(ucrc, 8'h01); ucrc = tb_crc16(ucrc, 8'h43); ucrc = tb_crc16(ucrc, 8'h07); ucrc = tb_crc16(ucrc, 8'h00); ucrc = tb_crc16(ucrc, 8'h00);
         fork
@@ -292,6 +292,14 @@ module io_hub_tb;
             begin for (ui = 0; ui < 10; ui = ui + 1) uart_recv_byte(ub[ui]); end
         join
         check_eq("UART_BAD_CRC", {24'd0, ub[7]}, 32'h01);
+        bus_write(10'h84, 32'h1, {4{1'b1}}, err_flag);
+        check_eq("ALIAS_WRITE_HUB_CTRL_ALIAS", {31'd0, err_flag}, 32'd0);
+        bus_read(10'h0, rd_val, err_flag);
+        check_eq("ALIAS_VALUE_HUB_CTRL", rd_val & 32'h1, 32'h1);
+        bus_write(10'h0, 32'h0, {4{1'b1}}, err_flag);
+        check_eq("ALIAS_WRITE_HUB_CTRL", {31'd0, err_flag}, 32'd0);
+        bus_read(10'h84, rd_val, err_flag);
+        check_eq("ALIAS_VALUE_HUB_CTRL_ALIAS", rd_val & 32'h1, 32'h0);
         $display("=== RegForge TB Complete: %0d PASSED, %0d FAILED ===", pass_cnt, fail_cnt);
         if (fail_cnt != 0) $fatal(1, "RegForge self-checking testbench FAILED");
         $finish;

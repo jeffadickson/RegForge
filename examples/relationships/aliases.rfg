@@ -1,0 +1,20 @@
+// An alternate byte address shares the word, the staged value and the lock.
+@regblock(name = "views", data_width = 32, addr_width = 8, auto_health = false, bus = "direct")
+block views {
+    @lock(name = "PERMIT", offset = 0, keys = [0xA5], mode = "auto_relock_after_write")
+    @reg(offset = 4, lock = "PERMIT")
+    reg CONTROL {
+        field ENABLE [0] : rw = 0
+        field SCALE [15:8] : rw = 0
+    }
+    @reg(offset = 8, alias_of = "CONTROL")
+    reg MIRROR { field ENABLE [0] : rw = 0 }
+    @reg(offset = 12, hardening = "shadow")
+    reg CONFIG { field PAYLOAD [15:0] : rw = 0 }
+    @reg(offset = 16, alias_of = "CONFIG")
+    reg ALTERNATE { field PAYLOAD [15:0] : rw = 0 }
+    @reg(offset = 24)
+    reg PENDING { field EVENT_BITS [3:0] : w1c = 0 }
+    @reg(offset = 28, alias_of = "PENDING")
+    reg PENDING_ACK { field EVENT_BITS [3:0] : w1c = 0 }
+}

@@ -140,17 +140,24 @@
           <fields>
             <field>
               <name>ENABLE</name>
-              <description></description>
+              <description>Master enable</description>
               <bitOffset>0</bitOffset>
               <bitWidth>1</bitWidth>
               <access>read-write</access>
             </field>
             <field>
               <name>LOOPBACK</name>
-              <description></description>
+              <description>Loopback diagnostic mode</description>
               <bitOffset>1</bitOffset>
               <bitWidth>1</bitWidth>
               <access>read-write</access>
+            </field>
+            <field>
+              <name>GO</name>
+              <description>Trigger waveform DMA burst</description>
+              <bitOffset>2</bitOffset>
+              <bitWidth>1</bitWidth>
+              <access>write-only</access>
             </field>
           </fields>
         </register>
@@ -239,7 +246,7 @@
           <description>Deterministic CRC-32 schema hash matching .regmap.json and UART RFGP PING.</description>
           <addressOffset>0x104</addressOffset>
           <size>32</size>
-          <resetValue>0x63F717C3</resetValue>
+          <resetValue>0x2078FE33</resetValue>
           <fields>
             <field>
               <name>HASH</name>

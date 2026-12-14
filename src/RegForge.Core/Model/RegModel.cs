@@ -234,6 +234,8 @@ public sealed class FieldDef
     public FieldAccess Access { get; set; } = FieldAccess.Rw;
     public HwAccess HwAccess { get; set; } = HwAccess.Read;
     public ulong ResetValue { get; set; }
+    /// <summary>Optional unsigned hexadecimal reset on a logical field before word expansion.</summary>
+    public string? WideResetHex { get; set; }
     public string? EnumType { get; set; }
     public string Description { get; set; } = "";
     public string? Units { get; set; }
@@ -284,6 +286,13 @@ public sealed class FieldDef
     public bool NeedsStorage => Access is not FieldAccess.RoConst && !(Access == FieldAccess.Ro && HwAccess == HwAccess.Write);
 }
 
+/// <summary>Physical word predicate evaluated before accepting a register operation.</summary>
+public sealed record AccessCondition(string Source, ulong Offset, ulong Mask, ulong Expected, bool Invert);
+
+/// <summary>Bound selector and regular bank. Offsets and stride are byte addresses.</summary>
+public sealed record IndexedAccess(string Source, ulong Offset, ulong Mask, int Shift,
+    ulong Start, ulong Stride, int Count);
+
 public sealed class RegisterDef
 {
     public string Name { get; set; } = "";
@@ -297,6 +306,20 @@ public sealed class RegisterDef
     public int ScrubPeriod { get; set; }
     public WriteMaskMode WriteMask { get; set; } = WriteMaskMode.ByteStrobe;
     public string? LockName { get; set; }
+    /// <summary>Optional local field expression controlling software reads.</summary>
+    public string? ReadWhen { get; set; }
+    /// <summary>Optional local field expression controlling software writes.</summary>
+    public string? WriteWhen { get; set; }
+    /// <summary>Read condition bound during elaboration.</summary>
+    public AccessCondition? ReadCondition { get; internal set; }
+    /// <summary>Write condition bound during elaboration.</summary>
+    public AccessCondition? WriteCondition { get; internal set; }
+    /// <summary>Bank exposed through this additional data address.</summary>
+    public string? IndexedBank { get; set; }
+    /// <summary>Local REGISTER.FIELD selector for an indexed address.</summary>
+    public string? IndexBy { get; set; }
+    /// <summary>Verified selector and member layout, set during elaboration.</summary>
+    public IndexedAccess? Indirect { get; internal set; }
     public string? ClockDomain { get; set; }
     public CdcKind CdcKind { get; set; } = CdcKind.None;
     public int CdcStages { get; set; } = 2;
@@ -317,6 +340,10 @@ public sealed class RegisterDef
     public string? WideGroup { get; set; }
     public int WideWordIndex { get; set; }
     public int WideTotalBits { get; set; }
+    /// <summary>Ordered write transaction. Active storage only changes on the final beat.</summary>
+    public string? CommitGroup { get; set; }
+    /// <summary>Ordered read transaction. Capture all live members on the first beat.</summary>
+    public string? SnapshotGroup { get; set; }
     public string? BankName { get; set; }
     public int? BankIndex { get; set; }
     public List<FieldDef> Fields { get; } = [];

@@ -69,6 +69,28 @@ public sealed class EnumEntryManifest
     [JsonPropertyName("description")] public string Description { get; set; } = "";
 }
 
+/// <summary>Byte-address route of an indexed data register.</summary>
+public sealed record BankRoute(
+    [property: JsonPropertyName("source")] string Source,
+    [property: JsonPropertyName("offset")] ulong Offset,
+    [property: JsonPropertyName("mask")] ulong Mask,
+    [property: JsonPropertyName("shift")] int Shift,
+    [property: JsonPropertyName("start")] ulong Start,
+    [property: JsonPropertyName("stride")] ulong Stride,
+    [property: JsonPropertyName("count")] int Count);
+
+/// <summary>Word-level comparison performed at request acceptance.</summary>
+public sealed record AccessPredicate(
+    [property: JsonPropertyName("source")] string Source,
+    [property: JsonPropertyName("offset")] ulong Offset,
+    [property: JsonPropertyName("mask")] ulong Mask,
+    [property: JsonPropertyName("expected")] ulong Expected,
+    [property: JsonPropertyName("invert")] bool Invert)
+{
+    /// <summary>Evaluate a previously bound condition on its canonical backing word.</summary>
+    public bool Allows(ulong word) => ((word & Mask) == Expected) != Invert;
+}
+
 public sealed class RegisterManifest
 {
     [JsonPropertyName("name")] public string Name { get; set; } = "";
@@ -81,6 +103,14 @@ public sealed class RegisterManifest
     [JsonPropertyName("scrub")] public bool Scrub { get; set; }
     [JsonPropertyName("write_mask")] public string WriteMask { get; set; } = "bytestrobe";
     [JsonPropertyName("lock")] public string? Lock { get; set; }
+    /// <summary>Canonical backing register for a full-word alias.</summary>
+    [JsonPropertyName("alias_of")] public string? AliasOf { get; set; }
+    /// <summary>Optional mapping from selector values to ordinary bank members.</summary>
+    [JsonPropertyName("indirect")] public BankRoute? Indirect { get; set; }
+    /// <summary>Optional condition for a successful software read.</summary>
+    [JsonPropertyName("read_when")] public AccessPredicate? ReadWhen { get; set; }
+    /// <summary>Optional condition for a successful software write.</summary>
+    [JsonPropertyName("write_when")] public AccessPredicate? WriteWhen { get; set; }
     [JsonPropertyName("clock_domain")] public string ClockDomain { get; set; } = "bus_clk";
     [JsonPropertyName("cdc")] public string Cdc { get; set; } = "none";
     [JsonPropertyName("mailbox_group")] public string? MailboxGroup { get; set; }

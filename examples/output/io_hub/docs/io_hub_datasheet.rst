@@ -5,7 +5,7 @@ io_hub Register Reference Manual
 Multi-Bus Adapter, Hardware FIFO & Burst Memory Window Showcase Demonstrates: - AXI4-Lite -> RISC / OBI Native Bus Adapter + RISC Slave + Wishbone B4 Slave - 4-Wire SPI Mode 0 Slave Register Bridge (@spi_slave) - Off-Chip External SPI Master Device Adapter (@ext_chip) - First-class Hardware FIFO registers (fifo_tx, fifo_rx, fifo_bi) with full/empty SLVERR - Contiguous 16-word Burst Memory Window (WAVE_RAM @ 0x040..0x07C) - CMSIS-SVD, UVM RAL, and Rust #![no_std] ecosystem exports!
 
 - **Version**: ``1.0.0``
-- **Schema Hash**: ``0x63F717C3``
+- **Schema Hash**: ``0x2078FE33``
 - **Geometry**: ``10``-bit addr / ``32``-bit data, ``Little`` endian, ``Lsb0``
 
 Memory Map
@@ -59,7 +59,7 @@ Memory Map
    * - ``0x84``
      - ``HUB_CTRL_ALIAS``
      - ``0x1``
-     - None
+     - Tmr+Scrub
      - -
      - Zero-Flop Register Alias sharing HUB_CTRL storage at offset 0x084
    * - ``0x90``
@@ -94,7 +94,7 @@ Memory Map
      - RegForge constant identification word ('RFG1' = 0x52464731).
    * - ``0x104``
      - ``RF_SCHEMA_HASH``
-     - ``0x63F717C3``
+     - ``0x2078FE33``
      - None
      - -
      - Deterministic CRC-32 schema hash matching .regmap.json and UART RFGP PING.
@@ -273,16 +273,21 @@ HUB_CTRL_ALIAS (0x84)
      - SW
      - Reset
      - Description
+   * - ``[2]``
+     - ``GO``
+     - ``W1P``
+     - ``0x0``
+     - Trigger waveform DMA burst
    * - ``[1]``
      - ``LOOPBACK``
      - ``RW``
      - ``0x0``
-     - 
+     - Loopback diagnostic mode
    * - ``[0]``
      - ``ENABLE``
      - ``RW``
      - ``0x1``
-     - 
+     - Master enable
 
 AES_KEY_128_W0 (0x90)
 ^^^^^^^^^^^^^^^^^^^^^
@@ -401,7 +406,7 @@ RF_SCHEMA_HASH (0x104)
    * - ``[31:0]``
      - ``HASH``
      - ``ROCONST``
-     - ``0x63F717C3``
+     - ``0x2078FE33``
      - Compile-time register map fingerprint.
 
 RF_HEALTH_FLAGS (0x108)

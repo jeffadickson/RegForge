@@ -1,0 +1,20 @@
+// All transactions below use ascending addresses and full-word accesses.
+@regblock(name = "coherent", data_width = 32, addr_width = 12, bus = "direct", auto_health = false)
+block coherent {
+    @reg(offset = 0, width = 128, commit_group = "SETPOINT")
+    reg TARGET {
+        field VALUE [127:0] : rw = "0xFEDCBA98_76543210_01234567_89ABCDEF"
+    }
+    @reg(offset = 16, width = 96, snapshot_group = "CLOCK")
+    reg TIMEBASE {
+        field TICK [95:0] : ro = 0, hw = w
+    }
+    @reg(offset = 32, commit_group = "LIMITS")
+    reg LOWER { field VALUE [31:0] : rw = 1 }
+    @reg(offset = 40, commit_group = "LIMITS")
+    reg UPPER { field VALUE [31:0] : rw = 9 }
+    @reg(offset = 48, snapshot_group = "SAMPLE")
+    reg COUNT { field TOTAL [31:0] : ro = 0, hw = w }
+    @reg(offset = 56, snapshot_group = "SAMPLE")
+    reg RATE { field HZ [31:0] : ro = 0, hw = w }
+}

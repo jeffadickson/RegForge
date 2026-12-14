@@ -1,6 +1,6 @@
 // =============================================================================
 // RegForge Auto-Generated SpinalHDL Integration Wrapper for `io_hub`
-// Schema Hash: 0x63F717C3 | Data Width: 32 | Addr Width: 10
+// Schema Hash: 0x2078FE33 | Data Width: 32 | Addr Width: 10
 // =============================================================================
 package regforge.io_hub
 
@@ -8,7 +8,7 @@ import spinal.core._
 
 object IoHubRegs {
   val MagicId: BigInt    = BigInt("52464731", 16)
-  val SchemaHash: BigInt = BigInt("63F717C3", 16)
+  val SchemaHash: BigInt = BigInt("2078FE33", 16)
   val AddrWidth: Int     = 10
   val DataWidth: Int     = 32
   val ByteWidth: Int     = 4

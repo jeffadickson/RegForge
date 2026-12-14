@@ -124,6 +124,24 @@ class RegForgeDevice:
         resp = self._send(RfgpCommand.HEALTH)
         return HealthInfo(*resp.payload[1:9])
 
+    def _select_member(self, name: str, index: int) -> int:
+        port = self.manifest.get_register(name)
+        route = port.indirect
+        if route is None:
+            raise ValueError(f"Register '{name}' has no bank")
+        if not 0 <= index < route.count:
+            raise IndexError(index)
+        self.write_raw(route.offset, index << route.shift)
+        return port.offset
+
+    def read_indexed(self, name: str, index: int) -> int:
+        """Select then read. The caller serializes other bus masters."""
+        return self.read_raw(self._select_member(name, index))
+
+    def write_indexed(self, name: str, index: int, value: int, wstrb: int = 0xFF) -> None:
+        """Select then write in two ordered bus operations."""
+        self.write_raw(self._select_member(name, index), value, wstrb)
+
     def read_raw(self, offset: int) -> int:
         resp = self._send(RfgpCommand.READ_REG, struct.pack("<I", offset))
         return unpack_word(resp.payload[1 : 1 + self.manifest.byte_width], self.manifest.is_big_endian)

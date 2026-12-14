@@ -16,7 +16,7 @@ internal static class PackingAudit
         var originals = request.Fields.ToDictionary(f => f.Name);
         var actual = new Dictionary<string, (int Word, int Bit)>();
         var holes = new HashSet<int>();
-        foreach (var range in request.Reserved ?? [])
+        foreach (var range in (request.Reserved ?? []).Where(r => r.Word == null))
             holes.UnionWith(Enumerable.Range(range.Lsb, range.Width));
         foreach (var row in rows)
         {
@@ -29,6 +29,8 @@ internal static class PackingAudit
                 Require(f.Width == wanted.Width && f.ResetValue == wanted.Reset && f.Lsb % wanted.Alignment == 0 &&
                     (wanted.Bit == null || wanted.Bit == f.Lsb) && (wanted.Word == null || (ulong)wanted.Word == word) &&
                     !Enumerable.Range(f.Lsb, f.Width).Any(holes.Contains) &&
+                    !request.Reserved!.Any(r => r.Word == (int)word && f.Lsb < r.Lsb + r.Width && r.Lsb <= f.Msb) &&
+                    word <= (ulong)request.LastWord &&
                     word <= int.MaxValue && actual.TryAdd(wanted.Name, ((int)word, f.Lsb)) &&
                     wanted.Clock == row.ClockDomain && wanted.Shadow == (row.Hardening == HardeningKind.Shadow) &&
                     f.Access == row.Fields[0].Access && wanted.Access == f.Access.ToString().ToLowerInvariant(),
@@ -54,6 +56,7 @@ internal static class PackingAudit
                 Require(bits.SequenceEqual(Enumerable.Range(bits[0], bits.Length)), $"Gap in group {group.Key}.");
             }
         }
+        if (PhysicalPacking.Required(request)) return PhysicalAudit.Verify(request, actual, expectedCount, minimum, prefix);
         var timer = Stopwatch.StartNew();
         foreach (var policy in request.Fields.GroupBy(f => f.Policy))
         {

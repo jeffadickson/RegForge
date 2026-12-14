@@ -1,12 +1,12 @@
 // =============================================================================
 // RegForge Auto-Generated Cameo.Embed On-Target Bring-Up Script: io_hub
-// Schema Hash: 0x63F717C3 | Compatible with Cameo.Embed StaticVm & NexRT
+// Schema Hash: 0x2078FE33 | Compatible with Cameo.Embed StaticVm & NexRT
 // Compile: cameo embed --boot-only-closures --out-header bringup.hpp ...
 // =============================================================================
 
 let BASE: integer = 0x40000000
 let EXPECTED_MAGIC: integer = 0x52464731
-let EXPECTED_HASH: integer  = 0x63F717C3
+let EXPECTED_HASH: integer  = 0x2078FE33
 
 fn verify_bringup() -> integer {
     var errs: integer = 0
