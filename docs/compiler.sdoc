@@ -1202,7 +1202,7 @@ STATEMENT: >>>
 The compiler shall preserve declared register reuse, diagnose unsupported semantics with available source positions, reject incompatible translation adapters and emit board-supplied clock and interrupt specifiers together with composed addresses and byte lengths. Representative hierarchies shall be checked against independently calculated offsets and external consumers.
 <<<
 COMMENT: >>>
-G53 through G67. TranslationRegistry, RegisterRows, PlatformExports, RegisterXml and HdlSignals implement this scope. ExchangeTests and InterchangeQualificationTests exercise typed cells, malformed declarations, source locations, metadata and round trips. The replay in examples/interchange/qualification.md covers PeakRDL-IPXACT, the SystemRDL compiler, an external adapter host, dtc and fdtget. These fixtures cover selected semantics only.
+G53 through G67. TranslationRegistry, RegisterRows, PlatformExports, RegisterXml and HdlSignals implement this scope. ExchangeTests and InterchangeQualificationTests exercise typed cells, malformed declarations, source locations, metadata and round trips. The replay in examples/interchange/qualification.md covers PeakRDL-IPXACT, the SystemRDL compiler, an external adapter host, dtc and fdtget. InterchangeQualificationTests checks register hardening declarations from EmitSystemRdl against both native reimport and systemrdl-compiler. These fixtures cover selected semantics only.
 <<<
 
 [REQUIREMENT]
@@ -1214,6 +1214,17 @@ The explicit OpenTitan reference import shall preserve the physical register add
 <<<
 COMMENT: >>>
 G62. ReferenceInterchange.OpenTitan and OpenTitanInterchangeTests use examples/interchange/rfprobe.hjson. The translation manual records the pinned upstream regtool C header comparison. This scope covers model interchange and excludes executable equivalence of generated hardware.
+<<<
+
+[REQUIREMENT]
+UID: RF-EXCHANGE-OPENTITAN-RESETS
+STATUS: Draft
+TITLE: Preserve per-element reset expressions across physical register arrays
+STATEMENT: >>>
+When the OpenTitan reference import expands a multireg, it shall reconcile the physical offsets and reset words from regtool -D before publishing fields. It shall preserve per-element reset values for compact and noncompact arrays and reject missing, duplicate, malformed or inconsistent required definitions without partial updates.
+<<<
+COMMENT: >>>
+G62. ReferenceInterchange.Regtool and OpenTitanResetWords.Apply implement the check. OpenTitanResetTests checks examples/interchange/indexed_reset.hjson against the pinned upstream tool and injects malformed headers. Direct reggen-json imports retain template semantics because the original expressions are unavailable.
 <<<
 
 [REQUIREMENT]

@@ -49,13 +49,14 @@ Validate the resulting spi.rfg. Compare offset, access, reset, field width and a
 [examples/translators/peakrdl_spi.rdl, line 2](https://github.com/jeffadickson/RegForge/blob/main/examples/translators/peakrdl_spi.rdl#L2)
 
 ```text
+property rf_hardening { type = string; component = reg; };
 addrmap peakrdl_spi {
     littleendian;
     lsb0;
 
     reg {
         desc = "SPI Master Control Register";
-        paritycheck = true;
+        rf_hardening = "parity_even";
         field { sw = rw; hw = r; desc = "Enable SPI engine"; } ENABLE[0:0] = 0;
         field { sw = rw; hw = r; desc = "Clock polarity"; } CPOL[1:1] = 0;
         field { sw = rw; hw = r; desc = "Clock phase"; } CPHA[2:2] = 0;
@@ -107,7 +108,7 @@ The native lightweight `opentitan` path remains available. Use the reference-too
 
 ### OpenTitan elaboration and register arrays
 
-The executable must be an OpenTitan regtool that accepts `-j`. A Windows registry utility with a similar name cannot elaborate OpenTitan files. Supply the absolute path explicitly. Set `REGFORGE_REGTOOL` for the external test or to reuse the command below. The [upstream pin](https://github.com/lowRISC/opentitan/tree/3310e7c95d005a0ef5b6e8a1576e52daae6b083a) identifies the source version tested. It reports Git version 3310e7c with Hjson 3.1.0 and Mako 1.3.10.
+The executable must be an OpenTitan regtool that accepts `-j` and, for register arrays, `-D`. Use trusted source files because regtool evaluates expressions. A Windows registry utility with a similar name cannot elaborate OpenTitan files. Supply the absolute path explicitly. Set `REGFORGE_REGTOOL` for the external test or to reuse the command below. The [upstream pin](https://github.com/lowRISC/opentitan/tree/3310e7c95d005a0ef5b6e8a1576e52daae6b083a) identifies the source version tested. It reports Git version 3310e7c with Hjson 3.1.0 and Mako 1.3.10.
 
 In PowerShell, provide a fresh existing scratch directory in `$out` and run from a Release checkout.
 
@@ -132,7 +133,25 @@ The upstream interrupt registers occupy 0, 4 and 8. ALERT_TEST occupies 0xC. CTR
 
 The compact SLOT field spans bits 7 through 2. Each element consumes eight bits including its two low padding bits. SLOT_0 therefore holds DATA_0 through DATA_3 with low bits 2, 10, 18 and 26 at byte address 0x20. SLOT_1 at 0x24 holds DATA_4. With field reset 5, the two words reset to 0x14141414 and 0x14. The eight-word BUFFER aligns to 0x40 and TAIL begins at 0x60. This layout is checked by `OpenTitanInterchangeTests`, including invalid width, malformed count and missing REGWEN controls.
 
-Use exchange JSON to retain write-enable links, alert routing and window descriptors. Other outputs report omitted metadata. A shadow flag records source intent. This translation does not simulate shadow confirmation, interrupt signaling, alert responses, or window transactions. The reference tool's JSON represents a multireg by one repeated template. Use uniform per-element policies and reset values. Verify any instance-specific expressions separately against independent upstream output before relying on them.
+Use exchange JSON to retain write-enable links, alert routing and window descriptors. Other outputs report omitted metadata. A shadow flag records source intent. This translation does not simulate shadow confirmation, interrupt signaling, alert responses, or window transactions.
+
+#### Indexed array resets
+
+The upstream JSON contains one multireg template. Reading that JSON directly with `reggen-json` repeats its resets for every element. For instance-dependent resets, pass the original HJSON to `opentitan-full`. When a multireg is present, RegForge runs regtool a second time on the same input bytes. It checks the `-D` header's physical byte offsets and extracts each field reset from its word. Missing, duplicate or malformed required defines, disagreement with ordinary registers and set padding bits stop translation even with `--allow-loss`.
+
+In the PowerShell session above, compare the two upstream representations with the exchange output.
+
+```powershell
+$indexed = Join-Path $demo 'indexed_reset.hjson'
+& $tool -j $indexed > "$out/indexed.json"
+if ($LASTEXITCODE) { throw 'OpenTitan JSON generation failed' }
+& $tool -D $indexed > "$out/indexed.h"
+if ($LASTEXITCODE) { throw 'OpenTitan header generation failed' }
+dotnet "$bin/regforge.dll" translate $indexed --from opentitan-full --tool $tool --to exchange -o "$out/indexed.exchange.json"
+if ($LASTEXITCODE) { throw 'Indexed array translation failed' }
+```
+
+`PORT` uses `multireg_idx + 2`. Its two words at offsets 0 and 4 reset to 2 and 3. `SLOT` uses `multireg_idx + 5`. Its five field values 5 through 9 pack into words at offsets 8 and 12 with resets `0x201c1814` and `0x24`. The upstream JSON template alone shows only 2 and 5.
 
 ## Opt in to external SystemRDL elaboration
 

@@ -88,8 +88,11 @@ internal static class ReferenceInterchange
             big=top.get_property("bigendian"), registers=registers, properties=properties, locations=locations)))
         """;
 
-    private static MemoryStream Invoke(Stream input, TranslationOptions options, bool rdl)
+    private enum EvaluatorOutput { SystemRdl, RegtoolJson, RegtoolHeader }
+
+    private static MemoryStream Invoke(Stream input, TranslationOptions options, EvaluatorOutput outputKind)
     {
+        bool rdl = outputKind == EvaluatorOutput.SystemRdl;
         if (options.Tool is not { } tool || !Path.IsPathFullyQualified(tool) || !File.Exists(tool))
             throw new InvalidDataException("Explicit --tool absolute executable path required.");
         string path = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.{(rdl ? "rdl" : "hjson")}");
@@ -118,7 +121,7 @@ internal static class ReferenceInterchange
             }
             else
             {
-                start.ArgumentList.Add("-j");
+                start.ArgumentList.Add(outputKind == EvaluatorOutput.RegtoolHeader ? "-D" : "-j");
                 start.ArgumentList.Add(path);
             }
             using var process = Process.Start(start) ?? throw new InvalidDataException("Cannot start evaluator.");
@@ -141,14 +144,29 @@ internal static class ReferenceInterchange
 
     internal static ExchangeMap Rdl(Stream stream, TranslationOptions options)
     {
-        using var canonical = Invoke(stream, options, true);
+        using var canonical = Invoke(stream, options, EvaluatorOutput.SystemRdl);
         return ReadExchange(canonical, options, elaborated: true);
     }
 
     internal static ExchangeMap Regtool(Stream stream, TranslationOptions options)
     {
-        using var canonical = Invoke(stream, options, false);
-        return ReadOpenTitan(canonical, options, elaborated: true);
+        // Both invocations must see identical bytes, including for non-seekable inputs.
+        // regtool -j represents a multireg by its first pseudo-register only. The
+        // -D C header is generated from fully elaborated physical registers.
+        using var snapshot = new MemoryStream();
+        stream.CopyTo(snapshot);
+        snapshot.Position = 0;
+        using var canonical = Invoke(snapshot, options, EvaluatorOutput.RegtoolJson);
+        var repeated = new HashSet<RegisterDef>();
+        var map = ReadOpenTitan(canonical, options, repeated);
+        if (repeated.Count != 0)
+        {
+            snapshot.Position = 0;
+            using var header = Invoke(snapshot, options, EvaluatorOutput.RegtoolHeader);
+            using var reader = new StreamReader(header, Encoding.UTF8);
+            OpenTitanResetWords.Apply(map, repeated, reader.ReadToEnd());
+        }
+        return map;
     }
 
     private static JsonElement Need(JsonElement node, string key) => node.TryGetProperty(key, out var value)
@@ -264,9 +282,9 @@ internal static class ReferenceInterchange
         }, new JsonSerializerOptions { WriteIndented = true });
 
     internal static ExchangeMap OpenTitan(Stream input, TranslationOptions options) =>
-        ReadOpenTitan(input, options, elaborated: false);
+        ReadOpenTitan(input, options, null);
 
-    private static ExchangeMap ReadOpenTitan(Stream input, TranslationOptions options, bool elaborated)
+    private static ExchangeMap ReadOpenTitan(Stream input, TranslationOptions options, HashSet<RegisterDef>? repeated)
     {
         using var reader = new StreamReader(input, new UTF8Encoding(false, true), leaveOpen: true);
         string text = reader.ReadToEnd();
@@ -274,7 +292,7 @@ internal static class ReferenceInterchange
         var root = document.RootElement;
         // regtool -j emits synthesized registers without original Hjson byte offsets.
         // Never label the positions in that generated JSON as the user's Hjson source.
-        var locations = elaborated ? null : new JsonLocations(options.SourceName, text);
+        var locations = repeated != null ? null : new JsonLocations(options.SourceName, text);
         int width = Integer(Str(root, "regwidth"));
         if (width is not (8 or 16 or 32 or 64)) throw new InvalidDataException("Unsupported reggen width.");
         var block = new RegisterBlock { Name = Str(root, "name"), DataWidth = width, AutoHealth = false, AddrWidth = 32 };
@@ -400,6 +418,7 @@ internal static class ReferenceInterchange
                     r.Fields.Add(f);
                 }
                 map.Add(r, []);
+                if (multiple) repeated?.Add(r);
                 cursor = checked(cursor + stride);
             }
         }

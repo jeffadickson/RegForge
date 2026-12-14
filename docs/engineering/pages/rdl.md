@@ -18,9 +18,12 @@ Run the command below, then inspect CTRL at offset zero. Check that ENABLE and O
 
 ## Inside the example
 
+The declared string property `rf_hardening` applies to the entire register. Native export preserves even and odd parity, both SECDED encodings, TMR and shadow protection. The external elaborator carries this declaration as metadata. A consuming tool must implement its meaning. The older register-level spelling `paritycheck = true` is a native input extension. Standard SystemRDL uses that property on fields.
+
 [examples/04_sensor_hub.rdl, line 2](https://github.com/jeffadickson/RegForge/blob/main/examples/04_sensor_hub.rdl#L2)
 
 ```text
+property rf_hardening { type = string; component = reg; };
 addrmap sensor_hub {
     littleendian;
     lsb0;
@@ -28,7 +31,7 @@ addrmap sensor_hub {
     reg {
         name = "Control Register";
         desc = "Main sensor hub control with parity check enabled";
-        paritycheck = true;
+        rf_hardening = "parity_even";
         field {
             sw = rw;
             hw = r;

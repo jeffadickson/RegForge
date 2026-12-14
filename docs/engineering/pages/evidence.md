@@ -1,5 +1,13 @@
 # Verification evidence
 
+## Upstream reset and hardening regressions on 2026-12-14
+
+Tree `6e81bc0a963a56ebfd49140106b74f19a7b53c74` before this entry. Windows .NET SDK 11.0.101 passed all eight gates of `./scripts/verify_all.ps1` with 555 xUnit passes, zero skips and 13 Python passes. StrictDoc 0.33.1 exported both requirements documents and DocForge built 101 pages.
+
+- G53. systemrdl-compiler 1.33.0 rejected register-level paritycheck in both original examples. The revised SPI and sensor inputs and an emitted odd-parity variant elaborated with the declared register property. Restoring the invalid property failed. The native round trip covers each hardening enum. This verifies metadata, not external implementations of hardening or complete language conformance.
+- G62. regtool 3310e7c reproduced the template-only mismatch for indexed_reset.hjson. The physical C defines gave word resets 2, 3, 0x201c1814 and 0x24. The full importer now recovers all four and rejects malformed or inconsistent definitions. Standalone reggen-json cannot reconstruct per-instance expressions from a template. Indexed REGWEN, unknown reset bits and full shadow behavior remain outside this evidence.
+- With both external tools enabled, `dotnet test tests/RegForge.Tests -c Release --filter "FullyQualifiedName~OpenTitan|FullyQualifiedName~InterchangeQualificationTests" --collect "XPlat Code Coverage"` using Coverlet 10.1.1 passed 27/27. Covered lines and branches including nested types were OpenTitanResetWords 44/44 and 40/40, ReferenceInterchange 235/254 and 199/268, SpecImporters 265/582 and 255/958, UtilityTranslators 397/541 and 328/549. Eleven malformed header controls supplement the existing fuzz suite. No new Stryker score for these paths.
+
 ## Interchange follow-up on 2026-12-14
 
 Tree `bc628adbcaee8b113a89761a2dc1fa37c9c73c4b` before this entry. On Windows, .NET SDK 11.0.101, `./scripts/verify_all.ps1` passed eight gates with 540 xUnit passes, zero skips and 13 Python passes. The separate SharpTestBench build reported 440 warnings. StrictDoc 0.33.1 exported both requirements documents and DocForge built 101 pages.

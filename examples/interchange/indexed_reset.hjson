@@ -1,0 +1,17 @@
+{
+  // The regtool JSON template shows only the first field reset for each array.
+  name: "indexed_reset",
+  cip_id: "99",
+  version: "1.0.0",
+  clocking: [{clock: "clk_i", reset: "rst_ni", primary: true}],
+  bus_interfaces: [{protocol: "tlul", direction: "device"}],
+  regwidth: "32",
+  registers: [
+    {multireg: {name: "PORT", desc: "One word per port.", count: "2", cname: "PORT",
+      compact: false, swaccess: "rw", hwaccess: "hro",
+      fields: [{name: "RATE", desc: "Rate.", bits: "7:0", resval: "multireg_idx + 2"}]}},
+    {multireg: {name: "SLOT", desc: "Four slots per word with low padding.", count: "5", cname: "SLOT",
+      compact: true, swaccess: "rw", hwaccess: "hro",
+      fields: [{name: "DATA", desc: "Data.", bits: "7:2", resval: "multireg_idx + 5"}]}}
+  ]
+}

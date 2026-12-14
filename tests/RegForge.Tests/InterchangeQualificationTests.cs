@@ -28,6 +28,44 @@ public sealed class InterchangeQualificationTests
     }
 
     [InteropTool("REGFORGE_RDL_PYTHON")]
+    public void RegisterProtectionUsesDeclaredRegisterProperties()
+    {
+        var tool = Environment.GetEnvironmentVariable("REGFORGE_RDL_PYTHON");
+        foreach (var (file, name) in new[] { ("../04_sensor_hub.rdl", "sensor_hub"), ("../translators/peakrdl_spi.rdl", "peakrdl_spi") })
+        {
+            var options = new TranslationOptions(file, Tool: tool, Top: name);
+            string original = Example(file);
+            var compiled = Translate("systemrdl2", "exchange", original, options);
+            Assert.True(compiled.Success, compiled.Error);
+            Assert.Equal("parity_even", Read("exchange", compiled.Output!).Properties[name + ".CTRL"]["rf_hardening"].GetString());
+            var broken = original.Replace("rf_hardening = \"parity_even\";", "paritycheck = true;");
+            Assert.Null(Translate("systemrdl2", "exchange", broken, options).Output);
+        }
+
+        var block = Read("rdl", Example("../translators/peakrdl_spi.rdl")).Block;
+        block.Registers[0].Hardening = HardeningKind.ParityOdd;
+        string emitted = UtilityTranslators.EmitSystemRdl(block);
+        var result = Translate("systemrdl2", "exchange", emitted, new("export.rdl", Tool: tool));
+        Assert.True(result.Success, result.Error);
+        Assert.Equal("parity_odd", Read("exchange", result.Output!).Properties["peakrdl_spi.CTRL"]["rf_hardening"].GetString());
+    }
+
+    [Fact]
+    public void NativeRegisterProtectionRoundTripsAndRejectsUnknownModes()
+    {
+        var block = Read("rdl", Example("../translators/peakrdl_spi.rdl")).Block;
+        foreach (var mode in Enum.GetValues<HardeningKind>())
+        {
+            block.Registers[0].Hardening = mode;
+            string emitted = UtilityTranslators.EmitSystemRdl(block);
+            Assert.Equal(mode, Read("rdl", emitted).Block.Registers[0].Hardening);
+        }
+        string source = Example("../translators/peakrdl_spi.rdl");
+        Assert.Null(Translate("rdl", "exchange", source.Replace("parity_even", "unknown")).Output);
+        Assert.Null(Translate("rdl", "exchange", source.Replace("component = reg", "component = field")).Output);
+    }
+
+    [InteropTool("REGFORGE_RDL_PYTHON")]
     public void ElaboratedTypesDefaultsAndOverridesMatchIndependentGrid()
     {
         var options = new TranslationOptions("hierarchy.rdl", Tool: Environment.GetEnvironmentVariable("REGFORGE_RDL_PYTHON"), Top: "fabric");

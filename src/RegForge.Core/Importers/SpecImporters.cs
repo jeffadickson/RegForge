@@ -298,9 +298,18 @@ public static partial class SpecImporters
                 strings.Add(m.Value[1..^1].Replace("\\\"", "\"").Replace("\\\\", "\\"));
                 return $"\"{strings.Count - 1}\"";
             });
+            bool hardeningDeclared = false;
             var definitions = new Dictionary<string, string>(StringComparer.Ordinal);
             foreach (string declaration in RdlStatements(clean))
             {
+                // Recognize only the register UDP emitted by this profile. A changed
+                // type or scope must still fail the restricted grammar.
+                if (!hardeningDeclared && definitions.Count == 0 && Regex.IsMatch(declaration,
+                    @"^property\s+rf_hardening\s*\{\s*type\s*=\s*string\s*;\s*component\s*=\s*reg\s*;\s*\}\s*;$"))
+                {
+                    hardeningDeclared = true;
+                    continue;
+                }
                 var decl = Regex.Match(declaration, @"^addrmap\s+(\w+)\s*\{([\s\S]*)\}\s*;$");
                 if (!decl.Success || !definitions.TryAdd(decl.Groups[1].Value, decl.Groups[2].Value))
                     throw new InvalidDataException("Expected distinct named addrmap declarations.");
@@ -486,7 +495,12 @@ public static partial class SpecImporters
                 if (Regex.IsMatch(rBody, @"\bparitycheck\s*(?:=\s*true)?\s*;"))
                     reg.Hardening = HardeningKind.ParityEven;
                 var hardUdp = ExtractRdlStringProp(rBody, "rf_hardening");
-                if (hardUdp is not null) reg.Hardening = ParseHardening(hardUdp);
+                if (hardUdp is not null)
+                {
+                    reg.Hardening = ParseHardening(hardUdp);
+                    if (reg.Hardening == HardeningKind.None && !hardUdp.Equals("none", StringComparison.OrdinalIgnoreCase))
+                        throw new InvalidDataException($"Unknown rf_hardening value for {rName}.");
+                }
                 var domUdp = ExtractRdlStringProp(rBody, "rf_domain");
                 if (domUdp is not null) { reg.ClockDomain = domUdp; reg.CdcKind = CdcKind.McpHandshake; }
                 var cdcUdp = ExtractRdlStringProp(rBody, "rf_cdc");

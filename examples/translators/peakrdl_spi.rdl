@@ -1,11 +1,12 @@
 // PeakRDL / SystemRDL 2.0 sample SPI controller for translator verification
+property rf_hardening { type = string; component = reg; };
 addrmap peakrdl_spi {
     littleendian;
     lsb0;
 
     reg {
         desc = "SPI Master Control Register";
-        paritycheck = true;
+        rf_hardening = "parity_even";
         field { sw = rw; hw = r; desc = "Enable SPI engine"; } ENABLE[0:0] = 0;
         field { sw = rw; hw = r; desc = "Clock polarity"; } CPOL[1:1] = 0;
         field { sw = rw; hw = r; desc = "Clock phase"; } CPHA[2:2] = 0;
