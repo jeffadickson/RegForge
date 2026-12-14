@@ -497,44 +497,7 @@ public static class Program
         return 0;
     }
 
-    private static int RunTranslate(string[] args)
-    {
-        if (args.Length == 0) { Console.Error.WriteLine("Usage: regforge translate <input> [--from peakrdl|hdl-registers|opentitan|cameo] [--to cameo|peakrdl|hdl-registers|opentitan] [-o out]"); return 1; }
-        string input = args[0];
-        string? fromFmt = null;
-        string toFmt = "cameo";
-        string? outPath = null;
-        for (int i = 1; i < args.Length; i++)
-        {
-            switch (args[i])
-            {
-                case "--from": fromFmt = args[++i]; break;
-                case "--to": toFmt = args[++i]; break;
-                case "-o" or "--out": outPath = args[++i]; break;
-            }
-        }
-        fromFmt ??= Path.GetExtension(input).ToLowerInvariant() switch
-        {
-            ".rdl" => "peakrdl",
-            ".toml" => "hdl-registers",
-            ".hjson" => "opentitan",
-            ".yaml" or ".yml" => "yaml",
-            ".json" => "json",
-            _ => "cameo"
-        };
-        var (block, diags) = RegForge.Core.Translators.UtilityTranslators.Import(fromFmt, File.ReadAllText(input), input);
-        PrintDiagnostics(diags);
-        if (diags.Any(d => d.Severity == DiagnosticSeverity.Error)) return 2;
-        string output = RegForge.Core.Translators.UtilityTranslators.Export(toFmt, block);
-        if (outPath is not null)
-        {
-            Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(outPath))!);
-            File.WriteAllText(outPath, output);
-            Console.WriteLine($"Translated '{input}' ({fromFmt} -> {toFmt}) -> {Path.GetFullPath(outPath)}");
-        }
-        else Console.WriteLine(output);
-        return 0;
-    }
+    private static int RunTranslate(string[] args) => TranslateCommand.Run(args);
 
     private static int RunLlmGuide()
     {
@@ -633,6 +596,7 @@ Usage:
   regforge audit     <spec> [--emit <targets>]  (mandatory checks only, prints evidence, writes nothing)
   regforge diff      <old> <new> [--system] [--md]  (--system compares SoC layout locks)
   regforge soc       <system.soc.rfg|system.soc.cameo|soc.json> [-o <dir>] [--jobs N] [--prefer-layout old.json] [--packages catalog.json] [--views file.views.rfg] [--hierarchy] [--audit] [--freeze-layout file | --locked-layout file]
+  regforge translate <input> [--from FORMAT] [--to FORMAT] [-o PATH] [--allow-loss] (see translate --help)
   regforge pack      <fields.json> -o <new-layout.rfg>
   regforge measure-pack <area|routing|switching|frequency> <empty-directory> <first-spec> <second-spec> ...
   pack and generate  [--packing-mode optimal|fast|verified]  (only verified requires Z3 on PATH)

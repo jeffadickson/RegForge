@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<device schemaVersion="1.3">
+  <name>timers</name>
+  <version>1.0</version>
+  <description>Timer pair</description>
+  <addressUnitBits>8</addressUnitBits>
+  <width>32</width>
+  <size>32</size>
+  <access>read-write</access>
+  <resetValue>1</resetValue>
+  <resetMask>0xFFFFFFFF</resetMask>
+  <peripherals>
+    <peripheral>
+      <name>TIMER</name>
+      <baseAddress>0x100</baseAddress>
+      <registers>
+        <cluster>
+          <dim>2</dim>
+          <dimIncrement>16</dimIncrement>
+          <name>CHANNEL_%s</name>
+          <description>Channel registers</description>
+          <addressOffset>4</addressOffset>
+          <register>
+            <name>STATUS</name>
+            <description>Pending interrupt</description>
+            <addressOffset>4</addressOffset>
+            <fields>
+              <field>
+                <name>PENDING</name>
+                <bitRange>[0:0]</bitRange>
+                <modifiedWriteValues>oneToClear</modifiedWriteValues>
+              </field>
+            </fields>
+          </register>
+        </cluster>
+      </registers>
+    </peripheral>
+  </peripherals>
+</device>

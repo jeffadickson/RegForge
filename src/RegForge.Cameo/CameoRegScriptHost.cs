@@ -171,6 +171,9 @@ public static class CameoRegScriptHost
         Dictionary<string, ulong>? paramOverrides = null,
         long maxSteps = 2_000_000, Core.Packing.PackingSession? packing = null)
     {
+        // Spreadsheet containers are binary. Dispatch before the script detector reads text.
+        if (Path.GetExtension(inputPath).Equals(".xlsx", StringComparison.OrdinalIgnoreCase))
+            return RegForgePipeline.RunFromFile(inputPath, targets, bitPackingOverride, configureBanner, paramOverrides, packing);
         string src = File.ReadAllText(inputPath);
         if (!IsCameoScript(inputPath, src))
             return RegForgePipeline.RunFromFile(inputPath, targets, bitPackingOverride, configureBanner, paramOverrides, packing);

@@ -1,0 +1,24 @@
+// The defaults apply when the UDP is assigned without an explicit right-hand side.
+property owner {
+    type = string;
+    component = field;
+    default = "firmware";
+};
+property channel_count {
+    type = longint unsigned;
+    component = reg;
+    default = 2;
+};
+regfile channel_t #(longint unsigned BASE = 3) {
+    reg {
+        channel_count;
+        field { sw = rw; hw = r; owner; } RATE[7:0] = BASE + 1;
+        field { sw = rw; hw = r; owner = "logic"; } MODE[8:8] = 1;
+    } CTRL @ 0x4;
+};
+addrmap tile_t {
+    channel_t #(.BASE(6)) PORT[2] @ 0x20 += 0x10;
+};
+addrmap fabric {
+    tile_t TILE[2] @ 0x100 += 0x100;
+};

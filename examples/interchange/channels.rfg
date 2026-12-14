@@ -1,0 +1,10 @@
+@regblock(name = "channels", data_width = 32, addr_width = 12, bus = "direct,axi4_lite", auto_health = false)
+block channels {
+    @reg(offset = 0x10)
+    reg CTRL {
+        field START [0] : rw = 0
+        field DIV [15:8] : rw = 4
+    }
+    @reg(offset = 0x14)
+    reg STATE { field BUSY [0] : ro = 0, hw = w }
+}

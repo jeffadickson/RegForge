@@ -1,0 +1,13 @@
+// Exercise parameter substitution, a typed user property, two levels and array stride.
+property owner {
+    type = string;
+    component = field;
+};
+regfile channel_t #(longint unsigned DIVISOR = 3) {
+    reg {
+        field { sw = rw; hw = r; owner = "firmware"; } DIV[7:0] = DIVISOR;
+    } CTRL @ 0x4;
+};
+addrmap channels {
+    channel_t #(.DIVISOR(7)) CHANNEL[2] @ 0x100 += 0x10;
+};

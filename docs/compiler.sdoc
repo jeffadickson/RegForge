@@ -1138,3 +1138,80 @@ G50 through G52 require optional registered decode stages and per-master read an
 COMMENT: >>>
 SocViewProject, SocAddressViews, NetworkRtl, NetworkProbe, SocNetworkTests and examples/network. See SYSTEM_NETWORK.md for replay settings and engineering/pages/evidence.md for measured scope.
 <<<
+
+[REQUIREMENT]
+UID: RF-EXCHANGE-HIERARCHY
+STATUS: Draft
+TITLE: Preserve elaborated register paths and user attributes
+STATEMENT: >>>
+G53–G55 require complete SystemRDL elaboration and preservation of named scopes, array identities and typed user properties. Unsupported representations must produce explicit diagnostics or a loss report.
+<<<
+COMMENT: >>>
+ReferenceInterchange, ExchangeMap and ExchangeTests. The optional systemrdl-compiler bridge supports an elaborated register subset. Constraints, memories and other non-register components are not fully mapped. See engineering/pages/translate.md.
+<<<
+
+[REQUIREMENT]
+UID: RF-EXCHANGE-XML
+STATUS: Draft
+TITLE: Exchange hierarchical XML address maps
+STATEMENT: >>>
+G56–G58 and G65 require hierarchical IP-XACT input and output, CMSIS-SVD input and independent verification of supported XML profiles. Observe the declared byte addressing, nesting, array increments and access side effects.
+<<<
+COMMENT: >>>
+RegisterXml, ExchangeTests, examples/interchange/nested.ipxact.xml and nested.svd. See examples/interchange/schema-evidence.md for profile limits and validation sources.
+<<<
+
+[REQUIREMENT]
+UID: RF-EXCHANGE-INPUTS
+STATUS: Draft
+TITLE: Import tabular maps, annotated HDL and OpenTitan registers
+STATEMENT: >>>
+G59–G62 require XLSX, CSV and HDL annotation input and full OpenTitan semantic compatibility. Reject unsupported expressions, malformed cells and unrepresentable register behavior before publication.
+<<<
+COMMENT: >>>
+RegisterRows, HdlSignals, ReferenceInterchange, ExchangeTests and examples/interchange. The OpenTitan register subset and optional regtool path do not establish full compatibility.
+<<<
+
+[REQUIREMENT]
+UID: RF-EXCHANGE-LOSS
+STATUS: Draft
+TITLE: Review semantic changes at the translation boundary
+STATEMENT: >>>
+G63, G64 and G66 require typed extension interfaces, a loss ledger and automated semantic comparisons across bidirectional profiles. Strict translation must withhold output when known information would be lost.
+<<<
+COMMENT: >>>
+TranslationRegistry, SemanticRegisterCheck, TranslateCommand and ExchangeTests. See engineering/pages/translate.md for loss review and extension examples.
+<<<
+
+[REQUIREMENT]
+UID: RF-EXCHANGE-PLATFORM
+STATUS: Draft
+TITLE: Export platform integration artifacts
+STATEMENT: >>>
+G67 and G68 require explicit device-tree bindings and address cells, and FPGA packaging artifacts for Vivado and Platform Designer tied to generated AXI4-Lite ports.
+<<<
+COMMENT: >>>
+PlatformExports and ExchangeTests verify bindings, declarations and audited source lists. Actual vendor IP catalog acceptance requires external verification. See engineering/pages/translate.md.
+<<<
+
+[REQUIREMENT]
+UID: RF-EXCHANGE-QUALIFICATION
+STATUS: Draft
+TITLE: Qualify interchange consumers and preserve typed source details
+STATEMENT: >>>
+The compiler shall preserve declared register reuse, diagnose unsupported semantics with available source positions, reject incompatible translation adapters and emit board-supplied clock and interrupt specifiers together with composed addresses and byte lengths. Representative hierarchies shall be checked against independently calculated offsets and external consumers.
+<<<
+COMMENT: >>>
+G53 through G67. TranslationRegistry, RegisterRows, PlatformExports, RegisterXml and HdlSignals implement this scope. ExchangeTests and InterchangeQualificationTests exercise typed cells, malformed declarations, source locations, metadata and round trips. The replay in examples/interchange/qualification.md covers PeakRDL-IPXACT, the SystemRDL compiler, an external adapter host, dtc and fdtget. These fixtures cover selected semantics only.
+<<<
+
+[REQUIREMENT]
+UID: RF-EXCHANGE-OPENTITAN
+STATUS: Draft
+TITLE: Preserve supported upstream register array semantics
+STATEMENT: >>>
+The explicit OpenTitan reference import shall preserve the physical register addresses, field indices, reset values and access of uniform compact and noncompact multiregs. It shall retain register write-enable, shadow, interrupt, alert and aligned window metadata through exchange serialization and reject unsupported or ambiguous resets.
+<<<
+COMMENT: >>>
+G62. ReferenceInterchange.OpenTitan and OpenTitanInterchangeTests use examples/interchange/rfprobe.hjson. The translation manual records the pinned upstream regtool C header comparison. This scope covers model interchange and excludes executable equivalence of generated hardware.
+<<<

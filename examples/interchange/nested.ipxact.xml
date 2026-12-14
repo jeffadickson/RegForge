@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component xmlns="http://www.accellera.org/XMLSchema/IPXACT/1685-2014">
+  <vendor>regforge.local</vendor>
+  <library>examples</library>
+  <name>timers</name>
+  <version>1.0</version>
+  <memoryMaps>
+    <memoryMap>
+      <name>device</name>
+      <addressBlock>
+        <name>TIMER</name>
+        <baseAddress>0x100</baseAddress>
+        <range>0x40</range>
+        <width>32</width>
+        <registerFile>
+          <name>CHANNEL</name>
+          <dim>2</dim>
+          <addressOffset>4</addressOffset>
+          <range>16</range>
+          <register>
+            <name>STATUS</name>
+            <addressOffset>4</addressOffset>
+            <size>32</size>
+            <field>
+              <name>PENDING</name>
+              <bitOffset>0</bitOffset>
+              <resets><reset><value>1</value></reset></resets>
+              <bitWidth>1</bitWidth>
+              <access>read-write</access>
+              <modifiedWriteValue>oneToClear</modifiedWriteValue>
+            </field>
+          </register>
+        </registerFile>
+      </addressBlock>
+    </memoryMap>
+  </memoryMaps>
+</component>

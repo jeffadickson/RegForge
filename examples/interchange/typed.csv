@@ -1,0 +1,4 @@
+Block,DataWidth,RegOffset,Register,Field,MSB,LSB,SWAccess,HWAccess,FieldReset,Description,CopyOf
+uart,32,0,CTRL,BRG,7,0,Rw,Read,32,"Baud, ""divider""",
+uart,32,0,CTRL,MODE,9,8,Rw,Read,1,"Mode",
+uart,32,4,CTRL_B,,,,,,,,CTRL

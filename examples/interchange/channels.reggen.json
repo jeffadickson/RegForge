@@ -1,0 +1,12 @@
+{
+  "name": "channels",
+  "regwidth": 32,
+  "registers": [
+    {"reserved": 2},
+    {"skipto": "0x10"},
+    {"name": "CTRL", "swaccess": "rw", "hwaccess": "hro",
+      "fields": [{"name": "DIV", "bits": "15:8", "resval": 4}]},
+    {"multireg": {"name": "STATUS", "count": 2, "compact": false,
+      "fields": [{"name": "BUSY", "bits": "0", "swaccess": "ro", "hwaccess": "hwo", "resval": 0}]}}
+  ]
+}

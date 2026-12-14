@@ -1,0 +1,270 @@
+using System.Globalization;
+using System.Text;
+using System.Text.Json;
+using System.Xml;
+using RegForge.Core.Importers;
+using RegForge.Core.Model;
+
+namespace RegForge.Core.Translators;
+
+/// <summary>One declared scope. Base is always the absolute byte address, including all ancestors.</summary>
+public sealed record MapScope(string Name, ulong Base, ulong? Range = null, bool Region = false);
+
+/// <summary>Identity of a leaf before collision-checked name flattening.</summary>
+public sealed record MapPath(MapScope[] Parents, string Name);
+
+/// <summary>Machine-readable semantic loss, including its source path and replacement.</summary>
+public sealed record TranslationLoss(string Path, string Property, string Original, string Replacement)
+{
+    /// <summary>Original declaration when supplied by the reader. A missing location remains unknown.</summary>
+    public SourceSpan? Location { get; init; }
+}
+
+/// <summary>Physical words and their hierarchy. Paths are keyed by physical register identity.</summary>
+public sealed class ExchangeMap(RegisterBlock block)
+{
+    /// <summary>Unelaborated register map. Addresses are absolute bytes.</summary>
+    public RegisterBlock Block { get; } = block;
+    /// <summary>Original hierarchical scope of each register.</summary>
+    public Dictionary<RegisterDef, MapPath> Paths { get; } = [];
+    /// <summary>Typed user properties indexed by hierarchical path, then property name.</summary>
+    public Dictionary<string, Dictionary<string, JsonElement>> Properties { get; } = new(StringComparer.Ordinal);
+    /// <summary>Known translation differences. Strict publication requires an empty ledger.</summary>
+    public List<TranslationLoss> Losses { get; } = [];
+    /// <summary>Stable unflattened name for diagnostics and semantic comparisons.</summary>
+    public MapPath PathOf(RegisterDef r) => Paths.GetValueOrDefault(r) ?? new([], r.Name);
+
+    internal void Add(RegisterDef register, IEnumerable<MapScope> parents)
+    {
+        if (Block.Registers.Count >= 65536) throw new InvalidDataException("Map exceeds 65536 registers.");
+        var path = new MapPath(parents.ToArray(), register.Name);
+        if (path.Parents.Length > 64) throw new InvalidDataException("More than 64 levels of register scope.");
+        register.Name = string.Join("_", path.Parents.Select(p => p.Name).Append(register.Name));
+        Paths.Add(register, path);
+        Block.Registers.Add(register);
+    }
+}
+
+/// <summary>Context for one conversion. Optional paths are supplied explicitly by the caller.</summary>
+public sealed record TranslationOptions(string SourceName = "input", bool AllowLoss = false,
+    string? Schema = null, string? InputSchema = null, string? Tool = null, string? Top = null, string? Compatible = null, ulong? BaseAddress = null, ulong? Size = null);
+
+/// <summary>Versioned extension contract for importers. Stream lifetime belongs to the caller.</summary>
+public interface IRegisterImporter
+{
+    /// <summary>Required registry contract. Existing v1 adapters use the original default.</summary>
+    int RequiredApiVersion => 1;
+    /// <summary>Unique format identifier within the importer registry.</summary>
+    string Format { get; }
+    /// <summary>Parse without publishing. Reject unrepresentable input or add a loss record.</summary>
+    ExchangeMap Read(Stream source, TranslationOptions options);
+}
+
+/// <summary>Versioned extension contract for text exporters. The registry controls publication.</summary>
+public interface IRegisterExporter
+{
+    /// <summary>Required registry contract. Existing v1 adapters use the original default.</summary>
+    int RequiredApiVersion => 1;
+    /// <summary>Unique format identifier within the exporter registry.</summary>
+    string Format { get; }
+    /// <summary>Produce text and append known losses to the model ledger.</summary>
+    string Write(ExchangeMap model, TranslationOptions options);
+}
+
+/// <summary>Conversion result. Output is absent on validation failure or unapproved loss.</summary>
+public sealed record TranslationResult(string? Output, IReadOnlyList<TranslationLoss> Losses, string? Error)
+{
+    /// <summary>True when the caller may publish the complete output.</summary>
+    public bool Success => Output != null && Error == null;
+}
+
+/// <summary>Explicit, per-host extension registry used by the CLI and embedding applications.</summary>
+public sealed class TranslationRegistry
+{
+    /// <summary>Contract version for application-provided extensions.</summary>
+    public const int ApiVersion = 1;
+    private readonly Dictionary<string, IRegisterImporter> _readers = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, IRegisterExporter> _writers = new(StringComparer.OrdinalIgnoreCase);
+    /// <summary>Readable format identifiers.</summary>
+    public IEnumerable<string> Inputs => _readers.Keys.Order(StringComparer.Ordinal);
+    /// <summary>Writable format identifiers.</summary>
+    public IEnumerable<string> Outputs => _writers.Keys.Order(StringComparer.Ordinal);
+
+    /// <summary>Register an importer. Duplicate IDs fail rather than replacing a host adapter.</summary>
+    public void AddImporter(IRegisterImporter importer) =>
+        _readers.Add(Compatible(importer.Format, importer.RequiredApiVersion), importer);
+    /// <summary>Register an exporter. Duplicate IDs fail rather than replacing a host adapter.</summary>
+    public void AddExporter(IRegisterExporter exporter) =>
+        _writers.Add(Compatible(exporter.Format, exporter.RequiredApiVersion), exporter);
+
+    private static string Compatible(string format, int required)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(format);
+        if (required != ApiVersion)
+            throw new NotSupportedException($"{format} requires translation API {required}, host supplies {ApiVersion}.");
+        return format;
+    }
+
+    private sealed record Reader(string Format, Func<Stream, TranslationOptions, ExchangeMap> Import) : IRegisterImporter
+    {
+        public ExchangeMap Read(Stream source, TranslationOptions options) => Import(source, options);
+    }
+    private sealed record Writer(string Format, Func<ExchangeMap, TranslationOptions, string> Export) : IRegisterExporter
+    {
+        public string Write(ExchangeMap model, TranslationOptions options) => Export(model, options);
+    }
+
+    /// <summary>Build the standard registry. Registration requires no reflection or dynamic loading.</summary>
+    public static TranslationRegistry Standard()
+    {
+        var registry = new TranslationRegistry();
+        foreach (var id in new[] { "rdl", "peakrdl", "systemrdl", "toml", "hdl-registers", "hdl_registers",
+            "hjson", "opentitan", "reggen", "rfg", "cameo", "yaml", "yml", "json", "sv", "v", "vhd", "vhdl", "hdl" })
+        {
+            registry.AddImporter(new Reader(id, (stream, o) =>
+            {
+                using var reader = new StreamReader(stream, new UTF8Encoding(false, true), leaveOpen: true);
+                string text = reader.ReadToEnd();
+                var (block, diagnostics) = id is "sv" or "v" or "vhd" or "vhdl" or "hdl"
+                    ? SpecImporters.ParseHdlAnnotations(text, o.SourceName)
+                    : UtilityTranslators.Import(id, text, o.SourceName);
+                if (diagnostics.Any(d => d.Severity == DiagnosticSeverity.Error))
+                    throw new InvalidDataException(string.Join(Environment.NewLine, diagnostics));
+                var result = new ExchangeMap(block);
+                foreach (var d in diagnostics.Where(d => d.Severity == DiagnosticSeverity.Warning))
+                    result.Losses.Add(new(o.SourceName, "warning", d.ToString(), "review"));
+                return result;
+            }));
+            if (id is "yaml" or "yml" or "json" or "sv" or "v" or "vhd" or "vhdl" or "hdl") continue;
+            registry.AddExporter(new Writer(id, (map, _) => UtilityTranslators.Export(id, map.Block)));
+        }
+        foreach (var id in new[] { "ipxact", "svd" })
+        {
+            registry.AddImporter(new Reader(id, (stream, options) => RegisterXml.Read(stream, id, options)));
+            registry.AddExporter(new Writer(id, (map, options) => RegisterXml.Write(map, id, options)));
+        }
+        registry.AddImporter(new Reader("csv", RegisterRows.Csv));
+        registry.AddImporter(new Reader("xlsx", RegisterRows.Workbook));
+        registry.AddExporter(new Writer("csv", RegisterRows.Write));
+        registry.AddImporter(new Reader("exchange", ReferenceInterchange.Read));
+        registry.AddExporter(new Writer("exchange", ReferenceInterchange.Write));
+        registry.AddImporter(new Reader("systemrdl2", ReferenceInterchange.Rdl));
+        registry.AddImporter(new Reader("reggen-json", ReferenceInterchange.OpenTitan));
+        registry.AddImporter(new Reader("opentitan-full", ReferenceInterchange.Regtool));
+        registry.AddExporter(new Writer("dtsi", PlatformExports.DeviceTree));
+        registry.AddExporter(new Writer("vivado", PlatformExports.Vivado));
+        registry.AddExporter(new Writer("platform-designer", PlatformExports.Quartus));
+        return registry;
+    }
+
+    /// <summary>Read and independently check dimensions, names and physical overlaps.</summary>
+    public ExchangeMap Read(string format, Stream source, TranslationOptions options)
+    {
+        if (options.InputSchema != null && format.ToLowerInvariant() is not ("svd" or "ipxact"))
+            throw new InvalidDataException("--input-schema requires an XML input.");
+        if (!_readers.TryGetValue(format, out var reader)) throw new InvalidDataException($"Unknown input format '{format}'.");
+        var result = reader.Read(source, options);
+        SemanticRegisterCheck.Validate(result);
+        return result;
+    }
+
+    /// <summary>Convert in memory, with a semantic re-import check for bidirectional built-in formats.</summary>
+    public TranslationResult Translate(Stream source, string from, string to, TranslationOptions? options = null)
+    {
+        var o = options ?? new();
+        ExchangeMap? map = null;
+        try
+        {
+            if (o.Schema != null && to.ToLowerInvariant() is not ("svd" or "ipxact"))
+                throw new InvalidDataException("--schema requires an XML output.");
+            map = Read(from, source, o);
+            if (!_writers.TryGetValue(to, out var writer)) throw new InvalidDataException($"Unknown output format '{to}'.");
+            bool platform = to.ToLowerInvariant() is "dtsi" or "vivado" or "platform-designer";
+            if (!platform && !to.Equals("exchange", StringComparison.OrdinalIgnoreCase))
+            {
+                foreach (var (path, attrs) in map.Properties)
+                foreach (var (name, value) in attrs)
+                    map.Losses.Add(new(path, name, value.GetRawText(), "omitted"));
+            }
+            string text = writer.Write(map, o);
+            if (_readers.ContainsKey(to))
+            {
+                using var bytes = new MemoryStream(Encoding.UTF8.GetBytes(text));
+                var check = Read(to, bytes, o with { SourceName = "translated." + to, Schema = null, InputSchema = null });
+                map.Losses.AddRange(check.Losses);
+                map.Losses.AddRange(SemanticRegisterCheck.Compare(map, check));
+            }
+            if (map.Losses.Count != 0)
+            {
+                // Flattened paths remain unique by validation. Keep exact source spans from XML
+                // for omitted elements, otherwise use the originating register or field declaration.
+                var spans = new Dictionary<string, SourceSpan?>(StringComparer.OrdinalIgnoreCase);
+                foreach (var word in map.Block.Registers)
+                {
+                    spans[word.Name] = word.Span;
+                    foreach (var field in word.Fields) spans[word.Name + "." + field.Name] = field.Span ?? word.Span;
+                }
+                for (int i = 0; i < map.Losses.Count; i++)
+                {
+                    var loss = map.Losses[i];
+                    if (loss.Location == null && spans.TryGetValue(loss.Path, out var span))
+                        map.Losses[i] = loss with { Location = span };
+                }
+            }
+            if (map.Losses.Count != 0 && !o.AllowLoss)
+                return new(null, map.Losses, "TR201 Translation would lose information. Review each loss before opting in.");
+            return new(text, map.Losses, null);
+        }
+        catch (Exception e) when (e is InvalidDataException or IOException or ArgumentException or OverflowException
+            or System.ComponentModel.Win32Exception or TimeoutException or InvalidOperationException or FormatException or XmlException or System.Xml.Schema.XmlSchemaException or JsonException or NotSupportedException)
+        {
+            if (e.Data[typeof(TranslationLoss)] is TranslationLoss loss)
+                map?.Losses.Add(loss);
+            else if (e.Message.StartsWith("RF212 ", StringComparison.Ordinal))
+                map?.Losses.Add(new(o.SourceName, "access", e.Message, "unrepresentable"));
+            return new(null, map?.Losses ?? [], "TR200 " + e.Message);
+        }
+    }
+
+    internal static (RegisterBlock Block, List<Diagnostic> Diagnostics) ImportFile(string format, string path)
+    {
+        try
+        {
+            using var stream = File.OpenRead(path);
+            var map = Standard().Read(format, stream, new(path));
+            if (map.Properties.Count > 0 || map.Losses.Count > 0)
+                throw new InvalidDataException("Native lowering would discard properties or unknown values. Use translate to review the loss ledger.");
+            return (map.Block, []);
+        }
+        catch (Exception e) when (e is InvalidDataException or IOException or ArgumentException or OverflowException
+            or InvalidOperationException or FormatException or XmlException or JsonException or NotSupportedException)
+        {
+            return (new RegisterBlock(), [new(DiagnosticSeverity.Error, "TR200", e.Message, new SourceSpan(path, 1, 1))]);
+        }
+    }
+
+    internal static ulong Number(string value)
+    {
+        string s = value.Trim().Replace("_", "");
+        if (s.StartsWith("0x", StringComparison.OrdinalIgnoreCase))
+            return ulong.Parse(s.AsSpan(2), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture);
+        if (s.StartsWith("0b", StringComparison.OrdinalIgnoreCase))
+            return ulong.Parse(s.AsSpan(2), NumberStyles.AllowBinarySpecifier, CultureInfo.InvariantCulture);
+        return ulong.Parse(s, NumberStyles.None, CultureInfo.InvariantCulture);
+    }
+
+    internal static int Integer(string value) => checked((int)Number(value));
+
+    internal static FieldAccess Access(string text) =>
+        Enum.TryParse<FieldAccess>(text.Replace("_", ""), true, out var access) && Enum.IsDefined(access) &&
+        access.ToString().Equals(text.Replace("_", ""), StringComparison.OrdinalIgnoreCase)
+            ? access : throw new InvalidDataException($"Unsupported software access '{text}'.");
+
+    internal static HwAccess DefaultHardware(FieldAccess access) => access switch
+    {
+        FieldAccess.Ro => HwAccess.Write,
+        FieldAccess.RoConst => HwAccess.None,
+        FieldAccess.W1c or FieldAccess.W0c => HwAccess.Set,
+        _ => HwAccess.Read
+    };
+}

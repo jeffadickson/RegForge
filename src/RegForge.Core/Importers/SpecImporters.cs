@@ -15,8 +15,16 @@ public static partial class SpecImporters
         string filePath,
         Dictionary<string, ulong>? paramOverrides = null, Packing.PackingSession? packing = null)
     {
-        string src = File.ReadAllText(filePath);
         string ext = Path.GetExtension(filePath).ToLowerInvariant();
+        string? profile = ext switch
+        {
+            ".csv" or ".xlsx" or ".svd" or ".ipxact" => ext[1..],
+            ".xml" when filePath.EndsWith("ipxact.xml", StringComparison.OrdinalIgnoreCase) => "ipxact",
+            ".json" when filePath.EndsWith(".exchange.json", StringComparison.OrdinalIgnoreCase) => "exchange",
+            _ => null
+        };
+        if (profile != null) return Translators.TranslationRegistry.ImportFile(profile, filePath);
+        string src = File.ReadAllText(filePath);
         return ext switch
         {
             ".rfg" or ".cameo" => Dsl.CameoRegParser.Parse(src, filePath, paramOverrides, packing: packing),
@@ -35,79 +43,7 @@ public static partial class SpecImporters
     /// (<c>// @regforge ...</c>) and VHDL (<c>-- @regforge ...</c>) source files!
     /// </summary>
     public static (RegisterBlock Block, List<Diagnostic> Diagnostics) ParseHdlAnnotations(string src, string file = "<hdl>")
-    {
-        var diags = new List<Diagnostic>();
-        var block = new RegisterBlock { Name = Path.GetFileNameWithoutExtension(file), AutoHealth = false };
-        ulong autoOff = 0;
-        var lines = src.Replace("\r\n", "\n").Split('\n');
-
-        for (int i = 0; i < lines.Length; i++)
-        {
-            string line = lines[i];
-            var blkM = Regex.Match(line, @"(?://|--)\s*@regforge_block\b(.*)$", RegexOptions.IgnoreCase);
-            if (blkM.Success)
-            {
-                string rest = blkM.Groups[1].Value;
-                var nm = Regex.Match(rest, @"\bname\s*=\s*""?(\w+)""?", RegexOptions.IgnoreCase);
-                if (nm.Success) block.Name = nm.Groups[1].Value;
-                var dwm = Regex.Match(rest, @"\bdata_width\s*=\s*(\d+)", RegexOptions.IgnoreCase);
-                if (dwm.Success) block.DataWidth = int.Parse(dwm.Groups[1].Value, CultureInfo.InvariantCulture);
-                continue;
-            }
-
-            var regM = Regex.Match(line, @"(?://|--)\s*@regforge\s+(\w+)(.*)$", RegexOptions.IgnoreCase);
-            if (!regM.Success) continue;
-
-            // Extract signal name from VHDL (`signal foo : ...`) or SV (`logic [31:0] foo;`)
-            string declPart = line[..regM.Index];
-            var svSig = Regex.Match(declPart, @"(?:logic|reg|wire)\s*(?:\[\s*(\d+)\s*:\s*(\d+)\s*\])?\s*(\w+)\s*;");
-            var vhdSig = Regex.Match(declPart, @"\bsignal\s+(\w+)\s*:\s*std_logic(?:_vector\s*\(\s*(\d+)\s+downto\s+(\d+)\s*\))?", RegexOptions.IgnoreCase);
-            string sigName;
-            int msb = block.DataWidth - 1, lsb = 0;
-            if (svSig.Success)
-            {
-                sigName = svSig.Groups[3].Value;
-                if (svSig.Groups[1].Success) { msb = int.Parse(svSig.Groups[1].Value, CultureInfo.InvariantCulture); lsb = int.Parse(svSig.Groups[2].Value, CultureInfo.InvariantCulture); }
-                else { msb = 0; lsb = 0; }
-            }
-            else if (vhdSig.Success)
-            {
-                sigName = vhdSig.Groups[1].Value;
-                if (vhdSig.Groups[2].Success) { msb = int.Parse(vhdSig.Groups[2].Value, CultureInfo.InvariantCulture); lsb = int.Parse(vhdSig.Groups[3].Value, CultureInfo.InvariantCulture); }
-                else { msb = 0; lsb = 0; }
-            }
-            else continue;
-
-            if (ParseAccess(regM.Groups[1].Value) is not FieldAccess acc)
-            {
-                diags.Add(new(DiagnosticSeverity.Error, "RF212", $"Unknown access on {sigName}.", new SourceSpan(file, 1, 1)));
-                continue;
-            }
-            string opts = regM.Groups[2].Value;
-            ulong off = Regex.Match(opts, @"\boffset\s*=\s*(0x[0-9A-Fa-f_]+|\d+)", RegexOptions.IgnoreCase) is { Success: true } om
-                ? ParseNum(om.Groups[1].Value) : autoOff;
-            string desc = Regex.Match(opts, @"\bdesc\s*=\s*""([^""]*)""", RegexOptions.IgnoreCase) is { Success: true } dm
-                ? dm.Groups[1].Value : $"Inline-annotated register {sigName}";
-            var hard = Regex.Match(opts, @"\bhardening\s*=\s*""?(\w+)""?", RegexOptions.IgnoreCase) is { Success: true } hm
-                ? ParseHardening(hm.Groups[1].Value) : HardeningKind.None;
-
-            var reg = new RegisterDef { Name = sigName.ToUpperInvariant(), Offset = off, Width = block.DataWidth, Hardening = hard, Scrub = hard is HardeningKind.Tmr or HardeningKind.SecdedHsiao, Description = desc };
-            reg.Fields.Add(new FieldDef
-            {
-                Name = sigName.ToUpperInvariant(),
-                Lsb = lsb,
-                Msb = msb,
-                DeclaredLow = lsb,
-                DeclaredHigh = msb,
-                Access = acc,
-                HwAccess = acc == FieldAccess.Ro ? HwAccess.Write : HwAccess.Read,
-                Description = desc
-            });
-            block.Registers.Add(reg);
-            autoOff = off + block.AddrStride;
-        }
-        return (block, diags);
-    }
+        => ReadHdlSignals(src, file);
 
     public static (RegisterBlock Block, List<Diagnostic> Diagnostics) ParseJson(string json, string file = "<json>")
     {
@@ -628,6 +564,11 @@ public static partial class SpecImporters
                 throw new InvalidDataException($"Unsupported or repeated property {key} in {field}.");
         }
 
+        return RdlAccess(props, field);
+    }
+
+    internal static (FieldAccess, HwAccess) RdlAccess(IReadOnlyDictionary<string, string> props, string field)
+    {
         string sw = props.GetValueOrDefault("sw", "rw");
         string read = props.GetValueOrDefault("onread", "");
         string write = props.GetValueOrDefault("onwrite", "");

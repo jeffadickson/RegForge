@@ -68,3 +68,153 @@ addrmap peakrdl_spi {
 ```
 
 Continue with [Importing SystemRDL](rdl.md).
+
+## Keep a hierarchy and review each loss
+
+Use the `translate` command for an interchange operation. Native generation consumes a flat map. Translation additionally retains a scoped path for every register. Each parent records its absolute byte base. The register offset in the model is already absolute. Serializers subtract the containing base once when writing relative XML offsets.
+
+The two hand-authored timer examples describe the same physical registers. The peripheral starts at 0x100, the cluster starts four bytes later, and the status register occupies byte offset four in each 16-byte element. The addresses are **0x108 and 0x118**. Both pending bits reset to one and clear on a software write of one.
+
+```powershell
+$examples = 'examples/interchange'
+foreach ($dir in @($examples, $out)) {
+    if (!(Test-Path -LiteralPath $dir -PathType Container)) { throw $dir }
+}
+dotnet $cli translate "$examples/nested.svd" --to ipxact -o "$out/timers.ipxact.xml"
+if ($LASTEXITCODE) { throw 'SVD import failed' }
+dotnet $cli translate "$examples/nested.ipxact.xml" --to exchange -o "$out/timers.exchange.json"
+if ($LASTEXITCODE) { throw 'IP-XACT import failed' }
+dotnet $cli translate "$out/timers.exchange.json" --to svd -o "$out/timers.svd"
+if ($LASTEXITCODE) { throw 'SVD export failed' }
+```
+
+The `exchange` target is a versioned RegForge interchange document. It stores the flattened address, the ancestor list and typed extension values. It is separate from the runtime host register map. To convert to a flat format, first omit `--allow-loss`. Each lost path or changed property appears as a JSON diagnostic on standard error. The command fails before publishing if any loss needs approval. Retry with `--allow-loss` only after checking those diagnostics. Invalid dimensions, syntax, collisions and unsupported combinations still fail. A round trip compares the physical map, access and side effects, reset values, register paths, hardware connections and selected field metadata. This comparison does not establish equivalence of every target-language feature.
+
+## Import profile boundaries
+
+| Input | How to use it | Limits to check |
+| --- | --- | --- |
+| CSV | One field per row, as in `channels.csv`. Use RegOffset, Register, Field, MSB, LSB, SWAccess and FieldReset. | All repeated register metadata must agree. Block defaults to registers and DataWidth defaults to 32. Use explicit dimensions for other widths. |
+| XLSX | Use the CSV columns on one worksheet. Select a sheet with `--top` when several exist. | Supply long integers as text to avoid spreadsheet rounding. Formula cells, external sheets, nonintegers and ambiguous headers fail. No binary XLS or macro evaluation. |
+| SV, Verilog, VHDL | Put `// @regforge rw offset=0x10 reset=4` or `-- @regforge ro` after one scalar or constant descending vector declaration. | The scanner ignores strings and block comments. It does not elaborate parameter expressions or infer addresses from arbitrary HDL. |
+| CMSIS-SVD | Import devices, peripherals, clusters, registers, and fields. Defaults flow to descendants. | Byte addressing, sibling derivedFrom, bounded zero-based dimensions and constant offsets. Unsupported overrides and unknown reset bits require review. |
+| IP-XACT | Use a 1685-2014 component containing a single memoryMap with named address blocks and nested register files. | Numeric, byte-addressed offsets. Each register can be at most 64 bits. Mixed bus widths, conditional semantics and 2022 namespace input are outside this profile. |
+| OpenTitan | Select `--from reggen-json` for upstream canonical JSON or `--from opentitan-full --tool ABSOLUTE_EXECUTABLE` for an executable regtool supporting `-j`. | Select a named interface with `--top`. Supports reserved slots, skipto, power-of-two windows and numeric multiregs. Compact arrays share a write enable and have one field per element. Indexed REGWEN, unresolved values and unknown resets fail. Extension values and REGWEN metadata do not implement REGWEN hardware. |
+
+The exchange profile also records commit and snapshot group names, logical wide-register names, total bits and word indices. A target that drops these features reports a loss for each affected word.
+
+The native lightweight `opentitan` path remains available. Use the reference-tool path on trusted projects requiring the upstream Hjson parser. Its name identifies the upstream parser, without promising complete target semantics. Inspect [the regtool field and window rules](https://opentitan.org/book/util/reggen/index.html) when reviewing losses.
+
+### OpenTitan elaboration and register arrays
+
+The executable must be an OpenTitan regtool that accepts `-j`. A Windows registry utility with a similar name cannot elaborate OpenTitan files. Supply the absolute path explicitly. Set `REGFORGE_REGTOOL` for the external test or to reuse the command below. The [upstream pin](https://github.com/lowRISC/opentitan/tree/3310e7c95d005a0ef5b6e8a1576e52daae6b083a) identifies the source version tested. It reports Git version 3310e7c with Hjson 3.1.0 and Mako 1.3.10.
+
+In PowerShell, provide a fresh existing scratch directory in `$out` and run from a Release checkout.
+
+```powershell
+$demo = 'examples/interchange'
+$bin = 'src/RegForge.Cli/bin/Release/net11.0'
+foreach ($dir in @($demo,$bin,$out)) {
+    if (!(Test-Path -LiteralPath $dir -PathType Container)) { throw $dir }
+}
+$tool = $env:REGFORGE_REGTOOL
+if (!(Test-Path -LiteralPath $tool -PathType Leaf)) { throw 'Expected OpenTitan regtool' }
+$probe = Join-Path $demo 'rfprobe.hjson'
+& $tool -D $probe > "$out/probe.h"
+if ($LASTEXITCODE) { throw 'OpenTitan header generation failed' }
+dotnet "$bin/regforge.dll" translate $probe --from opentitan-full --tool $tool --to exchange -o "$out/probe.exchange.json"
+if ($LASTEXITCODE) { throw 'OpenTitan translation failed' }
+```
+
+Compare the exchange map against byte addresses and reset values in the independently generated header. On Windows (Python 3.13.15) and Ubuntu 24.04 (Python 3.12.3), SHA-256 after normalizing line endings to LF was `e89d7a731be5df1fb4866ce2e0c9f815d51adc5dd724de7e10f33477e467f293` for the upstream `-j` JSON and `6419f7944a64bb17a1cc7ef5d999ab51261405ea5a01a2ee81333e298f63ae0c` for the upstream `-D` header. Replacing CTRL_REGWEN references with BAD_REGWEN caused the upstream elaborator to reject the block.
+
+The upstream interrupt registers occupy 0, 4 and 8. ALERT_TEST occupies 0xC. CTRL_REGWEN resets enabled at 0x10 and CTRL_SHADOWED sits at 0x14. PORT_0 and PORT_1 at 0x18 and 0x1C share CTRL_REGWEN. Each physical PORT word has a separate field named RATE_0 or RATE_1.
+
+The compact SLOT field spans bits 7 through 2. Each element consumes eight bits including its two low padding bits. SLOT_0 therefore holds DATA_0 through DATA_3 with low bits 2, 10, 18 and 26 at byte address 0x20. SLOT_1 at 0x24 holds DATA_4. With field reset 5, the two words reset to 0x14141414 and 0x14. The eight-word BUFFER aligns to 0x40 and TAIL begins at 0x60. This layout is checked by `OpenTitanInterchangeTests`, including invalid width, malformed count and missing REGWEN controls.
+
+Use exchange JSON to retain write-enable links, alert routing and window descriptors. Other outputs report omitted metadata. A shadow flag records source intent. This translation does not simulate shadow confirmation, interrupt signaling, alert responses, or window transactions. The reference tool's JSON represents a multireg by one repeated template. Use uniform per-element policies and reset values. Verify any instance-specific expressions separately against independent upstream output before relying on them.
+
+## Opt in to external SystemRDL elaboration
+
+The native `peakrdl` reader remains available without Python. To use the upstream compiler's own parameter resolution, array expansion, nested register files and user-defined property rules, supply an existing interpreter with [systemrdl-compiler 1.33.0](https://pypi.org/project/systemrdl-compiler/1.33.0/) installed. Use trusted source files and include directories because the upstream preprocessor can run Perl. RegForge does not install or discover this tool automatically.
+
+```powershell
+foreach ($dir in @('examples/interchange', $out)) {
+    if (!(Test-Path -LiteralPath $dir -PathType Container)) { throw $dir }
+}
+$python = $env:REGFORGE_RDL_PYTHON
+if (!$python -or !(Test-Path -LiteralPath $python -PathType Leaf)) { throw 'Set REGFORGE_RDL_PYTHON' }
+dotnet $cli translate examples/interchange/channels.rdl --from systemrdl2 --tool $python --top channels --to exchange -o "$out/channels.exchange.json"
+if ($LASTEXITCODE) { throw 'External elaboration failed' }
+```
+
+Check the two expanded CTRL registers at 0x104 and 0x114, each with DIV equal to seven and the field property owner equal to firmware. Non-scalar native properties can require an unsupported reference representation. The bridge currently accepts maps, register files, registers and fields. It fails on memory and signal nodes. The compiler itself lists [limits on constraints, heterogeneous arrays and references](https://systemrdl-compiler.readthedocs.io/en/stable/known_issues.html). Keep the source alongside any exchange document. The document preserves elaborated values rather than the original declarations and expressions.
+
+## Check against independent schemas
+
+Use an unpacked trusted local schema set. Pin the release and checksum before using it in CI. Use the [Accellera archive dated 2025-02-13](https://www.accellera.org/downloads/standards/ip-xact) for IEEE 1685-2014 and the [Open-CMSIS-Pack SVD schema](https://github.com/Open-CMSIS-Pack/svd-spec/blob/main/schema/CMSIS-SVD.xsd). Set `REGFORGE_SVD_XSD` and `REGFORGE_IPXACT_XSD` to absolute paths to the entry schemas. Keep relative schema dependencies in place.
+
+```powershell
+foreach ($dir in @('examples/interchange', $out)) {
+    if (!(Test-Path -LiteralPath $dir -PathType Container)) { throw $dir }
+}
+$svd = $env:REGFORGE_SVD_XSD
+$ip = $env:REGFORGE_IPXACT_XSD
+foreach ($schema in @($svd, $ip)) {
+    if (!$schema -or !(Test-Path -LiteralPath $schema -PathType Leaf)) { throw 'Missing external schema' }
+}
+dotnet $cli translate examples/interchange/nested.svd --input-schema $svd --to ipxact --schema $ip -o "$out/checked.xml"
+if ($LASTEXITCODE) { throw 'Forward schema gate failed' }
+dotnet $cli translate "$out/checked.xml" --input-schema $ip --to svd --schema $svd -o "$out/checked.svd"
+if ($LASTEXITCODE) { throw 'Reverse schema gate failed' }
+```
+
+A schema gate verifies XML structure. Use separate address and access tests to establish behavior. Without these options, no independent schema validation is implied.
+
+## Device trees and FPGA package recipes
+
+Supply a Linux binding and explicit aperture in bytes. For a system layout use `--from soc-layout --to dtsi --bindings bindings.json` on the serialized layout. The bindings file associates each dotted leaf path with one compatible string. Each leaf gets its physical base, size and two cells for each value. Include the fragment in a root using the same cell widths. A binding can also be an object with `compatible` and optional `clock` and `interrupt` providers. Each provider supplies a DTS label and its external binding's cell list. Supply no clock arguments for a fixed clock. Supply at least one interrupt specifier cell. The exporter emits `clocks` and `interrupts-extended` properties using label references. Keep exactly one binding per leaf. The board source owns the provider declarations. Verify the composed DTS using dtc and check device-specific bindings separately.
+
+```powershell
+foreach ($dir in @('examples/interchange', $out)) {
+    if (!(Test-Path -LiteralPath $dir -PathType Container)) { throw $dir }
+}
+$spec = 'examples/interchange/channels.rfg'
+dotnet $cli translate $spec --to dtsi --compatible acme,channels --base 0x100000000 --size 0x1000 -o "$out/channels.dtsi"
+if ($LASTEXITCODE) { throw 'DTSI generation failed' }
+dotnet $cli generate $spec -o $out --emit verilog,axi
+if ($LASTEXITCODE) { throw 'RTL generation failed' }
+dotnet $cli translate $spec --to vivado -o "$out/package.tcl"
+if ($LASTEXITCODE) { throw 'Vivado recipe failed' }
+dotnet $cli translate $spec --to platform-designer -o "$out/channels_axi4_lite_hw.tcl"
+if ($LASTEXITCODE) { throw 'Platform Designer recipe failed' }
+```
+
+Keep the recipes beside the generated rtl directory. Pass the FPGA part and a new output directory as Tcl arguments to Vivado. Add the component directory to the Platform Designer IP search path. The recipes use the generated AXI4-Lite wrapper, clocks, reset and peripheral ports. Confirm interface discovery, matching pin directions and widths, catalog loading and elaboration in each vendor tool. Generating Tcl does not verify the packaged component.
+
+## Register an extension
+
+A host can register its own readers and writers on one instance of `TranslationRegistry.Standard()`. Implement `IRegisterImporter.Read` over the caller-owned stream and `IRegisterExporter.Write` over an `ExchangeMap`. Use a distinct format identifier. Duplicate registrations fail. An adapter can implement `RequiredApiVersion` to specify its expected host contract. Version 1 is the default. An incompatible adapter raises `NotSupportedException` before registration. The `examples/interchange/plugin` sample compiles in a separate directory against the released assembly alone. The host chooses which code to load. Built-in CLI formats are statically registered. `ExchangeTests.ThirdPartyAdapterRegistersWithoutChangingBuiltins` demonstrates the extension contract.
+
+```csharp
+var formats = TranslationRegistry.Standard();
+formats.AddImporter(myReader);
+formats.AddExporter(myWriter);
+var result = formats.Translate(sourceStream, myReader.Format, myWriter.Format);
+if (!result.Success) throw new InvalidDataException(result.Error);
+Console.Write(result.Output);
+```
+
+## Reuse a worksheet row group
+
+In CSV and XLSX, define one register with one row per field. After its last field, a new row can copy the completed definition by setting `CopyOf` to the earlier register name. Supply the new `Register`, `RegOffset`, and matching block name and width. Leave field and policy cells empty. The copy has independent storage. Appending fields to either the copy or the referenced definition is an error. See `examples/interchange/typed.csv` for two fields, a quoted description and a copy. A malformed typed spreadsheet value names its source cell, such as `Map!H2`.
+
+## Locate an unsupported operation
+
+For HDL, use a single constant-range or scalar declaration per annotated line. The SystemVerilog and VHDL examples in `examples/interchange/channels.sv` and `channels.vhd` assign the same divisor and busy bit. Multiple names in one declaration, duplicate names and computed ranges are rejected. Translation loss entries include a `Location` when the source format supplies a file, line and column. XML omissions point to the element. Register and field comparisons use the source declaration where available. A null location means no reliable position was supplied.
+
+See [interchange qualification](https://github.com/jeffadickson/RegForge/blob/main/examples/interchange/qualification.md) for the typed SystemRDL fixture, independent IP-XACT consumer, compiled device tree and extension replay.
+
+## Preserve gated and indirect access
+
+A gated alias and an indexed bank carry more information than register offsets and fields. Exchange JSON retains the original `read_when` and `write_when` expressions, alias target, bank names, member indices and selector field. Converting the gated and indexed examples in `examples/relationships` to CSV would drop those relationships. Strict mode returns a loss ledger and withholds the flat file. Preserve the source or exchange JSON whenever downstream generation needs those rules. A successful exchange round trip checks the modeled properties and does not substitute for elaboration and hardware verification.

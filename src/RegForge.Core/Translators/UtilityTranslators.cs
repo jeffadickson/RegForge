@@ -628,7 +628,7 @@ public static class UtilityTranslators
     }
 
     // Helpers
-    private static FieldAccess? MapOpenTitanSw(string s) => s.ToLowerInvariant() switch
+    internal static FieldAccess? MapOpenTitanSw(string s) => s.ToLowerInvariant() switch
     {
         "ro" => FieldAccess.Ro,
         "wo" => FieldAccess.Wo,
@@ -640,10 +640,17 @@ public static class UtilityTranslators
         _ => null
     };
 
-    private static InvalidDataException AccessLoss(string target, RegisterDef r, FieldDef f) =>
-        new($"RF212 {target} cannot preserve {r.Name}.{f.Name} (sw={f.Access}, hw={f.HwAccess}) with the supported access modes.");
+    // Legacy callers expect InvalidDataException. Preserve it and attach a structured loss
+    // for the registry so a wrapper does not have to parse prose to recover the source.
+    internal static InvalidDataException AccessLoss(string target, RegisterDef r, FieldDef f)
+    {
+        var error = new InvalidDataException($"RF212 {target} cannot preserve {r.Name}.{f.Name} (sw={f.Access}, hw={f.HwAccess}) with the supported access modes.");
+        error.Data[typeof(TranslationLoss)] = new TranslationLoss($"{r.Name}.{f.Name}", "access",
+            $"sw={f.Access}, hw={f.HwAccess}", "unrepresentable") { Location = f.Span ?? r.Span };
+        return error;
+    }
 
-    private static HwAccess? MapOpenTitanHw(string s) => s.ToLowerInvariant() switch
+    internal static HwAccess? MapOpenTitanHw(string s) => s.ToLowerInvariant() switch
     {
         "hro" => HwAccess.Read,
         "hwo" => HwAccess.Write,

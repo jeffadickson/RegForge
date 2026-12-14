@@ -1,0 +1,6 @@
+// Two test devices use the channels fixture and different physical apertures.
+soc TILE {
+    import "channels.rfg" as channels
+    instance UART : channels { address = 0 size = 4KB }
+    instance TIMER : channels { address = 8KB size = 256B }
+}

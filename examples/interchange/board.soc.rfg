@@ -1,0 +1,6 @@
+// The SoC owns addresses. Board-level clock and interrupt providers are in board.bindings.json.
+soc BOARD {
+    origin = 0x100000000
+    import "board_tile.soc.rfg" as tile
+    instance TILE : tile { address = 0 size = 16KB }
+}

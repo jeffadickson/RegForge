@@ -1,0 +1,4 @@
+Block,DataWidth,RegOffset,Register,Field,MSB,LSB,SWAccess,HWAccess,FieldReset,Description
+channels,32,0x10,CTRL,START,0,0,Rw,Read,0,"Start, stop or restart"
+channels,32,0x10,CTRL,DIV,15,8,Rw,Read,4,"Prescale ""N"""
+channels,32,0x14,STATE,BUSY,0,0,Ro,Write,0,"Status"

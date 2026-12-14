@@ -1,0 +1,12 @@
+{
+  "TILE.UART": {
+    "compatible": "acme,uart",
+    "clock": { "label": "sys_clk", "cells": [] },
+    "interrupt": { "label": "intc", "cells": [5, 4] }
+  },
+  "TILE.TIMER": {
+    "compatible": "acme,timer",
+    "clock": { "label": "sys_clk", "cells": [] },
+    "interrupt": { "label": "intc", "cells": [8, 1] }
+  }
+}
