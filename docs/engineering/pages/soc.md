@@ -4,6 +4,56 @@
 
 The SoC manifest assigns three 4096-byte windows. Each instance combines a source path with a base address and size. The first window ends at 0x40000FFF. The gap before the next base is outside that instance.
 
+## Keep definitions with their modules
+
+The example in examples/hierarchy keeps adc.rfg beside its module, instantiates it twice in sensors.soc.cameo and reuses that subsystem twice in system.soc.rfg. Each leaf owns fields, packing and local register offsets. The parent allocates windows using byte addresses. A local address of 4 in EAST.ADC1 becomes 0x40002804. Subtract the instance base once when driving its local port.
+
+```text
+soc BOARD {
+    origin = 0x40000000
+    import "sensors.soc.cameo"
+    import "../03_minimal_direct.rfg" as gpio
+    reserved DEBUG (4KB, 4KB)
+    instance WEST : sensors { address = auto alignment = 4KB size = 4KB }
+    instance EAST : sensors { address = 8KB size = 4KB }
+    instance IO : gpio { address = auto alignment = 256B }
+}
+```
+
+An import is relative to the declaring file. The default alias removes the extension and any .soc suffix. For subsystems use .soc.rfg, .soc.cameo or .soc.json. Omit address for auto placement or supply a local byte offset from the parent's declared origin. The default origin is zero. Size defaults to the child's address capacity or the computed subsystem extent. The leaf window must cover the last register and memory word without exceeding local address capacity. Use a larger enclosing subsystem to add padding. Alignment is a positive power of two, raised to satisfy leaf strides and nested alignment. KB and KiB both mean 1024 bytes. Use unique identifiers starting with a letter and avoid trailing or repeated underscores. Set a leaf parameter with `param INITIAL = 5` inside its instance.
+
+```text
+// Two variants share the same peripheral specification.
+rf.soc("sensors", 0)
+rf.instance("ADC0", "adc/adc.rfg", -1, 1024, 1024)
+rf.instance_param("ADC0", "INITIAL", 2)
+rf.reserve("GAP", 1024, 1024)
+rf.instance("ADC1", "adc/adc.rfg", -1, 1024, 1024)
+rf.instance_param("ADC1", "INITIAL", 5)
+```
+
+The script arguments are instance name, relative file, byte offset, byte size and alignment. Use -1 for auto placement or inferred size. Scripts execute through the hermetic VM. Parameters apply to leaves. The planner shares equivalent leaf compilations within one build, with a default worker limit of four or the available processor count if smaller. Each sibling set minimizes its high byte address including reserved ranges. Fixed offsets take priority. Equivalent shapes use name order. The 30-second search deadline rejects unresolved placements. Hierarchies are limited to 64 active levels and 65536 expanded entries.
+
+## Review the system map
+
+Run from the checkout root with the [Release CLI](index.md). Choose a fresh review filename. Both commands with --audit and generation perform the same applicable checks. Only generation publishes files.
+
+```powershell
+foreach ($dir in @('examples/hierarchy', $out)) {
+    if (!(Test-Path -LiteralPath $dir -PathType Container)) { throw $dir }
+}
+$source = 'examples/hierarchy/system.soc.rfg'
+$review = Join-Path $out 'review.json'
+dotnet $cli soc $source --jobs 3 --audit
+if ($LASTEXITCODE) { throw 'System audit failed' }
+dotnet $cli soc $source -o $out --freeze-layout $review
+if ($LASTEXITCODE) { throw 'Freeze failed' }
+dotnet $cli soc $source -o $out --locked-layout $review
+if ($LASTEXITCODE) { throw 'Review address or schema drift' }
+```
+
+The v1 layout contains paths, placements, reservations, sizes, effective alignments, parameters and leaf schema hashes. Locked builds recompute placement and compare the canonical review record. A lock is a change detector, not a signature. Every run audits the models. Byte-identical files keep their timestamps. The audit sidecar contains new timings. Removed instance files may remain in reused directories, so distribute only files named by the current audit. A normal flat JSON command retains its original four exporters. Use --hierarchy to opt a JSON project into the new workflow.
+
 ## Run the example
 
 Use the [checkout setup](index.md) in a PowerShell session. Choose a fresh output directory for this run.

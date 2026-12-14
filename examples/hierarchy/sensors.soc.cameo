@@ -1,0 +1,7 @@
+// Two variants share the same peripheral specification.
+rf.soc("sensors", 0)
+rf.instance("ADC0", "adc/adc.rfg", -1, 1024, 1024)
+rf.instance_param("ADC0", "INITIAL", 2)
+rf.reserve("GAP", 1024, 1024)
+rf.instance("ADC1", "adc/adc.rfg", -1, 1024, 1024)
+rf.instance_param("ADC1", "INITIAL", 5)

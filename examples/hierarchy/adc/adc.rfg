@@ -1,0 +1,12 @@
+// Local byte offsets belong to this reusable peripheral.
+param INITIAL = 3;
+@regblock(name = "adc", addr_width = 10, data_width = 32, auto_health = false)
+block adc {
+    @reg(offset = 0)
+    reg CONTROL {
+        field ENABLE [0] : rw = 0
+        field GAIN [7:4] : rw = INITIAL
+    }
+    @reg(offset = 4)
+    reg RESULT { field VALUE [15:0] : ro = 0, hw = w }
+}

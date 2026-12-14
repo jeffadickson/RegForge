@@ -33,6 +33,18 @@ public sealed record SocComposeResult(
     /// <summary>Composition evidence after successful input validation.</summary>
     public AuditReport? Audit => (Files as AuditedBatch)?.Report;
 
+    /// <summary>Portable placement constraints and results for hierarchical inputs.</summary>
+    public SocLayout? Layout { get; internal init; }
+
+    /// <summary>Publish artifacts and an optional new review lock in one transaction.</summary>
+    public void Publish(string output, string? freeze = null, string? locked = null)
+    {
+        if (HasErrors || Audit?.Passed != true) throw new InvalidDataException("Failed SoC composition.");
+        var data = Files.SingleOrDefault(f => f.Category == "layout")?.Content;
+        if (freeze != null && data == null) throw new InvalidDataException("Freezing requires a hierarchy.");
+        AuditPublisher.Publish(output, Files, null, freeze, data, locked);
+    }
+
     public bool HasErrors => Diagnostics.Any(d => d.Severity == DiagnosticSeverity.Error);
 }
 
@@ -125,7 +137,20 @@ public static class SocComposer
             }
         }
 
+        return Render(manifest, sorted, diags, null);
+    }
+
+    internal static SocComposeResult Render(SocManifest manifest, List<SocComposedInstance> sorted,
+        List<Diagnostic> diags, SocLayout? layout)
+    {
         var files = new List<GeneratedFile>();
+        if (layout != null)
+        {
+            files.Add(new($"soc/{manifest.Name.ToLowerInvariant()}.layout.json", layout.Serialize(), "layout"));
+            foreach (var i in sorted)
+                files.Add(new($"soc/modules/{i.Spec.InstanceName}.regmap.json",
+                    Generators.Software.RegMapJsonGenerator.Generate(i.Block), "leaf"));
+        }
         if (!diags.Any(x => x.Severity == DiagnosticSeverity.Error))
         {
             string pfx = manifest.Name.ToLowerInvariant();
@@ -136,8 +161,8 @@ public static class SocComposer
         }
 
         if (files.Count != 0)
-            files = new AuditedBatch(DeepAudit.Soc(manifest, sorted, files, diags), files);
-        return new SocComposeResult(manifest, sorted, diags, files);
+            files = new AuditedBatch(DeepAudit.Soc(manifest, sorted, files, diags, layout), files);
+        return new SocComposeResult(manifest, sorted, diags, files) { Layout = layout };
     }
 
     private static string EmitUnifiedSvd(SocManifest m, List<SocComposedInstance> insts)

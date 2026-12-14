@@ -1,0 +1,9 @@
+soc BOARD {
+    origin = 0x40000000
+    import "sensors.soc.cameo"
+    import "../03_minimal_direct.rfg" as gpio
+    reserved DEBUG (4KB, 4KB)
+    instance WEST : sensors { address = auto alignment = 4KB size = 4KB }
+    instance EAST : sensors { address = 8KB size = 4KB }
+    instance IO : gpio { address = auto alignment = 256B }
+}

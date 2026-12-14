@@ -35,6 +35,9 @@ internal static class AuditPublisher
                 string target = Path.GetFullPath(path);
                 if (!names.Add(target)) throw new IOException($"Conflicting output {target}.");
                 if (Directory.Exists(target) || (!replace && File.Exists(target))) throw new IOException($"Destination exists: {target}.");
+                // Compare bytes after audit so unchanged generated modules keep their timestamps.
+                if (replace && File.Exists(target) &&
+                    File.ReadAllBytes(target).AsSpan().SequenceEqual(System.Text.Encoding.UTF8.GetBytes(content))) continue;
                 string directory = Path.GetDirectoryName(target)!;
                 Directory.CreateDirectory(directory);
                 string temp = Path.Combine(directory, Path.GetRandomFileName());

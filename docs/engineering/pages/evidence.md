@@ -1,5 +1,15 @@
 # Verification evidence
 
+## Hierarchical composition
+
+RF-SOC-HIER is Draft. Windows Release on .NET SDK 11.0.101, source tree `512eed6f942749c0392b4e347a06c607a4377c9f` based on 76dd400 before this evidence entry. Follow [the system chapter](soc.md) for the CLI, files and address conventions.
+
+- The sample compiled five leaves from three distinct file and parameter combinations. Serial and parallel builds produced identical file contents. Tests checked reversed worker counts, timestamps, malformed declarations, recursion, parameterized resets, lock drift and post-placement faults. Seed 54219 exercised 48 layouts against exhaustive enumeration of a small aligned byte grid with a fixed hole. No counterexample was found. This finite test does not prove arbitrary placement.
+- Build Release and put OSS CAD Suite on PATH. With Coverlet Collector 10.1.1's build/net8.0 directory as $adapter and a verified scratch directory $a, run `dotnet test tests/RegForge.Tests -c Release --no-restore -p:BuildProjectReferences=false -m:2 --filter 'FullyQualifiedName~Soc' --test-adapter-path $adapter --collect 'XPlat Code Coverage' --results-directory $a -- 'DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.Include=[RegForge.Core]*,[RegForge.Cameo]*,[regforge]*'`. All 16 passed with no skips. Line/branch coverage was 96%/78.12% for SocPlanner, 93.75%/87.09% for SocLayout, 77.77%/61.84% for SocProject and 100%/50% for SocScript.
+- Stryker.NET 5.2.0 on the SocLayout.Audit placement guard killed all 27 tested mutations. Sixteen compiler errors and 61 ignored mutations were excluded. The isolated net11.0 Subject used the records preceding SocPlanner in a probe namespace against Release Core. An xUnit probe checked a root at 4 spanning 12 bytes, a four-byte reservation and an eight-byte leaf at 8. It varied alignment, origin, requested offset, size, overlap and containment. From its Tests directory use `dotnet stryker -p Subject.csproj --target-framework net11.0 -c 2 --disable-bail -m "**/SocLayout.cs{$start..$end}" -r Dots -r Json -r ClearText -O $m` with offsets from the size-zero guard to its invalid-placement throw. This is a targeted guard test only.
+- StrictDoc exported compiler.sdoc and review.sdoc using `strictdoc export docs/compiler.sdoc docs/review.sdoc --formats html --output-dir "$a/requirements" --no-parallelization`.
+- All eight gates in `./scripts/verify_all.ps1` passed, including 241 .NET tests with no skips and all 11 Python tests. Yosys reported sync_pipe memory conversion in existing CDC examples.
+
 ## Group placement verification
 
 RF-PACK-GROUPS is Draft. The Windows checks used .NET SDK 11.0.101 on source tree `5f0cbdd51caf00466b2a7446b2bc4c3c0b07ac91` based on cf73ecf before this evidence entry. The existing native solver and Z3 cross-check were extended. No new package is required. Physical field positions feed the existing register model, so subsequent generation uses the ordinary bus, clock and shadow logic.

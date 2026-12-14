@@ -406,21 +406,45 @@ public static class Program
 
     private static int RunSoc(string[] args)
     {
-        if (args.Length == 0) { Console.Error.WriteLine("Usage: regforge soc <soc.json> [-o <outdir>]"); return 1; }
+        if (args.Length == 0) throw new ArgumentException("Expected a system source.");
         string outDir = "generated_soc";
+        string? freeze = null, locked = null;
+        bool hierarchy = !args[0].EndsWith(".json", StringComparison.OrdinalIgnoreCase);
+        bool check = false;
+        int jobs = Math.Min(Environment.ProcessorCount, 4);
+        var seen = new HashSet<string>();
         for (int i = 1; i < args.Length; i++)
-            if (args[i] is "-o" or "--out" or "--output" && i + 1 < args.Length) outDir = args[++i];
-
-        var res = RegForge.Core.Analysis.SocComposer.ComposeFromJson(args[0], path =>
         {
-            var r = CameoRegScriptHost.RunFromFile(path, EmitTargets.None);
-            return (r.Block, r.Diagnostics);
-        });
+            string key = args[i] is "--out" or "--output" ? "-o" : args[i];
+            if (!seen.Add(key)) throw new ArgumentException($"Duplicate option {key}.");
+            string Value() => ++i < args.Length && !args[i].StartsWith('-') ? args[i] :
+                throw new ArgumentException($"Missing value for {key}.");
+            switch (key)
+            {
+                case "-o": outDir = Value(); break;
+                case "--jobs": jobs = int.Parse(Value(), NumberStyles.None, CultureInfo.InvariantCulture); break;
+                case "--freeze-layout": freeze = Value(); break;
+                case "--locked-layout": locked = Value(); break;
+                case "--hierarchy": hierarchy = true; break;
+                case "--audit": check = true; break;
+                default: throw new ArgumentException($"Unknown system option {key}.");
+            }
+        }
+        if (jobs < 1 || freeze != null && (check || locked != null))
+            throw new ArgumentException("Expected positive jobs and compatible layout options.");
+        hierarchy |= freeze != null || locked != null || seen.Contains("--jobs");
+        var res = hierarchy ? SocProject.Build(args[0], jobs, locked == null ? null : File.ReadAllText(locked)) :
+            RegForge.Core.Analysis.SocComposer.ComposeFromJson(args[0], path =>
+            {
+                var r = CameoRegScriptHost.RunFromFile(path, EmitTargets.None);
+                return (r.Block, r.Diagnostics);
+            });
         PrintDiagnostics(res.Diagnostics);
         RegForgeLog.Info("soc", $"Checked peripheral windows", ("instances", res.Instances.Count),
             ("errors", res.HasErrors), ("files", res.Files.Count));
         if (res.HasErrors) return 2;
-        RegForgePipeline.WriteFiles(outDir, res.Files);
+        if (check) { Console.WriteLine(res.Audit!.ToJson()); return 0; }
+        res.Publish(outDir, freeze, locked);
         Console.WriteLine($"RegForge composed SoC '{res.Manifest.Name}' ({res.Instances.Count} peripherals, {res.Files.Count} files) -> {Path.GetFullPath(outDir)}");
         return 0;
     }
@@ -558,6 +582,7 @@ Usage:
   regforge generate  <spec.rfg|script.cameo> -o <dir> [--freeze-layout new.json | --packing-report new.json]
                      [--locked-layout reviewed.json]  (replay without Z3)
   regforge audit     <spec> [--emit <targets>]  (mandatory checks only, prints evidence, writes nothing)
+  regforge soc       <system.soc.rfg|system.soc.cameo|soc.json> [-o <dir>] [--jobs N] [--hierarchy] [--audit] [--freeze-layout file | --locked-layout file]
   regforge pack      <fields.json> -o <new-layout.rfg>
   pack and generate  [--packing-mode optimal|fast|verified]  (only verified requires Z3 on PATH)
   regforge generate  <spec.(rfg|rdl|yaml|json)> -o <outdir> [--emit <targets>] [--bit-packing <mode>]

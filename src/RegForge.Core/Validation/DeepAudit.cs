@@ -61,10 +61,16 @@ public static class DeepAudit
     }
 
     internal static AuditReport Soc(SocManifest manifest, List<SocComposedInstance> instances,
-        List<GeneratedFile> files, List<Diagnostic> diagnostics) =>
+        List<GeneratedFile> files, List<Diagnostic> diagnostics, SocLayout? layout) =>
         Run(manifest.Name, files, [("AUD105", () =>
         {
-            var images = files.ToDictionary(f => f.Category == "docs" ? Path.GetExtension(f.RelativePath) : f.Category);
+            if (layout != null)
+            {
+                layout.Audit(instances);
+                Require(files.Single(f => f.Category == "layout").Content == layout.Serialize(), "Layout changed.");
+            }
+            var images = files.Where(f => f.Category is "docs" or "c" or "cpp")
+                .ToDictionary(f => f.Category == "docs" ? Path.GetExtension(f.RelativePath) : f.Category);
             UInt128 end = 0;
             foreach (var instance in instances.OrderBy(x => x.Spec.BaseAddress))
             {

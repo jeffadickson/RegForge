@@ -273,6 +273,28 @@ Inferred. tests/RegForge.Proofs/Program.cs consumes HsiaoCode matrices, checks b
 <<<
 
 [REQUIREMENT]
+UID: RF-SOC-HIER
+STATUS: Draft
+TITLE: Hierarchical module ownership
+STATEMENT: >>>
+The system composer shall load recursive native and script declarations, resolve owner-relative paths, share equivalent parameterized leaves with bounded parallelism, preserve local packing, allocate aligned fixed and automatic byte windows around reservations and minimize each sibling extent. Invalid or cyclic maps and reviewed layout drift shall prevent publication. The audit shall recheck hierarchy and physical offsets before writing and byte-identical outputs shall retain timestamps.
+<<<
+COMMENT: >>>
+SocProject, SocPlanner, SocLayout, SocComposer, DeepAudit and AuditPublisher. SocHierarchyTests covers reuse, permutation equivalence by exhaustive placement, faults and replay. See docs/SOC_PLAN.md and the engineering verification evidence.
+<<<
+
+[REQUIREMENT]
+UID: RF-SOC-INTEGRATION
+STATUS: Draft
+TITLE: System hardware and software integration
+STATEMENT: >>>
+RegForge shall derive a direct-bus address decoder and interconnect, C#, C++, Rust and Python hierarchical register accessors and navigable field documentation from one validated map. The interconnect shall present local byte addresses, retain the selected destination through a delayed response and report unmapped requests without selecting a peripheral.
+<<<
+COMMENT: >>>
+Inferred direct-bus scope. Acceptance uses independent consumer compilation and simulation. See docs/SOC_PLAN.md and the engineering verification evidence.
+<<<
+
+[REQUIREMENT]
 UID: RF-PACK-MIN
 STATUS: Draft
 TITLE: Minimum register count
