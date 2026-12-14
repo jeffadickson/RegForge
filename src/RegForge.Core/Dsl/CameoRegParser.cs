@@ -290,12 +290,14 @@ public sealed partial class CameoRegParser
                 $"Imported file '{rawPath}' not found (resolved to '{fullPath}').", pathTok.Span));
             return;
         }
+        block.ImportEdges.Add((_file, fullPath));
         if (!_visitedImports.Add(fullPath))
             return; // Already imported (cycle-safe)
 
         block.Imports.Add(rawPath);
         string src = File.ReadAllText(fullPath);
         var (imported, impDiags) = Parse(src, fullPath, _paramOverrides, _visitedImports);
+        block.ImportEdges.AddRange(imported.ImportEdges);
         _diagnostics.AddRange(impDiags);
 
         // Merge imported constants, params, enums, groups, and banner defaults

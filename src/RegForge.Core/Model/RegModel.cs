@@ -413,6 +413,8 @@ public sealed class RegisterBlock
     public Dictionary<string, ulong> Params { get; } = new(StringComparer.OrdinalIgnoreCase);
     public Dictionary<string, RegisterGroupDef> Groups { get; } = new(StringComparer.OrdinalIgnoreCase);
     public List<string> Imports { get; } = [];
+    // Keep transitive source provenance out of the user ABI and software model hashes.
+    internal List<(string Owner, string Dependency)> ImportEdges { get; } = [];
     public List<InvariantDef> Invariants { get; } = [];
     public List<ClockDomainDef> ClockDomains { get; } = [];
     public List<EnumDef> Enums { get; } = [];

@@ -1,0 +1,4 @@
+// Both channels use the exact same reviewed pin.
+rf.soc("telemetry", 0)
+rf.instance("CH0", "pkg:channel", 0, 256, 256)
+rf.instance("CH1", "pkg:channel", 256, 256, 256)

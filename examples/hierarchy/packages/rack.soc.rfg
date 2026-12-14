@@ -1,0 +1,6 @@
+// Package sources are relative to catalog.json, independent of this file's location.
+soc RACK {
+    import "pkg:telemetry" as telemetry
+    instance WEST : telemetry { address = 0 }
+    instance EAST : telemetry { address = 1024 }
+}

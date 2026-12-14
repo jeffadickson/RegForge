@@ -1,0 +1,13 @@
+// Two identical subsystem instances and one independent default instance.
+soc ARRAY_BOARD {
+    origin = 0x40000000
+    param CHANNELS : u8 = 2
+    import "tile.soc.cameo" as tile
+    instance LANES : tile {
+        address = auto
+        count = CHANNELS
+        stride = 4KB
+        param GAIN = 7
+    }
+    instance MONITOR : tile { address = 12KB }
+}

@@ -2,6 +2,7 @@ using System.Globalization;
 using RegForge.Cameo;
 using RegForge.Core;
 using RegForge.Core.Ecc;
+using RegForge.Core.Analysis;
 using RegForge.Core.Model;
 using RegForge.Hse;
 using RegForge.Core.Diagnostics;
@@ -381,8 +382,15 @@ public static class Program
 
     private static int RunDiff(string[] args)
     {
-        if (args.Length < 2) { Console.Error.WriteLine("Usage: regforge diff <old_spec> <new_spec> [--md]"); return 1; }
+        if (args.Length < 2) { Console.Error.WriteLine("Usage: regforge diff <old_spec> <new_spec> [--system] [--md]"); return 1; }
         bool asMd = args.Any(a => a is "--md" or "--markdown");
+        if (args.Contains("--system"))
+        {
+            var changes = SystemDiff.Compare(SystemDiff.Read(File.ReadAllText(args[0])), SystemDiff.Read(File.ReadAllText(args[1])));
+            foreach (var item in changes)
+                Console.WriteLine($"{(asMd ? "- " : "")}{(item.Breaking ? "BREAKING" : "ADDED")} {item.Path} {string.Join(", ", item.Reasons)}");
+            return changes.Any(c => c.Breaking) ? 3 : 0;
+        }
         var oldRes = CameoRegScriptHost.RunFromFile(args[0], EmitTargets.None);
         var newRes = CameoRegScriptHost.RunFromFile(args[1], EmitTargets.None);
         PrintDiagnostics(oldRes.Diagnostics);
@@ -408,7 +416,7 @@ public static class Program
     {
         if (args.Length == 0) throw new ArgumentException("Expected a system source.");
         string outDir = "generated_soc";
-        string? freeze = null, locked = null;
+        string? freeze = null, locked = null, prior = null, views = null, packages = null;
         bool hierarchy = !args[0].EndsWith(".json", StringComparison.OrdinalIgnoreCase);
         bool check = false;
         int jobs = Math.Min(Environment.ProcessorCount, 4);
@@ -425,6 +433,9 @@ public static class Program
                 case "--jobs": jobs = int.Parse(Value(), NumberStyles.None, CultureInfo.InvariantCulture); break;
                 case "--freeze-layout": freeze = Value(); break;
                 case "--locked-layout": locked = Value(); break;
+                case "--packages": packages = Value(); hierarchy = true; break;
+                case "--views": views = Value(); hierarchy = true; break;
+                case "--prefer-layout": prior = Value(); break;
                 case "--hierarchy": hierarchy = true; break;
                 case "--audit": check = true; break;
                 default: throw new ArgumentException($"Unknown system option {key}.");
@@ -432,8 +443,11 @@ public static class Program
         }
         if (jobs < 1 || freeze != null && (check || locked != null))
             throw new ArgumentException("Expected positive jobs and compatible layout options.");
-        hierarchy |= freeze != null || locked != null || seen.Contains("--jobs");
-        var res = hierarchy ? SocProject.Build(args[0], jobs, locked == null ? null : File.ReadAllText(locked), check ? null : outDir) :
+        hierarchy |= prior != null || freeze != null || locked != null || seen.Contains("--jobs");
+        var baseline = prior == null ? null : SystemDiff.Read(File.ReadAllText(prior));
+        var review = locked == null ? null : File.ReadAllText(locked);
+        var res = views != null ? SocViewProject.Build(args[0], views, jobs, review, check ? null : outDir, baseline, packages) :
+            hierarchy ? SocProject.Build(args[0], jobs, review, check ? null : outDir, baseline, packages) :
             RegForge.Core.Analysis.SocComposer.ComposeFromJson(args[0], path =>
             {
                 var r = CameoRegScriptHost.RunFromFile(path, EmitTargets.None);
@@ -582,7 +596,8 @@ Usage:
   regforge generate  <spec.rfg|script.cameo> -o <dir> [--freeze-layout new.json | --packing-report new.json]
                      [--locked-layout reviewed.json]  (replay without Z3)
   regforge audit     <spec> [--emit <targets>]  (mandatory checks only, prints evidence, writes nothing)
-  regforge soc       <system.soc.rfg|system.soc.cameo|soc.json> [-o <dir>] [--jobs N] [--hierarchy] [--audit] [--freeze-layout file | --locked-layout file]
+  regforge diff      <old> <new> [--system] [--md]  (--system compares SoC layout locks)
+  regforge soc       <system.soc.rfg|system.soc.cameo|soc.json> [-o <dir>] [--jobs N] [--prefer-layout old.json] [--packages catalog.json] [--views file.views.rfg] [--hierarchy] [--audit] [--freeze-layout file | --locked-layout file]
   regforge pack      <fields.json> -o <new-layout.rfg>
   pack and generate  [--packing-mode optimal|fast|verified]  (only verified requires Z3 on PATH)
   regforge generate  <spec.(rfg|rdl|yaml|json)> -o <outdir> [--emit <targets>] [--bit-packing <mode>]

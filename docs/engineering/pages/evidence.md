@@ -1,5 +1,15 @@
 # Verification evidence
 
+## G11–G25 • subsystem composition and reuse
+
+Windows, .NET SDK 11.0.101, test tree `0c6b015ab598461d3f470b0c2d231111b08bdbbd` before this evidence entry.
+
+- `./scripts/verify_all.ps1` passed all eight gates with DOTNET_PROCESSOR_COUNT=2. Release xUnit passed 330, failed 0, skipped 0. The initial run with four processors reported two AUD104 Yosys timeouts (328 passed). The retry kept the same tool timeouts and mandatory audit.
+- `dotnet test tests/RegForge.Tests -c Release --no-build --filter "FullyQualifiedName~Soc|FullyQualifiedName~SystemDiff" --collect "XPlat Code Coverage"` with Coverlet collector 10.1.1 and the Core, Cameo and regforge assemblies passed 80/80. Seeds 70311 and 54219 cover independent array arithmetic and small layout enumeration. Negative tests exercise array overflow, malformed views, corrupt cache data and ten package faults.
+- Selected line/branch percentages were SocPlanner 93.33/76.15, SocAddressViews 94.50/82.35, SocTop 98.19/91.07, SocBusCrossing 96.22/71.42, SocDependencies 98.90/88, SocPackages 91.25/75 and SystemDiff 94.59/73.61. Coverage predates the CLI help edit and final interrupt probe. It excludes generated RTL and host consumers.
+- The CheckSoc command on the [system guide](soc.md) compiled the five-slot BOARD with three distinct implementations, preserved all 24 artifacts on replay and exercised C#, C++, Rust and Python. DUAL accepted 144 transfers, completed 143 and cancelled one on reset. Icarus reran the expanded BOARD bench with all sources in rtl.json and detected both separate mutations deleting the second OR input of the EAST or WEST IRQ reduction. Routing uses forced raw lines. These tests do not establish physical CDC timing. No new Stryker campaign or unrestricted grammar fuzz campaign ran for this section.
+- StrictDoc exported compiler.sdoc and review.sdoc under Ubuntu. DocForge rebuilt the manual.
+
 ## Correctness review G01 through G10
 
 Windows .NET SDK 11.0.101, tree f643c6995d3560bdf317a9037cb776fc511099e7 based on 2842fab, before this evidence entry. The requirements RF-GAP-RDL, RF-GAP-RTL, RF-GAP-AXI, RF-GAP-EXPORT and RF-GAP-RETIRE are Draft. G19, G49, G83 and G98 share implementation with this work. See [translation](translate.md), [the system workflow](soc.md) and [AXI bursts](out-axi4.md).

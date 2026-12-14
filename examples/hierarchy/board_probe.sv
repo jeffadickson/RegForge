@@ -5,35 +5,24 @@ module board_probe;
     reg clk=0, rst_n=0, req_valid=0, req_write=0;
     reg [63:0] req_addr=0, req_wdata=0;
     reg [7:0] req_wstrb=1;
-    wire req_ready, resp_valid, resp_err, leaf_write;
-    wire [63:0] resp_rdata, leaf_wdata;
-    wire [7:0] leaf_wstrb;
-    wire [4:0] leaf_valid, leaf_ready, leaf_resp_valid, leaf_resp_err;
-    wire [319:0] leaf_addr, leaf_rdata;
-    rf_board_fabric dut(.*);
-
-    for (genvar i=0; i<4; i=i+1) begin : sensors
-        wire [15:0] sample = 16'hCAFB + i;
-        assign leaf_rdata[i*64+32 +: 32] = 32'b0;
-        if ((i%2)==0) begin : first
-            rfv_WEST__ADC0_regblock adc(
-                .clk(clk),.rst_n(rst_n),.req_valid(leaf_valid[i]),.req_ready(leaf_ready[i]),
-                .req_write(leaf_write),.req_addr(leaf_addr[i*64 +: 10]),.req_wdata(leaf_wdata[31:0]),
-                .req_wstrb(leaf_wstrb[3:0]),.resp_valid(leaf_resp_valid[i]),
-                .resp_rdata(leaf_rdata[i*64 +: 32]),.resp_err(leaf_resp_err[i]),.result_value_i(sample));
-        end else begin : second
-            rfv_WEST__ADC1_regblock adc(
-                .clk(clk),.rst_n(rst_n),.req_valid(leaf_valid[i]),.req_ready(leaf_ready[i]),
-                .req_write(leaf_write),.req_addr(leaf_addr[i*64 +: 10]),.req_wdata(leaf_wdata[31:0]),
-                .req_wstrb(leaf_wstrb[3:0]),.resp_valid(leaf_resp_valid[i]),
-                .resp_rdata(leaf_rdata[i*64 +: 32]),.resp_err(leaf_resp_err[i]),.result_value_i(sample));
-        end
-    end
-    assign leaf_rdata[288 +: 32] = 32'b0;
-    rfv_IO_regblock gpio(.clk(clk),.rst_n(rst_n),.req_valid(leaf_valid[4]),.req_ready(leaf_ready[4]),
-        .req_write(leaf_write),.req_addr(leaf_addr[256 +: 8]),.req_wdata(leaf_wdata[31:0]),
-        .req_wstrb(leaf_wstrb[3:0]),.resp_valid(leaf_resp_valid[4]),.resp_rdata(leaf_rdata[256 +: 32]),
-        .resp_err(leaf_resp_err[4]),.gpio_in_pins_i(16'hA55A));
+    wire req_ready, resp_valid, resp_err;
+    wire [63:0] resp_rdata;
+    wire [4:0] leaf_irq_o, leaf_irq_fault_o;
+    wire group_WEST_irq_o, group_EAST_irq_o, group_WEST_irq_fault_o, group_EAST_irq_fault_o;
+    reg [9:0] irq_routes_i=0, irq_fault_routes_i=0;
+    wire [1:0] irq_o, irq_fault_o;
+    rf_board_top #(.IRQ_TARGETS(2)) dut(
+        .clk(clk), .rst_n(rst_n), .req_valid(req_valid), .req_ready(req_ready),
+        .req_addr(req_addr), .req_write(req_write), .req_wdata(req_wdata), .req_wstrb(req_wstrb),
+        .resp_valid(resp_valid), .resp_rdata(resp_rdata), .resp_err(resp_err),
+        .irq_routes_i(irq_routes_i), .irq_fault_routes_i(irq_fault_routes_i),
+        .leaf_irq_o(leaf_irq_o), .leaf_irq_fault_o(leaf_irq_fault_o),
+        .group_WEST_irq_o(group_WEST_irq_o), .group_EAST_irq_o(group_EAST_irq_o),
+        .group_WEST_irq_fault_o(group_WEST_irq_fault_o), .group_EAST_irq_fault_o(group_EAST_irq_fault_o),
+        .irq_o(irq_o), .irq_fault_o(irq_fault_o),
+        .p_WEST__ADC0__result_value_i(16'hCAFB), .p_WEST__ADC1__result_value_i(16'hCAFC),
+        .p_EAST__ADC0__result_value_i(16'hCAFD), .p_EAST__ADC1__result_value_i(16'hCAFE),
+        .p_IO__gpio_in_pins_i(16'hA55A));
     always #5 clk = !clk;
     integer cycles=0;
     always @(posedge clk) begin
@@ -68,6 +57,33 @@ module board_probe;
         transfer(64'h40003008,0,64'hA55A,0);
         transfer(64'h40002400,0,0,1);
         transfer(64'h40002801,0,0,1);
+        // The board has no IRQ-generating registers. Inject lines at the routing boundary.
+        force dut.leaf_irq_o = 5'b01001;
+        force dut.leaf_irq_fault_o = 5'b10000;
+        #1;
+        if (group_WEST_irq_o!==1 || group_EAST_irq_o!==1 ||
+            group_WEST_irq_fault_o!==0 || group_EAST_irq_fault_o!==0) $fatal(1,"subsystem aggregation");
+        if (irq_o!==0 || irq_fault_o!==0) $fatal(1,"masked interrupt");
+        irq_routes_i={5'b00010,5'b01000};
+        irq_fault_routes_i={5'b10000,5'b00001};
+        #1;
+        if (irq_o!==2'b01 || irq_fault_o!==2'b10) $fatal(1,"interrupt route");
+        irq_routes_i={5'b01000,5'b00001};
+        irq_fault_routes_i=0;
+        #1;
+        if (irq_o!==2'b11 || irq_fault_o!==0) $fatal(1,"interrupt fanout");
+        // Clearing WEST must leave EAST asserted on its original destination.
+        force dut.leaf_irq_o = 5'b01000;
+        #1;
+        if (irq_o!==2'b10 || group_WEST_irq_o!==0 || group_EAST_irq_o!==1)
+            $fatal(1,"clearing WEST lost EAST");
+        force dut.leaf_irq_o = 5'b00010;
+        force dut.leaf_irq_fault_o = 5'b00100;
+        #1;
+        if (group_WEST_irq_o!==1 || group_EAST_irq_o!==0 ||
+            group_WEST_irq_fault_o!==0 || group_EAST_irq_fault_o!==1) $fatal(1,"subsystem isolation");
+        release dut.leaf_irq_o;
+        release dut.leaf_irq_fault_o;
         $display("BOARD_ADC_PASS"); $finish;
     end
 endmodule

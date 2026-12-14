@@ -1,0 +1,16 @@
+{
+  "spaces": [
+    { "name": "HOST", "aliases": [
+      { "name": "CONTROL", "target": "WEST.ADC0", "address": 4096 },
+      { "name": "REMOTE", "target": "EAST", "address": 8192, "offset": 2048, "size": 1024 }
+    ] },
+    { "name": "LOCAL", "aliases": [
+      { "name": "RESULT", "target": "EAST.ADC1", "address": 4096, "offset": 4, "size": 4 }
+    ] }
+  ],
+  "masters": [
+    { "name": "CORE", "id": 1, "space": "HOST", "allow": ["CONTROL", "REMOTE"] },
+    { "name": "SERVICE", "id": 2, "space": "HOST", "allow": ["CONTROL"] },
+    { "name": "STREAM", "id": 3, "space": "LOCAL", "allow": ["RESULT"] }
+  ]
+}

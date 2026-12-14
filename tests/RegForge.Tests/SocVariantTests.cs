@@ -39,7 +39,7 @@ public sealed class SocVariantTests
             Assert.False(result.HasErrors, string.Join(" ", result.Diagnostics));
             Assert.All(result.Instances, i => Assert.Equal("led", i.Block.Name));
             Assert.Contains(result.Audit!.Checks, c => c.Rule == "AUD105" &&
-                c.Evidence.Contains("7 units together for 2 distinct RTL variants"));
+                c.Evidence.Contains("8 units together for 2 distinct RTL variants"));
             using var index = JsonDocument.Parse(result.Files.Single(f => f.RelativePath == "soc/rtl.json").Content);
             Assert.Equal(new[] { "rfv_FIRST_regblock", "rfv_SECOND_regblock", "rfv_FIRST_regblock" },
                 index.RootElement.GetProperty("slots").EnumerateArray().Select(e => e.GetProperty("module").GetString()));

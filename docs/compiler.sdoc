@@ -972,3 +972,58 @@ G10 requires successful hierarchy publication to retire obsolete module artifact
 COMMENT: >>>
 AuditPublisher and SocExportTests. See engineering/pages/evidence.md for verification scope.
 <<<
+
+[REQUIREMENT]
+UID: RF-SOC-ARRAY
+STATUS: Draft
+TITLE: Declare and reuse arrays of parameterized systems
+STATEMENT: >>>
+G11–G13 require repeated instances to retain stride, hierarchical identity, typed defaults and independent overrides across each owner. Reject invalid bounds and unknown bindings.
+<<<
+COMMENT: >>>
+SocProject, SocPlanner and SocArrayTests. See engineering/pages/evidence.md for scope.
+<<<
+
+[REQUIREMENT]
+UID: RF-SOC-VIEWS
+STATUS: Draft
+TITLE: Map master-specific address views
+STATEMENT: >>>
+G14–G16 require independent spaces, disjoint windows within one space, master-specific visibility and checked local byte translations.
+<<<
+COMMENT: >>>
+SocAddressViews, SocViewProject, SocViewRtl and SocViewTests. See engineering/pages/evidence.md for scope.
+<<<
+
+[REQUIREMENT]
+UID: RF-SOC-STABILITY
+STATUS: Draft
+TITLE: Review hierarchical address changes
+STATEMENT: >>>
+G17 and G18 require per-path ABI differences and an explicit placement preference that maximizes retained sibling offsets before compactness.
+<<<
+COMMENT: >>>
+SystemDiff, SocPlanner and SystemDiffTests. See engineering/pages/evidence.md for scope.
+<<<
+
+[REQUIREMENT]
+UID: RF-SOC-TOP
+STATUS: Draft
+TITLE: Connect peripheral interfaces
+STATEMENT: >>>
+G20–G23 require an elaborated top with physical instance wiring, interrupt routing, clock and reset contracts and explicit domain crossings.
+<<<
+COMMENT: >>>
+SocTop, SocBusCrossing, SocTopTests, SocBusCrossingTests and CheckSoc. See engineering/pages/evidence.md for scope.
+<<<
+
+[REQUIREMENT]
+UID: RF-SOC-DEPS
+STATUS: Draft
+TITLE: Track sources and package identity
+STATEMENT: >>>
+G24 and G25 require deterministic incremental outputs, dependency tracking and verified offline package versions and hashes. Cache hits shall not bypass audits.
+<<<
+COMMENT: >>>
+SocDependencies, SocPackages, SocDependenciesTests and SocPackageTests. See engineering/pages/evidence.md for scope.
+<<<

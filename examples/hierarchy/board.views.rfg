@@ -1,0 +1,11 @@
+// The same logical address selects different ADCs in independent spaces.
+space HOST {
+    alias CONTROL "WEST.ADC0" (0x1000)
+    alias REMOTE "EAST" (0x2000, 2KB, 1KB)
+}
+space LOCAL {
+    alias RESULT "EAST.ADC1" (0x1000, 4, 4)
+}
+master CORE (1) : HOST { allow CONTROL allow REMOTE }
+master SERVICE (2) : HOST { allow CONTROL }
+master STREAM (3) : LOCAL { allow RESULT }

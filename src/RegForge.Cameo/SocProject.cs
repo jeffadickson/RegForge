@@ -15,9 +15,15 @@ namespace RegForge.Cameo;
 public static class SocProject
 {
     /// <summary>Build an audited system and optionally require the exact reviewed layout.</summary>
-    public static SocComposeResult Build(string source, int jobs = 4, string? locked = null, string? previous = null) =>
-        SocPlanner.Compose(source, Read, (file, parameters) =>
-            CameoRegScriptHost.RunFromFile(file, EmitTargets.None, paramOverrides: parameters), jobs, locked, previous);
+    public static SocComposeResult Build(string source, int jobs = 4, string? locked = null,
+        string? previous = null, SocLayout? baseline = null, string? packages = null)
+    {
+        var catalog = SocPackages.Load(packages);
+        var result = SocPlanner.Compose(source, catalog == null ? Read : catalog.Read, (file, parameters) =>
+            CameoRegScriptHost.RunFromFile(file, EmitTargets.None, paramOverrides: parameters), jobs, locked, previous, baseline);
+        catalog?.Verify();
+        return result;
+    }
 
     /// <summary>Load a single system declaration without evaluating any referenced peripheral.</summary>
     public static SocDefinition Read(string path)
@@ -29,18 +35,58 @@ public static class SocProject
                 using (var doc = JsonDocument.Parse(text))
                 {
                     var root = doc.RootElement;
-                    var result = new SocDefinition(root.GetProperty("name").GetString()!, 0, []);
+                    static ulong Number(JsonElement value)
+                    {
+                        string raw = value.ToString().Replace("_", "");
+                        return raw.StartsWith("0x", StringComparison.OrdinalIgnoreCase)
+                            ? ulong.Parse(raw[2..], NumberStyles.HexNumber, CultureInfo.InvariantCulture)
+                            : ulong.Parse(raw, NumberStyles.None, CultureInfo.InvariantCulture);
+                    }
+                    var result = new SocDefinition(root.GetProperty("name").GetString()!,
+                        root.TryGetProperty("origin", out var origin) ? Number(origin) : 0, []);
+                    if (root.TryGetProperty("parameters", out var declarations))
+                    {
+                        foreach (var p in declarations.EnumerateObject())
+                        {
+                            var parameter = p.Value.ValueKind == JsonValueKind.Object
+                                ? new SocParameter(p.Value.GetProperty("width").GetInt32(), Number(p.Value.GetProperty("default")))
+                                : new SocParameter(64, Number(p.Value));
+                            result.Parameters.Add(p.Name, parameter);
+                        }
+                    }
                     foreach (var child in root.GetProperty("peripherals").EnumerateArray())
                     {
-                        var raw = child.GetProperty("base_address").ToString().Replace("_", "");
-                        ulong? address = raw == "auto" ? null : raw.StartsWith("0x", StringComparison.OrdinalIgnoreCase)
-                            ? ulong.Parse(raw[2..], NumberStyles.HexNumber, CultureInfo.InvariantCulture)
-                            : ulong.Parse(raw, CultureInfo.InvariantCulture);
+                        var settings = new Dictionary<string, string>();
+                        ulong? ReadSetting(string key, string setting)
+                        {
+                            if (!child.TryGetProperty(key, out var value)) return null;
+                            if (value.ValueKind == JsonValueKind.String && value.GetString() is string textValue)
+                            {
+                                if (setting == "address" && textValue == "auto") return null;
+                                if (textValue.StartsWith('$'))
+                                {
+                                    settings.Add(setting, textValue[1..]);
+                                    return null;
+                                }
+                            }
+                            return Number(value);
+                        }
                         var item = new SocChild(child.GetProperty("instance").GetString()!, child.GetProperty("spec").GetString(),
-                            address, child.TryGetProperty("size_bytes", out var size) ? size.GetUInt64() : null,
-                            child.TryGetProperty("alignment", out var alignment) ? alignment.GetUInt64() : 1);
+                            ReadSetting("base_address", "address"), ReadSetting("size_bytes", "size"),
+                            ReadSetting("alignment", "alignment") ?? 1)
+                        {
+                            Count = ReadSetting("count", "count"),
+                            Stride = ReadSetting("stride", "stride"),
+                            BusDomain = child.TryGetProperty("bus_domain", out var domain) ? domain.GetString() : null
+                        };
+                        foreach (var setting in settings) item.SettingSources.Add(setting.Key, setting.Value);
                         if (child.TryGetProperty("parameters", out var parameters))
-                            foreach (var p in parameters.EnumerateObject()) item.Parameters.Add(p.Name, p.Value.GetUInt64());
+                            foreach (var p in parameters.EnumerateObject())
+                            {
+                                if (p.Value.ValueKind == JsonValueKind.String && p.Value.GetString() is string key && key.StartsWith('$'))
+                                    item.ParameterSources.Add(p.Name, key[1..]);
+                                else item.Parameters.Add(p.Name, Number(p.Value));
+                            }
                         result.Children.Add(item);
                     }
                     return result;
@@ -98,6 +144,7 @@ public static class SocProject
         ulong? origin = null;
         var imports = new Dictionary<string, string>(StringComparer.Ordinal);
         var children = new List<SocChild>();
+        var declarations = new Dictionary<string, SocParameter>(StringComparer.OrdinalIgnoreCase);
         while (!Match(TokenKind.RBrace))
         {
             switch (Id())
@@ -106,9 +153,23 @@ public static class SocProject
                     Take(TokenKind.Equals);
                     origin = Bytes();
                     break;
+                case "param":
+                    string input = Id();
+                    int width = 64;
+                    if (Match(TokenKind.Colon))
+                    {
+                        string typeName = Id();
+                        if (!typeName.StartsWith('u') || !int.TryParse(typeName.AsSpan(1), NumberStyles.None,
+                            CultureInfo.InvariantCulture, out width) || width is < 1 or > 64)
+                            throw new InvalidDataException($"Invalid parameter type {typeName}.");
+                    }
+                    Take(TokenKind.Equals);
+                    if (!declarations.TryAdd(input, new(width, Bytes())))
+                        throw new InvalidDataException($"Duplicate subsystem parameter {input}.");
+                    break;
                 case "import":
                     string file = Take(TokenKind.String).Text;
-                    string alias = Path.GetFileNameWithoutExtension(file);
+                    string alias = file.StartsWith("pkg:", StringComparison.Ordinal) ? file[4..] : Path.GetFileNameWithoutExtension(file);
                     if (alias.EndsWith(".soc", StringComparison.Ordinal)) alias = Path.GetFileNameWithoutExtension(alias);
                     if (tokens[pos].Kind == TokenKind.Ident && tokens[pos].Text == "as") { pos++; alias = Id(); }
                     imports.Add(alias, file);
@@ -127,10 +188,13 @@ public static class SocProject
                     string type = Id();
                     if (!imports.TryGetValue(type, out string? spec)) throw new InvalidDataException($"Unknown import {type}.");
                     Take(TokenKind.LBrace);
-                    ulong? address = null, size = null;
+                    ulong? address = null, size = null, count = null, stride = null;
+                    string? busDomain = null;
+                    var sources = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                    var settings = new Dictionary<string, string>();
                     ulong alignment = 1;
                     var seen = new HashSet<string>();
-                    var parameters = new Dictionary<string, ulong>();
+                    var parameters = new Dictionary<string, ulong>(StringComparer.OrdinalIgnoreCase);
                     while (!Match(TokenKind.RBrace))
                     {
                         string key = Id();
@@ -138,7 +202,10 @@ public static class SocProject
                         {
                             string param = Id();
                             Take(TokenKind.Equals);
-                            parameters.Add(param, Bytes());
+                            if (parameters.ContainsKey(param) || sources.ContainsKey(param))
+                                throw new InvalidDataException($"Duplicate override {param}.");
+                            if (tokens[pos].Kind == TokenKind.Ident) sources.Add(param, Id());
+                            else parameters.Add(param, Bytes());
                         }
                         else
                         {
@@ -147,7 +214,13 @@ public static class SocProject
                             switch (key)
                             {
                                 case "address" when tokens[pos].Kind == TokenKind.Ident && tokens[pos].Text == "auto": pos++; break;
+                                case "bus_domain": busDomain = Id(); break;
+                                case "address" or "size" or "alignment" or "count" or "stride" when tokens[pos].Kind == TokenKind.Ident:
+                                    settings.Add(key, Id());
+                                    break;
                                 case "address": address = Bytes(); break;
+                                case "count": count = Bytes(); break;
+                                case "stride": stride = Bytes(); break;
                                 case "size": size = Bytes(); break;
                                 case "alignment": alignment = Bytes(); break;
                                 default: throw new InvalidDataException($"Unknown instance setting {key}.");
@@ -155,7 +228,10 @@ public static class SocProject
                         }
                         Match(TokenKind.Semi);
                     }
-                    var child = new SocChild(instance, spec, address, size, alignment);
+                    var child = new SocChild(instance, spec, address, size, alignment)
+                        { Count = count, Stride = stride, BusDomain = busDomain };
+                    foreach (var p in sources) child.ParameterSources.Add(p.Key, p.Value);
+                    foreach (var setting in settings) child.SettingSources.Add(setting.Key, setting.Value);
                     foreach (var p in parameters) child.Parameters.Add(p.Key, p.Value);
                     children.Add(child);
                     break;
@@ -165,7 +241,9 @@ public static class SocProject
         }
         Match(TokenKind.Semi);
         Take(TokenKind.Eof);
-        return new(name, origin ?? 0, children);
+        var definition = new SocDefinition(name, origin ?? 0, children);
+        foreach (var p in declarations) definition.Parameters.Add(p.Key, p.Value);
+        return definition;
     }
 }
 
@@ -189,7 +267,38 @@ public sealed class SocScript
         Definition.Children.Add(new(name, spec, address == -1 ? null : checked((ulong)address),
             size == -1 ? null : checked((ulong)size), checked((ulong)alignment)));
 
-    /// <summary>Override a named leaf parameter after declaring the instance.</summary>
+    /// <summary>Declare an unsigned subsystem input with a width of 1 to 64 bits.</summary>
+    [Expose("soc_param")]
+    public void Declare(string name, long width, long value) =>
+        Definition.Parameters.Add(name, new(checked((int)width), checked((ulong)value)));
+
+    /// <summary>Allocate an array with identical elements and a fixed stride in bytes.</summary>
+    [Expose("instance_array")]
+    public void Array(string name, string spec, long address, long size, long alignment, long count, long stride) =>
+        Definition.Children.Add(new(name, spec, address == -1 ? null : checked((ulong)address),
+            size == -1 ? null : checked((ulong)size), checked((ulong)alignment))
+            { Count = checked((ulong)count), Stride = checked((ulong)stride) });
+
+    /// <summary>Override a child parameter with a declared value from this scope.</summary>
+    [Expose("instance_param_from")]
+    public void Forward(string name, string key, string source) =>
+        Definition.Children.Single(c => c.Name == name).ParameterSources.Add(key, source);
+
+    /// <summary>Bind count, stride, size, alignment or address to a declared local input.</summary>
+    [Expose("instance_setting_from")]
+    public void Setting(string name, string key, string source) =>
+        Definition.Children.Single(c => c.Name == name).SettingSources.Add(key, source);
+
+    /// <summary>Select the bus clock domain of a peripheral before generating the fabric.</summary>
+    [Expose("instance_domain")]
+    public void Domain(string name, string domain)
+    {
+        var child = Definition.Children.Single(c => c.Name == name);
+        if (child.BusDomain != null) throw new InvalidDataException($"Duplicate domain at {name}.");
+        child.BusDomain = domain;
+    }
+
+    /// <summary>Override a named child parameter after declaring the instance.</summary>
     [Expose("instance_param")]
     public void Parameter(string name, string key, long value) =>
         Definition.Children.Single(c => c.Name == name).Parameters.Add(key, checked((ulong)value));

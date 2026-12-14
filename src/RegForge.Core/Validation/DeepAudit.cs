@@ -91,6 +91,7 @@ public static class DeepAudit
             {
                 routes += ". " + SocModules.Verify(files, instances);
                 routes += ". " + BindingAudit.Verify(files, instances, manifest.Name);
+                if (layout.Views != null) routes += ". " + layout.Views.Verify(layout, instances, files);
             }
             return $"{instances.Count} disjoint windows, C/C++/SVD/HTML bases" + routes;
         })], diagnostics);

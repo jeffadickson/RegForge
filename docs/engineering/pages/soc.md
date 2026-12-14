@@ -32,7 +32,139 @@ rf.instance("ADC1", "adc/adc.rfg", -1, 1024, 1024)
 rf.instance_param("ADC1", "INITIAL", 5)
 ```
 
-The script arguments are instance name, relative file, byte offset, byte size and alignment. Use -1 for auto placement or inferred size. Scripts execute through the hermetic VM. Parameters apply to leaves. The planner shares equivalent leaf compilations within one build, with a default worker limit of four or the available processor count if smaller. Each sibling set minimizes its high byte address including reserved ranges. Fixed offsets take priority. Equivalent shapes use name order. The 30-second search deadline rejects unresolved placements. Hierarchies are limited to 64 active levels and 65536 expanded entries.
+The script arguments are instance name, relative file, byte offset, byte size and alignment. Use -1 for auto placement or inferred size. Scripts execute through the hermetic VM. Parameters may be forwarded through a subsystem. The planner shares equivalent leaf compilations within one build, with a default worker limit of four or the available processor count if smaller. Each sibling set minimizes its high byte address including reserved ranges. Fixed offsets take priority. Equivalent shapes use name order. The 30-second search deadline rejects unresolved placements. Hierarchies are limited to 64 active levels and 65536 expanded entries.
+
+## Arrays and subsystem inputs
+
+The example in examples/hierarchy/array.soc.rfg instantiates two copies of tile.soc.cameo and one independent MONITOR. Each tile instantiates channels.soc.json, which repeats the same ADC twice. Inspect the complete map with the Release CLI.
+
+```powershell
+if (!(Test-Path -LiteralPath 'examples/hierarchy' -PathType Container)) { throw 'Missing hierarchy examples' }
+dotnet $cli soc examples/hierarchy/array.soc.rfg --jobs 3 --audit
+if ($LASTEXITCODE) { throw 'Array audit failed' }
+```
+
+```text
+param CHANNELS : u8 = 2
+instance LANES : tile {
+    address = auto
+    count = CHANNELS
+    stride = 4KB
+    param GAIN = 7
+}
+```
+
+Declare an unsigned subsystem input with a literal default. Valid widths are u1 to u64 and an omitted type means u64. Each subsystem accepts only its declared inputs. Within a child declaration, refer to the parent's inputs by name for address, size, alignment, count, stride or a forwarded parameter. A nested declaration has no implicit access to its grandparent. The script below forwards GAIN to START and JSON forwards START to the ADC's INITIAL.
+
+```text
+rf.soc_param("GAIN", 4, 3)
+rf.instance("SENSORS", "channels.soc.json", 0, -1, 1024)
+rf.instance_param_from("SENSORS", "START", "GAIN")
+```
+
+Use `rf.instance_array(name, file, address, size, alignment, count, stride)` to declare a script array. Bind a setting to a named input with `rf.instance_setting_from("CONV", "count", "N")`. This replaces the count argument during elaboration. Cameo-script literals use nonnegative signed 64-bit arguments except the existing -1 sentinels. JSON declarations use `"parameters": {"START": {"width": 4, "default": 1}, "N": 2}`. JSON instance settings and overrides reference those inputs as strings beginning with a dollar sign, for example `"count": "$N"`.
+
+Supply both count and byte stride. Size and alignment apply to each element. The enclosing window occupies count times stride bytes including trailing padding. Its elements have fixed offsets of zero, one stride, two strides and so on. The planner moves the entire array as one unit and checks each element for fit, alignment and overflow. Scalar names are unchanged. Array elements add I0, I1 and subsequent zero-based indexes to the path. The lock includes the element dimensions and resolved subsystem inputs.
+
+In the example, LANES.I1.SENSORS.ADC.I0 is at 0x40001000. Its gain resets to 7. MONITOR.SENSORS.ADC.I1 is at 0x40003400 and uses the independent tile default of 3. The two array levels produce six ADC instances with two distinct compiled variants.
+
+The design follows named component parameters and explicit array spacing in [SystemRDL 2.0](https://accellera.org/images/downloads/standards/systemrdl/SystemRDL_2.0_Jan2018.pdf) and the [PeakRDL tutorial](https://peakrdl.readthedocs.io/en/latest/systemrdl-tutorial.html). The existing RegForge byte allocator and hermetic Cameo VM handle elaboration. No additional parser or external runtime is required.
+
+
+## Give masters independent address maps
+
+A physical system can expose several address spaces. In examples/hierarchy/board.views.rfg, CORE and SERVICE share HOST. Only CORE sees the REMOTE alias. STREAM uses LOCAL. The same logical address 0x1000 reaches WEST.ADC0 for CORE and EAST.ADC1.RESULT for STREAM.
+
+```text
+space HOST {
+    alias CONTROL "WEST.ADC0" (0x1000)
+    alias REMOTE "EAST" (0x2000, 2KB, 1KB)
+}
+space LOCAL {
+    alias RESULT "EAST.ADC1" (0x1000, 4, 4)
+}
+master CORE (1) : HOST { allow CONTROL allow REMOTE }
+master SERVICE (2) : HOST { allow CONTROL }
+master STREAM (3) : LOCAL { allow RESULT }
+```
+
+The alias tuple gives the logical base, optional byte offset into the target, and optional size in bytes. The default offset is zero and the default size extends to the end of the target. Use the exact path of a leaf or subsystem. Relative offsets are applied once after physical placement. Aliases in one space cannot overlap even when they belong to different masters. Each alias must preserve word boundaries. Masters require distinct names and unsigned 32-bit IDs. Each master sees exactly its listed aliases.
+
+```powershell
+foreach ($dir in @('examples/hierarchy', $out)) {
+    if (!(Test-Path -LiteralPath $dir -PathType Container)) { throw $dir }
+}
+$source = 'examples/hierarchy/system.soc.rfg'
+$views = 'examples/hierarchy/board.views.rfg'
+dotnet $cli soc $source --views $views --jobs 3 -o $out --freeze-layout "$out/views.review.json"
+if ($LASTEXITCODE) { throw 'View generation failed' }
+dotnet $cli soc $source --views $views --audit --locked-layout "$out/views.review.json"
+if ($LASTEXITCODE) { throw 'View audit failed' }
+```
+
+Equivalent board.views.cameo and board.views.json inputs live beside the native example. Cameo uses rf.view_space, rf.view_alias, rf.view_master and rf.view_allow. Pass -1 for the script alias size to use the remainder. JSON uses integer byte values. The review lock includes visibility declarations. Changing a binding, offset, size, master identity or declaration order requires review.
+
+| Master | Logical byte | Result |
+| --- | --- | --- |
+| CORE | 0x1000 | 0x40000000 |
+| CORE | 0x2000 | 0x40002800 |
+| SERVICE | 0x2000 | Miss |
+| STREAM | 0x1000 | 0x40002804 |
+| STREAM | 0x1004 | Miss |
+
+Connect the trusted initiator identity to master_id and the request address to logical_addr on rf_board_views in soc/board_views.sv. Use physical_addr downstream only when hit is high. Gate downstream valid with hit and complete a miss with a local error. Hold the logical inputs stable during stalls. The translator is combinational. The physical fabric still handles alignment, unmapped subsystem holes and responses. This block neither arbitrates simultaneous initiators nor changes register access permissions. An unrestricted path to a physical port bypasses logical views.
+
+The generated board_views.h constants and board_views.json routes describe visible aliases. The system HTML manual includes a master table in addition to the physical map. The mandatory audit checks the header, JSON, Icarus boundary and denied-route simulations and Yosys structure. It does not verify caller wiring or perform a timing analysis. The design keeps byte units consistent with the existing fabric and uses named host spaces as in [OpenTitan tlgen](https://opentitan.org/book/util/tlgen/index.html).
+
+
+## Moving one register interface to another clock
+
+Use `examples/hierarchy/cdc/dual.soc.rfg` to generate a four-port system. All four instances share the same register definition. LOCAL runs on clk, SLOW and PEER share bus_slow_clk and FAST runs on bus_fast_clk. The example declares a leaf as follows.
+
+```text
+instance SLOW : status { address = 256 bus_domain = slow }
+```
+
+In Cameo-script, call `rf.instance_domain("SLOW", "slow")` after declaring SLOW. In the hierarchical JSON input set `"bus_domain": "slow"` on the peripheral. Omit the property to use the fabric clock. The domain name participates in the reviewed layout. Only leaves can select a bus clock.
+
+The generated top instantiates one closed-loop request/response bridge per crossing, including for two instances that share a clock. It holds address, write strobes, data and direction together until the destination acknowledges the response. Each new bus clock has a reset synchronizer driven from the common active-low rst_n. Assert reset for the system as a whole and release it synchronously to the fabric clock. The local reset asserts asynchronously and deasserts through two local edges. The wrapper applies each register block's reset polarity. An in-flight transfer is cancelled on reset.
+
+Interrupt and fault outputs return through level synchronizers. Keep the originating event asserted until software can observe it. A short pulse can escape sampling. All remaining per-instance pins, including health and scrub, belong to the leaf side unless the leaf declares an additional clock. A stopped leaf clock stalls this single-outstanding fabric until the clock resumes or reset cancels the transaction. No timeout is generated by this crossing.
+
+The multi-clock test in dual_probe.sv drives 10 ns, 26 ns and 6 ns clocks. It changes payloads immediately after request acceptance, checks byte enables, fault responses, interrupt routing and reset recovery with a stopped leaf clock. Run scripts/CheckSoc.cs to compile the source and execute the probe with Icarus. Check source and destination clocks, synchronizer placement and bundled-data timing in the target toolchain. Functional simulation cannot qualify metastability or physical timing.
+
+
+## Offline IP packages
+
+Use `--packages examples/hierarchy/packages/catalog.json` to resolve exact IP package versions from disk. No download, version range selection or process-wide registry is involved. The package version identifies the distribution. A register block's optional version identifies the register interface independently.
+
+```powershell
+$dir = 'examples/hierarchy/packages'
+if (!(Test-Path -LiteralPath $dir -PathType Container)) { throw $dir }
+if (!(Test-Path -LiteralPath $out -PathType Container)) { throw $out }
+$catalog = Join-Path $dir 'catalog.json'
+$system = Join-Path $dir 'rack.soc.rfg'
+$review = Join-Path $out 'rack.review.json'
+dotnet $cli soc $system --packages $catalog -o $out --freeze-layout $review
+if ($LASTEXITCODE) { throw 'Package review failed' }
+dotnet $cli soc $system --packages $catalog --audit --locked-layout $review
+if ($LASTEXITCODE) { throw 'Package drift' }
+```
+
+The catalog uses schema version 1. Each package specifies id, version, source, sha256 and optional requires. Use a unique case-sensitive ID starting with a letter and containing only letters, digits, dots, hyphens or underscores. Use three decimal version components with no leading zeros. Source is a file path relative to the catalog. SHA-256 covers the exact file bytes, including line endings. The example directory pins LF for its packaged sources. Use `Get-FileHash -LiteralPath $file -Algorithm SHA256` to inspect an existing source after editing it.
+
+The rack imports `"pkg:telemetry" as telemetry` and selects the same package twice. Its Cameo-script subsystem uses `rf.instance("CH0", "pkg:channel", 0, 256, 256)`. The catalog pins telemetry 2.1.0 and its dependency channel 1.3.0. External tools can select a package using a JSON peripheral's spec property as shown in single.soc.json. Use `--packages` to opt a JSON project into the hierarchy workflow.
+
+A packaged subsystem must use pkg: references for all children and declare every direct dependency at its exact selected version. Project-owned files can still reference other local sources. The catalog checker rejects duplicate IDs and sources, unknown fields, floating versions, missing or conflicting dependencies, cycles and content mismatches. A layout lock stores resolved ID, version and digest per packaged window, without host paths. Changing a pin requires a new review even if the byte addresses remain stable.
+
+Supply a trusted catalog. Source digests are checked before elaboration and after generation. They provide no signature, atomic filesystem snapshot or guarantee for undeclared external inputs. Use self-contained entry files and explicit package references for subsystem dependencies.
+
+
+## Keep addresses stable between releases
+
+Run `regforge soc design.soc.rfg -o build --freeze-layout v1.json` with a new lock filename. For the next revision use `regforge soc design.soc.rfg -o build --prefer-layout v1.json --freeze-layout v2.json`. Explicit addresses and reserved holes remain mandatory. At each parent, prefer the largest number of unchanged sibling offsets, then minimize the enclosing span. A move of a parent can still change the absolute addresses of its children. The search is bounded and reports an error if unresolved. This is a local stability objective.
+
+Read `regforge diff v1.json v2.json --system` for changes by path. New paths appear as additions. Removed paths, name, size, address, schema, package, domain, array, view and parameter changes require review and produce exit status 3. Use --locked-layout for exact comparison. Preserve both locks outside the generated output tree.
 
 ## Review the system map
 
@@ -80,7 +212,21 @@ Build examples/hierarchy/effects.soc.rfg with the same soc command and a separat
 
 The system SVD uses the widest leaf data port for the device width. Each register retains its own size, and fields retain physical positions, access and applicable read or write effects. In the flat C++ base header, a hierarchical path or a name beginning with RFZ becomes RFZ followed by hexadecimal UTF-8 bytes of the uppercase path. This preserves path boundaries without reserved double underscores. The nested field API still uses namespaces. The audit reads back each generated field declaration in all four languages, including its instance path and access metadata.
 
+## Use the wired system top
+
+Compile the files in the `sources` array of `soc/rtl.json` into one library and select its `top` module. For BOARD this is `rf_board_top` in `board_top.sv`. It instantiates the fabric and all five leaves. The top exposes the same 64-bit master port as the fabric. The low byte lanes connect to each leaf according to its bus width. Unused high read lanes are zero. The common bus clock is `clk` and the top accepts active-low `rst_n`. An active-high leaf receives the inverted reset. For synchronous resets, keep the clock running and assert reset across at least one active edge. Supply reset timing compatible with the implementation.
+
+Hardware signals, health words and scrub pulses use `p_<instance>__<port>`. For example, drive `p_EAST__ADC1__result_value_i` with the EAST ADC1 measurement. FIFO, memory and external-register ports follow the same convention. Shared peripheral clocks and their resets use `domain_<name>`. Equal clock names share a pin when their declared MHz, reset name and reset style agree. A conflict stops generation. Use distinct domain names for independent clocks even when frequencies match. The wrapper distributes these inputs. Provide appropriate clocks and synchronized reset release externally.
+
+The raw outputs `leaf_irq_o` and `leaf_irq_fault_o` use the slot order from `rtl.json`. Nested groups such as WEST expose independent unmasked reductions `group_WEST_irq_o` and `group_WEST_irq_fault_o`. Set the positive integer parameter `IRQ_TARGETS` to the number of interrupt destinations, default one. Drive both `irq_routes_i` and `irq_fault_routes_i` with stable masks. For N slots the bit at t × N + i routes slot i to destination t. The output bit `irq_o[t]` is the OR of all enabled interrupt lines and `irq_fault_o[t]` does the same for faults. A zero mask suppresses an output. Multiple routes may share a source. These outputs are combinational. They do not prioritize or acknowledge events.
+
+The BOARD probe uses two destinations and exercises masking, fanout and group isolation by forcing the raw vectors in simulation. It checks real transfers through every instantiated peripheral. The mandatory hierarchy audit also compiles all sources together with Icarus and checks the wired top with Yosys before publication.
+
 ## Incremental generation and verification
+
+The CLI reads `soc/dependencies.json` for earlier project inputs and output hashes. This local build record contains SHA-256 digests and direct edges for each system definition, leaf and transitive Cameo-Reg import. Each slot links to its source and effective model. Source changes trigger fresh evaluation. Identical effective models can still reuse output even when source comments change. The compiler always repeats parsing, elaboration, placement, model audits, RTL elaboration and the hardware checks.
+
+The decoder key takes physical windows and leaf lane geometry into account. Each distinct leaf has its own map key. The aggregate headers, HTML, SVD and field bindings depend on the resolved layout and all effective models. A compatible generator build and the correct output hash are required for reuse. Missing or corrupt metadata forces regeneration of affected products. Use `SocComposeResult.RenderCacheHits` to see the count for decoder, maps and aggregate products. The per-variant RTL hit count is logged separately. Cache records do not authenticate a project.
 
 The CLI reuses leaf RTL when the elaborated model, generator build ID and previous RTL content match a .stamp. It checks each distinct variant again with the deep audit, including the HDL tools. An edited or absent RTL file triggers regeneration. The stamp is a local build cache, with no authenticity guarantee. Aggregate files are recomputed and the publisher leaves unchanged bytes alone. Do not edit generated files to change the design. A read-only --audit runs a fresh generation.
 

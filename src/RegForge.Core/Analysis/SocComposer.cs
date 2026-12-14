@@ -11,7 +11,11 @@ public sealed record SocInstanceSpec(
     string InstanceName,
     string SpecPath,
     ulong BaseAddress,
-    ulong? WindowSizeBytes = null);
+    ulong? WindowSizeBytes = null)
+{
+    /// <summary>Optional leaf bus clock name. Null connects directly to the fabric clock.</summary>
+    public string? BusDomain { get; init; }
+}
 
 public sealed record SocManifest(
     string Name,
@@ -35,6 +39,9 @@ public sealed record SocComposeResult(
 
     /// <summary>Portable placement constraints and results for hierarchical inputs.</summary>
     public SocLayout? Layout { get; internal init; }
+
+    /// <summary>Reused aggregate and register-map renders. Per-variant RTL hits are logged separately.</summary>
+    public int RenderCacheHits { get; internal init; }
 
     /// <summary>Publish artifacts and an optional new review lock in one transaction.</summary>
     public void Publish(string output, string? freeze = null, string? locked = null)
@@ -141,33 +148,43 @@ public static class SocComposer
     }
 
     internal static SocComposeResult Render(SocManifest manifest, List<SocComposedInstance> sorted,
-        List<Diagnostic> diags, SocLayout? layout, string? previous = null, int jobs = 4)
+        List<Diagnostic> diags, SocLayout? layout, string? previous = null, int jobs = 4, SocDependencies? dependencies = null)
     {
         var files = new List<GeneratedFile>();
         if (layout != null)
         {
+            ArgumentNullException.ThrowIfNull(dependencies);
+            dependencies.Index(manifest, layout, sorted);
             string key = manifest.Name.ToLowerInvariant();
             files.Add(new($"soc/{key}.layout.json", layout.Serialize(), "layout"));
             if (sorted.Count > 0)
             {
-                files.Add(new($"soc/{key}_fabric.sv", SocFabric.Generate(key, sorted), "fabric"));
-                SocBindings.Generate(manifest.Name, sorted, files);
+                files.Add(new($"soc/{key}_fabric.sv", dependencies.Fabric(key, sorted), "fabric"));
+                if (!dependencies.RestoreBindings(key, files))
+                    SocBindings.Generate(manifest.Name, sorted, files);
+                layout.Views?.Emit(layout, sorted, files);
             }
-            SocModules.Generate(sorted, files, previous, jobs);
+            SocModules.Generate(key, sorted, files, previous, jobs, dependencies);
         }
 
         if (!diags.Any(x => x.Severity == DiagnosticSeverity.Error))
         {
             string pfx = manifest.Name.ToLowerInvariant();
-            files.Add(new GeneratedFile($"soc/{pfx}.svd", EmitUnifiedSvd(manifest, sorted), "docs"));
-            files.Add(new GeneratedFile($"soc/{pfx}_soc.hpp", EmitSocCppHeader(manifest, sorted), "cpp"));
-            files.Add(new GeneratedFile($"soc/{pfx}_soc.h", EmitSocCHeader(manifest, sorted), "c"));
-            files.Add(new GeneratedFile($"soc/{pfx}_soc_manual.html", EmitSocHtml(manifest, sorted, layout), "docs"));
+            void Emit(string suffix, Func<string> generate, string category)
+            {
+                string path = $"soc/{pfx}{suffix}";
+                files.Add(new(path, dependencies?.Render(path, generate) ?? generate(), category));
+            }
+            Emit(".svd", () => EmitUnifiedSvd(manifest, sorted), "docs");
+            Emit("_soc.hpp", () => EmitSocCppHeader(manifest, sorted), "cpp");
+            Emit("_soc.h", () => EmitSocCHeader(manifest, sorted), "c");
+            Emit("_soc_manual.html", () => EmitSocHtml(manifest, sorted, layout), "docs");
         }
 
+        dependencies?.Append(sorted, files);
         if (files.Count != 0)
             files = new AuditedBatch(DeepAudit.Soc(manifest, sorted, files, diags, layout), files);
-        return new SocComposeResult(manifest, sorted, diags, files) { Layout = layout };
+        return new SocComposeResult(manifest, sorted, diags, files) { Layout = layout, RenderCacheHits = dependencies?.Hits ?? 0 };
     }
 
     private static string EmitUnifiedSvd(SocManifest m, List<SocComposedInstance> insts)
@@ -316,6 +333,7 @@ public static class SocComposer
         sb.Append("</tbody></table>");
         if (layout != null)
         {
+            layout.Views?.AppendHtml(sb, layout, insts);
             sb.Append("<h2>Subsystems and reserved windows</h2><ul>");
             foreach (var w in layout.Windows.Where(x => x.Kind != "leaf"))
                 sb.Append($"<li>{Xml(w.Path)} · {w.Kind} · 0x{w.Base:X} · {w.Size} bytes</li>");

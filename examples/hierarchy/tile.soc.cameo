@@ -1,0 +1,5 @@
+// A child does not inherit a parent's parameters unless explicitly bound.
+rf.soc("TILE", 0)
+rf.soc_param("GAIN", 4, 3)
+rf.instance("SENSORS", "channels.soc.json", 0, -1, 1024)
+rf.instance_param_from("SENSORS", "START", "GAIN")

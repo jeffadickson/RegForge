@@ -1,0 +1,9 @@
+// A level interrupt exercises return synchronization. The active-high,
+// synchronous leaf reset also exercises local release and polarity conversion.
+@regblock(name = "status", bus = "direct", addr_width = 8, data_width = 32, auto_health = false, reset = "sync_high")
+block status {
+    @reg(offset = 0, irq = true)
+    reg EVENT { field PENDING [0] : rw = 0 }
+    @reg(offset = 4)
+    reg PAYLOAD { field VALUE [31:0] : rw = 0 }
+}

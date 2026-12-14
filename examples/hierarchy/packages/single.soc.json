@@ -1,0 +1,6 @@
+{
+  "name": "LOCAL",
+  "peripherals": [
+    { "instance": "CHANNEL", "spec": "pkg:channel", "base_address": 0 }
+  ]
+}

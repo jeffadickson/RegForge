@@ -96,17 +96,34 @@ async Task Rust()
     await Run(folder, "rustc", "--edition=2021", "-Dwarnings", "-Adead_code", "probe.rs", "-o", exe);
     await Run(folder, exe);
 }
+async Task MultiClock()
+{
+    // Keep the second system independent from the board's reviewed artifact directory.
+    var source = Path.Combine(Path.GetDirectoryName(spec)!, "cdc", "dual.soc.rfg");
+    var root = Path.Combine(output, "dual");
+    if (!File.Exists(source)) throw new FileNotFoundException(source);
+    await Run(output, "dotnet", cli, "soc", source, "-o", root, "--jobs", "2");
+    var rtl = Path.Combine(root, "soc");
+    if (!Directory.Exists(rtl)) throw new DirectoryNotFoundException(rtl);
+    using var manifest = JsonDocument.Parse(File.ReadAllText(Path.Combine(rtl, "rtl.json")));
+    var sources = manifest.RootElement.GetProperty("sources").EnumerateArray().Select(e => e.GetString()!).ToArray();
+    string bench = Path.Combine(Path.GetDirectoryName(source)!, "dual_probe.sv");
+    await Run(rtl, "iverilog", ["-g2012", "-Wall", "-s", "dual_probe", "-o", "dual.vvp", .. sources, bench]);
+    await Run(rtl, "vvp", "dual.vvp");
+}
+
 async Task Board()
 {
     using var index = JsonDocument.Parse(File.ReadAllText(Path.Combine(folder, "rtl.json")));
     var sources = index.RootElement.GetProperty("sources").EnumerateArray().Select(e => e.GetString()!).ToArray();
-    if (sources.Length != 4 || sources.Distinct().Count() != 4 || index.RootElement.GetProperty("slots").GetArrayLength() != 5)
-        throw new InvalidDataException("Expected one fabric and three register blocks for five slots.");
+    if (index.RootElement.GetProperty("top").GetString() != "rf_board_top" ||
+        sources.Length != 5 || sources.Distinct().Count() != 5 || index.RootElement.GetProperty("slots").GetArrayLength() != 5)
+        throw new InvalidDataException("Expected one wired top, one fabric and three register blocks for five slots.");
     string bench = Path.Combine(Path.GetDirectoryName(spec)!, "board_probe.sv");
     await Run(folder, "iverilog", ["-g2012", "-Wall", "-s", "board_probe", "-o", "board.vvp", .. sources, bench]);
     await Run(folder, "vvp", "board.vvp");
 }
-await Task.WhenAll(Board(), Rust(), Cpp(), Run(folder, OperatingSystem.IsWindows() ? "python" : "python3", "-B", "probe.py"),
+await Task.WhenAll(Board(), MultiClock(), Rust(), Cpp(), Run(folder, OperatingSystem.IsWindows() ? "python" : "python3", "-B", "probe.py"),
     Run(folder, "dotnet", "run", "--project", "Probe.csproj", "-c", "Release"));
 Console.WriteLine("C#, C++, Rust and Python register API checks passed.");
 

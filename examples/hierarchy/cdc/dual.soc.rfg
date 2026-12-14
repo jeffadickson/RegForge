@@ -1,0 +1,9 @@
+// One direct slot, two slots sharing a slower clock and one on a faster clock.
+soc DUAL {
+    origin = 0
+    import "status.rfg" as status
+    instance LOCAL : status { address = 0 }
+    instance SLOW : status { address = 256 bus_domain = slow }
+    instance PEER : status { address = 512 bus_domain = slow }
+    instance FAST : status { address = 768 bus_domain = fast }
+}

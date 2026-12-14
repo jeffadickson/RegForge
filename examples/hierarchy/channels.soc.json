@@ -1,0 +1,14 @@
+{
+  "name": "CHANNELS",
+  "parameters": { "START": { "width": 4, "default": 1 }, "N": 2 },
+  "peripherals": [
+    {
+      "instance": "ADC",
+      "spec": "adc/adc.rfg",
+      "base_address": 0,
+      "count": "$N",
+      "stride": 1024,
+      "parameters": { "INITIAL": "$START" }
+    }
+  ]
+}

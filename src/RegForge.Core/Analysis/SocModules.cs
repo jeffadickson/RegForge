@@ -25,12 +25,18 @@ internal static class SocModules
     // after its first physical slot so module identities are independent of worker scheduling.
     private static string Prefix(SocComposedInstance owner) => $"rfv_{owner.Spec.InstanceName}";
 
-    internal static void Generate(List<SocComposedInstance> leaves, List<GeneratedFile> files,
-        string? previous, int jobs)
+    internal static string ModelHash(RegisterBlock block) =>
+        Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(block, Snapshot)));
+
+    internal static void Generate(string name, List<SocComposedInstance> leaves, List<GeneratedFile> files,
+        string? previous, int jobs, SocDependencies dependencies)
     {
         // Shared blocks are read only. Use one task per variant and merge in address order.
         var variants = leaves.GroupBy(x => x.Block).ToArray();
         var owners = variants.ToDictionary(g => g.Key, g => g.First());
+        string top = $"rf_{name}_top";
+        string[] modules = leaves.Select(leaf => Prefix(owners[leaf.Block]) + "_regblock").ToArray();
+        string wiring = SocTop.Generate(name, leaves, modules);
         var batches = new List<GeneratedFile>[variants.Length];
         Parallel.For(0, variants.Length, new ParallelOptions { MaxDegreeOfParallelism = jobs }, i =>
         {
@@ -39,7 +45,7 @@ internal static class SocModules
             var view = block.RtlView(Prefix(owners[block]));
             var artifacts = new List<GeneratedFile>();
             var batch = batches[i] = [];
-            string input = Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(block, Snapshot)));
+            string input = dependencies.Model(block);
             string generator = typeof(SocModules).Assembly.ManifestModule.ModuleVersionId.ToString("N");
             string first = owners[block].Spec.InstanceName;
             int hits = 0;
@@ -75,7 +81,7 @@ internal static class SocModules
 
             // The software ABI retains the original block name. Check its map separately
             // from the specialized RTL to keep both the packing ABI and SAT harness accurate.
-            string map = RegMapJsonGenerator.Generate(block);
+            string map = dependencies.Render($"soc/modules/{first}.regmap.json", () => RegMapJsonGenerator.Generate(block), input);
             var audit = DeepAudit.Inspect(block, [new($"config/{block.Name}.regmap.json", map, "config")],
                 EmitTargets.RegMapJson);
             if (!audit.Passed) throw new InvalidDataException($"{first}: {string.Join(" ", audit.Diagnostics)}");
@@ -86,13 +92,14 @@ internal static class SocModules
             Diagnostics.RegForgeLog.Info("soc", $"Audited module variant", ("instance", first), ("rtlCacheHits", hits));
         });
         foreach (var batch in batches) files.AddRange(batch);
-        var sources = files.Where(f => f.Category is "module" or "fabric").Select(f => f.RelativePath[4..]).ToArray();
-        var slots = leaves.Select(leaf => new
+        files.Add(new($"soc/{name}_top.sv", wiring, "wired-top"));
+        var sources = files.Where(f => f.Category is "module" or "fabric" or "wired-top").Select(f => f.RelativePath[4..]).ToArray();
+        var slots = leaves.Select((leaf, slot) => new
         {
             instance = leaf.Spec.InstanceName,
-            module = Prefix(owners[leaf.Block]) + "_regblock"
+            module = modules[slot]
         });
-        files.Add(new("soc/rtl.json", JsonSerializer.Serialize(new { version = 1, sources, slots },
+        files.Add(new("soc/rtl.json", JsonSerializer.Serialize(new { version = 1, top, sources, slots },
             new JsonSerializerOptions { WriteIndented = true }), "rtl-index"));
     }
 
@@ -100,8 +107,14 @@ internal static class SocModules
     // catches duplicate modules and cross-variant references missed by separate leaf checks.
     internal static string Verify(IReadOnlyList<GeneratedFile> files, IReadOnlyList<SocComposedInstance> instances)
     {
-        var units = files.Where(f => f.Category is "module" or "fabric").ToDictionary(f => f.RelativePath);
+        var units = files.Where(f => f.Category is "module" or "fabric" or "wired-top").ToDictionary(f => f.RelativePath);
         using var index = JsonDocument.Parse(files.Single(f => f.RelativePath == "soc/rtl.json").Content);
+        string top = index.RootElement.GetProperty("top").GetString() ?? "";
+        string fabric = Path.GetFileName(units.Values.Single(f => f.Category == "fabric").RelativePath);
+        if (!fabric.EndsWith("_fabric.sv", StringComparison.Ordinal) || top != $"rf_{fabric[..^10]}_top" ||
+            !top.All(ch => char.IsAsciiLetterOrDigit(ch) || ch == '_'))
+            throw new InvalidDataException("Unexpected RTL top module.");
+        string wiring = units.Values.Single(f => f.Category == "wired-top").Content;
         var slots = index.RootElement.GetProperty("slots").EnumerateArray().ToArray();
         var sources = index.RootElement.GetProperty("sources").EnumerateArray().Select(j => $"soc/{j.GetString()}").ToArray();
         if (index.RootElement.GetProperty("version").GetInt32() != 1 || slots.Length != instances.Count ||
@@ -118,7 +131,8 @@ internal static class SocModules
             if (slots[i].GetProperty("instance").GetString() != instance ||
                 slots[i].GetProperty("module").GetString() != expected ||
                 !units.TryGetValue($"soc/modules/{owner}/rtl/{leaf.Block.Name}_regblock.sv", out var unit) ||
-                !unit.Content.Contains($"module {expected} ", StringComparison.Ordinal))
+                !unit.Content.Contains($"module {expected} ", StringComparison.Ordinal) ||
+                !wiring.Contains($"{expected} u_{instance} (", StringComparison.Ordinal))
                 throw new InvalidDataException($"Incorrect RTL specialization for {instance}.");
         }
 
@@ -135,7 +149,11 @@ internal static class SocModules
             }
             File.WriteAllLines(Path.Combine(dir.FullName, "units.f"), paths);
             HardwareAudit.Run(dir.FullName, "iverilog", ["-g2012", "-tnull", "-f", "units.f"]);
-            return $"Icarus compiled {sources.Length} units together for {owners.Count} distinct RTL variants.";
+            File.WriteAllText(Path.Combine(dir.FullName, "system.ys"),
+                $"read_verilog -sv {string.Join(' ', paths)}\nhierarchy -check -top {top}\nproc\ncheck -assert\n");
+            HardwareAudit.Run(dir.FullName, "yosys", ["-Q", "-T", "-s", "system.ys"]);
+            return $"Icarus compiled {sources.Length} units together for {owners.Count} distinct RTL variants. " +
+                $"Yosys checked the complete {top} hierarchy.";
         }
         finally { dir.Delete(true); }
     }
