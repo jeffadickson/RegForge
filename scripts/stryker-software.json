@@ -1,0 +1,20 @@
+{
+  "stryker-config": {
+    "project": "RegForge.Core.csproj",
+    "target-framework": "net11.0",
+    "configuration": "Release",
+    "mutate": [
+      "**/Generators/Software/CHeaderGenerator.cs",
+      "**/Generators/Software/CppHeaderGenerator.cs",
+      "**/Generators/Software/RegMapJsonGenerator.cs"
+    ],
+    "test-case-filter": "FullyQualifiedName~RegForge.Tests.GeneratorContractTests.|FullyQualifiedName~RegForge.Tests.RegForgeTests.|FullyQualifiedName~RegForge.Tests.DeepAuditTests.|FullyQualifiedName~RegForge.Tests.NumericContractTests.|FullyQualifiedName~RegForge.Tests.HseParityTests.",
+    "concurrency": 1,
+    "disable-bail": true,
+    "reporters": [
+      "dots",
+      "json",
+      "cleartext"
+    ]
+  }
+}

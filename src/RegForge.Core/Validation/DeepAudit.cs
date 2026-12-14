@@ -67,6 +67,7 @@ public static class DeepAudit
             if (layout != null)
             {
                 layout.Audit(instances);
+                if (instances.Count != 0) SocUvm.Check(layout, instances, files);
                 Require(files.Single(f => f.Category == "layout").Content == layout.Serialize(), "Layout changed.");
             }
             var images = files.Where(f => f.Category is "docs" or "c" or "cpp")
@@ -85,6 +86,7 @@ public static class DeepAudit
                     images[".svd"].Content.Contains($"<baseAddress>{hex}</baseAddress>") &&
                     images[".html"].Content.Contains($"<code>{hex}</code>"), $"SoC base mismatch for {id}.");
             }
+            ArtifactChecks.SystemDocuments(instances, images[".svd"].Content, images[".html"].Content, layout != null);
             string routes = layout == null ? "" : ". " + SocFabric.Verify(manifest.Name.ToLowerInvariant(), instances,
                 files.Single(f => f.Category == "fabric").Content);
             if (layout != null)

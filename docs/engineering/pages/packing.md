@@ -29,7 +29,7 @@ Get-Content -LiteralPath (Join-Path $reports 'sensor.audit.json')
 | AUD100 | Unique output paths, nonempty content and SHA-256 digests of UTF-8 output bytes. |
 | AUD101 | Independent address intervals, bit owners, mask and reset reconstruction, clock and shadow checks. |
 | AUD102 | Original constraints against final packed fields. Capacity and pinned words bound the minimum. A separate search checks word count and preferred group splits when needed. Unused bits include reservations. |
-| AUD103 | Semantic comparisons for selected JSON, C, C++, Markdown, HTML, CSV and VHDL representations. |
+| AUD103 | Independent model comparisons for every selected output family. See [independent artifact checks](#independent-artifact-checks) for scope. |
 | AUD104 | Icarus elaboration of the requested SystemVerilog bundle, Yosys driver, loop and latch checks on the core, plus SAT checks. |
 | AUD105 | SoC window and base-address consistency in C, C++, SVD and HTML. |
 
@@ -328,3 +328,48 @@ field GAIN (3) : rw = 2
 ```
 
 In the [24-bit ADC](design-07.md), OSR begins at bit 2 and has mask 0x3C. GAIN begins at bit 6. Pin externally committed positions explicitly. Use [groups](groups.md) for repeated declarations and [field diagnostics](fields.md) for overlaps.
+
+## Independent artifact checks
+
+AUD103 interprets the emitted representations in memory against the elaborated block.
+AUD100 records paths and hashes. An extra file without a recognized semantic check now
+fails AUD103 even if the caller asks the auditor to calculate a new digest. Selected
+principal artifacts must exist. Optional adapters are required when selected and present
+in the hardware model. A SoC variant can submit its local register manifest alone for
+inspection. When software companions are also emitted, each sequence helper must use the
+correct transfer direction and ordered offsets.
+
+| Representation | Independent comparison |
+| --- | --- |
+| Register manifest, C and C++ | Model geometry and reset data, register identity, field masks and positions. JSON includes field policy and clock metadata. C++ conversion tests include the expected header. |
+| Wide and grouped registers | Manifest word positions and trigger identity. Ordered read and write callbacks in C, C# and Python. |
+| CMSIS-SVD and IP-XACT | Nested XML register and field inventories, offset, width, reset, read/write class and slices. SVD memory depth and stride. |
+| WaveDrom | Reconstruct positions by accumulating segment lengths, including gaps. Check bit orientation, access and reset labels. |
+| Markdown, HTML, CSV, AsciiDoc, reStructuredText and LaTeX | Register offsets and register-local field rows. HTML includes navigation anchors. |
+| SVG | Address and reset labels, register headings, architecture geometry and packet-frame description. |
+| Rust, UVM and Cameo bring-up | Rust typed offsets, resets and field masks. UVM map entries, memory depth, field policy, volatility and reset. Bring-up identity constants. |
+| SystemVerilog and VHDL | Module or entity interface geometry. SystemVerilog adapter-specific address and data ports, primitive identities and the separate AUD104 checks. VHDL register offsets. |
+| Chisel, SpinalHDL, Amaranth and Clash | Bound module and principal request and response types or argument mappings. |
+| Formal and simulation outputs | Target module, clock, reset and selected response obligations. SymbiYosys top and proof depth. Direct testbench widths, cocotb strobes, SharpTestBench types and HSE loopback setup. |
+| XDC and SDC | Count executable commands. Check expected crossing delays, replica preservation and UART exceptions when applicable. |
+
+AUD105 additionally inspects each system SVD peripheral with its own registers, field
+effects and byte window. For a hierarchical system it follows the HTML leaf sections
+to local maps, absolute addresses and field rows. Existing system binding and RTL checks
+run independently.
+
+Use `--emit sequences` to request C# and Python sequence callbacks for a grouped or wide
+block. The C sequence header accompanies `--emit c`. Requesting the JSON manifest
+alone selects neither companion. The auditor requires each selected companion with
+the correct register ordering whenever the block supports a transferable sequence.
+
+Run `ArtifactFamilyTests` with the normal regression gate to exercise malformed exports
+before publication. For example, changing only the WaveDrom gap length can shift every
+later field while leaving the field names intact. The reconstructed bit cursor detects
+that change. Missing outputs and unsupported additions are also tested.
+
+This gate covers selected observable properties of each generator family. It does not
+validate every expression, syntax rule, timing endpoint, style, or visual detail. A
+passing comparison alone does not establish standards conformance, functional equivalence
+or downstream tool compatibility. Translation-only outputs and external tooling have
+their own verification paths.

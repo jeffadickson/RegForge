@@ -77,10 +77,17 @@ public static class EcosystemGenerators
         return sb.ToString();
     }
 
-    public static string GenerateUvmRal(RegisterBlock block)
+    public static string GenerateUvmRal(RegisterBlock block) => GenerateUvmRal(block, null);
+
+    // Each hierarchical leaf has a unique package identifier, including repeated variants.
+    // The root locks the complete model after attaching the last submap.
+    internal static string GenerateUvmRal(RegisterBlock block, string? instanceName)
     {
         var sb = new StringBuilder();
-        string pfx = block.Name;
+        bool nested = instanceName != null;
+        string pfx = instanceName ?? block.Name;
+        string Field(string name) => (nested ? "f_" : "") + name.ToLowerInvariant();
+        string Register(string name) => (nested ? "r_" : "") + name.ToLowerInvariant();
         sb.AppendLine("// =============================================================================");
         sb.AppendLine($"// RegForge Auto-Generated IEEE 1800 UVM Register Abstraction Layer ({pfx}_ral_pkg)");
         sb.AppendLine($"// Schema Hash: 0x{block.SchemaHash:X8} | Data Width: {block.DataWidth} | Endian: {block.Endian}");
@@ -97,14 +104,34 @@ public static class EcosystemGenerators
             sb.AppendLine($"    class {cls} extends uvm_reg;");
             sb.AppendLine($"        `uvm_object_utils({cls})");
             foreach (var f in r.Fields.OrderBy(x => x.Lsb))
-                sb.AppendLine($"        rand uvm_reg_field {f.Name.ToLowerInvariant()};");
+                sb.AppendLine($"        rand uvm_reg_field {Field(f.Name)};");
+            if (nested)
+            {
+                sb.AppendLine("        int unsigned rf_reads=0, rf_writes=0;");
+                sb.AppendLine("        covergroup rf_coverage with function sample(uvm_reg_data_t word, bit direction);");
+                sb.AppendLine("            option.per_instance = 1;");
+                sb.AppendLine("            op: coverpoint direction { bins rd={1}; bins wr={0}; }");
+                foreach (var f in r.Fields.OrderBy(x => x.Lsb))
+                {
+                    string id = Field(f.Name);
+                    sb.AppendLine($"            cp_{id}: coverpoint word[{f.Msb}:{f.Lsb}] {{ bins zero={{0}}; bins nonzero={{[1:$]}}; }}");
+                    if (f.IsSwReadable && f.IsSwWritable)
+                        sb.AppendLine($"            access_{id}: cross op, cp_{id};");
+                }
+                sb.AppendLine("        endgroup");
+                sb.AppendLine("        protected virtual function void sample(uvm_reg_data_t data, uvm_reg_data_t byte_en, bit is_read, uvm_reg_map map);");
+                sb.AppendLine("            if (is_read) rf_reads++; else rf_writes++;");
+                sb.AppendLine("            rf_coverage.sample(data, is_read);");
+                sb.AppendLine("        endfunction");
+            }
             sb.AppendLine($"        function new(string name = \"{r.Name}\");");
             sb.AppendLine($"            super.new(name, {r.Width}, UVM_NO_COVERAGE);");
+            if (nested) sb.AppendLine("            rf_coverage = new();");
             sb.AppendLine("        endfunction");
             sb.AppendLine("        virtual function void build();");
             foreach (var f in r.Fields.OrderBy(x => x.Lsb))
             {
-                string fn = f.Name.ToLowerInvariant();
+                string fn = Field(f.Name);
                 string uvmAcc = f.Access.ToString().ToUpperInvariant() switch
                 {
                     "ROCONST" => "RO",
@@ -125,11 +152,11 @@ public static class EcosystemGenerators
         foreach (var r in block.Registers)
         {
             if (r.Kind == RegisterKind.MemWindow)
-                sb.AppendLine($"        rand uvm_mem {r.Name.ToLowerInvariant()};");
+                sb.AppendLine($"        rand uvm_mem {Register(r.Name)};");
             else
-                sb.AppendLine($"        rand {pfx}_reg_{r.Name.ToLowerInvariant()} {r.Name.ToLowerInvariant()};");
+                sb.AppendLine($"        rand {pfx}_reg_{r.Name.ToLowerInvariant()} {Register(r.Name)};");
         }
-        sb.AppendLine("        uvm_reg_map default_map;");
+        if (!nested) sb.AppendLine("        uvm_reg_map default_map;");
         sb.AppendLine();
         sb.AppendLine($"        function new(string name = \"{pfx}_reg_block\");");
         sb.AppendLine("            super.new(name, UVM_NO_COVERAGE);");
@@ -139,7 +166,7 @@ public static class EcosystemGenerators
         sb.AppendLine($"            default_map = create_map(\"default_map\", 'h0, {block.AddrStride}, {uvmEnd});");
         foreach (var r in block.Registers)
         {
-            string rn = r.Name.ToLowerInvariant();
+            string rn = Register(r.Name);
             if (r.Kind == RegisterKind.MemWindow)
             {
                 sb.AppendLine($"            {rn} = new(\"{r.Name}\", {r.MemDepth}, {r.Width}, \"RW\");");
@@ -149,13 +176,13 @@ public static class EcosystemGenerators
             else
             {
                 string rAcc = r.HasSwWritableFields ? (r.HasSwReadableFields ? "RW" : "WO") : "RO";
-                sb.AppendLine($"            {rn} = {pfx}_reg_{rn}::type_id::create(\"{rn}\");");
+                sb.AppendLine($"            {rn} = {pfx}_reg_{r.Name.ToLowerInvariant()}::type_id::create(\"{rn}\");");
                 sb.AppendLine($"            {rn}.configure(this);");
                 sb.AppendLine($"            {rn}.build();");
                 sb.AppendLine($"            default_map.add_reg({rn}, 'h{r.Offset:X}, \"{rAcc}\");");
             }
         }
-        sb.AppendLine("            lock_model();");
+        if (!nested) sb.AppendLine("            lock_model();");
         sb.AppendLine("        endfunction");
         sb.AppendLine("    endclass");
         sb.AppendLine($"endpackage : {pfx}_ral_pkg");

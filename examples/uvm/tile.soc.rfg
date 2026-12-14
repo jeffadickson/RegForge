@@ -1,0 +1,4 @@
+soc tile {
+    import "lane.rfg" as Lane
+    instance LANE : Lane { address = 0x200; size = 256; count = 2; stride = 256; }
+}

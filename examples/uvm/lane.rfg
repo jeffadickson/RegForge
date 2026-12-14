@@ -1,0 +1,7 @@
+@regblock(name = "lane", data_width = 32, addr_width = 8, auto_health = false, bus = "direct")
+block lane {
+    @reg(offset = 4)
+    reg CONTROL { field GAIN [7:0] : rw = 0x5A }
+    @mem_window(offset = 0x40, depth = 8)
+    mem_window RAM
+}

@@ -1,0 +1,16 @@
+{
+  "yosys": "9e75a4385",
+  "nextpnr-ice40": "nextpnr-0.11.1-144-g2b232794",
+  "slang": "12.1.0+42710c788",
+  "device": "hx8k",
+  "package": "ct256",
+  "seed": 9701,
+  "constraintMhz": 30,
+  "cells": 232,
+  "achievedMhz": 188.82174682617188,
+  "areaTolerance": 0.05,
+  "frequencyTolerance": 0.1,
+  "rtlSha256": "AC6C6C66FCDAF3E3093EDC1E6C3A41080605EB4EFD2571B15C36C33FB1BE276B",
+  "checkpointSha256": "CC817755D57908CBCEF544D83FE53A510A0CD55276199009820B43C7C0F47B16",
+  "pcfSha256": "341D9D739CEA9B839D1F59F3983FE5C5063F66B1A0DB2B09E3C0CA6F72BF543B"
+}

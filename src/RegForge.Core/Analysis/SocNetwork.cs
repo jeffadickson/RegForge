@@ -46,6 +46,7 @@ public sealed record SocNetwork(string Arbitration, int Depth, int Stages, int T
         foreach (string protocol in NetworkBridges.Protocols)
             files.Add(new($"soc/{key}_{protocol}_top.sv", SocTop.Generate(key, leaves, modules, masters, protocol), "top-" + protocol));
         files.Add(new($"soc/{key}_bridges.sv", NetworkBridges.Generate(key), "network-bridges"));
+        files.Add(new($"soc/{key}_network_checks.sv", NetworkAssertions.Emit(key, masters, Depth + Stages), "network-checks"));
     }
 
     internal string Verify(string key, List<SocViewRoute> routes, List<SocComposedInstance> leaves, List<GeneratedFile> files)
@@ -60,7 +61,7 @@ public sealed record SocNetwork(string Arbitration, int Depth, int Stages, int T
         {
             var units = new List<string>();
             foreach (var f in files.Where(f => f.Category.StartsWith("top-", StringComparison.Ordinal) || f.Category is "module" or "fabric" or "wired-top" or
-                         "network" or "network-top" or "network-bridges"))
+                         "network" or "network-top" or "network-bridges" or "network-checks"))
             {
                 string file = $"part{units.Count}.sv";
                 File.WriteAllText(Path.Combine(dir.FullName, file), f.Content);

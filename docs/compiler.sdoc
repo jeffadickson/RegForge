@@ -1369,3 +1369,168 @@ The CLI, explorer and MCP server shall expose shared explorer operations with ty
 COMMENT: >>>
 Inferred scope G81. RegForge.Cli.CommandService, RegForge.Hse.SystemExplorer, Program and CommandServiceTests. See engineering/pages/evidence.md for scope.
 <<<
+
+[REQUIREMENT]
+UID: RF-VERIFY-G84
+STATUS: Draft
+TITLE: Audit every selected artifact family
+STATEMENT: >>>
+G84. For all 38 output switches compare emitted semantics against the elaborated model before publication. Reject unknown and missing required artifacts and detect semantic faults even when the published hashes would be recomputed.
+<<<
+COMMENT: >>>
+ArtifactChecks, ArtifactConsumers, ArtifactDocuments, ArtifactSequences, ArtifactFamilies, DeepAudit and ArtifactFamilyTests. See engineering/pages/evidence.md for verified scope.
+<<<
+
+[REQUIREMENT]
+UID: RF-VERIFY-G85
+STATUS: Draft
+TITLE: Verify hierarchical decode on BOARD
+STATEMENT: >>>
+G85. For every sampled request in the reviewed BOARD system, dispatch only the matching aligned leaf. Preserve local offsets, selection and error response semantics through backpressure.
+<<<
+COMMENT: >>>
+SystemProofs, BoardMonitor.svh, Mutants.json and check_system_proofs.ps1. See engineering/pages/evidence.md for verified scope.
+<<<
+
+[REQUIREMENT]
+UID: RF-VERIFY-G86
+STATUS: Draft
+TITLE: Verify nested address arithmetic
+STATEMENT: >>>
+G86. Show that a contained child is disjoint from a sibling beyond its parent end. Check overflow at the exclusive limit and detect malformed BOARD windows.
+<<<
+COMMENT: >>>
+intervals.smt2, SystemProofs, SocLayout and check_system_proofs.ps1. See engineering/pages/evidence.md for verified scope.
+<<<
+
+[REQUIREMENT]
+UID: RF-VERIFY-G87
+STATUS: Draft
+TITLE: Verify optimal packing on the enumerated domain
+STATEMENT: >>>
+G87. For the documented three-field, eight-bit inventory domain compare all legal placements against native feasibility and minimum count. State assumptions for the equal-mask pruning argument.
+<<<
+COMMENT: >>>
+NativeSolver, Allocation.dfy, PackingDomainTests and check_system_proofs.ps1. See engineering/pages/evidence.md for verified scope.
+<<<
+
+[REQUIREMENT]
+UID: RF-VERIFY-G88
+STATUS: Draft
+TITLE: Verify hard and preferred groups
+STATEMENT: >>>
+G88. Check together, contiguous, exclusive, ordered and preferred splitting rules on the stated packing domain. Provide distinct witnesses for weakened constraints.
+<<<
+COMMENT: >>>
+NativeSolver, Allocation.dfy, groups.smt2, PackingDomainTests and check_system_proofs.ps1. See engineering/pages/evidence.md for verified scope.
+<<<
+
+[REQUIREMENT]
+UID: RF-VERIFY-G89
+STATUS: Draft
+TITLE: Verify sampled commit and snapshot transitions
+STATEMENT: >>>
+G89. Show for the generated coherent example that writes commit only on the correct final word and reads return captured data. Verify reset and cancellation, and require fault witnesses.
+<<<
+COMMENT: >>>
+SystemProofs, AtomicMonitor.svh, Mutants.json and check_system_proofs.ps1. See engineering/pages/evidence.md for verified scope.
+<<<
+
+[REQUIREMENT]
+UID: RF-SOC-PROTOCOL
+STATUS: Draft
+TITLE: Detect malformed bus handshakes in composed systems
+STATEMENT: >>>
+G90 requires simulation checks on native and protocol master ports for ownership and handshake consistency. Tests shall exercise reset, response errors and stalls, check concurrent native traffic and distinguish a failed simulation assertion from a compilation failure.
+<<<
+COMMENT: >>>
+NetworkAssertions, NetworkBridges, SocNetwork and SocNetworkTests. See tests/rtl_verify/network_test.sv and bridge_test.sv, HDL_CHECKS.md and engineering/pages/evidence.md.
+<<<
+
+[REQUIREMENT]
+UID: RF-HDL-REPLAY
+STATUS: Draft
+TITLE: Compare HDL outputs against shared behavioral traces
+STATEMENT: >>>
+G91 requires behavioral reference comparisons for implemented HDL targets and explicit identification of uncovered modes. The SystemVerilog and VHDL backends shall replay the same transactions. Wrapper ABI checks shall document the limits of their behavioral coverage.
+<<<
+COMMENT: >>>
+scripts/check_conformance.ps1, tests/conformance/replay.sh, contract.sv, contract.vhd and HdlBindingTests. See HDL_CHECKS.md and engineering/pages/evidence.md.
+<<<
+
+[REQUIREMENT]
+UID: RF-SOC-RAL
+STATUS: Draft
+TITLE: Preserve physical hierarchy in UVM maps
+STATEMENT: >>>
+G92 requires hierarchical UVM register blocks and submaps with parent-relative byte offsets, separate handles for repeated instances, register access and resets, memory geometry and one lock of the completed model.
+<<<
+COMMENT: >>>
+SocUvm, EcosystemGenerators.GenerateUvmRal and SocUvmTests. See examples/uvm, engineering/pages/out-uvm.md and engineering/pages/evidence.md.
+<<<
+
+[REQUIREMENT]
+UID: RF-RAL-RUN
+STATUS: Draft
+TITLE: Execute a frontdoor RAL sequence and collect functional coverage
+STATEMENT: >>>
+G93 requires compilation and simulation of the generated RAL and the corresponding system. A successful run shall exercise register read and write bins and field values, save coverage and detect an injected readback mismatch.
+<<<
+COMMENT: >>>
+scripts/CheckUvm.cs and tests/rtl_verify/ral_sequence.sv. See engineering/pages/out-uvm.md for the required environment. This requirement remains open without a simulator run and coverage database.
+<<<
+
+[REQUIREMENT]
+UID: RF-HDL-QOR
+STATUS: Draft
+TITLE: Check placed design area and timing estimates
+STATEMENT: >>>
+G97 requires a pinned FPGA fixture and toolchain, reproducible synthesis and placement metrics, explicit regression thresholds and detection of a controlled change that increases logic cell use and reduces estimated clock frequency.
+<<<
+COMMENT: >>>
+scripts/CheckHardware.cs timing, gpio_checkpoint.sv, gpio.pcf and ice40-baseline.json. See HDL_CHECKS.md and engineering/pages/evidence.md for limitations.
+<<<
+
+[REQUIREMENT]
+UID: RF-HDL-CONSUMERS
+STATUS: Draft
+TITLE: Compare external HDL consumer results against register metadata
+STATEMENT: >>>
+G99 requires versioned third-party consumers to check generated artifact semantics, preserve failure evidence and detect the expected effects of injected port and address changes.
+<<<
+COMMENT: >>>
+scripts/CheckHardware.cs consumers and examples/03_minimal_direct.rfg. See HDL_CHECKS.md and engineering/pages/evidence.md.
+<<<
+
+[REQUIREMENT]
+UID: RF-QUAL-TREE
+STATUS: Draft
+TITLE: Reproduce sparse nested systems and reject placement drift
+STATEMENT: >>>
+G94 requires seeded generation of repeated child systems with holes and reserved windows. A physical address and reset oracle independent of allocation shall check every leaf. Planning at different worker limits shall produce the same frozen layout. Relocating a child in the saved layout shall fail verification.
+<<<
+COMMENT: >>>
+HierarchyStressTests.SparseProjectsAgreeAcrossWorkerCountsAndRejectLayoutDrift, SocPlanner.Plan, SocLayout.Audit and engineering/pages/evidence.md. This exercises layout planning and leaf elaboration.
+<<<
+
+[REQUIREMENT]
+UID: RF-QUAL-MUTATION
+STATUS: Draft
+TITLE: Measure mutation detection across critical generators
+STATEMENT: >>>
+G95 requires versioned Stryker configuration and reproducible source selection. Runs shall record per-component killed, surviving, excluded, timed-out and uncovered mutations. An incomplete run or a missing intended source shall not count as detection.
+<<<
+COMMENT: >>>
+scripts/mutate_critical.ps1, six JSON profiles under scripts, CriticalGeneratorTests and engineering/pages/evidence.md. A bounded campaign provides evidence only for its selected expressions.
+<<<
+
+[REQUIREMENT]
+UID: RF-QUAL-FUZZ
+STATUS: Draft
+TITLE: Exercise import and translation adapters with reproducible edits
+STATEMENT: >>>
+G96 requires a corpus example and bounded seeded mutation checks for each standard reader and generated examples for each standard writer. Rejected input shall leave the source stream available and return an error without partial output. Successful round trips shall preserve selected map properties or disclose loss. Retain failing seeds and minimized counterexamples.
+<<<
+COMMENT: >>>
+TranslationFuzzTests, ExchangeTests.Workbook, TranslationRegistry.Standard and engineering/pages/evidence.md. External tool execution and vendor recipe generation have separate coverage limits.
+<<<

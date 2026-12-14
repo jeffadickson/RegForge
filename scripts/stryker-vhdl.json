@@ -1,0 +1,18 @@
+{
+  "stryker-config": {
+    "project": "RegForge.Core.csproj",
+    "target-framework": "net11.0",
+    "configuration": "Release",
+    "mutate": [
+      "**/Generators/Rtl/VhdlGenerator.cs"
+    ],
+    "test-case-filter": "FullyQualifiedName~RegForge.Tests.GeneratorContractTests.|FullyQualifiedName~RegForge.Tests.RegForgeTests.|FullyQualifiedName~RegForge.Tests.DeepAuditTests.",
+    "concurrency": 1,
+    "disable-bail": true,
+    "reporters": [
+      "dots",
+      "json",
+      "cleartext"
+    ]
+  }
+}

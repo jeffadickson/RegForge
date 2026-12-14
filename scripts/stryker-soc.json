@@ -1,0 +1,19 @@
+{
+  "stryker-config": {
+    "project": "RegForge.Core.csproj",
+    "target-framework": "net11.0",
+    "configuration": "Release",
+    "mutate": [
+      "**/Analysis/SocFabric.cs",
+      "**/Analysis/SocModules.cs"
+    ],
+    "test-case-filter": "FullyQualifiedName~RegForge.Tests.GeneratorContractTests.|FullyQualifiedName~RegForge.Tests.RegForgeTests.|FullyQualifiedName~RegForge.Tests.DeepAuditTests.|FullyQualifiedName~RegForge.Tests.SocHierarchyTests.|FullyQualifiedName~RegForge.Tests.SocExportTests.",
+    "concurrency": 1,
+    "disable-bail": true,
+    "reporters": [
+      "dots",
+      "json",
+      "cleartext"
+    ]
+  }
+}

@@ -1,0 +1,4 @@
+soc rack {
+    import "tile.soc.rfg" as Tile
+    instance TILE : Tile { address = 0x1000; size = 4096; }
+}

@@ -95,6 +95,12 @@ module bridge_test;
 `else
     rf_bench_axi_lite_bridge dut(.*);
 `endif
+    rf_bench_axi_lite_checks monitor(.*);
+    // A deliberately unsolicited response must trip the monitor before any request.
+    initial if ($test$plusargs("BAD_TRACE")) begin
+        wait(rst_n); @(negedge clk); force bvalid = 1;
+        @(posedge clk); #1; $fatal(1,"fault escaped monitor");
+    end
 `elsif APB
     reg psel=0,penable=0,pwrite=0;
     reg [63:0] paddr=0;
@@ -113,6 +119,12 @@ module bridge_test;
 `else
     rf_bench_apb4_bridge dut(.*);
 `endif
+    rf_bench_apb4_checks monitor(.*);
+    // A deliberately unsolicited response must trip the monitor before any request.
+    initial if ($test$plusargs("BAD_TRACE")) begin
+        wait(rst_n); @(negedge clk); force pslverr = 1;
+        @(posedge clk); #1; $fatal(1,"fault escaped monitor");
+    end
 `elsif WB
     reg cyc=0,stb=0,we=0;
     reg [63:0] adr=0;
@@ -131,6 +143,12 @@ module bridge_test;
 `else
     rf_bench_wishbone_bridge dut(.*);
 `endif
+    rf_bench_wishbone_checks monitor(.*);
+    // A deliberately unsolicited response must trip the monitor before any request.
+    initial if ($test$plusargs("BAD_TRACE")) begin
+        wait(rst_n); @(negedge clk); force ack = 1; force err = 1;
+        @(posedge clk); #1; $fatal(1,"fault escaped monitor");
+    end
 `elsif AHB
     reg hsel=0,hwrite=0;
     reg [1:0] htrans=0;
@@ -152,6 +170,12 @@ module bridge_test;
 `else
     rf_bench_ahb_lite_bridge dut(.*);
 `endif
+    rf_bench_ahb_lite_checks monitor(.*);
+    // A deliberately unsolicited response must trip the monitor before any request.
+    initial if ($test$plusargs("BAD_TRACE")) begin
+        wait(rst_n); @(negedge clk); force hresp = 1;
+        @(posedge clk); #1; $fatal(1,"fault escaped monitor");
+    end
 `else
     reg read=0,write=0;
     reg [63:0] address=0;
@@ -171,6 +195,12 @@ module bridge_test;
 `else
     rf_bench_avalon_mm_bridge dut(.*);
 `endif
+    rf_bench_avalon_mm_checks monitor(.*);
+    // A deliberately unsolicited response must trip the monitor before any request.
+    initial if ($test$plusargs("BAD_TRACE")) begin
+        wait(rst_n); @(negedge clk); force writeresponsevalid = 1;
+        @(posedge clk); #1; $fatal(1,"fault escaped monitor");
+    end
 `endif
 
     task automatic access_bus(input bit w,input [63:0] a,input [31:0] d,input [3:0] be,input bit bad);

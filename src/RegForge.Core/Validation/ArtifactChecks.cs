@@ -6,17 +6,19 @@ using static RegForge.Core.Validation.DeepAudit;
 namespace RegForge.Core.Validation;
 
 /// <summary>Read each representation as a consumer, without invoking the corresponding emitter.</summary>
-internal static class ArtifactChecks
+internal static partial class ArtifactChecks
 {
     internal static string Compare(RegisterBlock b, IReadOnlyList<GeneratedFile> files, EmitTargets targets)
     {
         var paths = files.ToDictionary(f => f.RelativePath, f => f.Content);
         var checkedKinds = new List<string>();
+        var verified = new HashSet<string>(StringComparer.Ordinal);
         void Check(EmitTargets flag, string path, Action<string> inspect)
         {
             if (!targets.HasFlag(flag) && !paths.ContainsKey(path)) return;
             Require(paths.ContainsKey(path), $"Missing {path}.");
             inspect(paths[path]);
+            verified.Add(path);
             checkedKinds.Add(flag.ToString());
         }
         string name = b.Name;
@@ -47,6 +49,7 @@ internal static class ArtifactChecks
         });
         Check(EmitTargets.Html, $"docs/{name}_datasheet.html", text =>
         {
+            Manual(b, text, "html");
             foreach (var r in b.Registers)
                 Has(text, $"href=\"#reg-{r.Name}\"><span>{r.Name}</span><span class=\"nav-off\">0x{r.Offset:X}</span>", r.Name);
         });
@@ -58,10 +61,15 @@ internal static class ArtifactChecks
         });
         Check(EmitTargets.Vhdl, $"rtl/vhdl/{name}_regblock.vhd", text =>
         {
+            ForeignBus(b, text, "vhdl");
             foreach (var r in b.Registers)
                 Has(text, $"to_unsigned({r.Offset}, {b.AddrWidth})", r.Name);
         });
-        return $"Semantic comparisons: {string.Join(", ", checkedKinds)}. Other files covered by inventory and hashes.";
+        Families(b, paths, targets, checkedKinds, verified);
+        SequenceFiles(b, paths, targets, checkedKinds, verified);
+        foreach (string path in paths.Keys)
+            Require(verified.Contains(path), $"No semantic audit for {path}.");
+        return $"Semantic comparisons across {verified.Count} outputs: {string.Join(", ", checkedKinds.Distinct())}.";
     }
 
     private static void Has(string text, string expected, string id) =>

@@ -3,4 +3,7 @@
     <RootNamespace>RegForge.Core</RootNamespace>
     <AssemblyName>RegForge.Core</AssemblyName>
   </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="RegForge.Tests" />
+  </ItemGroup>
 </Project>

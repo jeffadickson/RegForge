@@ -70,7 +70,8 @@ public sealed class SocNetworkTests(ITestOutputHelper output)
             Assert.Contains(system.Files, f => f.Category == "network-top");
             File.WriteAllText(Path.Combine(dir.FullName, "network.sv"), system.Files.Single(f => f.Category == "network").Content);
             File.Copy(Path.Combine(Root, "tests", "rtl_verify", "network_test.sv"), Path.Combine(dir.FullName, "probe.sv"));
-            await Run(dir, "iverilog", ["-g2012", "-s", "network_test", "-o", "net.vvp", "network.sv", "probe.sv"]);
+            File.WriteAllText(Path.Combine(dir.FullName, "checks.sv"), system.Files.Single(f => f.Category == "network-checks").Content);
+            await Run(dir, "iverilog", ["-g2012", "-s", "network_test", "-o", "net.vvp", "network.sv", "checks.sv", "probe.sv"]);
             string[] args = arbitration == "fixed" ? ["net.vvp", "+FIXED"] : ["net.vvp"];
             string log = await Run(dir, "vvp", args);
             Assert.Contains("PASS", log);
@@ -92,6 +93,7 @@ public sealed class SocNetworkTests(ITestOutputHelper output)
                 $"{totals[1]} transfers, {totals[2]} stalled requests, {totals[3]} held replies, " +
                 $"p50/p95/p99/max {Rank(50)}/{Rank(95)}/{Rank(99)}/{sorted[^1]}, finish {finishes[0]}/{finishes[1]}");
             if (stages != 1 || arbitration != "round_robin") return;
+            Assert.Contains("RF_PROTOCOL network", await Run(dir, "vvp", ["net.vvp", "+BAD_TRACE"], fault: true));
             var frozen = system.Layout.Serialize();
             Assert.Throws<InvalidDataException>(() => SocViewProject.Build(SystemFile, view, jobs: 1,
                 locked: frozen.Replace("round_robin", "fixed")));
@@ -110,17 +112,18 @@ public sealed class SocNetworkTests(ITestOutputHelper output)
             foreach (string protocol in new[] { "AXI", "APB", "WB", "AHB", "AVALON" })
             {
                 await Run(dir, "iverilog", ["-g2012", "-D" + protocol, "-s", "bridge_test",
-                    "-o", "bus.vvp", "network.sv", "bridges.sv", "bridge_test.sv"]);
+                    "-o", "bus.vvp", "network.sv", "checks.sv", "bridges.sv", "bridge_test.sv"]);
                 Assert.Contains("BRIDGE_PASS", await Run(dir, "vvp", ["bus.vvp"]));
+                Assert.Contains("RF_PROTOCOL ", await Run(dir, "vvp", ["bus.vvp", "+BAD_TRACE"], fault: true));
                 await Run(dir, "iverilog", ["-g2012", "-DREAL_SYSTEM", "-D" + protocol, "-s", "bridge_test",
-                    "-o", "live.vvp", "network.sv", "bridges.sv", "bridge_test.sv", .. implementation]);
+                    "-o", "live.vvp", "network.sv", "bridges.sv", "checks.sv", "bridge_test.sv", .. implementation]);
                 Assert.Contains("BRIDGE_PASS", await Run(dir, "vvp", ["live.vvp"]));
             }
         }
         finally { dir.Delete(true); }
     }
 
-    private static async Task<string> Run(DirectoryInfo dir, string tool, string[] args)
+    private static async Task<string> Run(DirectoryInfo dir, string tool, string[] args, bool fault = false)
     {
         var info = new ProcessStartInfo(tool) { WorkingDirectory = dir.FullName, UseShellExecute = false,
             RedirectStandardOutput = true, RedirectStandardError = true };
@@ -131,7 +134,7 @@ public sealed class SocNetworkTests(ITestOutputHelper output)
         try { await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(120)); }
         catch (TimeoutException) { process.Kill(entireProcessTree: true); throw; }
         string log = await stdout + await stderr;
-        Assert.True(process.ExitCode == 0, log);
+        Assert.True(fault ? process.ExitCode != 0 : process.ExitCode == 0, log);
         return log;
     }
 }

@@ -5,7 +5,12 @@ using RegForge.Core;
 using RegForge.Core.Ecc;
 using RegForge.Hse;
 
-// Keep the proof runner independent of the compiler's production dependency graph.
+if (args is ["--system", var directory])
+{
+    SystemProofs.Run(directory);
+    return;
+}
+// The standalone register check uses no elaborated system or external hardware.
 // Each query asks for a counterexample. Reject unknown, errors and missing responses.
 if (args.Length != 1 || !Directory.Exists(args[0]))
     throw new ArgumentException("Provide an existing proof output directory.");

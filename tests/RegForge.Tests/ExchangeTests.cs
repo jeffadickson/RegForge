@@ -213,7 +213,7 @@ public sealed class ExchangeTests
         Assert.Equal("SECOND", regs[1].Name);
     }
 
-    private static MemoryStream Workbook(bool formula)
+    internal static MemoryStream Workbook(bool formula)
     {
         // Minimal hand-authored OPC parts. The first row names columns, one shared string
         // supplies the register name and the high-bit reset is intentionally a text cell.

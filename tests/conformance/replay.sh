@@ -21,3 +21,23 @@ ghdl -a --std=08 --workdir="$work" rtl/vhdl/masked_events_regblock.vhd "rtl/vhdl
 ghdl -r --std=08 --workdir="$work" contract --assert-level=error
 ghdl -r --std=08 --workdir="$work" contract -gfixture=1 -gtrace_name=spacewire.txt -gtotal=8215 --assert-level=error
 ghdl -r --std=08 --workdir="$work" contract -gfixture=2 -gtrace_name=events.txt -gtotal=1025 --assert-level=error
+
+# Require independently compiled fault copies to fail on the first reference
+# transaction. Distinguish simulator/compilation errors from detected mismatches.
+fault=$(mktemp -d ./backend-fault.XXXXXXXX)
+test -d "$fault"
+sed "s/assign req_ready = 1'b1;/assign req_ready = 1'b0;/" rtl/minimal_gpio_regblock.sv > "$fault/gpio.sv"
+sed "s/req_ready <= '1';/req_ready <= '0';/" rtl/vhdl/minimal_gpio_regblock.vhd > "$fault/gpio.vhd"
+iverilog -Wall -g2012 -s contract -o "$fault/replay.vvp" "$fault/gpio.sv" "$tests/contract.sv"
+if vvp "$fault/replay.vvp" > "$fault/verilog.log" 2>&1; then
+    echo "SystemVerilog dropped-ready fault escaped" >&2
+    exit 1
+fi
+grep -F 'row 1 addr=' "$fault/verilog.log"
+ghdl -a --std=08 --workdir="$fault" rtl/vhdl/masked_events_regblock.vhd rtl/vhdl/spacewire_dsp_regblock.vhd "$fault/gpio.vhd" "$tests/contract.vhd"
+if ghdl -r --std=08 --workdir="$fault" contract --assert-level=error > "$fault/vhdl.log" 2>&1; then
+    echo "VHDL dropped-ready fault escaped" >&2
+    exit 1
+fi
+grep -F 'row 1 addr=' "$fault/vhdl.log"
+echo "Behavioral replay covers SystemVerilog and VHDL. Chisel, SpinalHDL, Amaranth and Clash are wrappers. See HdlBindingTests for interface checks only."

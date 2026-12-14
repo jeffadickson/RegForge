@@ -162,6 +162,7 @@ public static class SocComposer
                 files.Add(new($"soc/{key}_fabric.sv", dependencies.Fabric(key, sorted), "fabric"));
                 if (!dependencies.RestoreBindings(key, files))
                     SocBindings.Generate(manifest.Name, sorted, files);
+                SocUvm.Emit(layout, sorted, files);
                 layout.Views?.Emit(layout, sorted, files);
             }
             SocModules.Generate(key, sorted, files, previous, jobs, dependencies);

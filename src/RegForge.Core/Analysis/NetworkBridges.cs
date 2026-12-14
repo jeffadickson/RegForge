@@ -9,7 +9,7 @@ internal static class NetworkBridges
     // corresponding standalone bridge from one pin list to keep them in sync.
     internal static readonly string[] Protocols = ["axi_lite", "apb4", "wishbone", "ahb_lite", "avalon_mm"];
 
-    private static string[] Pins(string protocol) => protocol switch
+    internal static string[] Pins(string protocol) => protocol switch
     {
         "axi_lite" => [
             "input wire [63:0] awaddr", "input wire awvalid", "output wire awready",

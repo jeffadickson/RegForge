@@ -18,6 +18,12 @@ module network_test;
     wire [63:0] leaf_wdata;
     wire [7:0] leaf_wstrb;
     rf_bench_network dut(.*);
+    rf_bench_network_checks monitor(.*);
+    // A deliberately unsolicited response must trip the monitor before any request.
+    initial if ($test$plusargs("BAD_TRACE")) begin
+        wait(rst_n); @(negedge clk); force m_reply = 1;
+        @(posedge clk); #1; $fatal(1,"fault escaped monitor");
+    end
     integer cycle=0, countdown[0:1],delay[0:1],issued[0:1];
     reg [63:0] words[0:1];
     integer pulses=0;

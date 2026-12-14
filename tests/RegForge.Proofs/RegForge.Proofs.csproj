@@ -6,5 +6,6 @@
   <ItemGroup>
     <ProjectReference Include="../../src/RegForge.Core/RegForge.Core.csproj" />
     <ProjectReference Include="../../src/RegForge.Hse/RegForge.Hse.csproj" />
+    <ProjectReference Include="../../src/RegForge.Cameo/RegForge.Cameo.csproj" />
   </ItemGroup>
 </Project>
