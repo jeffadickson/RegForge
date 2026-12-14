@@ -1,5 +1,14 @@
 # Verification evidence
 
+## Packing, RAL and mutation follow-up on 2026-12-14
+
+Windows tree `c21daa600a34b981b995b56e80e16ad7ed49b1b8` before this entry. SDK 11.0.101 passed `./scripts/verify_all.ps1` across eight gates with 555 xUnit passes, zero skips and 13 Python passes. StrictDoc 0.33.1 exported both documents and DocForge built 101 pages.
+
+- G87. PackingDomainTests now checks the exact oracle census in [the proof scope](proofs.md). Feasibility and the optimum including split cost agree for all 1,580 inventories. Exhaustion of 5,496,552 placements covers all labeled assignments in that finite model. It cannot prove unrestricted search correctness.
+- G93. Following [the XSim recipe](out-uvm.md), `dotnet run --file scripts/CheckUvmXsim.cs -- $cli $out $vivado` passed using Vivado 2026.1 BASIC and UVM 1.2. Each rack GAIN field saw four reads and two writes. Both zero/nonzero by read/write crosses measured 100% with live covergroups. Four UVM/RSRC/NOREGEX warnings concerned dotted resource names. Zero errors and fatals in the normal run. SHA-256 of normal xsim.covinfo was `0787767e019b2d723d46eb79ff216901f686de83677bc96a3398e3ccffcfbab3`. RF_INJECT flipped bit zero at 0x1304 and produced UVM_FATAL RF_READBACK at the reset check without a pass marker. No Questa, standalone XCRG report or RTL line coverage was measured.
+- Coverlet 10.1.1 using `dotnet test tests/RegForge.Tests -c Release --no-build --filter "FullyQualifiedName~PackingDomainTests|FullyQualifiedName~SocUvmTests" --collect "XPlat Code Coverage"` passed 3/3. NativeSolver including nested types reached 131/139 lines and 187/226 branches. SocUvm reached 53/54 and 23/26. This excludes the standalone XSim runner.
+- G95. The repeat below supersedes the initial sample for the same 16 edits. The original results remain for comparison.
+
 ## Upstream reset and hardening regressions on 2026-12-14
 
 Tree `6e81bc0a963a56ebfd49140106b74f19a7b53c74` before this entry. Windows .NET SDK 11.0.101 passed all eight gates of `./scripts/verify_all.ps1` with 555 xUnit passes, zero skips and 13 Python passes. StrictDoc 0.33.1 exported both requirements documents and DocForge built 101 pages.
@@ -26,7 +35,7 @@ Windows .NET SDK 11.0.101, tested tree `c0778d69af6ddef6d81f2ce2764372c8ee9da8c9
 - After a Release build, `dotnet run --no-build --project tests/RegForge.Proofs -c Release -- --system <results>` checked the generated BOARD fabric SHA-256 `4A07AF4F4DEB4F51F996204CE44DC7A965D0F33934E77346294B93CD0F3A389E` and coherent block `E14E4C4C89E6A8894DED35B0EBF0F6DEE905F9ED565DB8E90E5E3AFC0D8623DC`. Both healthy transition monitors passed. Yosys produced counterexamples for decode, offset, miss, early publication, torn capture, reset and cancellation faults.
 - The isolated G84–89 suite passed 46/46 across artifact guards, all 38 output flags, finite packing, wide sequences, networking and host-client checks. Coverlet measured 461/469 executable lines and 333/411 branches in five Artifact files, and 131/139 lines and 187/226 branches in NativeSolver. Coverage excludes proof tools and generated hardware.
 - The placement oracle exhaustively scored 5,496,552 labeled placements for 1,580 three-field inventories in the documented finite domain. It classified 286 inventories as infeasible. For reproduction use `dotnet test tests/RegForge.Tests -c Release --filter FullyQualifiedName~PackingDomainTests --logger "console;verbosity=detailed"`. The [system gate](proofs.md) includes this check.
-- Keep unrestricted packing correctness, behavioral replay for wrapper languages, UVM execution and a clean Stryker rerun open. The bounded replay of surviving and timed-out mutations below does not change the original Stryker score.
+- At the initial milestone, unrestricted packing correctness, behavioral replay for wrapper languages, UVM execution and a clean Stryker rerun remained open. See the subsequent XSim and mutation results. The bounded replay of surviving and timed-out mutations below does not change the original Stryker score.
 
 ## Qualification G94 through G96
 
@@ -54,7 +63,7 @@ The first sample used Stryker.NET 5.2.0, Release, one worker, the `CriticalGener
 | FormalContractGenerator.cs | 3 | 0 | 0 | 595 | 6 |
 | TestbenchGenerator.cs | 1 | 0 | 0 | 2450 | 22 |
 
-The JSON report SHA-256 was `d8d5345d22737fb7493dc927028718661ea99e927356c72f0fbd080d6c8f801e`. The initial script baseline invocation split a PowerShell argument into single characters. Keeping the argument list as an array fixed it before Stryker started. The original C++ mask assertion matched the first eight hex digits of a 64-bit mask. Mutations 19950 and 19951 replaced the left shift with signed and unsigned right shifts. The corrected assertion requires the complete `0xFFFFFFFFU;` literal. The corrected baseline passed 4/4. The sample now adds 180 seconds to Stryker's per-test timeout estimate for launch and RTL audit latency, and prints all component summaries before enforcing the gate. The original hardware audit timeouts remain unchanged. No repeat Stryker score is claimed.
+The JSON report SHA-256 was `d8d5345d22737fb7493dc927028718661ea99e927356c72f0fbd080d6c8f801e`. The initial script baseline invocation split a PowerShell argument into single characters. Keeping the argument list as an array fixed it before Stryker started. The original C++ mask assertion matched the first eight hex digits of a 64-bit mask. Mutations 19950 and 19951 replaced the left shift with signed and unsigned right shifts. The corrected assertion requires the complete `0xFFFFFFFFU;` literal. The corrected baseline passed 4/4. The sample now adds 180 seconds to Stryker's per-test timeout estimate for launch and RTL audit latency, and prints all component summaries before enforcing the gate. The original hardware audit timeouts remain unchanged. The repeat below uses the same mutation sample.
 
 A separate xUnit run compiled the seven unresolved source edits behind mutually exclusive switches in a disposable Core build. It used the revised CriticalGeneratorTests, one switch at a time, with four unmodified controls. All 11 checks passed. These are directed detections and do not change the Stryker counts.
 
@@ -68,6 +77,19 @@ A separate xUnit run compiled the seven unresolved source edits behind mutually 
 | 22662 | Replace the register schema identifier with an empty string | Expected `regforge.regmap.v1`, received an empty string. |
 
 The directed TRX SHA-256 was `f685c93defbf693847c7e3adee68fa0e4e7b30a544e6988d207ecf35f3a87ec8`. The final 11-file qualification source manifest SHA-256 was `760d80e51983aabd7c6388b86a5d1f9591917f331895f3773f4036ec75c0304f`. It lists the six profiles, PowerShell runner and four affected C# tests in ordinal repo-relative path order. Each UTF-8 row contains the lowercase SHA-256 of the file bytes, two spaces, the slash-separated path and CRLF. StrictDoc exported both documents under Ubuntu 24.04 after replacing an unescaped wildcard in a requirement comment.
+
+### G95 repeat on 2026-12-14
+
+The corrected sample passed with exit code 0 in the isolated Windows qualification snapshot using .NET SDK 11.0.101 and Stryker.NET 5.2.0. The 11-file source manifest above was verified before launch. After the Release build, the command was `./scripts/mutate_critical.ps1 -Profile sample -Results $out -NoBuild` with `DOTNET_PROCESSOR_COUNT=1`, an existing unique results directory and one mutation worker. The Release baseline passed 4/4. Stryker's additional timeout was 180000 ms. Hardware audit deadlines were unchanged.
+
+All 16 selected edits matched the initial run by file, source span and replacement. Stryker reported 16 killed, zero surviving, zero timed out and zero uncovered. This included both previous C++ mask survivors and all five previous timeouts. CHeaderGenerator, CppHeaderGenerator and FormalContractGenerator each accounted for three kills. SocFabric, SocModules, BusAdaptersGenerator, TestbenchGenerator, VerilogGenerator, VhdlGenerator and RegMapJsonGenerator each accounted for one. The 100% score applies only to this bounded sample. Of 32,875 mutants created, 31,176 were filtered out and 1,683 were excluded with CompileError. Full component campaigns and fresh coverage collection were outside the repeat.
+
+| Repeat artifact | SHA-256 |
+|---|---|
+| subjects.json, identical for both runs | `772592d8789054766dae9c9c7f17486e754eb468e4a57d9f5335832b545fc50a` |
+| stryker-sample.json | `80d80535dcf59cc1d70ff57576cf32937f7751925f7be30d9e4094b3bddbfaa0` |
+| baseline.trx | `19a7ef2035775b2f829e75f8e4b88d782bc5562e57537a6a8c2bacc7ee083d07` |
+| reports/mutation-report.json | `2f38c04bd042340192879cbacb0e054ff016d193b051cf083edbde4fd5416584` |
 
 ## Replaying seeded hierarchy and conversion campaigns
 
@@ -118,7 +140,7 @@ RF-SOC-PROTOCOL, RF-HDL-REPLAY, RF-SOC-RAL, RF-RAL-RUN, RF-HDL-QOR and RF-HDL-CO
 - Use the Coverlet 10.1.1 command under hierarchical composition with `--no-build`, `-m:1` and filter `FullyQualifiedName~SocNetworkTests|FullyQualifiedName~SocUvmTests|FullyQualifiedName~HdlBindingTests`. All 15 passed. The seven changed production files covered 849/1,053 lines and 334/567 branches, including 102/103 lines and 31/34 branches in NetworkAssertions and SocUvm. The four-assembly filtered totals were 4,067/18,064 lines and 2,192/12,991 branches. Script and HDL coverage were not measured.
 - G90. Icarus 14.0 build 8b25229ed checked the native bus with contention seed `0x534F4334`, delayed replies and reset. Each of the five front ends passed with both synthetic leaves and a complete generated system. The native port and five front ends rejected six injected traces. The shared native network carried the concurrent traffic. Each protocol driver exercised one active master.
 - G91. Fresh SystemVerilog and VHDL replay used the RTL and F# generation steps in `scripts/check_conformance.ps1` followed by `bash tests/conformance/replay.sh <results>` in Ubuntu 24.04. Icarus 12.0 and GHDL 4.1.0 each passed GPIO 8,197 rows with seed 31831, SpaceWire 8,215 rows with seed 74129 and masked events 1,025 rows. Both backends rejected a dropped-ready mutation on row 1. Four wrapper interfaces passed the C# binding check only. No Scala, Amaranth or Clash elaboration was measured.
-- G92 and G93. The rack example produced two leaf packages, nested maps, two memories and one root lock. Changing the second child offset after audit prevented publication. The C# runner compiled with `dotnet build scripts/CheckUvm.cs -c Release` after removing the unsupported file-based build argument `-m:1`. **UVM execution remains open.** No configured Questa toolchain or Accellera UVM source tree was available. RAL compilation, sequence execution, functional coverage and injected readback detection have no simulator result.
+- G92 and G93. The rack example produced two leaf packages, nested maps, two memories and one root lock. Changing the second child offset after audit prevented publication. The C# runner compiled with `dotnet build scripts/CheckUvm.cs -c Release` after removing the unsupported file-based build argument `-m:1`. **Initial Questa attempt only.** The subsequent XSim gate is documented above. No configured Questa toolchain or Accellera UVM source tree was available. This initial attempt produced no simulator result.
 - G97 and G99. Fresh GPIO output passed the pinned Slang 12.1.0+42710c788 and Yosys 9e75a4385 comparisons. The modified RTL produced exactly the two address-port mismatches and one evaluated address-constant mismatch. nextpnr-ice40 0.11.1-144-g2b232794, seed 9701, reported 232 cells and 188.822 MHz against 359 cells and 48.149 MHz for the injected accumulator. Both regression checks tripped. These are placement estimates for one HX8K CT256 fixture. A modified pin assignment file was rejected before synthesis.
 - StrictDoc exported compiler.sdoc and review.sdoc under Ubuntu 24.04 with `--formats html --no-parallelization`. No new Stryker run or full repository regression was part of this isolated run.
 

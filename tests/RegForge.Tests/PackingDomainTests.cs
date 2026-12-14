@@ -90,7 +90,12 @@ public sealed class PackingDomainTests(ITestOutputHelper log)
         }
         log.WriteLine($"{total} instances, {placements} candidates, {impossible} infeasible, {split} split, {saved} kept.");
         Assert.Equal(1580, total);
-        Assert.True(impossible > 0 && split > 0 && saved > 0);
+        // Pin the oracle census so an accidentally narrowed enumeration cannot
+        // pass by agreeing with the solver only on the remaining easy cases.
+        Assert.Equal(5_496_552L, placements);
+        Assert.Equal(286, impossible);
+        Assert.Equal(38, split);
+        Assert.Equal(340, saved);
     }
 
     [Fact]

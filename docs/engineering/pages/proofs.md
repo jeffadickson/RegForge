@@ -153,7 +153,8 @@ every word or there is no hole. All fields are unpinned, ordinary RW, single-pol
 Seven configurations cover ungrouped, together, contiguous, exclusive, ordered,
 ordered-contiguous-exclusive and preferred together. Each hard rule applies to the first pair.
 The oracle compares feasibility, legality, lower bound, minimum occupied count and minimum
-preferred split count against the actual native search across all 1,580 inventories. Explicit
+preferred split count against the actual native search across all 1,580 inventories. The regression pins 5,496,552 labeled placements, 286 infeasible
+inventories, 38 preferred groups forced to split and 340 kept together. Explicit
 invalid placements test the rule oracle. This finite check establishes that pruning loses no
 optimum on that domain. It cannot certify individual cache hits, arbitrary inventories,
 per-word holes, prior-map relocation or the whole implementation for unrestricted inputs.

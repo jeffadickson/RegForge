@@ -1488,7 +1488,7 @@ STATEMENT: >>>
 G93 requires compilation and simulation of the generated RAL and the corresponding system. A successful run shall exercise register read and write bins and field values, save coverage and detect an injected readback mismatch.
 <<<
 COMMENT: >>>
-scripts/CheckUvm.cs and tests/rtl_verify/ral_sequence.sv. See engineering/pages/out-uvm.md for the required environment. This requirement remains open without a simulator run and coverage database.
+scripts/CheckUvm.cs and tests/rtl_verify/ral_sequence.sv. See engineering/pages/out-uvm.md for the required environment. scripts/CheckUvmXsim.cs verifies both lanes of the rack example with XSim 2026.1, saved functional coverage and a readback fault. See engineering/pages/evidence.md.
 <<<
 
 [REQUIREMENT]
