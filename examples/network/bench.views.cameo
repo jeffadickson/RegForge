@@ -1,0 +1,12 @@
+rf.view_space("IO");
+rf.view_alias("IO", "FASTREG", "FAST", 4096, 0, -1);
+rf.view_alias("IO", "SLOWREG", "SLOW", 4352, 0, -1);
+rf.view_master("CORE", 7, "IO");
+rf.view_allow("CORE", "FASTREG");
+rf.view_allow("CORE", "SLOWREG");
+rf.view_master("DMA", 21, "IO");
+rf.view_allow("DMA", "FASTREG");
+rf.view_allow("DMA", "SLOWREG");
+rf.view_network("round_robin", 4, 1, 32);
+rf.view_restrict("DMA", "FASTREG", "read");
+rf.view_restrict("DMA", "SLOWREG", "write");

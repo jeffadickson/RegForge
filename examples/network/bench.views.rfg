@@ -1,0 +1,10 @@
+space IO {
+    alias FASTREG "FAST" (0x1000)
+    alias SLOWREG "SLOW" (0x1100)
+}
+master CORE (7) : IO { allow FASTREG allow SLOWREG }
+master DMA (21) : IO { allow FASTREG allow SLOWREG }
+network round_robin(4, 1, 32) {
+    read DMA FASTREG
+    write DMA SLOWREG
+}

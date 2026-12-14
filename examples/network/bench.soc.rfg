@@ -1,0 +1,6 @@
+soc bench {
+    import "words.rfg" as WordBank
+    import "wide.rfg" as WideBank
+    instance FAST : WordBank { address = 0x2000; size = 256; }
+    instance SLOW : WideBank { address = 0x3000; size = 256; }
+}

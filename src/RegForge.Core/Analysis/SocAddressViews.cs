@@ -34,6 +34,10 @@ public sealed record SocViewRoute(string Master, uint Id, string Space, string A
 /// <summary>Explicit address spaces and named master allowlists for a physical SoC layout.</summary>
 public sealed record SocAddressViews(List<SocSpace> Spaces, List<SocMaster> Masters)
 {
+    /// <summary>Optional parallel access fabric. Omitted from legacy layouts and locks.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public SocNetwork? Network { get; set; }
+
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
 
     /// <summary>Resolve allowed mappings and reject ambiguous, overflowing or invisible targets.</summary>
@@ -106,6 +110,7 @@ public sealed record SocAddressViews(List<SocSpace> Spaces, List<SocMaster> Mast
                 routes.Add(route with { Master = master.Name, Id = master.Id });
             }
         }
+        Network?.Validate(routes, instances);
         return routes;
     }
 
@@ -125,6 +130,7 @@ public sealed record SocAddressViews(List<SocSpace> Spaces, List<SocMaster> Mast
         files.Add(new($"soc/{key}_views.json", JsonSerializer.Serialize(routes, Json), "view-json"));
         files.Add(new($"soc/{key}_views.h", header.ToString(), "view-header"));
         files.Add(new($"soc/{key}_views.sv", SocViewRtl.Emit(key, routes), "view-rtl"));
+        Network?.Emit(key, routes, instances, files);
     }
 
     internal void AppendHtml(StringBuilder html, SocLayout layout, List<SocComposedInstance> instances)
@@ -133,6 +139,12 @@ public sealed record SocAddressViews(List<SocSpace> Spaces, List<SocMaster> Mast
         foreach (var r in Resolve(layout, instances))
             html.Append($"<tr><td>{r.Master} ({r.Id})</td><td>{r.Space}</td><td>{r.Alias}</td><td>0x{r.Address:X}</td><td>{r.Target}</td><td>0x{r.Physical:X}</td><td>{r.Size}</td></tr>");
         html.Append("</table>");
+        if (Network is { } fabric)
+        {
+            html.Append($"<h2>Network</h2><p>{fabric.Arbitration}, depth {fabric.Depth}, stages {fabric.Stages}, timeout {fabric.Timeout} clocks</p>");
+            foreach (var policy in fabric.Restrict)
+                html.Append($"<p>{policy.Master}.{policy.Alias} permits {policy.Access} only.</p>");
+        }
     }
 
     internal string Verify(SocLayout layout, List<SocComposedInstance> instances, List<GeneratedFile> files)
@@ -156,6 +168,7 @@ public sealed record SocAddressViews(List<SocSpace> Spaces, List<SocMaster> Mast
                 throw new InvalidDataException($"Incorrect view header entry {p}.");
         }
         return SocViewRtl.Verify(layout.Name.ToLowerInvariant(), this, layout,
-            files.Single(f => f.Category == "view-rtl").Content);
+            files.Single(f => f.Category == "view-rtl").Content) +
+            Network?.Verify(layout.Name.ToLowerInvariant(), routes, instances, files);
     }
 }

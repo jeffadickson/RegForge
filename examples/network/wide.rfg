@@ -1,0 +1,7 @@
+@regblock(name="widebank", data_width=64, addr_width=8, auto_health=false, bus="direct")
+block widebank {
+    @reg(offset = 0)
+    reg DATA { field SAMPLE [63:0] : rw = 0 }
+    @reg(offset = 8)
+    reg DOORBELL { field RING [0] : w1p = 0 }
+}

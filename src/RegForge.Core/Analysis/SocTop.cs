@@ -7,7 +7,8 @@ namespace RegForge.Core.Analysis;
 /// <summary>Wire the common synchronous direct bus to the leaf instances in address order.</summary>
 internal static class SocTop
 {
-    internal static string Generate(string name, IReadOnlyList<SocComposedInstance> leaves, string[] modules)
+    internal static string Generate(string name, IReadOnlyList<SocComposedInstance> leaves, string[] modules,
+        int masters = 0, string? protocol = null)
     {
         int count = leaves.Count;
         var ports = new List<string>
@@ -31,10 +32,33 @@ internal static class SocTop
                 wire [63:0] leaf_wdata;
                 wire [7:0] leaf_wstrb;
 
+            """);
+        if (masters == 0)
+        {
+            body.AppendLine().AppendLine($$"""
                 rf_{{name}}_fabric fabric(
                     .clk(clk), .rst_n(rst_n), .req_valid(req_valid), .req_ready(req_ready),
                     .req_write(req_write), .req_addr(req_addr), .req_wdata(req_wdata), .req_wstrb(req_wstrb),
                     .resp_valid(resp_valid), .resp_rdata(resp_rdata), .resp_err(resp_err),
+            """);
+        }
+        else
+        {
+            ports.RemoveRange(0, 5);
+            if (protocol == null) ports.InsertRange(0, NetworkRtl.Pins(masters));
+            else
+            {
+                ports.Insert(0, "input wire clk, rst_n");
+                NetworkBridges.Attach(name, masters, protocol, ports, body);
+            }
+            body.AppendLine($$"""
+                rf_{{name}}_network fabric(
+                    .clk(clk), .rst_n(rst_n), .m_valid(m_valid), .m_ready(m_ready), .m_write(m_write),
+                    .m_addr(m_addr), .m_wdata(m_wdata), .m_strb(m_strb), .m_size(m_size), .m_tag(m_tag),
+                    .m_take(m_take), .m_reply(m_reply), .m_rtag(m_rtag), .m_rdata(m_rdata), .m_err(m_err),
+            """);
+        }
+        body.AppendLine($$"""
                     .leaf_valid(leaf_valid), .leaf_ready(leaf_ready), .leaf_resp_valid(leaf_resp_valid),
                     .leaf_resp_err(leaf_resp_err), .leaf_addr(leaf_addr), .leaf_rdata(leaf_rdata),
                     .leaf_write(leaf_write), .leaf_wdata(leaf_wdata), .leaf_wstrb(leaf_wstrb));
@@ -140,11 +164,12 @@ internal static class SocTop
                 body.AppendLine($"    assign {output} = {terms};");
             }
         }
+        string suffix = masters == 0 ? "" : "_" + (protocol ?? "network");
         return new StringBuilder().AppendLine("`timescale 1ns/1ps")
             .AppendLine("// Slot numbers follow the rtl.json index. Compatible named clock domains share inputs.")
-            .AppendLine($"module rf_{name}_top #(parameter integer IRQ_TARGETS = 1) (")
+            .AppendLine($"module rf_{name}{suffix}_top #(parameter integer IRQ_TARGETS = 1) (")
             .AppendLine("    " + string.Join(",\n    ", ports)).AppendLine(");")
             .Append(body).AppendLine("endmodule")
-            .Append(SocBusCrossing.Primitives(name, leaves)).ToString();
+            .Append(masters == 0 ? SocBusCrossing.Primitives(name, leaves) : "").ToString();
     }
 }

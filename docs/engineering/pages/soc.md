@@ -4,6 +4,21 @@
 
 The SoC manifest assigns three 4096-byte windows. Each instance combines a source path with a base address and size. The first window ends at 0x40000FFF. The gap before the next base is outside that instance.
 
+## Select a network for concurrent masters
+
+Run `regforge soc examples/network/bench.soc.rfg --views examples/network/bench.views.rfg -o build/bench`. Substitute `bench.views.cameo` for the same configuration in Cameo-script. Both master ports see the same 32-bit and 64-bit register banks. CORE can read or write either bank. DMA can read FASTREG and write SLOWREG. A denied write returns an error without selecting a leaf.
+
+```text
+network round_robin(4, 1, 32) {
+    read DMA FASTREG
+    write DMA SLOWREG
+}
+```
+
+The example assigns four completion slots to each master, registers decode once and sets independent ready and response limits of 32 bus clocks. A timeout after dispatch can leave side effects. The affected leaf remains unavailable until its late response is discarded or the complete subsystem resets. When a response stalls, the network holds its tag, status and data until that master takes it.
+
+Choose `rf_bench_network_top` for the native protocol or a generated AXI4-Lite, APB4, Wishbone Classic, AHB-Lite or Avalon-MM system top. Assign trusted ports by ascending master ID. The original single-master top remains unrestricted. Use only the selected top to reach these leaves. Consult [the network guide](https://github.com/jeffadickson/RegForge/blob/main/docs/SYSTEM_NETWORK.md) for integration files, transfer sizes, error and reset behavior and a measured contention example.
+
 ## Keep definitions with their modules
 
 The example in examples/hierarchy keeps adc.rfg beside its module, instantiates it twice in sensors.soc.cameo and reuses that subsystem twice in system.soc.rfg. Each leaf owns fields, packing and local register offsets. The parent allocates windows using byte addresses. A local address of 4 in EAST.ADC1 becomes 0x40002804. Subtract the instance base once when driving its local port.

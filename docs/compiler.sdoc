@@ -1105,3 +1105,36 @@ G37 requires the selected direct member and indexed port to access the same stat
 COMMENT: >>>
 RegisterViews, RegForgeClient, IndexedAccessTests, RegisterViewRtlTests, runtime/python/tests/test_indexed.py and examples/relationships/indexed.rfg. See engineering/pages/aliases.md.
 <<<
+
+[REQUIREMENT]
+UID: RF-SOC-NETWORK
+STATUS: Draft
+TITLE: Route concurrent and stalled requests with ownership and timeout recovery
+STATEMENT: >>>
+G39 through G43 require optional multi-master arbitration, tagged in-order responses per port, bounded outstanding queues and stable response backpressure. A timed-out transfer shall complete with one error and a late response shall never complete another transaction. Round robin shall serve a continuously eligible request within one round of grants.
+<<<
+COMMENT: >>>
+SocNetwork, NetworkRtl, NetworkProbe, SocNetworkTests.ReplayConcurrentMasters and tests/rtl_verify/network_test.sv. See engineering/pages/evidence.md for measured scope.
+<<<
+
+[REQUIREMENT]
+UID: RF-SOC-TRANSFER
+STATUS: Draft
+TITLE: Adapt byte lanes and external control buses to a composed register network
+STATEMENT: >>>
+G44 through G48 require conversion of aligned single-word transfers, explicit rejection of illegal sizes and lanes, and system front ends for AXI4-Lite, APB4, Wishbone Classic, AHB-Lite and Avalon-MM. A transfer reaching a register shall issue a single native operation with the correct byte enables. Front ends shall respect their bus timing through waits, errors and reset.
+<<<
+COMMENT: >>>
+NetworkBridges, NetworkRtl, SocTop, SocNetworkTests.ReplayConcurrentMasters and tests/rtl_verify/bridge_test.sv. See SYSTEM_NETWORK.md for supported profiles and engineering/pages/evidence.md for measured scope.
+<<<
+
+[REQUIREMENT]
+UID: RF-SOC-SERVICE
+STATUS: Draft
+TITLE: Configure decode depth and master access and measure service under contention
+STATEMENT: >>>
+G50 through G52 require optional registered decode stages and per-master read and write permissions bound to physical ports. Denied requests shall complete with an error without leaf activity. A reproducible contention test shall measure latency percentiles, transfers and stalled cycles for different pipeline depths.
+<<<
+COMMENT: >>>
+SocViewProject, SocAddressViews, NetworkRtl, NetworkProbe, SocNetworkTests and examples/network. See SYSTEM_NETWORK.md for replay settings and engineering/pages/evidence.md for measured scope.
+<<<

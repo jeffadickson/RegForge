@@ -1,0 +1,7 @@
+@regblock(name="words", data_width=32, addr_width=8, auto_health=false, bus="direct")
+block words {
+    @reg(offset = 0)
+    reg DATA { field SAMPLE [31:0] : rw = 0 }
+    @reg(offset = 4)
+    reg DOORBELL { field RING [0] : w1p = 0 }
+}

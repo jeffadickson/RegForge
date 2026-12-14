@@ -135,7 +135,27 @@ public static class SocViewProject
                 }
                 views.Masters.Add(master);
             }
-            else throw new InvalidDataException($"Expected space or master in {path}.");
+            else if (kind == "network")
+            {
+                if (views.Network != null) throw new InvalidDataException("Duplicate network declaration.");
+                Take(TokenKind.LParen);
+                int depth = checked((int)Value(false));
+                Take(TokenKind.Comma);
+                int stages = checked((int)Value(false));
+                Take(TokenKind.Comma);
+                int timeout = checked((int)Value(false));
+                Take(TokenKind.RParen);
+                var fabric = new SocNetwork(name, depth, stages, timeout, []);
+                Take(TokenKind.LBrace);
+                while (!Match(TokenKind.RBrace))
+                {
+                    string access = Id();
+                    fabric.Restrict.Add(new(Id(), Id(), access));
+                    Match(TokenKind.Semi);
+                }
+                views.Network = fabric;
+            }
+            else throw new InvalidDataException($"Expected space, master or network in {path}.");
             Match(TokenKind.Semi);
         }
         return views;
@@ -146,6 +166,22 @@ public static class SocViewProject
 public sealed class SocViewScript
 {
     internal SocAddressViews Model { get; } = new([], []);
+
+    /// <summary>Enable the optional network. Timeout zero disables the watchdog.</summary>
+    [Expose("view_network")]
+    public void Network(string arbitration, int depth, int stages, int timeout)
+    {
+        if (Model.Network != null) throw new InvalidDataException("Duplicate network declaration.");
+        Model.Network = new(arbitration, depth, stages, timeout, []);
+    }
+
+    /// <summary>Narrow an already-visible alias to one direction.</summary>
+    [Expose("view_restrict")]
+    public void Restrict(string master, string alias, string access)
+    {
+        var network = Model.Network ?? throw new InvalidDataException("Declare the network first.");
+        network.Restrict.Add(new(master, alias, access));
+    }
 
     /// <summary>Define a named address space.</summary>
     [Expose("view_space")]
