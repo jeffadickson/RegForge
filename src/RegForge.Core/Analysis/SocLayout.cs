@@ -86,6 +86,16 @@ public static class SocPlanner
 
     /// <summary>Compose a recursive project. Callbacks must use fresh compiler state per leaf.</summary>
     public static SocComposeResult Compose(string source, Func<string, SocDefinition> read,
+        Func<string, Dictionary<string, ulong>, PipelineResult> compile, int jobs = 4, string? locked = null,
+        string? previous = null)
+    {
+        var (layout, instances) = Plan(source, read, compile, jobs, locked);
+        return SocComposer.Render(new(layout.Name, "1.0.0", "", instances.Select(i => i.Spec).ToList()),
+            instances, [], layout, previous, jobs);
+    }
+
+    /// <summary>Validate and place a hierarchy without generating or publishing artifacts.</summary>
+    public static (SocLayout Layout, List<SocComposedInstance> Instances) Plan(string source, Func<string, SocDefinition> read,
         Func<string, Dictionary<string, ulong>, PipelineResult> compile, int jobs = 4, string? locked = null)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(jobs, 1);
@@ -187,7 +197,8 @@ public static class SocPlanner
         var layout = new SocLayout(top.Name, windows);
         if (locked != null && locked.Trim().ReplaceLineEndings() != layout.Serialize().ReplaceLineEndings())
             throw new InvalidDataException("Reviewed SoC address map or leaf ABI changed.");
-        return SocComposer.Render(new(top.Name, "1.0.0", "", instances.Select(i => i.Spec).ToList()), instances, [], layout);
+        layout.Audit(instances);
+        return (layout, instances);
     }
 
     private static void ValidateId(string name)

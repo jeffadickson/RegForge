@@ -38,6 +38,10 @@ From a single readable **Cameo-Reg (`.rfg`)**, **SystemRDL 2.0 (`.rdl`)**, **YAM
 
 Run `regforge audit examples/packing/audit.rfg` to review a fresh build without writing files. Every generation runs the [audit](docs/engineering/pages/packing.md) automatically. Install Icarus Verilog and Yosys on PATH for SystemVerilog and default all-target generation. A failed check withholds the new artifacts. On success read `audit/<block>.audit.json` under the output root for evidence and SHA-256 hashes.
 
+### Hierarchical systems
+
+Keep register definitions beside their IP. The [BOARD example](examples/hierarchy/system.soc.rfg) imports a [parameterized sensor subsystem](examples/hierarchy/sensors.soc.cameo) twice. The [system workflow](docs/engineering/pages/soc.md) covers parallel evaluation, aligned automatic addresses, reserved space, reviewed locks, incremental RTL, the single-master direct bus and hierarchical C#, C++, Rust and Python APIs. Use `regforge soc examples/hierarchy/system.soc.rfg --audit` to verify without publishing. Native system generation requires Icarus and Yosys.
+
 ### Optimal register packing
 
 Group fields in [Cameo-Reg](examples/packing/groups.rfg) or [Cameo-script](examples/packing/groups.cameo). The [packing guide](docs/engineering/pages/packing.md) covers together, contiguous, exclusive, prefer_together and ordered. The default keeps group members in one word.

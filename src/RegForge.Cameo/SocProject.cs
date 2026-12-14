@@ -15,9 +15,9 @@ namespace RegForge.Cameo;
 public static class SocProject
 {
     /// <summary>Build an audited system and optionally require the exact reviewed layout.</summary>
-    public static SocComposeResult Build(string source, int jobs = 4, string? locked = null) =>
+    public static SocComposeResult Build(string source, int jobs = 4, string? locked = null, string? previous = null) =>
         SocPlanner.Compose(source, Read, (file, parameters) =>
-            CameoRegScriptHost.RunFromFile(file, EmitTargets.None, paramOverrides: parameters), jobs, locked);
+            CameoRegScriptHost.RunFromFile(file, EmitTargets.None, paramOverrides: parameters), jobs, locked, previous);
 
     /// <summary>Load a single system declaration without evaluating any referenced peripheral.</summary>
     public static SocDefinition Read(string path)

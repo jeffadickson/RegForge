@@ -85,7 +85,9 @@ public static class DeepAudit
                     images[".svd"].Content.Contains($"<baseAddress>{hex}</baseAddress>") &&
                     images[".html"].Content.Contains($"<code>{hex}</code>"), $"SoC base mismatch for {id}.");
             }
-            return $"{instances.Count} disjoint windows, C/C++/SVD/HTML bases";
+            string routes = layout == null ? "" : ". " + SocFabric.Verify(manifest.Name.ToLowerInvariant(), instances,
+                files.Single(f => f.Category == "fabric").Content);
+            return $"{instances.Count} disjoint windows, C/C++/SVD/HTML bases" + routes;
         })], diagnostics);
 
     private static AuditReport Run(string name, IReadOnlyList<GeneratedFile> files,

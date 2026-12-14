@@ -433,7 +433,7 @@ public static class Program
         if (jobs < 1 || freeze != null && (check || locked != null))
             throw new ArgumentException("Expected positive jobs and compatible layout options.");
         hierarchy |= freeze != null || locked != null || seen.Contains("--jobs");
-        var res = hierarchy ? SocProject.Build(args[0], jobs, locked == null ? null : File.ReadAllText(locked)) :
+        var res = hierarchy ? SocProject.Build(args[0], jobs, locked == null ? null : File.ReadAllText(locked), check ? null : outDir) :
             RegForge.Core.Analysis.SocComposer.ComposeFromJson(args[0], path =>
             {
                 var r = CameoRegScriptHost.RunFromFile(path, EmitTargets.None);

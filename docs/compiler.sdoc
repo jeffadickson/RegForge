@@ -291,7 +291,7 @@ STATEMENT: >>>
 RegForge shall derive a direct-bus address decoder and interconnect, C#, C++, Rust and Python hierarchical register accessors and navigable field documentation from one validated map. The interconnect shall present local byte addresses, retain the selected destination through a delayed response and report unmapped requests without selecting a peripheral.
 <<<
 COMMENT: >>>
-Inferred direct-bus scope. Acceptance uses independent consumer compilation and simulation. See docs/SOC_PLAN.md and the engineering verification evidence.
+Inferred single-outstanding direct-bus scope. SocModules, SocBindings, SocFabric, SocComposer, DeepAudit and HardwareAudit. SocHierarchyTests, examples/hierarchy/board_probe.sv and scripts/CheckSoc.cs exercise native consumers and simulation. See docs/SOC_PLAN.md and the engineering verification evidence.
 <<<
 
 [REQUIREMENT]

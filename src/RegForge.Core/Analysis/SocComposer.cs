@@ -141,23 +141,28 @@ public static class SocComposer
     }
 
     internal static SocComposeResult Render(SocManifest manifest, List<SocComposedInstance> sorted,
-        List<Diagnostic> diags, SocLayout? layout)
+        List<Diagnostic> diags, SocLayout? layout, string? previous = null, int jobs = 4)
     {
         var files = new List<GeneratedFile>();
         if (layout != null)
         {
-            files.Add(new($"soc/{manifest.Name.ToLowerInvariant()}.layout.json", layout.Serialize(), "layout"));
-            foreach (var i in sorted)
-                files.Add(new($"soc/modules/{i.Spec.InstanceName}.regmap.json",
-                    Generators.Software.RegMapJsonGenerator.Generate(i.Block), "leaf"));
+            string key = manifest.Name.ToLowerInvariant();
+            files.Add(new($"soc/{key}.layout.json", layout.Serialize(), "layout"));
+            if (sorted.Count > 0)
+            {
+                files.Add(new($"soc/{key}_fabric.sv", SocFabric.Generate(key, sorted), "fabric"));
+                SocBindings.Generate(manifest.Name, sorted, files);
+            }
+            SocModules.Generate(sorted, files, previous, jobs);
         }
+
         if (!diags.Any(x => x.Severity == DiagnosticSeverity.Error))
         {
             string pfx = manifest.Name.ToLowerInvariant();
             files.Add(new GeneratedFile($"soc/{pfx}.svd", EmitUnifiedSvd(manifest, sorted), "docs"));
             files.Add(new GeneratedFile($"soc/{pfx}_soc.hpp", EmitSocCppHeader(manifest, sorted), "cpp"));
             files.Add(new GeneratedFile($"soc/{pfx}_soc.h", EmitSocCHeader(manifest, sorted), "c"));
-            files.Add(new GeneratedFile($"soc/{pfx}_soc_manual.html", EmitSocHtml(manifest, sorted), "docs"));
+            files.Add(new GeneratedFile($"soc/{pfx}_soc_manual.html", EmitSocHtml(manifest, sorted, layout), "docs"));
         }
 
         if (files.Count != 0)
@@ -247,7 +252,7 @@ public static class SocComposer
         return sb.ToString();
     }
 
-    private static string EmitSocHtml(SocManifest m, List<SocComposedInstance> insts)
+    private static string EmitSocHtml(SocManifest m, List<SocComposedInstance> insts, SocLayout? layout)
     {
         var sb = new StringBuilder();
         sb.AppendLine("<!DOCTYPE html><html><head><meta charset=\"utf-8\">");
@@ -260,9 +265,36 @@ public static class SocComposer
         foreach (var inst in insts)
         {
             ulong end = inst.Spec.BaseAddress + (inst.SizeBytes - 1);
-            sb.AppendLine($"<tr><td><strong>{Xml(inst.Spec.InstanceName)}</strong></td><td><code>0x{inst.Spec.BaseAddress:X8}</code></td><td><code>0x{end:X8}</code></td><td>{inst.SizeBytes} B</td><td><code>{Xml(inst.Block.Name)}</code></td><td>{inst.Block.Registers.Count}</td><td><code>0x{inst.Block.SchemaHash:X8}</code></td></tr>");
+            string label = layout == null ? Xml(inst.Spec.InstanceName) :
+                $"<a style='color:#38bdf8' href='#ip-{inst.Spec.InstanceName}'>{Xml(inst.Spec.InstanceName.Replace("__", "."))}</a>";
+            sb.AppendLine($"<tr><td><strong>{label}</strong></td><td><code>0x{inst.Spec.BaseAddress:X8}</code></td><td><code>0x{end:X8}</code></td><td>{inst.SizeBytes} B</td><td><code>{Xml(inst.Block.Name)}</code></td><td>{inst.Block.Registers.Count}</td><td><code>0x{inst.Block.SchemaHash:X8}</code></td></tr>");
         }
-        sb.AppendLine("</tbody></table></body></html>");
+        sb.Append("</tbody></table>");
+        if (layout != null)
+        {
+            sb.Append("<h2>Subsystems and reserved windows</h2><ul>");
+            foreach (var w in layout.Windows.Where(x => x.Kind != "leaf"))
+                sb.Append($"<li>{Xml(w.Path)} · {w.Kind} · 0x{w.Base:X} · {w.Size} bytes</li>");
+            sb.Append("</ul>");
+            for (int slot = 0; slot < insts.Count; slot++)
+            {
+                var instance = insts[slot];
+                string id = instance.Spec.InstanceName;
+                sb.Append($"<section id='ip-{id}'><h2>Port {slot} · {Xml(id.Replace("__", "."))}</h2>");
+                sb.Append($"<p>{Xml(instance.Block.Description)}</p><p><a style='color:#38bdf8' href='modules/{id}.regmap.json'>Local manifest</a></p>");
+                foreach (var reg in instance.Block.Registers)
+                {
+                    sb.Append($"<details><summary><code>0x{instance.Spec.BaseAddress + reg.Offset:X}</code> · {Xml(reg.Name)} (+0x{reg.Offset:X})</summary>");
+                    sb.Append($"<p>{Xml(reg.Description)}</p><table><tr><th>Field</th><th>Physical bits</th><th>Access</th><th>Reset</th><th>Description</th></tr>");
+                    foreach (var field in reg.Fields.OrderByDescending(f => f.Msb))
+                        sb.Append($"<tr><td>{Xml(field.Name)}</td><td>{field.Msb}:{field.Lsb}</td><td>{field.Access}</td><td>0x{field.ResetValue:X}</td><td>{Xml(field.Description)}</td></tr>");
+                    sb.Append("</table></details>");
+                }
+                sb.Append("</section>");
+            }
+            sb.AppendLine();
+        }
+        sb.AppendLine("</body></html>");
         return sb.ToString();
     }
 

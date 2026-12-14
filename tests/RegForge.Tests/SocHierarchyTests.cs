@@ -29,6 +29,13 @@ public sealed class SocHierarchyTests
             return CameoRegScriptHost.RunFromFile(file, EmitTargets.None, paramOverrides: values);
         }, 3);
         Assert.Equal(3, calls);
+        Assert.True(system.Audit!.Passed);
+        var html = system.Files.Single(f => f.RelativePath.EndsWith("_soc_manual.html")).Content;
+        Assert.Contains("href='#ip-EAST__ADC1'", html);
+        Assert.Contains("0x40002804", html);
+        Assert.Contains("GAIN</td><td>7:4", html);
+        Assert.Equal(4, system.Files.Count(f => f.Category.StartsWith("soc-")));
+        Assert.Contains(system.Audit.Checks, c => c.Rule == "AUD105" && c.Evidence.Contains("5 direct ports"));
         Assert.Equal(new ulong[] { 0x40000000, 0x40000800, 0x40002000, 0x40002800, 0x40003000 },
             system.Instances.Select(x => x.Spec.BaseAddress));
         Assert.Equal(new ulong[] { 2, 5, 2, 5 }, system.Instances.Take(4).Select(x =>
@@ -48,8 +55,12 @@ public sealed class SocHierarchyTests
             string json = File.ReadAllText(frozen);
             string file = Path.Combine(dir.FullName, "soc/modules/WEST__ADC0.regmap.json");
             File.SetLastWriteTimeUtc(file, new DateTime(2020, 4, 2, 0, 0, 0, DateTimeKind.Utc));
-            var replay = SocProject.Build(Source, 1, json);
+            string unit = Path.Combine(dir.FullName, "soc/modules/WEST__ADC0/rtl/adc_regblock.sv");
+            var original = File.ReadAllText(unit);
+            File.AppendAllText(unit, "bad cache");
+            var replay = SocProject.Build(Source, 1, json, dir.FullName);
             replay.Publish(dir.FullName, locked: frozen);
+            Assert.Equal(original, File.ReadAllText(unit));
             Assert.Equal(2020, File.GetLastWriteTimeUtc(file).Year);
             Assert.Throws<IOException>(() => replay.Publish(dir.FullName, frozen));
             Assert.Throws<InvalidDataException>(() => SocProject.Build(Source, 1, json.Replace("WEST", "OTHER")));
@@ -65,8 +76,9 @@ public sealed class SocHierarchyTests
     [InlineData("missing")]
     public void HierarchyAuditRejectsCorruption(string fault)
     {
-        var result = Valid();
-        var layout = result.Layout!;
+        var result = SocPlanner.Plan(Source, SocProject.Read, (file, args) =>
+            CameoRegScriptHost.RunFromFile(file, EmitTargets.None, paramOverrides: args));
+        var layout = result.Layout;
         int index = layout.Windows.FindIndex(w => w.Path == "WEST.GAP");
         var hole = layout.Windows[index];
         if (fault == "missing") layout.Windows.RemoveAll(w => w.Path == "WEST.ADC1");
@@ -119,8 +131,7 @@ public sealed class SocHierarchyTests
             ulong hole = (ulong)rng.Next(6) * 4;
             var def = new SocDefinition("GRID", 0, [new("A", file, null, a, 8),
                 new("B", file, null, b, 4), new("H", null, hole, 4, 1)]);
-            var result = SocPlanner.Compose(Source, _ => def, (_, _) => model, 1);
-            Assert.False(result.HasErrors);
+            var result = SocPlanner.Plan(Source, _ => def, (_, _) => model, 1);
             ulong best = ulong.MaxValue;
             for (ulong x = 0; x <= 64; x += 8)
             for (ulong y = 0; y <= 64; y += 4)

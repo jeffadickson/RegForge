@@ -501,6 +501,10 @@ See the [requirements](review.sdoc) and [regression evidence](review-verificatio
 
 Use `regforge audit examples/packing/audit.rfg` to check a fresh generation in memory. Normal generation always runs the same applicable checks and publishes a report in the output root under `audit/<block>.audit.json`. Install iverilog and yosys on PATH for SystemVerilog or all-target generation. See the [audit rules and proof scope](engineering/pages/packing.md). An ABI lock and an audit report serve separate purposes. The lock fixes field positions. The audit report records measured evidence for one run.
 
+## Hierarchical projects
+
+Keep local register files with each IP block. Use [system.soc.rfg](../examples/hierarchy/system.soc.rfg) to assign address windows to modules and [sensors.soc.cameo](../examples/hierarchy/sensors.soc.cameo) to reuse a local definition with parameter overrides. The [system manual](engineering/pages/soc.md) explains locks, address allocation, output reuse, direct port wiring, host callbacks and verification. The example command `regforge soc examples/hierarchy/system.soc.rfg --jobs 3 -o board` produces the fabric, per-instance RTL, field APIs, SVD, headers, lockable layout and navigable reference. Check that board is the intended output location. Existing generated files there may be replaced.
+
 ## Optimal register packing
 
 Use [the Cameo-Reg group example](../examples/packing/groups.rfg) or [its Cameo-script equivalent](../examples/packing/groups.cameo) to keep related fields together. Inside a pack region write the following for an uninterrupted sequence.

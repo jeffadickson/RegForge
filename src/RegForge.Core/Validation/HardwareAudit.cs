@@ -52,7 +52,7 @@ internal static class HardwareAudit
         finally { dir.Delete(true); }
     }
 
-    private static string Run(string cwd, string tool, string[] args)
+    internal static string Run(string cwd, string tool, string[] args)
     {
         var info = new ProcessStartInfo(tool) { UseShellExecute = false, WorkingDirectory = cwd,
             RedirectStandardError = true, RedirectStandardOutput = true, CreateNoWindow = true };

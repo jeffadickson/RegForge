@@ -54,6 +54,41 @@ if ($LASTEXITCODE) { throw 'Review address or schema drift' }
 
 The v1 layout contains paths, placements, reservations, sizes, effective alignments, parameters and leaf schema hashes. Locked builds recompute placement and compare the canonical review record. A lock is a change detector, not a signature. Every run audits the models. Byte-identical files keep their timestamps. The audit sidecar contains new timings. Removed instance files may remain in reused directories, so distribute only files named by the current audit. A normal flat JSON command retains its original four exporters. Use --hierarchy to opt a JSON project into the new workflow.
 
+## Connect the generated direct bus
+
+Native composition emits soc/board_fabric.sv and the reviewed layout. Leaf indices follow ascending absolute byte address, ignoring reservations. For the example the order is WEST.ADC0, WEST.ADC1, EAST.ADC0, EAST.ADC1 and IO. Each slot provides a 64-bit slice of leaf_addr and accepts a 64-bit slice of leaf_rdata. Connect the low local address and data bits, zero-extend read data and take the low byte strobes for narrow leaves. Write data, write enable and strobes are broadcast. Only the selected leaf sees leaf_valid. Peripherals retain their own reset, CDC and register logic. Connect all direct bus ports to the same bus clock or insert a suitable bridge.
+
+The master holds valid, byte address and payload stable until req_ready. The fabric latches one selection on acceptance. No other request is accepted until the registered response pulse completes. There is no response-ready signal or timeout. A permanently stalled leaf stalls the bus. Same-cycle-only replies require an adapter. The best case with a one-cycle responding leaf is one accepted request every two clocks. Reset cancels the outstanding selection. A reserved, unmapped or misaligned request receives an error without selecting a leaf. Address holes inside a leaf are decoded locally. Aligned power-of-two windows use masked equality. Other windows use inclusive range tests. No area or target frequency improvement is claimed.
+
+## Use the hierarchical field bindings
+
+The generated files share uppercase path components. The example below reads bits 7 through 4 from byte address 0x40002800. The callback receives the physical address and register size in bytes and returns the host-order word. The user supplies the bus transport.
+
+```csharp
+var gain = BOARD.EAST.ADC1.CONTROL.GAIN;
+ulong level = gain.Read((address, bytes) => bus.Read(address, bytes));
+gain.Write((field, bits) => bus.WriteMasked(field.Address, field.Mask, bits), 7);
+```
+
+The C++20 equivalent is BOARD::EAST::ADC1::CONTROL::GAIN.read(bus, result). Rust uses BOARD::EAST::ADC1::CONTROL::GAIN.read(bus) and returns an Option. In Python import BOARD from board_fields and use BOARD.EAST.ADC1.CONTROL.GAIN.read(bus). Writes reject out-of-range and read-only requests before calling the driver. The write callback receives the descriptor and bits already shifted into place. For gain 7, the mask is 0xF0 and the data is 0x70. The policy string identifies access, write mask mode, hardening and lock name. The driver must implement those semantics, including shadow sequences. A generic read-modify-write is unsafe for registers with side effects. Memory windows and special commands still use the module-specific interface.
+
+Browse soc/board_soc_manual.html to follow instance links to register addresses and field ranges. The system build emits the direct register RTL and any required hardening or CDC primitives under soc/modules/<instance>/rtl. Compile one copy for repeated instances of an identical variant. Different parameter variants of the same block retain the original module name. Use distinct HDL libraries or unique block names when integrating them. The fabric exposes direct ports for wiring into the system. External protocol bridges and clock crossings belong at the bus boundary.
+
+## Incremental generation and verification
+
+The CLI reuses leaf RTL when the elaborated model, generator build ID and previous RTL content match a .stamp. It checks each distinct variant again with the deep audit, including the HDL tools. An edited or absent RTL file triggers regeneration. The stamp is a local build cache, with no authenticity guarantee. Aggregate files are recomputed and the publisher leaves unchanged bytes alone. Do not edit generated files to change the design. A read-only --audit runs a fresh generation.
+
+For a reproducible end-to-end check install Icarus, Yosys, .NET 11, Rust, Python 3 and a C++20 compiler. Windows uses g++ under Ubuntu-24.04 in WSL and the installed Windows Rust toolchain. The scratch directory must be empty and writable. Run the following from the root.
+
+```powershell
+foreach ($dir in @('scripts', 'examples/hierarchy', $out)) {
+    if (!(Test-Path -LiteralPath $dir -PathType Container)) { throw $dir }
+}
+dotnet run --file scripts/CheckSoc.cs -- $cli $out
+```
+
+This exercise builds BOARD, replays the reviewed address map, checks timestamps, probes field reads and rejected writes in all four languages, and drives the EAST.ADC1 port using its actual generated register block.
+
 ## Run the example
 
 Use the [checkout setup](index.md) in a PowerShell session. Choose a fresh output directory for this run.

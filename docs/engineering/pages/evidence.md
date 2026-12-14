@@ -1,5 +1,16 @@
 # Verification evidence
 
+## System integration verification
+
+RF-SOC-INTEGRATION remains Draft. Windows Release with .NET SDK 11.0.101 on tree `b2736ad332cf8fe013caec529803f7a22594a1fc`, based on 881dca1 before this evidence entry. See [system integration](soc.md) for the supported bus contract.
+
+- Repeating the Coverlet command below passed 16 tests with zero skips, including seed 54219, malformed input, cache corruption and placement faults. Line/branch coverage for SocBindings was 96.49%/80.55%, SocFabric 100%/68.75%, SocModules 98.33%/68.75% and SocComposer 95.23%/76.66%. These measure the generators. They exclude the generated client programs and RTL. The StrictDoc export below succeeded.
+- Run `dotnet run --file scripts/CheckSoc.cs -- $cli $d` from the repository root with the Release CLI and a fresh output directory. Icarus ran the generated ADC at EAST.ADC1 through the five-port fabric. All four field consumers passed with .NET, Ubuntu g++ 13.3.0, Rust 1.99.1 and Python 3.13.15. One cold run took 38596 ms and a locked replay took 4288 ms under varying host load. All 25 product files retained timestamps. The audit record is separate. These times are observations only.
+- Copy examples/hierarchy and examples/03_minimal_direct.rfg together, build with `--jobs 3`, change ADC0 INITIAL from 2 to 6 in sensors.soc.cameo and rebuild without a lock. Both ADC0 maps, RTL and stamps changed along with the layout, manual, flat headers, SVD and audit. Other leaf files and the fabric retained timestamps.
+- Three independent mutations of the generated board_fabric.sv were detected. Force hit[3] low, add four bytes to the slot 3 local address or replace its response slice with zero. For each separate copy in the soc directory run `iverilog -g2012 -s board_probe -o probe.vvp mutant.sv modules/EAST__ADC1/rtl/adc_regblock.sv $probe` with $probe pointing at examples/hierarchy/board_probe.sv, then `vvp probe.vvp`. The first produced a status failure and the other two produced read mismatches. This is targeted RTL fault injection, separate from the placement mutation campaign below. Simulation and Yosys structural checking leave timing, physical implementation and arbitrary temporal behavior unproved.
+
+- All eight gates of `./scripts/verify_all.ps1` passed, including 241 .NET tests with no skips and 11 Python tests. The existing CDC examples triggered Yosys sync_pipe conversion warnings.
+
 ## Hierarchical composition
 
 RF-SOC-HIER is Draft. Windows Release on .NET SDK 11.0.101, source tree `512eed6f942749c0392b4e347a06c607a4377c9f` based on 76dd400 before this evidence entry. Follow [the system chapter](soc.md) for the CLI, files and address conventions.
