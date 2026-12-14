@@ -15,7 +15,11 @@ from .transport import InMemorySimTransport, TcpRfgpTransport, SerialRfgpTranspo
 from .decorators import RetryTransport, MetricsTransport, LoggingTransport, FaultInjectTransport
 from .client import RegForgeDevice, PingInfo, HealthInfo
 
+from .soc import SocClient, SocEndpoint
+
 __all__ = [
+    "SocClient",
+    "SocEndpoint",
     "RegMapManifest",
     "RegisterSpec",
     "FieldSpec",

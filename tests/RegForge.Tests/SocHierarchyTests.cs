@@ -34,7 +34,7 @@ public sealed class SocHierarchyTests
         Assert.Contains("href='#ip-EAST__ADC1'", html);
         Assert.Contains("0x40002804", html);
         Assert.Contains("GAIN</td><td>7:4", html);
-        Assert.Equal(4, system.Files.Count(f => f.Category.StartsWith("soc-")));
+        Assert.Equal(5, system.Files.Count(f => f.Category.StartsWith("soc-")));
         Assert.Contains(system.Audit.Checks, c => c.Rule == "AUD105" && c.Evidence.Contains("5 direct ports"));
         Assert.Equal(new ulong[] { 0x40000000, 0x40000800, 0x40002000, 0x40002800, 0x40003000 },
             system.Instances.Select(x => x.Spec.BaseAddress));

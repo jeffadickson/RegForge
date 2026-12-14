@@ -225,7 +225,7 @@ Browse soc/board_soc_manual.html to follow instance links to register addresses 
 
 Build examples/hierarchy/effects.soc.rfg with the same soc command and a separate output directory. In C# use `DEMO.IP.EVENTS.REQUEST.Command(writeWord, 1)` to write 0x10 to 0x80000000. The callback receives the byte address, word size and positioned value. The corresponding method in Rust, Python and C++ is command. It never reads EVENTS or writes one to DONE. The generic write method rejects this register. Reading STATUS clears ACK, so generic MODE updates are rejected too. A shadow LEVEL update requires its block-specific sequence.
 
-The system SVD uses the widest leaf data port for the device width. Each register retains its own size, and fields retain physical positions, access and applicable read or write effects. In the flat C++ base header, a hierarchical path or a name beginning with RFZ becomes RFZ followed by hexadecimal UTF-8 bytes of the uppercase path. This preserves path boundaries without reserved double underscores. The nested field API still uses namespaces. The audit reads back each generated field declaration in all four languages, including its instance path and access metadata.
+The system SVD uses the widest leaf data port for the device width. Each register retains its own size, and fields retain physical positions, access and applicable read or write effects. In the flat C++ base header, a hierarchical path or a name beginning with RFZ becomes RFZ followed by hexadecimal UTF-8 bytes of the uppercase path. This preserves path boundaries without reserved double underscores. The nested field API still uses namespaces. The audit reads back each generated field declaration in all five languages, including its instance path and access metadata.
 
 ## Use the wired system top
 
@@ -254,7 +254,7 @@ foreach ($dir in @('scripts', 'examples/hierarchy', $out)) {
 dotnet run --file scripts/CheckSoc.cs -- $cli $out
 ```
 
-This exercise builds BOARD, replays the reviewed address map, checks timestamps, probes field reads and rejected writes in all four languages, and drives all five fabric ports through both ADC variants and GPIO, checking reset values, independent writes and per-instance inputs.
+This exercise builds BOARD, replays the reviewed address map, checks timestamps, probes field reads and rejected writes in all five languages, and drives all five fabric ports through both ADC variants and GPIO, checking reset values, independent writes and per-instance inputs.
 
 ## Run the example
 
@@ -294,5 +294,150 @@ For IO_HUB, translate WAVE_RAM index 15 by adding 0x7C to 0x40020000. Expect 0x4
     }
   ]
 ```
+
+## Inspect a hierarchy in the Windows workbench
+
+The BENCH example combines two ADC subsystems, a calibrated output, an alias, streaming ports and protected registers. Generate it from the repository root using the [checkout setup](index.md). Keep the generated index together with its modules directory.
+
+```powershell
+foreach ($dir in @('examples/hierarchy', 'samples/RegForge.GuiDemo', $out)) {
+    if (!(Test-Path -LiteralPath $dir -PathType Container)) { throw $dir }
+}
+$bench = Join-Path $out 'bench'
+if (Test-Path -LiteralPath $bench) { throw 'Use a fresh output folder' }
+dotnet $cli soc examples/hierarchy/explorer.soc.rfg -o $bench --jobs 2
+if ($LASTEXITCODE) { throw 'System generation failed' }
+$system = Join-Path $bench 'soc'
+if (!(Test-Path -LiteralPath $system -PathType Container)) { throw $system }
+$index = Join-Path $system 'bench.hse.json'
+if (!(Test-Path -LiteralPath $index -PathType Leaf)) { throw $index }
+dotnet run --project samples/RegForge.GuiDemo -c Release -- $index
+```
+
+Opening a .hse.json file starts a fresh offline simulation. You can also choose **Open system** in the single-device inspector. Use **Connect TCP routes** only with a trusted map and matching bridges. The example `examples/hierarchy/explorer.routes.json` assigns one local host and port to each endpoint. A failed connection leaves the previous session selected. Check the mode indicator before changing a setting.
+
+### Find a packed field
+
+Expand EAST and select ADC1. Find CONTROL at 0x80002800. Typing a complete byte address with the 0x prefix looks through the entire system. Text searches within the selected scope can include a complete dotted field path. The table also shows the local offset, word type and number of allocated bits.
+
+Select CONTROL. Each row of the bit view shows up to 16 physical bits in descending order. ENABLE occupies bit 0, GAIN occupies bits 7 through 4, and unassigned cells show a dash. The reset is 0x50. Select any GAIN cell to see the field name and access, then choose **Watch field**. The adjacent bit 3 is unallocated. Selecting it disables the field watch and editor.
+
+To change GAIN, enter a raw code such as 3 or 0x3 and choose **Preview field edit**. Confirm that only EAST.ADC1.CONTROL changes from 0x50 to 0x30. The comparison reads the current restorable settings and preserves neighboring fields. Choose **Restore reviewed changes** to apply after reviewing the path, old value and mask. A stale preview must be repeated. This is also available via `ExplorerOperation.Compare` with `new("EAST.ADC1.CONTROL.GAIN", Raw: 3)`. Pass the returned Configuration and Receipt to Restore.
+
+Select EAST.GAP or enter 0x80002400 to inspect the 1,024-byte named reservation. The byte at 0x800000FF has no assigned register. The CH.PERIOD words share commit group UPDATE. Views show emitted physical bit positions and protocol groups. The loader rejects overlapping physical words and reservations, and rejects overlapping bits instead of showing an ambiguous first match. Pre-placement packing constraints and candidate alternative layouts are outside this view.
+
+### Sample live values
+
+Watch CH.DRIVE and CH.DRIVE.LEVEL. One sample reads that physical word once and derives the raw field and calibrated voltage from the same response. A cycle can contain multiple device reads at different times. Dedicated snapshot, commit, alias, FIFO, memory and restricted ports cannot be polled through ordinary watches. The entire word is excluded when a read might clear or set a neighboring field.
+
+**Live** waits for the selected interval after the previous operation finishes. RFGP provides polling, with no subscription channel. **Recent** scales the last 24 samples of each path to its own range. A dot denotes missing data. The lower table shows individual timestamps and errors. **Save trace** exports the bounded history as JSON. The default buffer holds the newest 1,024 samples across all paths. Removing a watch stops future samples and retains its previous observations. Connecting again starts a new session.
+
+### Compare and restore a configuration
+
+1. In offline simulation choose **Save live settings**. Keep the original JSON and edit a copy. Change CH.DRIVE to `0x0000000000000003`.
+2. Choose **Compare two files** with the edited image as the request and the saved original as the baseline. This operation performs no device transfers and leaves restore disabled.
+3. Choose **Compare with live** and review the requested value against the current value. Confirm the endpoint and mode before choosing **Restore reviewed changes**. After verification, sample CH.DRIVE.LEVEL again. Three raw counts correspond to 1.5 V.
+4. Compare the saved original with live values and restore it to reverse the exercise.
+
+Only ordinary software-owned RW words with known writable masks participate. Locks, mixed access, automatic registers, CDC and upper-half masks are excluded. The configuration records ordered register paths and a fingerprint of the active routes and register layouts. The loader rejects changed identities, missing or repeated entries, out-of-mask values and malformed numbers. A new comparison is required when live values change after preview.
+
+The client validates all writes before issuing them and checks readback afterwards. Multi-register restores are sequential. Another master can still intervene. A failure can leave earlier writes applied. Inspect **Completed** and the uncertainty warning, then read back and compare again before retrying. Cancellation cannot revoke an exchange that already reached hardware.
+
+### Run the same commands without a window
+
+Use one `RegForge.Hse.SystemExplorer` for the lifetime of a watch list or preview. Its command handlers accept typed arguments, return structured failures and never request interactive input. The following C# example uses offline simulation.
+
+```csharp
+await using var session = await SystemExplorer.OpenAsync(indexPath);
+var result = await session.ExecuteAsync(ExplorerOperation.Watch, new("CH.DRIVE.LEVEL", true));
+if (!result.Success) throw new InvalidOperationException(result.Error!.Message);
+var response = await session.ExecuteAsync(ExplorerOperation.Sample);
+var trace = await session.ExecuteAsync(ExplorerOperation.History, new("CH.DRIVE.LEVEL"));
+var captured = await session.ExecuteAsync(ExplorerOperation.Capture);
+```
+
+Send a configuration JSON string with Compare to obtain a session-specific receipt. Restore requires both the same image and that receipt. Comparing against a second image returns no receipt. The tests in `SystemExplorerTests` show cancellation, failed readback, corrupted configurations and interrupted writes.
+
+## Connecting software to a composed system
+
+The host example in `examples/hierarchy/host.soc.rfg` combines two local maps. Run the same
+`soc` command as for BOARD with that source, then keep `soc/rack.hse.json` next to the
+generated `soc/modules` directory. Generation audits every field in five languages and checks
+each route, mode, address, and map digest. The index and the maps must come from a trusted
+build. Their hashes detect accidental damage and provide no authentication.
+
+C99 clients include `rack_fields.h`. For BOARD the name `RF_BOARD__EAST__ADC1__CONTROL__GAIN`
+corresponds to `BOARD.EAST.ADC1.CONTROL.GAIN`. Call `rf_read(ctx, read_word, field)`,
+`rf_write(ctx, masked_write, field, value)` or `rf_command(ctx, write_word, field, value)`.
+The two write callbacks receive a descriptor and positioned data. The command path writes
+a complete zero-filled word. Success has status RF_OK. RF_MODE and RF_RANGE are local checks.
+The five CheckSoc consumers use fixture codes 21 through 24 for timeout, denial, malformed reply and device failure. Drivers choose their own codes. RF_IO retains the driver's nonzero return code in `transport`. The C#, C++, Rust and Python
+descriptors also expose checked `TryRead` and `TryWrite` methods (snake case outside C#).
+Rust retains the driver's error type. In the other three languages callbacks use zero for
+success. The direct flag selects command semantics. Drivers remain responsible for bus access
+and their own concurrency. A generic masked update cannot handle a protected sequence.
+
+### C# ground equipment
+
+Reference RegForge.Hse. Open the generated index off the UI thread. The factory chooses
+an independently owned transport for each endpoint. This example uses loopback for scalar
+operations. For hardware connect the corresponding RFGP port using the endpoint path or slot.
+Slots follow ascending byte address. Each transport sees local byte offsets, never a second
+addition of BaseAddress. Open validates map digests before opening links and checks each
+device with PING. It throws on setup failures and disposes already opened links.
+
+```csharp
+using var rack = SocClient.Open("out/soc/rack.hse.json",
+    ep => new InMemorySimTransport(ep.Manifest));
+var written = await rack.WritePhysicalAsync("CH.DRIVE.LEVEL", 1500, "mV");
+if (!written.Success) throw new IOException(written.Error!.Message);
+var volts = await rack.ReadPhysicalAsync("CH.DRIVE.LEVEL", "V");
+if (!volts.Success) throw new IOException(volts.Error!.Message);
+Console.WriteLine(volts.Value); // 1.5
+var operations = await rack.BatchAsync([
+    new("IP.GUARDED.LEVEL", 3), new("IP.PROTECTED", 7), new("IP.PROTECTED")
+]);
+if (!operations.Success) Console.WriteLine(operations.Error);
+```
+
+Use relative, case-insensitive paths. Fields retain SI conversion, LUT interpolation and
+saturation from their local manifest. Hardware aliases use their declared offset. Simple
+writes perform required unlock keys or a matching duplicate shadow write while holding the
+session gate. Hardware timing windows still apply. Mixed side effects, unsupported shadow
+and mask combinations, reset-only locks, conditional or indexed accesses and mailbox
+sequences require dedicated drivers. No generic read-modify-write is attempted on these paths.
+
+For an actual device use `WriteMemoryAsync("CH.TABLE", 3, 50)` and
+`ReadMemoryAsync("CH.TABLE", 3)` for the last word. Indices start at zero and use the
+declared stride. Push and pop use `PushAsync("CH.STREAM", 123)` and `PopAsync("CH.STREAM")`.
+Unmodified loopback does not emulate memory windows, FIFO state or coherent captures.
+Use `CommitAsync("CH.UPDATE", [7, 8])` to stage two words with hardware commit on the last
+word. `SnapshotAsync("CH.FREEZE")` reads the hardware capture word first. Both arrays follow
+ascending address order even on a big-endian device. Only declared hardware snapshots provide
+a coherent sample. A batch orders transactions on this client and cannot exclude another bus master.
+
+A batch first validates every request. Failures report Code, Path, Completed, Uncertain and
+the original exception. Completed counts complete logical operations. Uncertain means a device
+operation started and the effects may be partial. Reconcile with hardware before retrying any
+such operation. There is no rollback. Cancellation while queued or before dispatch cancels the task.
+Cancellation between completed batch entries returns a cancelled error and the completed count.
+An in-progress synchronous exchange or protected sequence runs to completion or its own timeout.
+
+### Python ground equipment
+
+With the RegForge Python runtime importable, use the same BENCH index as the Windows workbench.
+
+```python
+from regforge_hse import InMemorySimTransport, SocClient
+
+with SocClient.open("out/bench/soc/bench.hse.json",
+                    lambda ep: InMemorySimTransport(ep.manifest)) as bench:
+    bench.write("EAST.ADC1.CONTROL.GAIN", 3)
+    assert bench.read("WEST.ADC1.CONTROL.GAIN") == 5
+    assert bench.write_physical("CH.CAL.TRIM", -0.75, "V") == 254
+    assert bench.read_physical("CH.CAL.TRIM", "mV") == -1000
+```
+
+The TRIM field encodes half-volts in signed eight-bit two’s complement. A tie rounds away from zero. CURVE interpolates a calibration table, saturating to the nearest endpoint outside its range. The executable `examples/hierarchy/explorer.py` checks both conversions against the same examples as the C# client. This synchronous Python adapter uses the existing register driver and propagates its exceptions. The asynchronous batch, memory, FIFO and group operations above use C#. Both adapters require trusted generated indexes and independent transports for each endpoint.
 
 Continue with [08 · Bus adapters and a memory window](design-08.md).

@@ -1,5 +1,13 @@
 # Verification evidence
 
+## G69–G82 • host clients, Windows explorer and editor automation
+
+Windows SDK 11.0.101. The integrated implementation in tree `d4df921e9a9067e65818b0aea9dc7760826cbe41` passed all eight gates of `./scripts/verify_all.ps1`, with 458 xUnit passes, five opt-in skips and 13 Python passes. All 57 tests in ExchangeTests, InterchangeQualificationTests and OpenTitanInterchangeTests subsequently passed with both schemas, regtool and the SystemRDL compiler enabled.
+
+- Tree `e3494d74ba8efc8a4fb6918679158f439c3a111f` adds strengthened consumer and protocol assertions and manual clarifications. The CheckSoc command in the [system guide](soc.md) passed twice. Its final run exercised driver codes 21–24 in C99, C++, C#, Rust and Python. BOARD retained all 26 files on replay. DUAL completed 143 requests and cancelled one on reset. BENCH exercised six endpoints. All four [JSON lines](https://github.com/jeffadickson/RegForge/blob/main/examples/hierarchy/explorer.jsonl) returned success through the CLI.
+- `dotnet test tests/RegForge.Tests -c Release --no-build --filter "FullyQualifiedName~CommandServiceTests|FullyQualifiedName~LanguageServerTests|FullyQualifiedName~SystemExplorerTests" --collect "XPlat Code Coverage"` passed 10/10. Coverlet 10.1.1 measured 73/100 line entries and 28/62 branches for CommandService including generated state machines, 101/112 and 96/128 for LanguageServer, and 67/474 and 21/483 for Program. The isolated host suite passed 28/28, with 591/621 lines and 582/784 branches across SocBindings, SocHostIndex, BindingAudit, SocHostAudit, SocClient and SystemExplorer before the replay-order correction.
+- Windows screenshots at 96 DPI and larger simulated fonts exposed selection and scaling faults, corrected before integration. Windows loopback exercised failed reconnection and recovery. Physical hardware, native 150 percent DPI and GUI and Python line coverage remain unmeasured. Negative tests include corrupt maps, malformed frames, cancellation, interrupted writes and injected FIFO errors. No separate Stryker or generalized input fuzz campaign ran on the Windows GUI or protocol servers.
+
 ## G53–G68 • interchange profiles and independent consumers
 
 Windows SDK 11.0.101. The first integrated tree `96365b29b763dece0464a5511ec836aa7e5ec6fb` passed 450 .NET tests before the final OpenTitan adapter changes. Final evidence for `b0303f49ce967eb3cf7c559123cfa1d9884a6ac3` (before this entry) follows.

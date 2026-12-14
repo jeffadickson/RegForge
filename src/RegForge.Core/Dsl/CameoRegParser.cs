@@ -9,6 +9,7 @@ namespace RegForge.Core.Dsl;
 /// </summary>
 public sealed partial class CameoRegParser
 {
+    private IReadOnlyDictionary<string,string>? _buffers;
     private readonly List<Token> _tokens;
     private readonly List<Diagnostic> _diagnostics;
     private readonly string _file;
@@ -35,7 +36,7 @@ public sealed partial class CameoRegParser
         string source,
         string file = "<input>",
         Dictionary<string, ulong>? paramOverrides = null,
-        HashSet<string>? visitedImports = null, Packing.PackingSession? packing = null)
+        HashSet<string>? visitedImports = null, Packing.PackingSession? packing = null, IReadOnlyDictionary<string,string>? buffers = null)
     {
         var diagnostics = new List<Diagnostic>();
         var lexer = new CameoRegLexer(source, file);
@@ -44,6 +45,7 @@ public sealed partial class CameoRegParser
         if (!string.IsNullOrEmpty(file) && File.Exists(file))
             visited.Add(Path.GetFullPath(file));
         var parser = new CameoRegParser(tokens, diagnostics, file, paramOverrides, visited);
+        parser._buffers = buffers;
         parser._packing = packing ?? new();
         var block = parser.ParseDocument();
         return (block, diagnostics);
@@ -284,7 +286,7 @@ public sealed partial class CameoRegParser
             : Directory.GetCurrentDirectory();
         string fullPath = Path.IsPathRooted(rawPath) ? rawPath : Path.GetFullPath(Path.Combine(baseDir ?? ".", rawPath));
 
-        if (!File.Exists(fullPath))
+        if (_buffers?.ContainsKey(fullPath) != true && !File.Exists(fullPath))
         {
             _diagnostics.Add(new Diagnostic(DiagnosticSeverity.Error, "RF110",
                 $"Imported file '{rawPath}' not found (resolved to '{fullPath}').", pathTok.Span));
@@ -295,8 +297,8 @@ public sealed partial class CameoRegParser
             return; // Already imported (cycle-safe)
 
         block.Imports.Add(rawPath);
-        string src = File.ReadAllText(fullPath);
-        var (imported, impDiags) = Parse(src, fullPath, _paramOverrides, _visitedImports);
+        string src = _buffers != null && _buffers.TryGetValue(fullPath, out var edited) ? edited : File.ReadAllText(fullPath);
+        var (imported, impDiags) = Parse(src, fullPath, _paramOverrides, _visitedImports, buffers: _buffers);
         block.ImportEdges.AddRange(imported.ImportEdges);
         _diagnostics.AddRange(impDiags);
 

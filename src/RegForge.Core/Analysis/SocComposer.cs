@@ -165,6 +165,7 @@ public static class SocComposer
                 layout.Views?.Emit(layout, sorted, files);
             }
             SocModules.Generate(key, sorted, files, previous, jobs, dependencies);
+            SocHostIndex.Generate(manifest.Name, sorted, files, layout);
         }
 
         if (!diags.Any(x => x.Severity == DiagnosticSeverity.Error))

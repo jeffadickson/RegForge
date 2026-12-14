@@ -10,7 +10,10 @@ internal static class Program
     {
         ApplicationConfiguration.Initialize();
         string? initialManifest = args.Length > 0 && File.Exists(args[0]) ? args[0] : null;
-        Application.Run(new HseInspectorForm(initialManifest));
+        if (initialManifest?.EndsWith(".hse.json", StringComparison.OrdinalIgnoreCase) == true)
+            Application.Run(new SystemExplorerForm(initialManifest));
+        else
+            Application.Run(new HseInspectorForm(initialManifest));
     }
 }
 
@@ -85,6 +88,13 @@ public sealed class HseInspectorForm : Form
         var loadBtn = new Button { Text = "Load .regmap.json...", AutoSize = true };
         loadBtn.Click += (_, _) => BrowseManifest();
 
+        var systemBtn = new Button { Text = "Open system…", AutoSize = true };
+        systemBtn.Click += (_, _) =>
+        {
+            using var file = new OpenFileDialog { Filter = "System index (*.hse.json)|*.hse.json" };
+            if (file.ShowDialog(this) == DialogResult.OK) new SystemExplorerForm(file.FileName).Show(this);
+        };
+
         var connectBtn = new Button { Text = "Connect & PING", AutoSize = true };
         connectBtn.Click += (_, _) => ConnectAndPing();
 
@@ -106,14 +116,14 @@ public sealed class HseInspectorForm : Form
         topPanel.Controls.AddRange(
         [
             new Label { Text = "Manifest:", AutoSize = true, Padding = new Padding(0, 6, 0, 0) },
-            _manifestPathBox, loadBtn, _simRadio, _tcpRadio, _tcpEndpointBox,
+            _manifestPathBox, loadBtn, systemBtn, _simRadio, _tcpRadio, _tcpEndpointBox,
             connectBtn, refreshBtn, injectSeuBtn, injectTmrBtn, scrubBtn, snapBtn,
             _pingStatusLbl, _healthStatusLbl
         ]);
 
         // Main Split: Left Register Map | Right Bitfield Editor + Packet Monitor
-        var mainSplit = new SplitContainer { Dock = DockStyle.Fill, SplitterDistance = 540 };
-        var rightSplit = new SplitContainer { Dock = DockStyle.Fill, Orientation = Orientation.Horizontal, SplitterDistance = 420 };
+        var mainSplit = new SplitContainer { Dock = DockStyle.Fill, Size = new Size(1200, 640), SplitterDistance = 540 };
+        var rightSplit = new SplitContainer { Dock = DockStyle.Fill, Size = new Size(640, 640), Orientation = Orientation.Horizontal, SplitterDistance = 420 };
 
         _regGrid.Columns.Add("Offset", "Offset");
         _regGrid.Columns.Add("Name", "Register");
@@ -170,6 +180,11 @@ public sealed class HseInspectorForm : Form
 
     private void LoadManifest(string path)
     {
+        if (path.EndsWith(".hse.json", StringComparison.OrdinalIgnoreCase))
+        {
+            new SystemExplorerForm(path).Show(this);
+            return;
+        }
         _manifestPathBox.Text = path;
         ConnectAndPing();
     }

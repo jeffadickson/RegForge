@@ -40,7 +40,7 @@ public sealed class SocExportTests
         Assert.DoesNotContain("__", cpp);
         Assert.Equal(5, cpp.Split("kBase_").Length - 1);
         const string gain = "0x40002800, 0xF0, 4, 4, 3, \"rw/ByteStrobe/None/\"";
-        foreach (var category in new[] { "soc-cs", "soc-python", "soc-rust", "soc-cpp" })
+        foreach (var category in new[] { "soc-cs", "soc-python", "soc-rust", "soc-cpp", "soc-c" })
         {
             var file = board.Files.Single(x => x.Category == category);
             Assert.Contains(gain, file.Content);

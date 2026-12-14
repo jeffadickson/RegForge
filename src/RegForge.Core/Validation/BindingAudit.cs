@@ -35,6 +35,8 @@ public static class BindingAudit
                 bool direct = accesses.All(a => a is FieldAccess.W1s or FieldAccess.W1c or FieldAccess.W1t or FieldAccess.W1p);
                 bool special = register.Kind != RegisterKind.Standard || register.IsExternal || register.IsLockRegister ||
                     register.Hardening == HardeningKind.Shadow || register.WriteMask != WriteMaskMode.ByteStrobe ||
+                    register.MailboxGroup != null || register.Indirect != null || register.ReadCondition != null ||
+                    register.WriteCondition != null || register.SnapshotGroup != null || register.CommitGroup != null ||
                     !string.IsNullOrEmpty(register.LockName);
                 if (special || (!direct && accesses.Any(a => a != FieldAccess.Rw))) flags += 8;
                 else if (direct) flags += 4;
@@ -66,6 +68,18 @@ public static class BindingAudit
             }
             if (!started || remaining.Count != 0) throw new InvalidDataException($"Incomplete {kind} bindings for {name}.");
         }
-        return $"{expected.Count} field paths verified in four languages";
+        var macros = expected.ToDictionary(x => $"RF_{name.ToUpperInvariant()}__{x.Key.Replace(".", "__")}",
+            x => x.Value);
+        foreach (var line in files.Single(f => f.Category == "soc-c").Content.Split('\n'))
+        {
+            if (!line.StartsWith("#define", StringComparison.Ordinal)) continue;
+            var decl = Regex.Match(line.TrimEnd(), @"^#define (\w+) \(\(rf_field\)\{(.*)\}\)$");
+            if (!decl.Success || !macros.Remove(decl.Groups[1].Value, out var data) ||
+                decl.Groups[2].Value != data)
+                throw new InvalidDataException($"Unexpected C binding: {line}.");
+        }
+        if (macros.Count != 0) throw new InvalidDataException("Incomplete C bindings.");
+        SocHostAudit.Verify(files, instances, name);
+        return $"{expected.Count} field paths verified in five languages and {instances.Count} HSE routes";
     }
 }

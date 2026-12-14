@@ -60,3 +60,35 @@ dotnet run --project tests/RegForge.SerialLoopback -c Release
 A pseudo-terminal tests the OS serial interface. Physical timing, adapter drivers, cable quality and the hardware image require separate checks.
 
 Continue with [Decoding an RFGP frame](protocol.md).
+
+## Use an editor with Cameo-Reg
+
+Start `regforge lsp` as a language server using standard input and output. For the development build choose `dotnet` as the executable and pass the absolute path of regforge.dll followed by `lsp`. Associate the server with local .rfg files. It implements [LSP 3.17](https://microsoft.github.io/language-server-protocol/specifications/lsp/3.17/specification/) full-document synchronization, parser diagnostics, completion and definition lookup.
+
+Open a source file and one of its imports. Change a constant in the imported file without saving. The server checks the open parents against that buffer and navigates to the edited declaration. Closing the buffer restores the file on disk. Completion and navigation use the first matching declaration in the current document and its import walk. Duplicate names can be ambiguous. Save and run the compiler for the complete design and hardware audit. The server accepts file URIs, UTF-16 cursor positions and UTF-8 messages up to 16 MiB.
+
+## Run the explorer without a window
+
+Use a generated system .hse.json index. The CLI explorer retains a simulated device for the lifetime of one process. The example below takes a snapshot and samples a watched field in the same session. Set `$index` to the full path of the BENCH index. Run the [checkout setup](index.md) first.
+
+```powershell
+if (!(Test-Path -LiteralPath (Split-Path -Parent $index) -PathType Container)) { throw $index }
+if (!(Test-Path -LiteralPath $index -PathType Leaf)) { throw $index }
+if (!(Test-Path -LiteralPath 'examples/hierarchy' -PathType Container)) { throw 'Missing examples' }
+Get-Content -LiteralPath 'examples/hierarchy/explorer.jsonl' | dotnet $cli explorer $index
+if ($LASTEXITCODE) { throw 'Read the failed command in the reply stream' }
+```
+
+Each input line produces a reply. Use `explorer.compare` to preview changes and pass the returned configuration and receipt to `explorer.restore`. A restore changes device state. Capture the previous values and compare again if a reversal is needed. A history read does not trigger another sample. A new process starts a fresh simulation.
+
+## Connect an MCP client
+
+Use the same executable with `mcp` as its argument. This is a stdio server using [ModelContextProtocol.Core 2.4.1](https://www.nuget.org/packages/ModelContextProtocol.Core/2.4.1). Set the working directory to the project root. Invoke `tools/list` for the current input schemas. To validate an existing block, send this object as the parameters of `tools/call`.
+
+```json
+{"name":"regforge.validate","arguments":{"input":"examples/03_minimal_direct.rfg"}}
+```
+
+Compiler tools share the registered CLI handlers. Use `input` and an optional array of separate switch and value strings named `options`. For `regforge.pack`, provide `output` as well. The diff tool takes `before`, `after`, `system` and `markdown`. Measurement takes an objective, an empty directory and a list of candidates. Check the returned success flag, exit code, output and diagnostics even when the protocol call succeeds. Published file writes persist. Cancellation before dispatch prevents a command from starting. An accepted compiler operation runs through publication.
+
+Explorer tools take an `index` path and an `arguments` object. For example, call `explorer.map` with an empty arguments object. The GUI, CLI and MCP tools dispatch the same typed explorer operations. Each MCP session retains one active simulated index. Selecting a different index replaces it. The compiler tools can write files and the separate HSE command can open real transports, so use a trusted local client and review requested paths and transport options.

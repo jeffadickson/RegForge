@@ -1215,3 +1215,157 @@ The explicit OpenTitan reference import shall preserve the physical register add
 COMMENT: >>>
 G62. ReferenceInterchange.OpenTitan and OpenTitanInterchangeTests use examples/interchange/rfprobe.hjson. The translation manual records the pinned upstream regtool C header comparison. This scope covers model interchange and excludes executable equivalence of generated hardware.
 <<<
+
+[REQUIREMENT]
+UID: RF-HOST-G69
+STATUS: Draft
+TITLE: Provide hierarchical C field accessors
+STATEMENT: >>>
+G69. Compile C99 consumers and check addressing, masks, permissions and side effects against the other language bindings.
+<<<
+COMMENT: >>>
+SocBindings, BindingAudit, SocExportTests and CheckSoc. See engineering/pages/evidence.md for scope.
+<<<
+
+[REQUIREMENT]
+UID: RF-HOST-G70
+STATUS: Draft
+TITLE: Build hierarchical HSE and GSE clients automatically
+STATEMENT: >>>
+G70. Load a system map and access repeated leaves without manual address translation in C# and Python.
+<<<
+COMMENT: >>>
+SocHostIndex, SocHostAudit, SocClient, regforge_hse.soc, SocClientTests and explorer.py. See engineering/pages/evidence.md for scope.
+<<<
+
+[REQUIREMENT]
+UID: RF-HOST-G71
+STATUS: Draft
+TITLE: Expose physical units in hierarchical bindings
+STATEMENT: >>>
+G71. Verify scaled, signed and table-driven conversions with units, rounding, bounds and parity across languages.
+<<<
+COMMENT: >>>
+SocClient, FieldSpec, FieldManifest, SocClientTests and explorer.py. See engineering/pages/evidence.md for scope.
+<<<
+
+[REQUIREMENT]
+UID: RF-HOST-G72
+STATUS: Draft
+TITLE: Generate system shadow and lock sequences
+STATEMENT: >>>
+G72. Check ordered writes, key steps, failed attempts, recovery and relock against simulated hardware.
+<<<
+COMMENT: >>>
+SocClient, RegForgeClient, SocClientTests and explorer.py. See engineering/pages/evidence.md for scope.
+<<<
+
+[REQUIREMENT]
+UID: RF-HOST-G73
+STATUS: Draft
+TITLE: Add hierarchical FIFO and memory-window APIs
+STATEMENT: >>>
+G73. Exercise indexing, bounds, full and empty behavior and avoid unintended side-effect accesses.
+<<<
+COMMENT: >>>
+SocClient, SocClientTests and host_ports.rfg. See engineering/pages/evidence.md for scope.
+<<<
+
+[REQUIREMENT]
+UID: RF-HOST-G74
+STATUS: Draft
+TITLE: Support asynchronous cancellable hierarchical access
+STATEMENT: >>>
+G74. Test cancellation before dispatch, in flight and after completion without losing subsequent responses.
+<<<
+COMMENT: >>>
+SocClient and SocClientTests. See engineering/pages/evidence.md for scope.
+<<<
+
+[REQUIREMENT]
+UID: RF-HOST-G75
+STATUS: Draft
+TITLE: Batch register operations and coherent reads
+STATEMENT: >>>
+G75. Validate transaction ordering, partial failures, group consistency and round-trip count.
+<<<
+COMMENT: >>>
+SocClient and SocClientTests. See engineering/pages/evidence.md for scope.
+<<<
+
+[REQUIREMENT]
+UID: RF-HOST-G76
+STATUS: Draft
+TITLE: Propagate structured errors in generated bindings
+STATEMENT: >>>
+G76. Preserve timeout, denied, malformed and device errors across all bindings without converting failures to data.
+<<<
+COMMENT: >>>
+SocBindings, SocClient, SocClientTests and CheckSoc. See engineering/pages/evidence.md for scope.
+<<<
+
+[REQUIREMENT]
+UID: RF-HOST-G77
+STATUS: Draft
+TITLE: Browse full register hierarchy in the GUI
+STATEMENT: >>>
+G77. Load repeated subsystems, navigate fields and verify edits address only the selected instance.
+<<<
+COMMENT: >>>
+SystemExplorer, SystemExplorerForm and SystemExplorerTests. See engineering/pages/evidence.md for scope.
+<<<
+
+[REQUIREMENT]
+UID: RF-HOST-G78
+STATUS: Draft
+TITLE: Add live watch lists and historical traces
+STATEMENT: >>>
+G78. Watch multiple devices with timestamps, disconnect recovery and bounded history while preserving responsiveness.
+<<<
+COMMENT: >>>
+SystemExplorer, SystemExplorerForm and SystemExplorerTests. See engineering/pages/evidence.md for scope.
+<<<
+
+[REQUIREMENT]
+UID: RF-HOST-G79
+STATUS: Draft
+TITLE: Save, restore and compare hierarchical configurations
+STATEMENT: >>>
+G79. Round-trip settings by path and schema, reject mismatches and handle partial restoration safely.
+<<<
+COMMENT: >>>
+SystemExplorer, SystemExplorerForm and SystemExplorerTests. See engineering/pages/evidence.md for scope.
+<<<
+
+[REQUIREMENT]
+UID: RF-HOST-G82
+STATUS: Draft
+TITLE: Visualize interactive address maps and bit packing
+STATEMENT: >>>
+G82. Navigate gaps, fields, reservations, grouping and overlaps and compare displayed values with emitted maps.
+<<<
+COMMENT: >>>
+SystemExplorerMap, SocHostIndex and SystemExplorerTests. See engineering/pages/evidence.md for scope.
+<<<
+
+[REQUIREMENT]
+UID: RF-EDITOR
+STATUS: Draft
+TITLE: Unsaved Cameo-Reg files
+STATEMENT: >>>
+A language server shall diagnose open documents with their edited imports, list completions and resolve definitions without writing buffers to disk.
+<<<
+COMMENT: >>>
+Inferred scope G80. RegForge.Cli.LanguageServer, CameoRegParser and LanguageServerTests. See engineering/pages/evidence.md for scope.
+<<<
+
+[REQUIREMENT]
+UID: RF-COMMANDS
+STATUS: Draft
+TITLE: Explorer and compiler automation
+STATEMENT: >>>
+The CLI, explorer and MCP server shall expose shared explorer operations with typed arguments, consistent validation and explicit outcomes. Compiler tools shall dispatch the registered command handlers and preserve process errors.
+<<<
+COMMENT: >>>
+Inferred scope G81. RegForge.Cli.CommandService, RegForge.Hse.SystemExplorer, Program and CommandServiceTests. See engineering/pages/evidence.md for scope.
+<<<

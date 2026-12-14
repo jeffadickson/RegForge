@@ -1,0 +1,11 @@
+// Open the generated soc/bench.hse.json to inspect repeated ADC paths and sample channels.
+soc BENCH {
+    origin = 0x80000000
+    import "host_ports.rfg" as channels
+    import "effects.rfg" as control
+    import "sensors.soc.cameo" as sensors
+    instance CH : channels { address = 0 }
+    instance IP : control { address = 256B }
+    instance WEST : sensors { address = 4KB size = 4KB }
+    instance EAST : sensors { address = 8KB size = 4KB }
+}

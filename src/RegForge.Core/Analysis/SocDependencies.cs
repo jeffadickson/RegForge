@@ -115,7 +115,7 @@ internal sealed class SocDependencies
     internal bool RestoreBindings(string name, List<GeneratedFile> files)
     {
         var batch = new List<GeneratedFile>();
-        foreach (var (suffix, kind) in new[] { ("cs","cs"), ("hpp","cpp"), ("rs","rust"), ("py","python") })
+        foreach (var (suffix, kind) in new[] { ("h","c"), ("cs","cs"), ("hpp","cpp"), ("rs","rust"), ("py","python") })
         {
             string path = $"soc/{name}_fields.{suffix}";
             if (!TryRead(path, _aggregate, out var text)) return false;

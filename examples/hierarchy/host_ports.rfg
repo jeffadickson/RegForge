@@ -1,0 +1,23 @@
+// A calibration field, canonical alias, wide commits, coherent captures, memory and a streaming port.
+@regblock(name = "host_ports", addr_width = 8, data_width = 32, auto_health = false)
+block host_ports {
+    @reg(offset = 0)
+    reg DRIVE { field LEVEL [7:0] : rw = 0, scale = 0.5, units = "V" }
+    @reg(offset = 4)
+    reg CONFIG { field RUN [0] : rw = 0 }
+    @reg(offset = 8, alias_of = "CONFIG")
+    reg MIRROR { field RUN [0] : rw = 0 }
+    @reg(offset = 12, kind = "fifo_bi")
+    reg STREAM { field DATA [31:0] : rw = 0 }
+    @mem_window(offset = 16, depth = 4)
+    mem_window TABLE;
+    @reg(offset = 32, width = 64, commit_group = "UPDATE")
+    reg PERIOD { field COUNT [63:0] : rw = 0 }
+    @reg(offset = 40, width = 64, snapshot_group = "FREEZE")
+    reg TIMEBASE { field TICKS [63:0] : ro = 0, hw = w }
+    @reg(offset = 48)
+    reg CAL {
+        field TRIM [7:0] : rw = 0, scale = 0.5, signed = true, units = "V"
+        field CURVE [15:8] : rw = 0, lut = [(0,0.0),(4,2.0),(8,4.0)], units = "V"
+    }
+}

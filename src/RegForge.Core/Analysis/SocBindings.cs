@@ -54,6 +54,8 @@ internal static class SocBindings
                     {
                         bool sequenced = reg.IsLockRegister || !string.IsNullOrEmpty(reg.LockName)
                             || reg.Hardening == HardeningKind.Shadow || reg.WriteMask != WriteMaskMode.ByteStrobe
+                            || reg.CommitGroup != null || reg.SnapshotGroup != null || reg.WriteCondition != null
+                            || reg.ReadCondition != null || reg.Indirect != null || reg.MailboxGroup != null
                             || reg.Kind != RegisterKind.Standard || reg.IsExternal;
                         bool plain = reg.Fields.All(x => x.Access is FieldAccess.Rw or FieldAccess.Ro or FieldAccess.RoConst);
                         bool pulse = reg.Fields.All(x => x.Access is FieldAccess.W1c or FieldAccess.W1s or FieldAccess.W1t
@@ -70,12 +72,13 @@ internal static class SocBindings
             }
         }
 
+        var c = new StringBuilder(C).AppendLine();
         var cs = new StringBuilder(Cs).AppendLine().AppendLine($"public static class {top}").AppendLine("{");
         var cpp = new StringBuilder(Cpp).AppendLine().AppendLine($"namespace {top} {{");
         var rust = new StringBuilder(Rust).AppendLine().AppendLine($"#[allow(non_snake_case)] pub mod {top} {{");
         var py = new StringBuilder(Python).AppendLine().AppendLine($"class {top}:");
         int index = 0;
-        void Emit(Scope scope, int depth)
+        void Emit(Scope scope, int depth, string path)
         {
             string pad = new(' ', depth * 4);
             string storage = depth == 1 ? "static " : "";
@@ -88,13 +91,14 @@ internal static class SocBindings
                 cpp.AppendLine($"{pad}namespace {key} {{");
                 rust.AppendLine($"{pad}pub mod {key} {{");
                 py.AppendLine($"{pad}class {key}:");
-                Emit(child, depth + 1);
+                Emit(child, depth + 1, path + "__" + key);
                 cs.AppendLine(pad + "}");
                 cpp.AppendLine(pad + "}");
                 rust.AppendLine(pad + "}");
             }
             foreach (var (field, args) in scope.Fields)
             {
+                c.AppendLine($"#define RF_{path}__{field} ((rf_field){{{args}}})");
                 cs.AppendLine($"{pad}public RfField {field} => new({args});");
                 cpp.AppendLine($"{pad}inline constexpr RfField {field}{{{args}}};");
                 string up = string.Concat(Enumerable.Repeat("super::", depth));
@@ -102,19 +106,63 @@ internal static class SocBindings
                 py.AppendLine($"{pad}{field} = RfField({args})");
             }
         }
-        Emit(root, 1);
+        Emit(root, 1, top);
         string prefix = $"soc/{system.ToLowerInvariant()}_fields";
+        files.Add(new(prefix + ".h", c.ToString(), "soc-c"));
         files.Add(new(prefix + ".cs", cs.AppendLine("}").ToString(), "soc-cs"));
         files.Add(new(prefix + ".hpp", cpp.AppendLine("}").ToString(), "soc-cpp"));
         files.Add(new(prefix + ".rs", rust.AppendLine("}").ToString(), "soc-rust"));
         files.Add(new(prefix + ".py", py.ToString(), "soc-python"));
     }
 
+    private const string C = """
+        /* Generated C99. Byte addresses. Nonzero transport codes pass through unchanged. */
+        #pragma once
+        #include <stdint.h>
+        typedef struct { uint64_t address, mask; unsigned shift, bytes, permissions; const char *policy; } rf_field;
+        typedef struct { int transport; enum { RF_OK, RF_MODE, RF_RANGE, RF_IO } status; uint64_t value; } rf_result;
+        typedef int (*rf_read_fn)(void *, uint64_t, unsigned, uint64_t *);
+        typedef int (*rf_write_fn)(void *, rf_field, uint64_t);
+        static inline rf_result rf_read(void *ctx, rf_read_fn bus, rf_field field) {
+            if (!(field.permissions & 1u)) return (rf_result){0, RF_MODE, 0};
+            uint64_t word = 0;
+            int code = bus(ctx, field.address, field.bytes, &word);
+            if (code) return (rf_result){code, RF_IO, 0};
+            return (rf_result){0, RF_OK, (word & field.mask) >> field.shift};
+        }
+        static inline rf_result rf_store(void *ctx, rf_write_fn bus, rf_field field, uint64_t value, unsigned mode) {
+            if ((field.permissions & 14u) != mode) return (rf_result){0, RF_MODE, 0};
+            if (value > (field.mask >> field.shift)) return (rf_result){0, RF_RANGE, 0};
+            int code = bus(ctx, field, value << field.shift);
+            return (rf_result){code, code ? RF_IO : RF_OK, 0};
+        }
+        static inline rf_result rf_write(void *ctx, rf_write_fn masked, rf_field field, uint64_t value) {
+            return rf_store(ctx, masked, field, value, 2);
+        }
+        static inline rf_result rf_command(void *ctx, rf_write_fn word, rf_field field, uint64_t value) {
+            return rf_store(ctx, word, field, value, 6);
+        }
+        """;
+
     private const string Cs = """
         // Generated register fields. Addresses are bytes. Write receives positioned bits and metadata.
         using System;
         public readonly record struct RfField(ulong Address, ulong Mask, int Shift, int Bytes, int Permissions, string Policy)
         {
+            public readonly record struct Result(string Code, int Transport, ulong Value);
+            public Result TryRead(Func<ulong, int, (int Code, ulong Word)> bus)
+            {
+                if ((Permissions & 1) == 0) return new("denied", 0, 0);
+                var reply = bus(Address, Bytes);
+                return reply.Code == 0 ? new("ok", 0, (reply.Word & Mask) >> Shift) : new("io", reply.Code, 0);
+            }
+            public Result TryWrite(Func<RfField, ulong, int> bus, ulong value, bool direct = false)
+            {
+                if ((Permissions & 14) != (direct ? 6 : 2)) return new("denied", 0, 0);
+                if (value > (Mask >> Shift)) return new("range", 0, 0);
+                int code = bus(this, value << Shift);
+                return new(code == 0 ? "ok" : "io", code, 0);
+            }
             public ulong Read(Func<ulong, int, ulong> read) => (Permissions & 1) == 0
                 ? throw new InvalidOperationException("Write-only field") : (read(Address, Bytes) & Mask) >> Shift;
             public void Command(Action<ulong, int, ulong> writeWord, ulong value)
@@ -140,6 +188,26 @@ internal static class SocBindings
             std::uint64_t address, mask;
             unsigned shift, bytes, permissions;
             const char* policy;
+            struct result {
+                enum class status { ok, denied, range, io };
+                status state;
+                int transport;
+                std::uint64_t value;
+            };
+            // The driver returns zero on success and its own error code on failure.
+            template<class Read> result try_read(Read bus) const {
+                if (!(permissions & 1u)) return {result::status::denied, 0, 0};
+                std::uint64_t word{};
+                int code = bus(address, bytes, word);
+                if (code) return {result::status::io, code, 0};
+                return {result::status::ok, 0, (word & mask) >> shift};
+            }
+            template<class Write> result try_write(Write bus, std::uint64_t value, bool direct = false) const {
+                if ((permissions & 14u) != (direct ? 6u : 2u)) return {result::status::denied, 0, 0};
+                if (value > (mask >> shift)) return {result::status::range, 0, 0};
+                int code = bus(*this, value << shift);
+                return {code ? result::status::io : result::status::ok, code, 0};
+            }
             template<class Read> bool read(Read bus, std::uint64_t& result) const {
                 if (!(permissions & 1u)) return false;
                 result = (bus(address, bytes) & mask) >> shift;
@@ -159,7 +227,18 @@ internal static class SocBindings
         // Byte address, mask, shift, byte width, read/write flags, policy.
         #[derive(Clone, Copy)]
         pub struct RfField(pub u64, pub u64, pub u32, pub u32, pub u8, pub &'static str);
+        #[derive(Debug, PartialEq)]
+        pub enum RfError<E> { Denied, Range, Transport(E) }
         impl RfField {
+            pub fn try_read<E>(self, bus: impl FnOnce(u64, u32) -> Result<u64, E>) -> Result<u64, RfError<E>> {
+                if self.4 & 1 == 0 { return Err(RfError::Denied); }
+                bus(self.0, self.3).map(|word| (word & self.1) >> self.2).map_err(RfError::Transport)
+            }
+            pub fn try_write<E>(self, bus: impl FnOnce(Self, u64) -> Result<(), E>, value: u64, direct: bool) -> Result<(), RfError<E>> {
+                if self.4 & 14 != (if direct {6} else {2}) { return Err(RfError::Denied); }
+                if value > (self.1 >> self.2) { return Err(RfError::Range); }
+                bus(self, value << self.2).map_err(RfError::Transport)
+            }
             pub fn read(self, bus: impl FnOnce(u64, u32) -> u64) -> Option<u64> {
                 (self.4 & 1 != 0).then(|| (bus(self.0, self.3) & self.1) >> self.2)
             }
@@ -175,6 +254,11 @@ internal static class SocBindings
     private const string Python = """
         # Generated field descriptors. Bus callbacks handle register-specific write policy.
         from typing import NamedTuple
+        class RfResult(NamedTuple):
+            code: str
+            transport: int
+            value: object
+
         class RfField(NamedTuple):
             address: int
             mask: int
@@ -182,6 +266,22 @@ internal static class SocBindings
             size: int
             permissions: int
             policy: str
+
+            def try_read(self, bus):
+                if not self.permissions & 1:
+                    return RfResult("denied", 0, None)
+                code, word = bus(self.address, self.size)
+                if code:
+                    return RfResult("io", code, None)
+                return RfResult("ok", 0, (word & self.mask) >> self.shift)
+
+            def try_write(self, bus, value, direct=False):
+                if self.permissions & 14 != (6 if direct else 2):
+                    return RfResult("denied", 0, None)
+                if not 0 <= value <= (self.mask >> self.shift):
+                    return RfResult("range", 0, None)
+                code = bus(self, value << self.shift)
+                return RfResult("io" if code else "ok", code, None)
 
             def read(self, bus):
                 if not self.permissions & 1:

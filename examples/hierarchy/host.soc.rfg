@@ -1,0 +1,7 @@
+soc RACK {
+    origin = 0x80000000
+    import "host_ports.rfg" as channels
+    import "effects.rfg" as control
+    instance CH : channels { address = 0 }
+    instance IP : control { address = 256B }
+}

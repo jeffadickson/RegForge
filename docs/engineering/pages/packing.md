@@ -314,7 +314,7 @@ The `area` objective minimizes routed logic-cell usage. `routing` minimizes the 
 
 An impossible group, inconsistent input, search timeout or compiler error yields no proposal. Each region has a 30-second search budget shared with any requested cross-check. A large or tightly constrained search can still take exponential time. Keep the last accepted file. Revisit mandatory groups and alignment before reducing constraints. For example two one-bit fields aligned to bit multiples of eight cannot share an eight-bit word. No amount of extra words resolves that group.
 
-The CLI requires an existing parent directory and refuses to replace a destination. On success, inspect the file before adopting it. Compare candidate revisions with [diff](diff.md). Programmatic callers use `RegForge.Core.Packing.RegisterPacker.Pack` with a typed PackingRequest or a JSON string. Check PackingResult.Success before using Source or RegisterCount. The API itself writes no files. There is no MCP adapter for this operation yet.
+The CLI requires an existing parent directory and refuses to replace a destination. On success, inspect the file before adopting it. Compare candidate revisions with [diff](diff.md). Programmatic callers use `RegForge.Core.Packing.RegisterPacker.Pack` with a typed PackingRequest or a JSON string. Check PackingResult.Success before using Source or RegisterCount. The API itself writes no files. The [MCP server](hse.md) exposes `regforge.pack` with `input`, `output` and optional switches.
 
 ## Ordinary source placement
 

@@ -1,0 +1,4 @@
+{"operation":"explorer.capture"}
+{"operation":"explorer.watch","arguments":{"path":"EAST.ADC1.CONTROL.GAIN","enabled":true}}
+{"operation":"explorer.sample"}
+{"operation":"explorer.history"}

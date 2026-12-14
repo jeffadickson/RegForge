@@ -11,6 +11,29 @@ namespace RegForge.Cli;
 
 public static class Program
 {
+    // Registered commands share one parser and handler across the process and stdio tools.
+    internal static IReadOnlyDictionary<string, Func<string[], int>> Commands { get; } =
+        new Dictionary<string, Func<string[], int>>(StringComparer.Ordinal)
+        {
+            ["pack"] = args => RunPack(args),
+            ["measure-pack"] = args => RunMeasurePack(args),
+            ["audit"] = args => RunGenerate(args, auditOnly: true),
+            ["generate"] = args => RunGenerate(args),
+            ["gen"] = args => RunGenerate(args),
+            ["validate"] = args => RunValidate(args),
+            ["check"] = args => RunValidate(args),
+            ["inspect"] = args => RunInspect(args),
+            ["info"] = args => RunInspect(args),
+            ["hse"] = args => RunHse(args),
+            ["diff"] = args => RunDiff(args),
+            ["soc"] = args => RunSoc(args),
+            ["translate"] = args => RunTranslate(args),
+            ["tr"] = args => RunTranslate(args),
+            ["llm-guide"] = args => RunLlmGuide(),
+            ["llm"] = args => RunLlmGuide(),
+            ["init"] = args => RunInit(args),
+        };
+
     public static int Main(string[] args)
     {
         if (args.Length == 0 || args[0] is "-h" or "--help" or "help")
@@ -27,19 +50,10 @@ public static class Program
             using var stage = RegForgeLog.Stage("command");
             int exitCode = command switch
             {
-                "pack" => RunPack(args[1..]),
-                "measure-pack" => RunMeasurePack(args[1..]),
-                "audit" => RunGenerate(args[1..], auditOnly: true),
-                "generate" or "gen" => RunGenerate(args[1..]),
-                "validate" or "check" => RunValidate(args[1..]),
-                "inspect" or "info" => RunInspect(args[1..]),
-                "hse" => RunHse(args[1..]),
-                "diff" => RunDiff(args[1..]),
-                "soc" => RunSoc(args[1..]),
-                "translate" or "tr" => RunTranslate(args[1..]),
-                "llm-guide" or "llm" => RunLlmGuide(),
-                "init" => RunInit(args[1..]),
-                _ => UnknownCommand(args[0])
+                "lsp" => new LanguageServer().Run(Console.OpenStandardInput(), Console.OpenStandardOutput()),
+                "mcp" => CommandService.Run(true, args[1..]).GetAwaiter().GetResult(),
+                "explorer" => CommandService.Run(false, args[1..]).GetAwaiter().GetResult(),
+                _ => Commands.TryGetValue(command, out var execute) ? execute(args[1..]) : UnknownCommand(args[0])
             };
             RegForgeLog.Info("result", $"Command completed", ("command", command), ("exitCode", exitCode));
             return exitCode;
@@ -605,6 +619,9 @@ Usage:
   regforge inspect   <spec.(rfg|rdl|yaml|json)>
   regforge hse       <file.regmap.json> [--sim | --tcp host:port | --serial PORT [--baud N]] [--ping] [--health] [--dump]
   regforge init      <block_name> [-o file.rfg]
+  regforge lsp       (language server over stdio)
+  regforge mcp       (MCP server over stdio)
+  regforge explorer  <system.hse.json> [explorer.operation [arguments.json]]
   regforge llm-guide
 
 Emit targets (comma-separated, default: all):
