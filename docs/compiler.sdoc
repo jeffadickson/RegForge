@@ -1191,7 +1191,7 @@ STATEMENT: >>>
 G67 and G68 require explicit device-tree bindings and address cells, and FPGA packaging artifacts for Vivado and Platform Designer tied to generated AXI4-Lite ports.
 <<<
 COMMENT: >>>
-PlatformExports and ExchangeTests verify bindings, declarations and audited source lists. Actual vendor IP catalog acceptance requires external verification. See engineering/pages/translate.md.
+PlatformExports and ExchangeTests verify bindings, declarations and audited source lists. examples/interchange/check_catalog.tcl checks Vivado catalog discovery, signal geometry and IP target generation. Platform Designer acceptance remains unverified. See engineering/pages/translate.md.
 <<<
 
 [REQUIREMENT]
@@ -1533,4 +1533,26 @@ G96 requires a corpus example and bounded seeded mutation checks for each standa
 <<<
 COMMENT: >>>
 TranslationFuzzTests, ExchangeTests.Workbook, TranslationRegistry.Standard and engineering/pages/evidence.md. External tool execution and vendor recipe generation have separate coverage limits.
+<<<
+
+[REQUIREMENT]
+UID: RF-EXCHANGE-ORIGINS
+STATUS: Draft
+TITLE: Identify the origin of each known translation loss
+STATEMENT: >>>
+For G63 the conversion registry shall use a supplied property position or an originating declaration for each known loss, including failures raised during export. It shall preserve the caller's source identity, distinguish included SystemRDL files, and withhold unapproved output. It shall not assign positions from synthetic evaluator output to the original input.
+<<<
+COMMENT: >>>
+ExchangeMap.PropertyLocations, JsonLocations, ReferenceInterchange, SpecImporters and UtilityTranslators supply and resolve source coordinates. TranslationLocationTests checks repeated and escaped keys, UTF-16 columns, adapter metadata, real compiler locations and early failures. See examples/interchange/located.exchange.json and the translation manual for residual limitations.
+<<<
+
+[REQUIREMENT]
+UID: RF-EXCHANGE-MATRIX
+STATUS: Draft
+TITLE: Exercise directed interchange edges
+STATEMENT: >>>
+For G64 the qualification suite shall visit each registered input and output pair with a representative source and a rejection control. Register outputs shall be read back and compared with independent expectations for byte offset, mask, reset, software access and hardware effects. Device descriptions and packaging recipes shall be checked against their own output contracts.
+<<<
+COMMENT: >>>
+TranslationMatrixTests and examples/interchange/matrix.hjson cover the native and opt-in reference readers. These finite cases exclude board-specific binding correctness, actual vendor package imports and exhaustive language conformance.
 <<<

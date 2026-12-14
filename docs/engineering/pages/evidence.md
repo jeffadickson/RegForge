@@ -1,5 +1,15 @@
 # Verification evidence
 
+## Interchange follow-up on 2026-12-14
+
+Tree `bc628adbcaee8b113a89761a2dc1fa37c9c73c4b` before this entry. On Windows, .NET SDK 11.0.101, `./scripts/verify_all.ps1` passed eight gates with 540 xUnit passes, zero skips and 13 Python passes. The separate SharpTestBench build reported 440 warnings. StrictDoc 0.33.1 exported both requirements documents and DocForge built 101 pages.
+
+With systemrdl-compiler 1.33.0 and regtool 3310e7c enabled, TranslationMatrixTests exercised 25 readers directly against 18 writers and two external fixtures via validated exchange against those writers. Checks cover reset, access, masks, offsets, packaging declarations, explicit rejections and invalid input. A 64-bit XLSX case exposed silent truncation risks in two 32-bit profiles. G64 covers the registry with finite fixtures. G63 now locates typed properties and included RDL sources. Generated regtool JSON and some legacy readers still lack original property coordinates.
+
+Coverlet 10.1.1 with `dotnet test tests/RegForge.Tests -c Release --no-build --collect "XPlat Code Coverage"` using the adapter path and the union of TranslationLocationTests, TranslationMatrixTests, OpenTitanInterchangeTests, InterchangeQualificationTests and ExchangeTests passed 71/71. Covered lines and branches including nested types were PlatformExports 119/127 and 70/92, ReferenceInterchange 231/242 and 208/260, TranslationRegistry 105/121 and 121/137, JsonLocations 44/44 and 27/34, SpecImporters 374/574 and 392/948, UtilityTranslators 391/528 and 341/542. No new Stryker campaign for these readers.
+
+G68 followed the translation chapter's catalog probe on Vivado 2026.1 BASIC, part xc7a12ticsg325-1L. All 28 ports, 19 AXI mappings, clock and reset passed. A second project discovered `regforge.local:user:channels_axi4_lite:1.0` and generated IP targets. A probe expecting 16-bit WDATA failed at the width check. Clock frequency and documentation advisories require integrator review. No implementation timing, place and route or Platform Designer result.
+
 ## G83–G99 • integrated verification
 
 Windows .NET SDK 11.0.101, tested tree `c0778d69af6ddef6d81f2ce2764372c8ee9da8c9` before this entry. All eight gates of `./scripts/verify_all.ps1` passed with DOTNET_PROCESSOR_COUNT=2, the real SystemRDL compiler and OpenTitan regtool, both XML schema sets and smoke.hjson enabled. Release xUnit passed 526, failed zero and skipped zero. The Python suite passed 13. The solution build had zero warnings. The separate SharpTestBench build reported 440 warnings. CheckSoc passed all five consumer languages, preserved all 27 BOARD files on replay and completed DUAL with 143 transfers and one cancellation. StrictDoc exported both documents. DocForge rebuilt 101 pages. See [the proof assumptions](proofs.md), [artifact reconstruction](packing.md) and the component campaigns below.

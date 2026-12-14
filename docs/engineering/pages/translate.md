@@ -192,6 +192,27 @@ if ($LASTEXITCODE) { throw 'Platform Designer recipe failed' }
 
 Keep the recipes beside the generated rtl directory. Pass the FPGA part and a new output directory as Tcl arguments to Vivado. Add the component directory to the Platform Designer IP search path. The recipes use the generated AXI4-Lite wrapper, clocks, reset and peripheral ports. Confirm interface discovery, matching pin directions and widths, catalog loading and elaboration in each vendor tool. Generating Tcl does not verify the packaged component.
 
+### Check a fresh Vivado catalog
+
+The recipe requires two unused paths. With output `packaged` it creates the packaging project in `packaged.project`. It keeps the audited AXI4-Lite implementation and adds a Verilog top with a one-to-one connection for each signal, following [AMD UG1118](https://docs.amd.com/r/2025.1-English/ug1118-vivado-creating-packaging-custom-ip/Top-Level-HDL-Requirements). The component name remains `channels_axi4_lite`. The top inside the package is `channels_axi4_lite_ip`.
+
+For the channels example above, set `$vivado` to the installed executable and choose an installed part. Start in the repository root with a new output directory containing the generated `package.tcl` and `rtl` files.
+
+```powershell
+foreach ($d in @('examples/interchange', $out, (Split-Path -Parent $vivado))) {
+    if (!(Test-Path -LiteralPath $d -PathType Container)) { throw $d }
+}
+if (!(Test-Path -LiteralPath $vivado -PathType Leaf)) { throw $vivado }
+$probe = Resolve-Path -LiteralPath examples/interchange/check_catalog.tcl
+Push-Location -LiteralPath $out
+try {
+    & $vivado -mode batch -source $probe -tclargs xc7a12ticsg325-1L
+    if ($LASTEXITCODE) { throw 'Vivado catalog check failed' }
+} finally { Pop-Location }
+```
+
+The probe checks all 28 names, directions and bit widths, 19 AXI mappings and the clock and reset interfaces. It reopens the result from another project, creates an IP instance and generates the instantiation, synthesis and simulation targets. Expect `REGFORGE_CATALOG_PASS`. This check does not run place and route. Set the clock constraint from board requirements. Platform Designer still needs its own import check.
+
 ## Register an extension
 
 A host can register its own readers and writers on one instance of `TranslationRegistry.Standard()`. Implement `IRegisterImporter.Read` over the caller-owned stream and `IRegisterExporter.Write` over an `ExchangeMap`. Use a distinct format identifier. Duplicate registrations fail. An adapter can implement `RequiredApiVersion` to specify its expected host contract. Version 1 is the default. An incompatible adapter raises `NotSupportedException` before registration. The `examples/interchange/plugin` sample compiles in a separate directory against the released assembly alone. The host chooses which code to load. Built-in CLI formats are statically registered. `ExchangeTests.ThirdPartyAdapterRegistersWithoutChangingBuiltins` demonstrates the extension contract.
@@ -212,6 +233,33 @@ In CSV and XLSX, define one register with one row per field. After its last fiel
 ## Locate an unsupported operation
 
 For HDL, use a single constant-range or scalar declaration per annotated line. The SystemVerilog and VHDL examples in `examples/interchange/channels.sv` and `channels.vhd` assign the same divisor and busy bit. Multiple names in one declaration, duplicate names and computed ranges are rejected. Translation loss entries include a `Location` when the source format supplies a file, line and column. XML omissions point to the element. Register and field comparisons use the source declaration where available. A null location means no reliable position was supplied.
+
+### Find the property that triggered a loss
+
+Try the fixture with a fresh output directory and a Release CLI. The two `owner` keys describe different objects. The field's `label` contains a non-ASCII symbol before its `owner` key.
+
+```powershell
+$examples = 'examples/interchange'
+foreach ($dir in @($out, $examples)) {
+    if (!(Test-Path -LiteralPath $dir -PathType Container)) { throw $dir }
+}
+$output = Join-Path $out 'located.csv'
+if (Test-Path -LiteralPath $output) { throw 'Choose an unused path' }
+dotnet $cli translate "$examples/located.exchange.json" --from exchange --to csv -o $output
+if (!$LASTEXITCODE -or (Test-Path -LiteralPath $output)) { throw 'Expected a withheld CSV' }
+```
+
+Expect a loss on CTRL.owner at line 4, column 13. On line 5, CTRL.MODE.label begins at column 18 and CTRL.MODE.owner at 34. Text positions are one-based, counting UTF-16 code units for columns. The JSON index reads the actual property tokens, including escaped keys, before any names are flattened. Reopening an exchange file identifies that file as the source. Its contents cannot override the diagnostic URI. The opt-in SystemRDL compiler can report the original declaration in an included source file. Only the temporary root input is mapped back to the caller's source identifier.
+
+Extension readers can register a precise `SourceSpan` in `ExchangeMap.PropertyLocations[(path, property)]`. An existing explicit loss location takes precedence. Otherwise the registry looks up the property token and falls back to a declaration span on both normal and exceptional export paths. The native TOML, YAML and lightweight OpenTitan readers provide declaration positions. For CSV or XLSX the row can identify the declaration. Some formats lack exact origins. In particular, `regtool -j` can synthesize registers without reporting their positions in the original Hjson. Use `reggen-json` to inspect the locations within a saved regtool result.
+
+### Check every registered direction
+
+Run `TranslationMatrixTests` and `TranslationLocationTests` with the compiler and hardware prerequisites in [verification evidence](evidence.md). Include the external reader rows by setting `REGFORGE_RDL_PYTHON` and `REGFORGE_REGTOOL` to their absolute executables. The latter reads `examples/interchange/matrix.hjson`.
+
+The matrix enumerates the registry at runtime. The current 25 in-process readers exercise all 18 outputs directly, including aliases and malformed inputs. The two optional readers each elaborate one fixed source and reject a malformed control. Their validated exchange bytes are then decoded afresh for all 18 writers to avoid shared state and repeated external compilation. These are 450 direct cases and 36 cases via exchange. The test checks RW offsets, access, masks and resets. A second sweep exercises nonzero offsets and write-one-to-clear effects across bidirectional formats that can encode them. It checks explicit rejection where an effect cannot survive. A 64-bit workbook also checks rejection of fields too wide for the fixed 32-bit native SystemRDL and hdl-registers profiles.
+
+A device tree identifies the address and size of an aperture. The packaging outputs identify an audited wrapper and RTL file references. Those three output-only formats cannot be read back as register maps. The tests inspect their own contracts. They do not verify a vendor import, each possible input value, or complete language conformance.
 
 See [interchange qualification](https://github.com/jeffadickson/RegForge/blob/main/examples/interchange/qualification.md) for the typed SystemRDL fixture, independent IP-XACT consumer, compiled device tree and extension replay.
 

@@ -101,20 +101,51 @@ public static class PlatformExports
         return (top, files, files.Single(f => f.RelativePath == $"rtl/{top}.sv").Content);
     }
 
+    // Require every port declaration to match so an unfamiliar type cannot
+    // silently remove a peripheral signal from either vendor's metadata.
+    private static List<(string Direction, string Range, string Name, int Width)> Ports(string wrapper)
+    {
+        var matches = Regex.Matches(wrapper, @"(?m)^\s*(input|output)\s+(wire|reg)\s+(?:\[(\d+):0\]\s+)?(\w+)\s*,?\s*$");
+        if (matches.Count == 0 || matches.Count != Regex.Matches(wrapper, @"(?m)^\s*(?:input|output|inout)\b").Count)
+            throw new InvalidDataException("Unexpected AXI4-Lite port declaration.");
+        return matches.Select(m => (m.Groups[1].Value,
+            m.Groups[3].Success ? $"[{m.Groups[3].Value}:0] " : "",
+            m.Groups[4].Value, m.Groups[3].Success ? checked(1 + TranslationRegistry.Integer(m.Groups[3].Value)) : 1)).ToList();
+    }
+
     internal static string Vivado(ExchangeMap map, TranslationOptions options)
     {
-        var (top, files, _) = Setup(map);
+        var (top, files, wrapper) = Setup(map);
+        // UG1118 supports Verilog and VHDL tops. Keep the actual AXI implementation
+        // in SystemVerilog and wrap only its checked, fixed-width interface.
+        var ports = Ports(wrapper);
+        string shell = top + "_ip";
         var sb = new StringBuilder("# Run with Vivado in batch mode. Pass target part and a new output directory.\n");
         sb.AppendLine("if {[llength $argv] != 2} {error {expected PART and OUTPUT}}");
         sb.AppendLine("set here [file dirname [file normalize [info script]]]");
         sb.AppendLine("set output [file normalize [lindex $argv 1]]");
         sb.AppendLine("if {[file exists $output]} {error {output already exists}}");
-        sb.AppendLine("create_project -in_memory -part [lindex $argv 0]");
+        sb.AppendLine("set work [string cat $output .project]");
+        sb.AppendLine("if {[file exists $work]} {error {project already exists}}");
+        sb.AppendLine("create_project rf_package $work -part [lindex $argv 0]");
+        sb.AppendLine($"set wrapper [file join $work {shell}.v]");
+        sb.AppendLine("set channel [open $wrapper {WRONLY CREAT EXCL}]");
+        sb.AppendLine("puts $channel {");
+        sb.AppendLine($"`timescale 1ns/1ps\nmodule {shell} (");
+        sb.AppendLine(string.Join(",\n", ports.Select(p => $"    {p.Direction} wire {p.Range}{p.Name}")));
+        sb.AppendLine($");\n    {top} implementation (");
+        sb.AppendLine(string.Join(",\n", ports.Select(p => $"        .{p.Name}({p.Name})")));
+        sb.AppendLine("    );\nendmodule\n}");
+        sb.AppendLine("close $channel");
+        sb.AppendLine("add_files -norecurse $wrapper");
         foreach (var f in files) sb.AppendLine($"add_files -norecurse [file join $here {f.RelativePath}]");
-        sb.AppendLine($"set_property top {top} [current_fileset]");
+        sb.AppendLine($"set_property top {shell} [current_fileset]");
         sb.AppendLine("update_compile_order -fileset sources_1");
-        sb.AppendLine("ipx::package_project -root_dir $output -vendor regforge.local -library user -taxonomy /UserIP -import_files");
+        sb.AppendLine("ipx::package_project -root_dir $output -vendor regforge.local -library user -taxonomy /UserIP -import_files -force_update_compile_order");
         sb.AppendLine("set core [ipx::current_core]");
+        sb.AppendLine($"set_property name {top} $core");
+        sb.AppendLine($"set_property description {{RegForge AXI4-Lite register bank for {top}}} $core");
+        sb.AppendLine($"if {{[llength [ipx::get_ports -of_objects $core]] != {ports.Count}}} {{error {{wrong number of ports}}}}");
         sb.AppendLine("if {[llength [ipx::get_bus_interfaces -of_objects $core -filter {BUS_TYPE_VLNV =~ *:aximm:*}]] == 0} {error {missing AXI interface}}");
         sb.AppendLine("ipx::create_xgui_files $core");
         sb.AppendLine("ipx::update_checksums $core");
@@ -147,12 +178,10 @@ public static class PlatformExports
         sb.AppendLine("set_interface_property s_axi associatedReset reset");
         sb.AppendLine("add_interface peripheral conduit end");
         int bus = 0;
-        foreach (Match match in Regex.Matches(wrapper, @"(?m)^\s*(input|output)\s+(wire|reg)\s+(?:\[(\d+):0\]\s+)?(\w+)\s*,?\s*$"))
+        foreach (var (kind, _, port, width) in Ports(wrapper))
         {
-            string port = match.Groups[4].Value;
             if (port is "s_axi_aclk" or "s_axi_aresetn") continue;
-            int width = match.Groups[3].Success ? checked(1 + TranslationRegistry.Integer(match.Groups[3].Value)) : 1;
-            string direction = match.Groups[1].Value == "input" ? "Input" : "Output";
+            string direction = kind == "input" ? "Input" : "Output";
             bool axi = port.StartsWith("s_axi_", StringComparison.Ordinal);
             if (axi) bus++;
             string channel = axi ? "s_axi" : "peripheral", role = axi ? port[6..] : port;

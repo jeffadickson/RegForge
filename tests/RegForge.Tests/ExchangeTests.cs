@@ -287,6 +287,15 @@ public sealed class ExchangeTests
         Assert.Contains(expected, output.Output!);
         Assert.Contains(signal, output.Output!);
         Assert.Contains("channels_regblock.sv", output.Output!);
+        if (format == "vivado")
+        {
+            Assert.DoesNotContain("-in_memory", output.Output!);
+            Assert.Contains("create_project rf_package $work", output.Output!);
+            Assert.Contains("module channels_axi4_lite_ip (", output.Output!);
+            Assert.Contains("output wire [31:0] s_axi_rdata", output.Output!);
+            Assert.Contains(".state_busy_i(state_busy_i)", output.Output!);
+            Assert.Contains("ipx::get_ports -of_objects $core]] != 28", output.Output!);
+        }
     }
 
     [Theory]

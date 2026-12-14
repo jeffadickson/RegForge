@@ -66,8 +66,10 @@ public static class UtilityTranslators
         EnumDef? curEnum = null;
         ulong nextOffset = 0;
 
+        int lineNumber = 0;
         foreach (string rawLine in toml.Replace("\r\n", "\n").Split('\n'))
         {
+            var span = new SourceSpan(file, ++lineNumber, rawLine.Length - rawLine.TrimStart().Length + 1);
             string line = StripTomlComment(rawLine).Trim();
             if (string.IsNullOrEmpty(line)) continue;
 
@@ -85,7 +87,7 @@ public static class UtilityTranslators
                     curFieldName = "";
                     if (!regsByName.TryGetValue(curRegName, out var r))
                     {
-                        r = new RegisterDef { Name = curRegName.ToUpperInvariant(), Offset = nextOffset, Width = 32 };
+                        r = new RegisterDef { Name = curRegName.ToUpperInvariant(), Offset = nextOffset, Width = 32, Span = span };
                         regsByName[curRegName] = r;
                         regOrder.Add(r);
                         fieldCursor[curRegName] = 0;
@@ -98,7 +100,7 @@ public static class UtilityTranslators
                     curFieldName = parts[1];
                     if (!regsByName.TryGetValue(curRegName, out var r))
                     {
-                        r = new RegisterDef { Name = curRegName.ToUpperInvariant(), Offset = nextOffset, Width = 32 };
+                        r = new RegisterDef { Name = curRegName.ToUpperInvariant(), Offset = nextOffset, Width = 32, Span = span };
                         regsByName[curRegName] = r;
                         regOrder.Add(r);
                         fieldCursor[curRegName] = 0;
@@ -107,7 +109,7 @@ public static class UtilityTranslators
                     int lsb = fieldCursor[curRegName];
                     curField = new FieldDef
                     {
-                        Name = curFieldName.ToUpperInvariant(),
+                        Name = curFieldName.ToUpperInvariant(), Span = span,
                         Lsb = lsb,
                         Msb = lsb,
                         DeclaredLow = lsb,
@@ -203,7 +205,7 @@ public static class UtilityTranslators
                         };
                         if (mode is not FieldAccess acc)
                         {
-                            diags.Add(new(DiagnosticSeverity.Error, "RF212", $"Unsupported hdl-registers mode {val} on {curRegName}.", new SourceSpan(file, 1, 1)));
+                            diags.Add(new(DiagnosticSeverity.Error, "RF212", $"Unsupported hdl-registers mode {val} on {curRegName}.", span));
                             return (new RegisterBlock(), diags);
                         }
                         reg.Description = string.IsNullOrEmpty(reg.Description) ? $"Mode: {Unquote(val)}" : reg.Description;
@@ -255,10 +257,20 @@ public static class UtilityTranslators
         var diags = new List<Diagnostic>();
         var block = new RegisterBlock { AutoHealth = false };
 
-        // Strip // and # line comments and /* */ block comments
-        string clean = Regex.Replace(hjson, @"/\*[\s\S]*?\*/", "");
-        clean = Regex.Replace(clean, @"(?m)^\s*#.*$", "");
-        clean = Regex.Replace(clean, @"//[^\n]*", "");
+        // Mask comments without shifting declarations or treating URLs inside quoted
+        // descriptions as comments. One-based columns count UTF-16 code units.
+        string clean = Regex.Replace(hjson.ReplaceLineEndings("\n"),
+            @"""(?:\\.|[^""\\])*""|//[^\n]*|#[^\n]*|/\*[\s\S]*?\*/", m =>
+                m.Value[0] == '"' ? m.Value : Regex.Replace(m.Value, @"[^\n]", " "));
+        List<int> starts = [0];
+        for (int i = 0; i < clean.Length; i++)
+            if (clean[i] == '\n') starts.Add(i + 1);
+        SourceSpan At(int index)
+        {
+            int line = starts.BinarySearch(index);
+            if (line < 0) line = ~line - 1;
+            return new(file, line + 1, index - starts[line] + 1);
+        }
 
         var nameM = Regex.Match(clean, @"\bname\s*:\s*""([^""]+)""");
         block.Name = nameM.Success ? SanitizeIdent(nameM.Groups[1].Value) : "opentitan_ip";
@@ -279,20 +291,20 @@ public static class UtilityTranslators
 
         ulong autoOff = 0;
         var regwenNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var rawRegs = new List<(string Body, ulong Offset)>();
+        var rawRegs = new List<(string Body, ulong Offset, int Start)>();
 
-        foreach (string obj in SplitTopLevelObjects(regsBody))
+        foreach (var (obj, start) in SplitTopLevelObjects(regsBody))
         {
             var rNameM = Regex.Match(obj, @"\bname\s*:\s*""([^""]+)""");
             if (!rNameM.Success) continue;
-            rawRegs.Add((obj, autoOff));
+            rawRegs.Add((obj, autoOff, arrStart + 1 + start));
             var rwRef = Regex.Match(obj, @"\bregwen\s*:\s*""([^""]+)""");
             if (rwRef.Success && !string.IsNullOrWhiteSpace(rwRef.Groups[1].Value))
                 regwenNames.Add(rwRef.Groups[1].Value);
             autoOff += (ulong)block.ByteWidth;
         }
 
-        foreach (var (obj, off) in rawRegs)
+        foreach (var (obj, off, origin) in rawRegs)
         {
             string rName = Regex.Match(obj, @"\bname\s*:\s*""([^""]+)""").Groups[1].Value;
             string rDesc = ExtractHjsonStr(obj, "desc") ?? "";
@@ -326,7 +338,7 @@ public static class UtilityTranslators
 
             var reg = new RegisterDef
             {
-                Name = rName,
+                Name = rName, Span = At(origin),
                 Offset = off,
                 Width = block.DataWidth,
                 Description = rDesc,
@@ -342,8 +354,9 @@ public static class UtilityTranslators
                 {
                     string fBody = ExtractBalanced(obj, fArr, '[', ']');
                     int fi = 0;
-                    foreach (string fObj in SplitTopLevelObjects(fBody))
+                    foreach (var (fObj, start) in SplitTopLevelObjects(fBody))
                     {
+                        var span = At(origin + fArr + 1 + start);
                         string bitsStr = ExtractHjsonStr(fObj, "bits") ?? "0";
                         var bp = bitsStr.Split(':');
                         int msb = int.Parse(bp[0].Trim(), CultureInfo.InvariantCulture);
@@ -353,7 +366,7 @@ public static class UtilityTranslators
                         string fHw = ExtractHjsonStr(fObj, "hwaccess") ?? ExtractHjsonBare(fObj, "hwaccess") ?? regHw;
                         if (MapOpenTitanSw(fSw) is not FieldAccess access || MapOpenTitanHw(fHw) is not HwAccess hardware)
                         {
-                            diags.Add(new(DiagnosticSeverity.Error, "RF212", $"Unsupported OpenTitan access on {rName}.{fName} (sw={fSw}, hw={fHw}).", new SourceSpan(file, 1, 1)));
+                            diags.Add(new(DiagnosticSeverity.Error, "RF212", $"Unsupported OpenTitan access on {rName}.{fName} (sw={fSw}, hw={fHw}).", span));
                             return (new RegisterBlock(), diags);
                         }
                         string fDesc = ExtractHjsonStr(fObj, "desc") ?? "";
@@ -361,7 +374,7 @@ public static class UtilityTranslators
 
                         reg.Fields.Add(new FieldDef
                         {
-                            Name = fName,
+                            Name = fName, Span = span,
                             Msb = msb,
                             Lsb = lsb,
                             DeclaredHigh = msb,
@@ -690,9 +703,9 @@ public static class UtilityTranslators
         return text[(openIdx + 1)..];
     }
 
-    private static List<string> SplitTopLevelObjects(string body)
+    private static List<(string Body, int Start)> SplitTopLevelObjects(string body)
     {
-        var list = new List<string>();
+        var list = new List<(string Body, int Start)>();
         int depth = 0, start = -1;
         bool inStr = false;
         for (int i = 0; i < body.Length; i++)
@@ -701,7 +714,7 @@ public static class UtilityTranslators
             if (c == '"' && (i == 0 || body[i - 1] != '\\')) inStr = !inStr;
             if (inStr) continue;
             if (c == '{') { if (depth == 0) start = i; depth++; }
-            else if (c == '}') { depth--; if (depth == 0 && start >= 0) { list.Add(body[start..(i + 1)]); start = -1; } }
+            else if (c == '}') { depth--; if (depth == 0 && start >= 0) { list.Add((body[start..(i + 1)], start)); start = -1; } }
         }
         return list;
     }

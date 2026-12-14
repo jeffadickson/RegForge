@@ -1,0 +1,11 @@
+{
+  "version":1, "name":"matrix", "width":32, "big":false,
+  "properties":{
+    "CTRL":{"owner":"firmware"},
+    "CTRL.MODE":{"label":"μ 🔧", "owner":"logic"}
+  },
+  "registers":[{
+    "name":"CTRL", "offset":0, "width":32, "parents":[],
+    "fields":[{"name":"MODE","lsb":0,"msb":1,"reset":2,"sw":"Rw","hw":"Read"}]
+  }]
+}

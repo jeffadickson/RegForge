@@ -29,10 +29,35 @@ public sealed class ExchangeMap(RegisterBlock block)
     public Dictionary<RegisterDef, MapPath> Paths { get; } = [];
     /// <summary>Typed user properties indexed by hierarchical path, then property name.</summary>
     public Dictionary<string, Dictionary<string, JsonElement>> Properties { get; } = new(StringComparer.Ordinal);
+    /// <summary>Original property tokens keyed by source path and property. Readers can supply
+    /// exact locations before conversion. Absent tokens fall back to declaration spans.</summary>
+    public Dictionary<(string Path, string Property), SourceSpan> PropertyLocations { get; } = [];
     /// <summary>Known translation differences. Strict publication requires an empty ledger.</summary>
     public List<TranslationLoss> Losses { get; } = [];
     /// <summary>Stable unflattened name for diagnostics and semantic comparisons.</summary>
     public MapPath PathOf(RegisterDef r) => Paths.GetValueOrDefault(r) ?? new([], r.Name);
+
+    // Run on both success and exceptional writer exits. A writer rejecting one access
+    // mode must not leave earlier property losses without their source locations.
+    internal void LocateLosses()
+    {
+        if (Losses.Count == 0) return;
+        var spans = new Dictionary<string, SourceSpan?>(StringComparer.OrdinalIgnoreCase);
+        foreach (var word in Block.Registers)
+        {
+            spans[word.Name] = word.Span;
+            foreach (var field in word.Fields) spans[word.Name + "." + field.Name] = field.Span ?? word.Span;
+        }
+        for (int i = 0; i < Losses.Count; i++)
+        {
+            var loss = Losses[i];
+            if (loss.Location != null) continue;
+            if (PropertyLocations.TryGetValue((loss.Path, loss.Property), out var token))
+                Losses[i] = loss with { Location = token };
+            else if (spans.TryGetValue(loss.Path, out var declaration))
+                Losses[i] = loss with { Location = declaration };
+        }
+    }
 
     internal void Add(RegisterDef register, IEnumerable<MapScope> parents)
     {
@@ -132,11 +157,11 @@ public sealed class TranslationRegistry
                     throw new InvalidDataException(string.Join(Environment.NewLine, diagnostics));
                 var result = new ExchangeMap(block);
                 foreach (var d in diagnostics.Where(d => d.Severity == DiagnosticSeverity.Warning))
-                    result.Losses.Add(new(o.SourceName, "warning", d.ToString(), "review"));
+                    result.Losses.Add(new(o.SourceName, "warning", d.ToString(), "review") { Location = d.Span });
                 return result;
             }));
             if (id is "yaml" or "yml" or "json" or "sv" or "v" or "vhd" or "vhdl" or "hdl") continue;
-            registry.AddExporter(new Writer(id, (map, _) => UtilityTranslators.Export(id, map.Block)));
+            registry.AddExporter(new Writer(id, (map, _) => ExportProfile(map, id)));
         }
         foreach (var id in new[] { "ipxact", "svd" })
         {
@@ -155,6 +180,27 @@ public sealed class TranslationRegistry
         registry.AddExporter(new Writer("vivado", PlatformExports.Vivado));
         registry.AddExporter(new Writer("platform-designer", PlatformExports.Quartus));
         return registry;
+    }
+
+    private static string ExportProfile(ExchangeMap map, string format)
+    {
+        // These profiles have a fixed 32-bit register model. Reject fields that cannot
+        // fit before an invalid text round trip obscures the originating declaration.
+        bool toml = format is "toml" or "hdl-registers" or "hdl_registers";
+        if (toml || format is "rdl" or "peakrdl" or "systemrdl")
+        {
+            int start = map.Losses.Count;
+            foreach (var word in map.Block.Registers)
+            {
+                bool oversized = toml ? word.Fields.Sum(f => f.Width) > 32 : word.Fields.Any(f => f.Msb >= 32);
+                if (oversized)
+                    map.Losses.Add(new(word.Name, "width", word.Width.ToString(CultureInfo.InvariantCulture),
+                        "32-bit profile cannot represent these fields"));
+            }
+            if (map.Losses.Count != start)
+                throw new InvalidDataException($"Cannot represent register fields in the 32-bit {format} profile.");
+        }
+        return UtilityTranslators.Export(format, map.Block);
     }
 
     /// <summary>Read and independently check dimensions, names and physical overlaps.</summary>
@@ -194,23 +240,7 @@ public sealed class TranslationRegistry
                 map.Losses.AddRange(check.Losses);
                 map.Losses.AddRange(SemanticRegisterCheck.Compare(map, check));
             }
-            if (map.Losses.Count != 0)
-            {
-                // Flattened paths remain unique by validation. Keep exact source spans from XML
-                // for omitted elements, otherwise use the originating register or field declaration.
-                var spans = new Dictionary<string, SourceSpan?>(StringComparer.OrdinalIgnoreCase);
-                foreach (var word in map.Block.Registers)
-                {
-                    spans[word.Name] = word.Span;
-                    foreach (var field in word.Fields) spans[word.Name + "." + field.Name] = field.Span ?? word.Span;
-                }
-                for (int i = 0; i < map.Losses.Count; i++)
-                {
-                    var loss = map.Losses[i];
-                    if (loss.Location == null && spans.TryGetValue(loss.Path, out var span))
-                        map.Losses[i] = loss with { Location = span };
-                }
-            }
+            map.LocateLosses();
             if (map.Losses.Count != 0 && !o.AllowLoss)
                 return new(null, map.Losses, "TR201 Translation would lose information. Review each loss before opting in.");
             return new(text, map.Losses, null);
@@ -222,6 +252,7 @@ public sealed class TranslationRegistry
                 map?.Losses.Add(loss);
             else if (e.Message.StartsWith("RF212 ", StringComparison.Ordinal))
                 map?.Losses.Add(new(o.SourceName, "access", e.Message, "unrepresentable"));
+            map?.LocateLosses();
             return new(null, map?.Losses ?? [], "TR200 " + e.Message);
         }
     }

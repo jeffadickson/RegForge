@@ -53,6 +53,7 @@ public static partial class SpecImporters
         {
             using var doc = JsonDocument.Parse(json, new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
             var root = doc.RootElement;
+            var locations = new Translators.JsonLocations(file, json)["registers"];
             if (root.TryGetProperty("name", out var n)) block.Name = n.GetString() ?? "regblock";
             if (root.TryGetProperty("version", out var v)) block.Version = v.GetString() ?? "1.0.0";
             if (root.TryGetProperty("description", out var d)) block.Description = d.GetString() ?? "";
@@ -122,7 +123,7 @@ public static partial class SpecImporters
                 {
                     var reg = new RegisterDef
                     {
-                        Name = r.GetProperty("name").GetString() ?? "REG",
+                        Name = r.GetProperty("name").GetString() ?? "REG", Span = locations?[block.Registers.Count]?.At("name"),
                         Offset = r.TryGetProperty("offset", out var off) ? ParseUlong(off) : autoOff,
                         Width = r.TryGetProperty("width", out var rw) ? rw.GetInt32() : block.DataWidth,
                         Description = r.TryGetProperty("description", out var rd) ? rd.GetString() ?? "" : "",
@@ -142,7 +143,7 @@ public static partial class SpecImporters
                             int msb = lsb + width - 1;
                             var fd = new FieldDef
                             {
-                                Name = f.GetProperty("name").GetString() ?? "FIELD",
+                                Name = f.GetProperty("name").GetString() ?? "FIELD", Span = locations?[block.Registers.Count]?["fields"]?[reg.Fields.Count]?.At("name"),
                                 Lsb = lsb,
                                 Msb = msb,
                                 DeclaredHigh = msb,
@@ -227,7 +228,7 @@ public static partial class SpecImporters
             {
                 if (trim.StartsWith("- ") && indent <= 2)
                 {
-                    curReg = new RegisterDef { Offset = autoOff, Width = block.DataWidth };
+                    curReg = new RegisterDef { Offset = autoOff, Width = block.DataWidth, Span = new(file, i + 1, indent + 1) };
                     block.Registers.Add(curReg);
                     curField = null;
                     var (k, v) = SplitKv(trim[2..].Trim());
@@ -236,15 +237,15 @@ public static partial class SpecImporters
                 }
                 else if (trim.StartsWith("- ") && indent > 2 && curReg is not null)
                 {
-                    curField = new FieldDef();
+                    curField = new FieldDef { Span = new(file, i + 1, indent + 1) };
                     curReg.Fields.Add(curField);
                     var (k, v) = SplitKv(trim[2..].Trim());
-                    ApplyYamlFieldKv(curField, k, v, diags, new SourceSpan(file, i + 1, 1));
+                    ApplyYamlFieldKv(curField, k, v, diags, new SourceSpan(file, i + 1, indent + 1));
                 }
                 else if (curField is not null && indent >= 6)
                 {
                     var (k, v) = SplitKv(trim);
-                    ApplyYamlFieldKv(curField, k, v, diags, new SourceSpan(file, i + 1, 1));
+                    ApplyYamlFieldKv(curField, k, v, diags, new SourceSpan(file, i + 1, indent + 1));
                 }
                 else if (curReg is not null)
                 {

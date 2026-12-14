@@ -1,0 +1,13 @@
+{
+  // Minimal known reset and software/hardware access policy.
+  name: "matrix",
+  cip_id: "99",
+  version: "1.0.0",
+  clocking: [{clock: "clk_i", reset: "rst_ni", primary: true}],
+  bus_interfaces: [{protocol: "tlul", direction: "device"}],
+  regwidth: "32",
+  registers: [
+    {name: "CTRL", desc: "Port control.", swaccess: "rw", hwaccess: "hro",
+      fields: [{name: "MODE", desc: "Mode.", bits: "7:0", resval: "2"}]}
+  ]
+}
