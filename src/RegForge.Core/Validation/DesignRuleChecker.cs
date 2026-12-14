@@ -24,6 +24,12 @@ public static class DesignRuleChecker
             diags.Add(new Diagnostic(DiagnosticSeverity.Error, "DRC002",
                 $"addr_width={block.AddrWidth} must be between 4 and 32.", block.Span));
 
+        // AxSIZE encodes powers of two bytes. Other block widths remain
+        // available on the direct interface but require a width converter.
+        if (block.Buses.Contains(BusProtocol.Axi4Full) && block.DataWidth is not (8 or 16 or 32 or 64))
+            diags.Add(new Diagnostic(DiagnosticSeverity.Error, "DRC003",
+                $"AXI4-Full requires an 8, 16, 32 or 64-bit data bus, got {block.DataWidth}.", block.Span));
+
         if (block.Buses.Count == 0)
             block.Buses.Add(BusProtocol.Direct);
 

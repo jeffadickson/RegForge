@@ -37,7 +37,10 @@ module tb_directed_axi4_full_and_tlul;
     wire [3:0]  mem_wstrb;
     reg  [31:0] wave_ram [0:15];
     wire [31:0] mem_rdata = wave_ram[mem_addr];
-    always @(posedge clk) if (mem_en && mem_we) wave_ram[mem_addr] <= mem_wdata;
+    integer lane;
+    always @(posedge clk) if (mem_en && mem_we)
+        for (lane = 0; lane < 4; lane = lane + 1)
+            if (mem_wstrb[lane]) wave_ram[mem_addr][lane*8 +: 8] <= mem_wdata[lane*8 +: 8];
 
     io_hub_axi4_full #(.ID_W(4)) u_axi4 (
         .s_axi_aclk(clk), .s_axi_aresetn(rst_n),
@@ -108,6 +111,68 @@ module tb_directed_axi4_full_and_tlul;
         end
     endtask
 
+    // Monitor accepted requests below the wrapper. Invalid headers, illegal byte
+    // enables and framing errors must not reach side-effecting register ports.
+    integer issued = 0;
+    always @(posedge clk) if (u_axi4.req_valid && u_axi4.req_ready) issued = issued + 1;
+    initial begin #200000; $fatal(1, "AXI transaction timeout"); end
+
+    task automatic start_write(input [9:0] addr, input [7:0] len, input [2:0] size, input [1:0] burst);
+        begin
+            @(negedge clk);
+            awid = 4'hB; awaddr = addr; awlen = len; awsize = size; awburst = burst; awvalid = 1;
+            bready = 0;
+            do @(posedge clk); while (!awready);
+            @(negedge clk); awvalid = 0;
+        end
+    endtask
+
+    task automatic send_beat(input [31:0] data, input [3:0] mask, input last);
+        begin
+            @(negedge clk); wvalid = 1; wdata = data; wstrb = mask; wlast = last;
+            do @(posedge clk); while (!wready);
+            @(negedge clk); wvalid = 0; wlast = 0;
+        end
+    endtask
+
+    task automatic finish_write(input [1:0] status);
+        begin
+            do @(posedge clk); while (!bvalid);
+            repeat (3) begin
+                check(bvalid && bid == 4'hB && bresp == status, "AXI_STABLE_B");
+                @(posedge clk);
+            end
+            @(negedge clk); bready = 1;
+            @(posedge clk);
+        end
+    endtask
+
+    task automatic start_read(input [9:0] addr, input [7:0] len, input [2:0] size, input [1:0] burst);
+        begin
+            @(negedge clk);
+            arid = 4'h7; araddr = addr; arlen = len; arsize = size; arburst = burst; arvalid = 1;
+            rready = 0;
+            do @(posedge clk); while (!arready);
+            @(negedge clk); arvalid = 0;
+        end
+    endtask
+
+    task automatic receive_beat(input [31:0] data, input [1:0] status, input last);
+        begin
+            do @(posedge clk); while (!rvalid);
+            repeat (3) begin
+                check(rvalid && rid == 4'h7 && rresp == status && rlast == last && rdata == data, "AXI_STABLE_R");
+                @(posedge clk);
+            end
+            @(negedge clk); rready = 1;
+            @(posedge clk);
+            @(negedge clk); rready = 0;
+        end
+    endtask
+
+    integer sample, size, kind, count, bytes, offset, span, base, index, j;
+    reg [31:0] expected, seed;
+    integer saved;
     integer b;
     reg [2:0]  t_op;
     reg [31:0] t_data;
@@ -162,6 +227,100 @@ module tb_directed_axi4_full_and_tlul;
         while (!rvalid) @(posedge clk);
         check(rid == 4'hC && rresp == 2'b10 && rlast == 1'b1, "AXI4_UNMAPPED_SLVERR");
         @(posedge clk);
+
+        // WRAP from the last word of a 16-byte region. Verify actual memory
+        // indices independently so matching read/write decoder errors cannot pass.
+        start_write('h4C, 3, 2, 2);
+        send_beat('h44, 'hF, 0); send_beat('h11, 'hF, 0);
+        send_beat('h22, 'hF, 0); send_beat('h33, 'hF, 1);
+        finish_write(0);
+        check(wave_ram[0] == 'h11 && wave_ram[1] == 'h22 && wave_ram[2] == 'h33 && wave_ram[3] == 'h44, "AXI_WRAP_ORDER");
+        start_read('h48, 3, 2, 2);
+        receive_beat('h33, 0, 0); receive_beat('h44, 0, 0);
+        receive_beat('h11, 0, 0); receive_beat('h22, 0, 1);
+
+        // Narrow transfers use the byte address to select actual W/R lanes.
+        start_write('h42, 1, 1, 1);
+        send_beat('hABCD0000, 'hC, 0); send_beat('h1234, 'h3, 1);
+        finish_write(0);
+        check(wave_ram[0] == 'hABCD0011 && wave_ram[1] == 'h1234, "AXI_HALFWORD_MASKS");
+        start_read('h42, 1, 1, 1);
+        receive_beat('hABCD0000, 0, 0); receive_beat('h1234, 0, 1);
+        start_read('h43, 1, 0, 1);
+        receive_beat('hAB000000, 0, 0); receive_beat('h34, 0, 1);
+
+        // Only the first transfer of an unaligned INCR is partial. FIXED
+        // keeps the original lane selection throughout the burst.
+        start_write('h41, 1, 1, 0);
+        send_beat('hAA00, 'h2, 0); send_beat('hBB00, 'h2, 1);
+        finish_write(0);
+        check(wave_ram[0] == 'hABCDBB11, "AXI_FIXED");
+        start_read('h41, 1, 1, 1);
+        receive_beat('hBB00, 0, 0); receive_beat('hABCD0000, 0, 1);
+
+        saved = issued;
+        // Rejected writes consume the W stream without changing state.
+        start_write('h40, 1, 3, 1);
+        send_beat(0, 'hF, 0); send_beat(0, 'hF, 1); finish_write(2);
+        start_write('h40, 0, 2, 3); send_beat(0, 'hF, 1); finish_write(2);
+        start_write('h41, 0, 0, 1); send_beat(0, 'h1, 1); finish_write(2);
+        start_write('h40, 1, 2, 1); send_beat(0, 'hF, 1); finish_write(2);
+        start_write('h40, 0, 2, 1); send_beat(0, 'hF, 0);
+        repeat (4) begin @(posedge clk); check(!bvalid, "AXI_WAIT_FOR_WLAST"); end
+        send_beat(0, 'hF, 1); finish_write(2);
+        // All-zero strobes are legal, including on a memory-mapped FIFO.
+        start_write('h04, 0, 2, 1); send_beat(0, 0, 1); finish_write(0);
+
+        // Invalid WRAP length, misalignment, oversized beat, reserved type,
+        // too many FIXED beats and local aperture crossing must return all beats.
+        start_read('h40, 2, 2, 2);
+        for (b = 0; b < 3; b = b + 1) receive_beat(0, 2, b == 2);
+        start_read('h41, 1, 1, 2); receive_beat(0, 2, 0); receive_beat(0, 2, 1);
+        start_read('h40, 0, 3, 1); receive_beat(0, 2, 1);
+        start_read('h40, 0, 2, 3); receive_beat(0, 2, 1);
+        start_read('h40, 16, 2, 0);
+        for (b = 0; b < 17; b = b + 1) receive_beat(0, 2, b == 16);
+        start_read('h3FC, 1, 2, 1);
+        receive_beat(0, 2, 0); receive_beat(0, 2, 1);
+        check(issued == saved, "AXI_INVALID_NO_DIRECT_REQUEST");
+
+        // Verify recovery after rejected transactions.
+        start_read('h40, 0, 2, 1); receive_beat('hABCDBB11, 0, 1);
+
+        // Fill 64 distinct bytes. Compare the wrapper with arithmetic on
+        // byte indices, including the first partial beat of unaligned reads.
+        start_write('h40, 15, 2, 1);
+        for (b = 0; b < 16; b = b + 1)
+            send_beat(32'h04030201 + b * 32'h04040404, 'hF, b == 15);
+        finish_write(0);
+        seed = 32'd49004;
+        for (sample = 0; sample < 54; sample = sample + 1) begin
+            seed = seed ^ (seed << 13); seed = seed ^ (seed >> 17); seed = seed ^ (seed << 5);
+            size = sample % 3;
+            kind = (sample / 3) % 3;
+            count = 1 << (1 + (sample / 9) % 3);
+            bytes = 1 << size;
+            offset = seed % 32;
+            if (kind == 2) offset = (offset / bytes) * bytes;
+            span = count * bytes;
+            base = (offset / span) * span;
+            start_read('h40 + offset, count - 1, size, kind);
+            for (b = 0; b < count; b = b + 1) begin
+                index = offset;
+                if (kind == 1 && b != 0) index = (offset / bytes + b) * bytes;
+                if (kind == 2) index = base + (offset - base + b * bytes) % span;
+                expected = 0;
+                for (j = index; j < (index / bytes + 1) * bytes; j = j + 1)
+                    expected[(j % 4) * 8 +: 8] = j + 1;
+                receive_beat(expected, 0, b == count - 1);
+            end
+        end
+
+        // A full-length invalid INCR must still return exactly 256 responses.
+        saved = issued;
+        start_read('h40, 255, 2, 1);
+        for (b = 0; b < 256; b = b + 1) receive_beat(0, 2, b == 255);
+        check(issued == saved, "AXI_256_INVALID_APERTURE");
 
         // ---- 4. TileLink-UL: Get RF_MAGIC_ID (0x0C0? check 0x100) ----
         // PutFullData (op=0) to AES_KEY_128_W0 (0x090) with source=4'h7

@@ -47,6 +47,20 @@ internal static class SocBindings
                         FieldAccess.Wo or FieldAccess.Wo1 or FieldAccess.W1p => 2,
                         _ => 3
                     };
+                    // A generic masked write may read a clear-on-read neighbor or replay commands.
+                    // Flag 4 requires a direct, zero-filled full-word write. Flag 8 rejects the
+                    // generic path entirely for a sequenced or mixed-effect register.
+                    if ((permissions & 2) != 0)
+                    {
+                        bool sequenced = reg.IsLockRegister || !string.IsNullOrEmpty(reg.LockName)
+                            || reg.Hardening == HardeningKind.Shadow || reg.WriteMask != WriteMaskMode.ByteStrobe
+                            || reg.Kind != RegisterKind.Standard || reg.IsExternal;
+                        bool plain = reg.Fields.All(x => x.Access is FieldAccess.Rw or FieldAccess.Ro or FieldAccess.RoConst);
+                        bool pulse = reg.Fields.All(x => x.Access is FieldAccess.W1c or FieldAccess.W1s or FieldAccess.W1t
+                            or FieldAccess.W1p or FieldAccess.Ro or FieldAccess.RoConst);
+                        if (sequenced || (!plain && !pulse)) permissions |= 8;
+                        else if (pulse) permissions |= 4;
+                    }
                     // One literal representation across languages, including 64-bit masks.
                     string policy = $"{access}/{reg.WriteMask}/{reg.Hardening}/{reg.LockName}";
                     if (!Regex.IsMatch(policy, @"\A[a-zA-Z0-9_/]+\z")) throw new InvalidDataException("Invalid access metadata.");
@@ -103,9 +117,15 @@ internal static class SocBindings
         {
             public ulong Read(Func<ulong, int, ulong> read) => (Permissions & 1) == 0
                 ? throw new InvalidOperationException("Write-only field") : (read(Address, Bytes) & Mask) >> Shift;
+            public void Command(Action<ulong, int, ulong> writeWord, ulong value)
+            {
+                if ((Permissions & 14) != 6) throw new InvalidOperationException("Not a direct command field");
+                if (value > (Mask >> Shift)) throw new ArgumentOutOfRangeException(nameof(value));
+                writeWord(Address, Bytes, value << Shift);
+            }
             public void Write(Action<RfField, ulong> write, ulong value)
             {
-                if ((Permissions & 2) == 0) throw new InvalidOperationException("Read-only field");
+                if ((Permissions & 14) != 2) throw new InvalidOperationException("Requires direct command, dedicated sequence or read-only access");
                 if (value > (Mask >> Shift)) throw new ArgumentOutOfRangeException(nameof(value));
                 write(this, value << Shift);
             }
@@ -125,8 +145,11 @@ internal static class SocBindings
                 result = (bus(address, bytes) & mask) >> shift;
                 return true;
             }
+            template<class Write> bool command(Write word, std::uint64_t value) const {
+                return (permissions & 14u) == 6u && value <= (mask >> shift) && word(address, bytes, value << shift);
+            }
             template<class Write> bool write(Write bus, std::uint64_t value) const {
-                if (!(permissions & 2u) || value > (mask >> shift)) return false;
+                if ((permissions & 14u) != 2u || value > (mask >> shift)) return false;
                 return bus(*this, value << shift);
             }
         };
@@ -140,8 +163,11 @@ internal static class SocBindings
             pub fn read(self, bus: impl FnOnce(u64, u32) -> u64) -> Option<u64> {
                 (self.4 & 1 != 0).then(|| (bus(self.0, self.3) & self.1) >> self.2)
             }
+            pub fn command(self, word: impl FnOnce(u64, u32, u64) -> bool, value: u64) -> bool {
+                self.4 & 14 == 6 && value <= (self.1 >> self.2) && word(self.0, self.3, value << self.2)
+            }
             pub fn write(self, bus: impl FnOnce(Self, u64) -> bool, value: u64) -> bool {
-                self.4 & 2 != 0 && value <= (self.1 >> self.2) && bus(self, value << self.2)
+                self.4 & 14 == 2 && value <= (self.1 >> self.2) && bus(self, value << self.2)
             }
         }
         """;
@@ -162,9 +188,16 @@ internal static class SocBindings
                     raise PermissionError("Write-only field")
                 return (bus(self.address, self.size) & self.mask) >> self.shift
 
+            def command(self, word, value):
+                if self.permissions & 14 != 6:
+                    raise PermissionError("Not a direct command field")
+                if not 0 <= value <= (self.mask >> self.shift):
+                    raise ValueError("Value outside field")
+                return word(self.address, self.size, value << self.shift)
+
             def write(self, bus, value):
-                if not self.permissions & 2:
-                    raise PermissionError("Read-only field")
+                if self.permissions & 14 != 2:
+                    raise PermissionError("Generic writes disabled for this field")
                 if not 0 <= value <= (self.mask >> self.shift):
                     raise ValueError("Value outside field")
                 return bus(self, value << self.shift)

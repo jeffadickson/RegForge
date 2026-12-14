@@ -917,3 +917,58 @@ A successful publication shall include per-check outcomes, elapsed times, diagno
 COMMENT: >>>
 Inferred transaction semantics. AuditPublisher, RegForgePipeline, Program and DeepAuditTests. Cross-volume crash atomicity is outside this contract. Evidence in engineering pages evidence.md.
 <<<
+
+[REQUIREMENT]
+UID: RF-GAP-RDL
+STATUS: Draft
+TITLE: Preserve imported instances and access effects
+STATEMENT: >>>
+G01 and G02 require named address-map instances to keep their offsets or produce a diagnostic. A translation shall preserve field read and write effects or reject an unrepresentable access before output.
+<<<
+COMMENT: >>>
+SpecImporters, UtilityTranslators and TranslationAccessTests. See engineering/pages/evidence.md for verification scope.
+<<<
+
+[REQUIREMENT]
+UID: RF-GAP-RTL
+STATUS: Draft
+TITLE: Specialize parameterized peripherals
+STATEMENT: >>>
+G03 and G19 require distinct HDL names for different variants and shared source for identical variants in a single compilation. G83 requires joint elaboration. G98 requires the hosted consumer check.
+<<<
+COMMENT: >>>
+SocModules, SocVariantTests, board_probe.sv, CheckSoc.cs and ci.yml. See engineering/pages/evidence.md for verification scope.
+<<<
+
+[REQUIREMENT]
+UID: RF-GAP-AXI
+STATUS: Draft
+TITLE: Respect burst transfer parameters
+STATEMENT: >>>
+G04 and G49 require the AXI4 adapter to consider transfer size, burst type, strobes and last markers. Invalid transfers shall return errors without silently accessing a different register.
+<<<
+COMMENT: >>>
+BusAdaptersGenerator, DesignRuleChecker and tb_directed_axi4_full_and_tlul.sv. See engineering/pages/evidence.md for verification scope.
+<<<
+
+[REQUIREMENT]
+UID: RF-GAP-EXPORT
+STATUS: Draft
+TITLE: Preserve field meaning across system outputs
+STATEMENT: >>>
+G05 through G09 require field-level SVD export, widest-leaf device width, independently checked binding declarations, safe handling of write effects and distinct nonreserved C++ hierarchy symbols.
+<<<
+COMMENT: >>>
+SocComposer, BindingAudit, SocBindings and SocExportTests. See engineering/pages/evidence.md for verification scope.
+<<<
+
+[REQUIREMENT]
+UID: RF-GAP-RETIRE
+STATUS: Draft
+TITLE: Preserve unrelated and edited outputs
+STATEMENT: >>>
+G10 requires successful hierarchy publication to retire obsolete module artifacts only when they match the previous audit. Preserve unrelated and edited stale files and restore prior artifacts on recoverable failure.
+<<<
+COMMENT: >>>
+AuditPublisher and SocExportTests. See engineering/pages/evidence.md for verification scope.
+<<<

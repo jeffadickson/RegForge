@@ -10,6 +10,7 @@ internal static class SocFabric
     {
         int n = leaves.Count;
         var s = new StringBuilder($$"""
+            `timescale 1ns/1ps
             // Slots are in ascending address order. Connect each leaf to the low lanes of its slice.
             // Hold the request stable until ready. A response is a pulse with no downstream throttle.
             module rf_{{name}}_fabric(

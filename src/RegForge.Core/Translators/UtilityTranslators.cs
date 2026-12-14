@@ -52,6 +52,9 @@ public static class UtilityTranslators
             AutoHealth = false
         };
 
+        // A per-import cache keeps concurrent module loads independent.
+        var regModes = new Dictionary<RegisterDef, FieldAccess>();
+        FieldAccess InferAccessFromReg(RegisterDef r) => regModes.GetValueOrDefault(r, FieldAccess.Rw);
         var regsByName = new Dictionary<string, RegisterDef>(StringComparer.OrdinalIgnoreCase);
         var regOrder = new List<RegisterDef>();
         var fieldCursor = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
@@ -190,17 +193,22 @@ public static class UtilityTranslators
                 switch (key.ToLowerInvariant())
                 {
                     case "mode":
-                        var acc = Unquote(val).ToLowerInvariant() switch
+                        FieldAccess? mode = Unquote(val).ToLowerInvariant() switch
                         {
                             "r" => FieldAccess.Ro,
                             "w" => FieldAccess.Wo,
-                            "wpulse" or "r_wpulse" => FieldAccess.W1p,
-                            _ => FieldAccess.Rw
+                            "wpulse" => FieldAccess.W1p,
+                            "r_w" => FieldAccess.Rw,
+                            _ => null
                         };
+                        if (mode is not FieldAccess acc)
+                        {
+                            diags.Add(new(DiagnosticSeverity.Error, "RF212", $"Unsupported hdl-registers mode {val} on {curRegName}.", new SourceSpan(file, 1, 1)));
+                            return (new RegisterBlock(), diags);
+                        }
                         reg.Description = string.IsNullOrEmpty(reg.Description) ? $"Mode: {Unquote(val)}" : reg.Description;
-                        // Store mode tag temporarily in BankName=null; propagate to existing/future fields via reg.Fields
                         foreach (var f in reg.Fields) { f.Access = acc; f.HwAccess = InferHwFromAccess(acc); }
-                        _regModeCache[reg] = acc;
+                        regModes[reg] = acc;
                         break;
                     case "description":
                         reg.Description = Unquote(val);
@@ -229,13 +237,8 @@ public static class UtilityTranslators
             }
             block.Registers.Add(r);
         }
-        _regModeCache.Clear();
         return (block, diags);
     }
-
-    private static readonly Dictionary<RegisterDef, FieldAccess> _regModeCache = [];
-    private static FieldAccess InferAccessFromReg(RegisterDef r) =>
-        _regModeCache.TryGetValue(r, out var a) ? a : FieldAccess.Rw;
     private static HwAccess InferHwFromAccess(FieldAccess a) => a switch
     {
         FieldAccess.Ro => HwAccess.Write,
@@ -293,8 +296,18 @@ public static class UtilityTranslators
         {
             string rName = Regex.Match(obj, @"\bname\s*:\s*""([^""]+)""").Groups[1].Value;
             string rDesc = ExtractHjsonStr(obj, "desc") ?? "";
-            string regSw = ExtractHjsonStr(obj, "swaccess") ?? "rw";
-            string regHw = ExtractHjsonStr(obj, "hwaccess") ?? "hro";
+            // Fields can override a register's defaults. Never take the first field's
+            // access as a default for subsequent fields.
+            int fieldsAt = obj.IndexOf("fields", StringComparison.OrdinalIgnoreCase);
+            string metadata = obj;
+            int fieldsStart = fieldsAt >= 0 ? obj.IndexOf('[', fieldsAt) : -1;
+            if (fieldsStart >= 0)
+            {
+                string fieldList = ExtractBalanced(obj, fieldsStart, '[', ']');
+                metadata = obj.Remove(fieldsStart, fieldList.Length + 1);
+            }
+            string regSw = ExtractHjsonStr(metadata, "swaccess") ?? ExtractHjsonBare(metadata, "swaccess") ?? "rw";
+            string regHw = ExtractHjsonStr(metadata, "hwaccess") ?? ExtractHjsonBare(metadata, "hwaccess") ?? "hro";
             string? regwen = ExtractHjsonStr(obj, "regwen");
             bool shadowed = Regex.IsMatch(obj, @"\bshadowed\s*:\s*""?true""?", RegexOptions.IgnoreCase);
 
@@ -336,8 +349,13 @@ public static class UtilityTranslators
                         int msb = int.Parse(bp[0].Trim(), CultureInfo.InvariantCulture);
                         int lsb = bp.Length > 1 ? int.Parse(bp[1].Trim(), CultureInfo.InvariantCulture) : msb;
                         string fName = ExtractHjsonStr(fObj, "name") ?? (fi == 0 ? rName : $"FIELD_{fi}");
-                        string fSw = ExtractHjsonStr(fObj, "swaccess") ?? regSw;
-                        string fHw = ExtractHjsonStr(fObj, "hwaccess") ?? regHw;
+                        string fSw = ExtractHjsonStr(fObj, "swaccess") ?? ExtractHjsonBare(fObj, "swaccess") ?? regSw;
+                        string fHw = ExtractHjsonStr(fObj, "hwaccess") ?? ExtractHjsonBare(fObj, "hwaccess") ?? regHw;
+                        if (MapOpenTitanSw(fSw) is not FieldAccess access || MapOpenTitanHw(fHw) is not HwAccess hardware)
+                        {
+                            diags.Add(new(DiagnosticSeverity.Error, "RF212", $"Unsupported OpenTitan access on {rName}.{fName} (sw={fSw}, hw={fHw}).", new SourceSpan(file, 1, 1)));
+                            return (new RegisterBlock(), diags);
+                        }
                         string fDesc = ExtractHjsonStr(fObj, "desc") ?? "";
                         ulong resval = ParseNum(ExtractHjsonStr(fObj, "resval") ?? ExtractHjsonBare(fObj, "resval") ?? "0");
 
@@ -348,8 +366,8 @@ public static class UtilityTranslators
                             Lsb = lsb,
                             DeclaredHigh = msb,
                             DeclaredLow = lsb,
-                            Access = MapOpenTitanSw(fSw),
-                            HwAccess = MapOpenTitanHw(fHw),
+                            Access = access,
+                            HwAccess = hardware,
                             ResetValue = resval,
                             Description = fDesc
                         });
@@ -445,10 +463,13 @@ public static class UtilityTranslators
             foreach (var f in r.Fields.OrderBy(x => x.Lsb))
             {
                 if (!string.IsNullOrWhiteSpace(f.Description)) sb.AppendLine($"        /// {f.Description}");
-                string bits = f.Width == 1 ? $"[{f.Lsb}]" : $"[{f.Msb}:{f.Lsb}]";
-                string hwStr = f.HwAccess switch { HwAccess.Write => "w", HwAccess.ReadWrite => "rw", HwAccess.Set => "set", HwAccess.Clear => "clear", HwAccess.None => "none", _ => "r" };
+                int left = block.BitOrder == BitOrder.Msb0 ? r.Width - 1 - f.Msb : f.Msb;
+                int right = block.BitOrder == BitOrder.Msb0 ? r.Width - 1 - f.Lsb : f.Lsb;
+                string bits = f.Width == 1 ? $"[{left}]" : $"[{left}:{right}]";
+                string hwStr = f.HwAccess switch { HwAccess.Write => "w", HwAccess.ReadWrite => "rw", HwAccess.Set => "set", HwAccess.Clear => "clear", HwAccess.None => "none", HwAccess.Read => "r", _ => throw AccessLoss("Cameo", r, f) };
                 string enumPart = !string.IsNullOrEmpty(f.EnumType) ? $", enum = {f.EnumType}" : "";
-                sb.AppendLine($"        field {f.Name} {bits} : {f.Access.ToString().ToLowerInvariant()} = 0x{f.ResetValue:X}, hw = {hwStr}{enumPart}");
+                string access = f.Access == FieldAccess.RoConst ? "ro_const" : f.Access.ToString().ToLowerInvariant();
+                sb.AppendLine($"        field {f.Name} {bits} : {access} = 0x{f.ResetValue:X}, hw = {hwStr}{enumPart}");
             }
             sb.AppendLine("    }");
         }
@@ -474,13 +495,43 @@ public static class UtilityTranslators
             if (r.Hardening is HardeningKind.ParityEven or HardeningKind.ParityOdd) sb.AppendLine("        paritycheck = true;");
             foreach (var f in r.Fields.OrderBy(x => x.Lsb))
             {
-                string sw = f.Access is FieldAccess.Ro or FieldAccess.RoConst or FieldAccess.Rc or FieldAccess.Rs ? "r" : f.Access is FieldAccess.Wo or FieldAccess.W1p ? "w" : "rw";
+                // SystemRDL 2.0 Table E1 separates permissions from read and write effects.
+                // RegForge Wo1 is readable and accepts one software write after reset.
+                string access = f.Access switch
+                {
+                    FieldAccess.Rw => "sw = rw;",
+                    FieldAccess.Ro or FieldAccess.RoConst => "sw = r;",
+                    FieldAccess.Wo => "sw = w;",
+                    FieldAccess.Wo1 => "sw = rw1;",
+                    FieldAccess.W1c => "sw = rw; onwrite = woclr;",
+                    FieldAccess.W1s => "sw = rw; onwrite = woset;",
+                    FieldAccess.W0c => "sw = rw; onwrite = wzc;",
+                    FieldAccess.W0s => "sw = rw; onwrite = wzs;",
+                    FieldAccess.W1t => "sw = rw; onwrite = wot;",
+                    FieldAccess.Rc => "sw = r; onread = rclr;",
+                    FieldAccess.Rs => "sw = r; onread = rset;",
+                    FieldAccess.Wrc => "sw = rw; onread = rclr;",
+                    FieldAccess.Wrs => "sw = rw; onread = rset;",
+                    FieldAccess.W1p when f.Width == 1 && f.ResetValue == 0 => "sw = w; singlepulse = true;",
+                    _ => throw AccessLoss("SystemRDL", r, f)
+                };
+                string hardware = f.HwAccess switch
+                {
+                    _ when f.Access == FieldAccess.RoConst => "hw = na;",
+                    HwAccess.Read => "hw = r;",
+                    HwAccess.Write => "hw = w;",
+                    HwAccess.ReadWrite => "hw = rw;",
+                    HwAccess.None when f.Access != FieldAccess.Ro => "hw = na;",
+                    HwAccess.Set => "hw = r; hwset;",
+                    HwAccess.Clear => "hw = r; hwclr;",
+                    _ => throw AccessLoss("SystemRDL", r, f)
+                };
                 sb.AppendLine("        field {");
-                sb.AppendLine($"            sw = {sw};");
-                if (f.Access == FieldAccess.W1c) sb.AppendLine("            onwrite = woclr;");
-                if (f.Access == FieldAccess.W1p) sb.AppendLine("            singlepulse = true;");
+                sb.AppendLine($"            {access} {hardware}");
                 if (!string.IsNullOrWhiteSpace(f.Description)) sb.AppendLine($"            desc = \"{EscStr(f.Description)}\";");
-                sb.AppendLine($"        }} {f.Name}[{f.Msb}:{f.Lsb}] = 0x{f.ResetValue:X};");
+                int left = block.BitOrder == BitOrder.Msb0 ? r.Width - 1 - f.Msb : f.Msb;
+                int right = block.BitOrder == BitOrder.Msb0 ? r.Width - 1 - f.Lsb : f.Lsb;
+                sb.AppendLine($"        }} {f.Name}[{left}:{right}] = 0x{f.ResetValue:X};");
             }
             sb.AppendLine($"    }} {r.Name} @ 0x{r.Offset:X};");
         }
@@ -495,7 +546,22 @@ public static class UtilityTranslators
         foreach (var r in block.Registers)
         {
             if (r.IsAutoGenerated) continue;
-            string mode = r.Fields.All(f => !f.IsSwWritable) ? "r" : r.Fields.All(f => f.Access == FieldAccess.W1p) ? "wpulse" : "r_w";
+            // TOML grants one mode to the whole register. A mixed register cannot be
+            // represented by choosing its most permissive field.
+            string mode = "r_w";
+            foreach (var f in r.Fields)
+            {
+                if (f.Access != r.Fields[0].Access || f.HwAccess != InferHwFromAccess(f.Access))
+                    throw AccessLoss("hdl-registers", r, f);
+                mode = f.Access switch
+                {
+                    FieldAccess.Ro => "r",
+                    FieldAccess.Wo => "w",
+                    FieldAccess.Rw => "r_w",
+                    FieldAccess.W1p => "wpulse",
+                    _ => throw AccessLoss("hdl-registers", r, f)
+                };
+            }
             sb.AppendLine($"[{r.Name.ToLowerInvariant()}]");
             sb.AppendLine($"mode = \"{mode}\"");
             if (!string.IsNullOrWhiteSpace(r.Description)) sb.AppendLine($"description = \"{EscStr(r.Description)}\"");
@@ -532,7 +598,26 @@ public static class UtilityTranslators
             foreach (var f in r.Fields.OrderBy(x => x.Lsb))
             {
                 string bits = f.Width == 1 ? $"{f.Lsb}" : $"{f.Msb}:{f.Lsb}";
-                sb.AppendLine($"        {{ bits: \"{bits}\", name: \"{f.Name}\", swaccess: \"{MapToOpenTitanSw(f.Access)}\", resval: \"0x{f.ResetValue:X}\", desc: \"{EscStr(f.Description)}\" }},");
+                string sw = f.Access switch
+                {
+                    FieldAccess.Ro => "ro",
+                    FieldAccess.Wo => "wo",
+                    FieldAccess.Rw => "rw",
+                    FieldAccess.W1c => "rw1c",
+                    FieldAccess.W1s => "rw1s",
+                    FieldAccess.W0c => "rw0c",
+                    FieldAccess.Rc => "rc",
+                    _ => throw AccessLoss("OpenTitan", r, f)
+                };
+                string hw = f.HwAccess switch
+                {
+                    HwAccess.Read => "hro",
+                    HwAccess.Write => "hwo",
+                    HwAccess.ReadWrite => "hrw",
+                    HwAccess.None => "none",
+                    _ => throw AccessLoss("OpenTitan", r, f)
+                };
+                sb.AppendLine($"        {{ bits: \"{bits}\", name: \"{f.Name}\", swaccess: \"{sw}\", hwaccess: \"{hw}\", resval: \"0x{f.ResetValue:X}\", desc: \"{EscStr(f.Description)}\" }},");
             }
             sb.AppendLine("      ]");
             sb.AppendLine("    },");
@@ -543,34 +628,28 @@ public static class UtilityTranslators
     }
 
     // Helpers
-    private static FieldAccess MapOpenTitanSw(string s) => s.ToLowerInvariant() switch
+    private static FieldAccess? MapOpenTitanSw(string s) => s.ToLowerInvariant() switch
     {
         "ro" => FieldAccess.Ro,
         "wo" => FieldAccess.Wo,
+        "rw" => FieldAccess.Rw,
         "rw1c" => FieldAccess.W1c,
         "rw1s" => FieldAccess.W1s,
         "rw0c" => FieldAccess.W0c,
         "rc" => FieldAccess.Rc,
-        _ => FieldAccess.Rw
+        _ => null
     };
 
-    private static string MapToOpenTitanSw(FieldAccess a) => a switch
-    {
-        FieldAccess.Ro or FieldAccess.RoConst => "ro",
-        FieldAccess.Wo or FieldAccess.W1p => "wo",
-        FieldAccess.W1c => "rw1c",
-        FieldAccess.W1s => "rw1s",
-        FieldAccess.W0c => "rw0c",
-        FieldAccess.Rc => "rc",
-        _ => "rw"
-    };
+    private static InvalidDataException AccessLoss(string target, RegisterDef r, FieldDef f) =>
+        new($"RF212 {target} cannot preserve {r.Name}.{f.Name} (sw={f.Access}, hw={f.HwAccess}) with the supported access modes.");
 
-    private static HwAccess MapOpenTitanHw(string s) => s.ToLowerInvariant() switch
+    private static HwAccess? MapOpenTitanHw(string s) => s.ToLowerInvariant() switch
     {
+        "hro" => HwAccess.Read,
         "hwo" => HwAccess.Write,
         "hrw" => HwAccess.ReadWrite,
         "none" => HwAccess.None,
-        _ => HwAccess.Read
+        _ => null
     };
 
     private static string? ExtractHjsonStr(string text, string key)

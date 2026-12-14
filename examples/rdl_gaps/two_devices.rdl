@@ -1,0 +1,11 @@
+// One leaf, two independent instances. The final addrmap is the root.
+addrmap peripheral {
+    reg {
+        field { sw = rw; hw = r; } enable[0:0] = 0;
+        field { sw = rw; hw = r; onwrite = woset; } latch[5:5] = 0;
+    } control @ 0x0;
+};
+addrmap board {
+    peripheral west @ 0x100;
+    peripheral east @ 0x200;
+};

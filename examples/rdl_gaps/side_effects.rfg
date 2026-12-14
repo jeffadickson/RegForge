@@ -1,0 +1,11 @@
+// Each command has a different software side effect.
+@regblock(name = "events", data_width = 32, addr_width = 12, auto_health = false)
+block events {
+    @reg(offset = 0)
+    reg FLAGS {
+        field ACK [0] : w1c = 0, hw = set
+        field ARM [1] : w1s = 0
+        field FLIP [2] : w1t = 0
+        field SEEN [3] : rc = 0, hw = w
+    }
+}

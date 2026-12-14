@@ -81,12 +81,17 @@ public static class DeepAudit
                 Require(end <= (UInt128)ulong.MaxValue + 1, "Wrapping SoC window.");
                 string hex = $"0x{spec.BaseAddress:X8}", id = spec.InstanceName.ToUpperInvariant();
                 Require(images["c"].Content.Contains($"_{id}_BASE {hex}UL") &&
-                    images["cpp"].Content.Contains($"kBase_{id} = {hex}UL") &&
+                    images["cpp"].Content.Contains($"kBase_{SocComposer.CppId(id)} = {hex}UL") &&
                     images[".svd"].Content.Contains($"<baseAddress>{hex}</baseAddress>") &&
                     images[".html"].Content.Contains($"<code>{hex}</code>"), $"SoC base mismatch for {id}.");
             }
             string routes = layout == null ? "" : ". " + SocFabric.Verify(manifest.Name.ToLowerInvariant(), instances,
                 files.Single(f => f.Category == "fabric").Content);
+            if (layout != null)
+            {
+                routes += ". " + SocModules.Verify(files, instances);
+                routes += ". " + BindingAudit.Verify(files, instances, manifest.Name);
+            }
             return $"{instances.Count} disjoint windows, C/C++/SVD/HTML bases" + routes;
         })], diagnostics);
 

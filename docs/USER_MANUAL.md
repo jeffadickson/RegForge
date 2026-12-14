@@ -219,7 +219,7 @@ RegForge natively ingests 7 input formats and translates losslessly across ecosy
 | Source Format | Extension | Direct `generate` | `regforge translate` | Python Translator |
 | :--- | :--- | :---: | :---: | :---: |
 | **Cameo-Reg v2** | `.rfg`, `.cameo` | Yes | Yes | Yes |
-| **PeakRDL / SystemRDL 2.0** (`enum`, `regfile`, arrays, `counter`, `alias`) | `.rdl` | Yes | Yes | Yes |
+| **PeakRDL / SystemRDL 2.0 subset** (`enum`, `regfile`, arrays, `counter`, `alias`) | `.rdl` | Yes | Yes | Yes |
 | **hdl-registers** | `.toml` | Yes | Yes | Yes |
 | **OpenTitan `reggen`** (incl. `regwen` & `shadowed`) | `.hjson` | Yes | Yes | Yes |
 | **YAML / JSON** | `.yaml`, `.yml`, `.json` | Yes | Yes | Yes |
@@ -503,7 +503,7 @@ Use `regforge audit examples/packing/audit.rfg` to check a fresh generation in m
 
 ## Hierarchical projects
 
-Keep local register files with each IP block. Use [system.soc.rfg](../examples/hierarchy/system.soc.rfg) to assign address windows to modules and [sensors.soc.cameo](../examples/hierarchy/sensors.soc.cameo) to reuse a local definition with parameter overrides. The [system manual](engineering/pages/soc.md) explains locks, address allocation, output reuse, direct port wiring, host callbacks and verification. The example command `regforge soc examples/hierarchy/system.soc.rfg --jobs 3 -o board` produces the fabric, per-instance RTL, field APIs, SVD, headers, lockable layout and navigable reference. Check that board is the intended output location. Existing generated files there may be replaced.
+Keep local register files with each IP block. Use [system.soc.rfg](../examples/hierarchy/system.soc.rfg) to assign address windows to modules and [sensors.soc.cameo](../examples/hierarchy/sensors.soc.cameo) to reuse a local definition with parameter overrides. The [system manual](engineering/pages/soc.md) explains locks, address allocation, output reuse, direct port wiring, host callbacks and verification. The example command `regforge soc examples/hierarchy/system.soc.rfg --jobs 3 -o board` produces the fabric, shared RTL per distinct parameter variant, an ordered rtl.json manifest, field APIs, SVD, headers, lockable layout and navigable reference. Check that board is the intended output location. Existing generated files there may be replaced.
 
 ## Optimal register packing
 

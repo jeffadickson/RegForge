@@ -179,7 +179,8 @@ public static class SocComposer
         sb.AppendLine($"  <version>{Xml(m.Version)}</version>");
         sb.AppendLine($"  <description>{Xml(m.Description)}</description>");
         sb.AppendLine("  <addressUnitBits>8</addressUnitBits>");
-        sb.AppendLine("  <width>32</width>");
+        // The fabric exposes the low lanes of each leaf. Report the widest populated port.
+        sb.AppendLine($"  <width>{insts.Select(x => x.Block.DataWidth).DefaultIfEmpty(32).Max()}</width>");
         sb.AppendLine("  <peripherals>");
         foreach (var inst in insts)
         {
@@ -201,6 +202,40 @@ public static class SocComposer
                 sb.AppendLine($"          <addressOffset>0x{r.Offset:X}</addressOffset>");
                 sb.AppendLine($"          <size>{r.Width}</size>");
                 sb.AppendLine($"          <resetValue>0x{r.ResetValue:X}</resetValue>");
+                if (r.Fields.Count != 0)
+                {
+                    sb.AppendLine("          <fields>");
+                    foreach (var f in r.Fields.OrderBy(x => x.Lsb))
+                    {
+                        var (access, effect, action) = f.Access switch
+                        {
+                            FieldAccess.Ro or FieldAccess.RoConst => ("read-only", "", ""),
+                            FieldAccess.Rc => ("read-only", "", "clear"),
+                            FieldAccess.Rs => ("read-only", "", "set"),
+                            FieldAccess.Wrc => ("read-write", "", "clear"),
+                            FieldAccess.Wrs => ("read-write", "", "set"),
+                            FieldAccess.Wo or FieldAccess.W1p => ("write-only", "", ""),
+                            FieldAccess.Wo1 => ("writeOnce", "", ""),
+                            FieldAccess.W1c => ("read-write", "oneToClear", ""),
+                            FieldAccess.W1s => ("read-write", "oneToSet", ""),
+                            FieldAccess.W1t => ("read-write", "oneToToggle", ""),
+                            FieldAccess.W0c => ("read-write", "zeroToClear", ""),
+                            FieldAccess.W0s => ("read-write", "zeroToSet", ""),
+                            FieldAccess.Rw => ("read-write", "", ""),
+                            _ => throw new InvalidDataException($"Unknown SVD policy {f.Access}")
+                        };
+                        sb.AppendLine("            <field>");
+                        sb.AppendLine($"              <name>{Xml(f.Name)}</name>");
+                        sb.AppendLine($"              <description>{Xml(f.Description)}</description>");
+                        sb.AppendLine($"              <bitOffset>{f.Lsb}</bitOffset>");
+                        sb.AppendLine($"              <bitWidth>{f.Width}</bitWidth>");
+                        sb.AppendLine($"              <access>{access}</access>");
+                        if (effect.Length > 0) sb.AppendLine($"              <modifiedWriteValues>{effect}</modifiedWriteValues>");
+                        if (action.Length > 0) sb.AppendLine($"              <readAction>{action}</readAction>");
+                        sb.AppendLine("            </field>");
+                    }
+                    sb.AppendLine("          </fields>");
+                }
                 sb.AppendLine("        </register>");
             }
             sb.AppendLine("      </registers>");
@@ -209,6 +244,15 @@ public static class SocComposer
         sb.AppendLine("  </peripherals>");
         sb.AppendLine("</device>");
         return sb.ToString();
+    }
+
+    // Encode the entire path when it contains a hierarchy delimiter or the escape prefix.
+    // The hex encoding distinguishes e.g. A_B.C from A.B_C and avoids reserved C++ names.
+    internal static string CppId(string path)
+    {
+        string upper = path.ToUpperInvariant();
+        if (!upper.Contains("__") && !upper.StartsWith("RFZ", StringComparison.Ordinal)) return upper;
+        return "RFZ" + Convert.ToHexString(Encoding.UTF8.GetBytes(upper));
     }
 
     private static string EmitSocCppHeader(SocManifest m, List<SocComposedInstance> insts)
@@ -220,14 +264,14 @@ public static class SocComposer
         sb.AppendLine($"#define {guard}");
         sb.AppendLine("#include <cstdint>");
         sb.AppendLine();
-        sb.AppendLine($"namespace regforge::soc::{m.Name.ToLowerInvariant()} {{");
+        sb.AppendLine($"namespace regforge::soc::{CppId(m.Name).ToLowerInvariant()} {{");
         foreach (var inst in insts)
         {
-            string id = inst.Spec.InstanceName.ToUpperInvariant();
+            string id = CppId(inst.Spec.InstanceName);
             sb.AppendLine($"static constexpr uintptr_t kBase_{id} = 0x{inst.Spec.BaseAddress:X8}UL; // {inst.Block.Name} (Schema 0x{inst.Block.SchemaHash:X8}, {inst.SizeBytes} bytes)");
             sb.AppendLine($"static constexpr uint32_t  kHash_{id} = 0x{inst.Block.SchemaHash:X8}U;");
         }
-        sb.AppendLine($"}} // namespace regforge::soc::{m.Name.ToLowerInvariant()}");
+        sb.AppendLine($"}} // namespace regforge::soc::{CppId(m.Name).ToLowerInvariant()}");
         sb.AppendLine($"#endif // {guard}");
         return sb.ToString();
     }

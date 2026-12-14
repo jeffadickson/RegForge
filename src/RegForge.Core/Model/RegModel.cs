@@ -369,6 +369,15 @@ public sealed class UartDebugConfig
 
 public sealed class RegisterBlock
 {
+    // RTL emitters and their audit read the same finalized leaf data. Only the HDL prefix
+    // changes. Keep all shared children immutable and preserve the canonical ABI fingerprint.
+    internal RegisterBlock RtlView(string prefix)
+    {
+        var view = (RegisterBlock)MemberwiseClone();
+        view.Name = prefix;
+        return view;
+    }
+
     /// <summary>Native packing evidence for this compilation.</summary>
     public Packing.PackingSession Packing { get; set; } = new();
     public string Name { get; set; } = "regblock";

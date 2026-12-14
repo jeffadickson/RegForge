@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using RegForge.Core.Model;
@@ -77,7 +78,11 @@ public static partial class SpecImporters
             }
             else continue;
 
-            var acc = ParseAccess(regM.Groups[1].Value);
+            if (ParseAccess(regM.Groups[1].Value) is not FieldAccess acc)
+            {
+                diags.Add(new(DiagnosticSeverity.Error, "RF212", $"Unknown access on {sigName}.", new SourceSpan(file, 1, 1)));
+                continue;
+            }
             string opts = regM.Groups[2].Value;
             ulong off = Regex.Match(opts, @"\boffset\s*=\s*(0x[0-9A-Fa-f_]+|\d+)", RegexOptions.IgnoreCase) is { Success: true } om
                 ? ParseNum(om.Groups[1].Value) : autoOff;
@@ -206,8 +211,8 @@ public static partial class SpecImporters
                                 Msb = msb,
                                 DeclaredHigh = msb,
                                 DeclaredLow = lsb,
-                                Access = f.TryGetProperty("access", out var fa) ? ParseAccess(fa.GetString()) : FieldAccess.Rw,
-                                HwAccess = f.TryGetProperty("hw", out var fhw) ? ParseHw(fhw.GetString()) : HwAccess.Read,
+                                Access = f.TryGetProperty("access", out var fa) ? ParseAccess(fa.GetString()) ?? throw new InvalidDataException($"Unknown access {fa}.") : FieldAccess.Rw,
+                                HwAccess = f.TryGetProperty("hw", out var fhw) ? ParseHw(fhw.GetString()) ?? throw new InvalidDataException($"Unknown hardware access {fhw}.") : HwAccess.Read,
                                 ResetValue = f.TryGetProperty("reset", out var fr) ? ParseUlong(fr) : 0UL,
                                 Description = f.TryGetProperty("description", out var fdesc) ? fdesc.GetString() ?? "" : ""
                             };
@@ -298,12 +303,12 @@ public static partial class SpecImporters
                     curField = new FieldDef();
                     curReg.Fields.Add(curField);
                     var (k, v) = SplitKv(trim[2..].Trim());
-                    ApplyYamlFieldKv(curField, k, v);
+                    ApplyYamlFieldKv(curField, k, v, diags, new SourceSpan(file, i + 1, 1));
                 }
                 else if (curField is not null && indent >= 6)
                 {
                     var (k, v) = SplitKv(trim);
-                    ApplyYamlFieldKv(curField, k, v);
+                    ApplyYamlFieldKv(curField, k, v, diags, new SourceSpan(file, i + 1, 1));
                 }
                 else if (curReg is not null)
                 {
@@ -344,22 +349,128 @@ public static partial class SpecImporters
     /// </summary>
     public static (RegisterBlock Block, List<Diagnostic> Diagnostics) ParseSystemRdl(string rdl, string file = "<rdl>")
     {
-        var diags = new List<Diagnostic>();
-        var block = new RegisterBlock { AutoHealth = false };
-
-        // Strip comments
-        string clean = Regex.Replace(rdl, @"//[^\n]*", "");
-        clean = Regex.Replace(clean, @"/\*[\s\S]*?\*/", "");
-
-        var addrmapMatch = Regex.Match(clean, @"\baddrmap\s+(\w+)\s*\{([\s\S]*)\}\s*;?");
-        if (!addrmapMatch.Success)
+        var map = new RegisterBlock { AutoHealth = false };
+        try
         {
-            diags.Add(new Diagnostic(DiagnosticSeverity.Error, "RF210", "No 'addrmap <name> { ... };' found in SystemRDL input.", new SourceSpan(file, 1, 1)));
-            return (block, diags);
-        }
+            // Preserve quoted text separately. A description can contain a URL, braces,
+            // semicolons, or examples of properties without changing the register model.
+            var strings = new List<string>();
+            string clean = Regex.Replace(rdl, @"""(?:\\.|[^""\\])*""|//[^\n]*|/\*[\s\S]*?\*/", m =>
+            {
+                if (m.Value[0] != '"') return " ";
+                strings.Add(m.Value[1..^1].Replace("\\\"", "\"").Replace("\\\\", "\\"));
+                return $"\"{strings.Count - 1}\"";
+            });
+            var definitions = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (string declaration in RdlStatements(clean))
+            {
+                var decl = Regex.Match(declaration, @"^addrmap\s+(\w+)\s*\{([\s\S]*)\}\s*;$");
+                if (!decl.Success || !definitions.TryAdd(decl.Groups[1].Value, decl.Groups[2].Value))
+                    throw new InvalidDataException("Expected distinct named addrmap declarations.");
+                map.Name = decl.Groups[1].Value;
+            }
+            if (definitions.Count == 0)
+                return (map, [new(DiagnosticSeverity.Error, "RF210", "No addrmap found.", new(file, 1, 1))]);
 
-        block.Name = addrmapMatch.Groups[1].Value;
-        string body = addrmapMatch.Groups[2].Value;
+            // The last definition is the root. Resolve every named instance or reject the
+            // entire source. A leaf owns local offsets, including its implicit cursor.
+            var active = new HashSet<string>();
+            var used = new HashSet<string>();
+            int expansions = 0;
+            void Expand(string type, string prefix, ulong origin)
+            {
+                if (!definitions.TryGetValue(type, out string? body))
+                    throw new InvalidDataException($"Unknown addrmap type {type}.");
+                if (!active.Add(type) || active.Count > 64 || ++expansions > 65536)
+                    throw new InvalidDataException($"Cyclic or oversized hierarchy at {type}.");
+                used.Add(type);
+                var local = new StringBuilder();
+                bool hasRegisters = false, hasChildren = false;
+                foreach (string item in RdlStatements(body))
+                {
+                    var child = Regex.Match(item, @"^(\w+)\s+(\w+)\s*@\s*(0x[\da-fA-F_]+|\d+)\s*;$");
+                    if (child.Success)
+                    {
+                        hasChildren = true;
+                        Expand(child.Groups[1].Value, prefix + child.Groups[2].Value + "_",
+                            checked(origin + ParseNum(child.Groups[3].Value)));
+                    }
+                    else
+                    {
+                        bool registers = Regex.IsMatch(item, @"^(?:reg|regfile|enum)\b");
+                        if (!registers && !Regex.IsMatch(item, @"^(?:bigendian|littleendian|msb0|lsb0)\s*;$|^(?:name|desc)\s*=\s*""\d+""\s*;$"))
+                            throw new InvalidDataException($"Unsupported declaration in {type}: {item[..Math.Min(80, item.Length)]}");
+                        hasRegisters |= registers;
+                        local.AppendLine(item);
+                    }
+                }
+                if (hasChildren && hasRegisters)
+                    throw new InvalidDataException($"Mixed registers and addrmap instances in {type} require separate leaves.");
+                var leaf = ParseRdlLeaf(local.ToString(), strings);
+                if (prefix.Length == 0)
+                {
+                    map.Endian = leaf.Endian;
+                    map.BusEndian = leaf.BusEndian;
+                    map.BitOrder = leaf.BitOrder;
+                }
+                if (!hasChildren)
+                {
+                    if (leaf.Registers.Count == 0) throw new InvalidDataException($"No supported registers in {type}.");
+                    if (prefix.Length != 0 && (leaf.Enums.Count != 0 || leaf.BitOrder != BitOrder.Lsb0 || leaf.Endian != Endianness.Little))
+                        throw new InvalidDataException($"Hierarchy requires little-endian LSB0 leaves without local enums at {type}.");
+                    map.Enums.AddRange(leaf.Enums);
+                    foreach (var reg in leaf.Registers)
+                    {
+                        reg.Name = prefix + reg.Name;
+                        if (reg.AliasOf != null) reg.AliasOf = prefix + reg.AliasOf;
+                        reg.Offset = checked(origin + reg.Offset);
+                        map.Registers.Add(reg);
+                    }
+                }
+                else if (leaf.Endian != Endianness.Little || leaf.BitOrder != BitOrder.Lsb0)
+                    throw new InvalidDataException($"Only little-endian LSB0 groups are supported at {type}.");
+                active.Remove(type);
+            }
+            Expand(map.Name, "", 0);
+            if (used.Count != definitions.Count)
+                throw new InvalidDataException($"Unreachable addrmap definition. The last map ({map.Name}) must instantiate every other map.");
+            if (map.Registers.Select(r => r.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count() != map.Registers.Count)
+                throw new InvalidDataException("Duplicate register names after hierarchy expansion.");
+            return (map, []);
+        }
+        catch (Exception ex) when (ex is InvalidDataException or OverflowException or FormatException)
+        {
+            return (new RegisterBlock { AutoHealth = false },
+                [new(DiagnosticSeverity.Error, "RF211", ex.Message, new(file, 1, 1))]);
+        }
+    }
+
+    // Quoted literals and comments are already masked before balancing declarations.
+    private static IEnumerable<string> RdlStatements(string source)
+    {
+        int start = 0, depth = 0;
+        for (int i = 0; i < source.Length; i++)
+        {
+            if (source[i] == '{') depth++;
+            if (source[i] == '}' && --depth < 0) throw new InvalidDataException("Unmatched closing brace.");
+            if (source[i] == ';' && depth == 0)
+            {
+                yield return source[start..(i + 1)].Trim();
+                start = i + 1;
+            }
+        }
+        if (depth != 0 || !source.AsSpan(start).Trim().IsEmpty)
+            throw new InvalidDataException("Unterminated SystemRDL declaration.");
+    }
+
+    private static RegisterBlock ParseRdlLeaf(string body, List<string> strings)
+    {
+        var block = new RegisterBlock { AutoHealth = false };
+        string? ExtractRdlStringProp(string source, string prop)
+        {
+            var m = Regex.Match(source, $@"\b{prop}\s*=\s*""(\d+)""\s*;");
+            return m.Success ? strings[int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture)] : null;
+        }
 
         if (Regex.IsMatch(body, @"\bbigendian\s*;")) { block.Endian = Endianness.Big; block.BusEndian = Endianness.Big; }
         if (Regex.IsMatch(body, @"\blittleendian\s*;")) { block.Endian = Endianness.Little; block.BusEndian = Endianness.Little; }
@@ -408,6 +519,8 @@ public static partial class SpecImporters
         ulong autoOff = 0;
         // Match reg { ... } [alias TARGET] NAME [[COUNT]] [@ OFFSET] [+= STRIDE];
         var regMatches = Regex.Matches(body, @"\breg\s*(?:\w+\s*)?\{([^{}]*(?:\{[^{}]*\}[^{}]*)*)\}\s*(?:alias\s+(\w+)\s+)?(\w+)\s*(?:\[\s*(\d+)\s*\])?\s*(?:@\s*(0x[0-9A-Fa-f_]+|\d+))?\s*(?:\+=\s*(0x[0-9A-Fa-f_]+|\d+))?\s*;");
+        if (regMatches.Count != Regex.Count(body, @"\breg\b"))
+            throw new InvalidDataException("Unsupported register declaration or instance. Use inline registers with explicit fields.");
         foreach (Match rm in regMatches)
         {
             string rBody = rm.Groups[1].Value;
@@ -417,10 +530,12 @@ public static partial class SpecImporters
             ulong rOff = rm.Groups[5].Success ? ParseNum(rm.Groups[5].Value) : autoOff;
             ulong rStride = rm.Groups[6].Success ? ParseNum(rm.Groups[6].Value) : block.AddrStride;
 
+            if (arrCount < 1 || arrCount > 65536 - block.Registers.Count)
+                throw new InvalidDataException($"Invalid or oversized register array {rName}.");
             for (int ai = 0; ai < arrCount; ai++)
             {
                 string instName = arrCount > 1 ? $"{rName}_{ai}" : rName;
-                ulong instOff = rOff + (ulong)ai * rStride;
+                ulong instOff = checked(rOff + (ulong)ai * rStride);
                 var reg = new RegisterDef
                 {
                     Name = instName,
@@ -441,6 +556,8 @@ public static partial class SpecImporters
                 if (cdcUdp is not null) reg.CdcKind = ParseCdc(cdcUdp);
 
                 var fieldMatches = Regex.Matches(rBody, @"\bfield\s*\{([^{}]*)\}\s*(\w+)\s*\[\s*(\d+)(?:\s*:\s*(\d+))?\s*\](?:\s*=\s*(0x[0-9A-Fa-f_]+|\d+))?\s*;");
+                if (fieldMatches.Count == 0 || fieldMatches.Count != Regex.Count(rBody, @"\bfield\b"))
+                    throw new InvalidDataException($"Unsupported field declaration in {rName}.");
                 foreach (Match fm in fieldMatches)
                 {
                     string fBody = fm.Groups[1].Value;
@@ -462,8 +579,7 @@ public static partial class SpecImporters
                     var resetProp = Regex.Match(fBody, @"\breset\s*=\s*(0x[0-9A-Fa-f_]+|\d+)\s*;");
                     if (resetProp.Success) resetVal = ParseNum(resetProp.Groups[1].Value);
 
-                    var acc = ParseRdlAccess(fBody);
-                    var hw = ParseRdlHwAccess(fBody, acc);
+                    var (acc, hw) = ParseRdlAccess(fBody, $"{rName}.{fName}");
                     var encM = Regex.Match(fBody, @"\bencode\s*=\s*(\w+)\s*;");
 
                     reg.Fields.Add(new FieldDef
@@ -486,54 +602,66 @@ public static partial class SpecImporters
             }
         }
 
-        return (block, diags);
+        return block;
     }
 
-    private static string? ExtractRdlStringProp(string body, string prop)
+    // Side effects modify access rights. Accept only combinations that can be represented
+    // exactly in the model, including the distinction between RC and writable WRC.
+    private static (FieldAccess, HwAccess) ParseRdlAccess(string body, string field)
     {
-        var m = Regex.Match(body, $@"\b{prop}\s*=\s*""([^""]*)""\s*;");
-        return m.Success ? m.Groups[1].Value : null;
-    }
-
-    private static FieldAccess ParseRdlAccess(string fBody)
-    {
-        if (Regex.IsMatch(fBody, @"\bonwrite\s*=\s*woclr\s*;") || Regex.IsMatch(fBody, @"\bwoclr\s*(?:=\s*true)?\s*;")) return FieldAccess.W1c;
-        if (Regex.IsMatch(fBody, @"\bonwrite\s*=\s*woset\s*;") || Regex.IsMatch(fBody, @"\bwoset\s*(?:=\s*true)?\s*;")) return FieldAccess.W1s;
-        if (Regex.IsMatch(fBody, @"\bonwrite\s*=\s*wzc\s*;")) return FieldAccess.W0c;
-        if (Regex.IsMatch(fBody, @"\bonwrite\s*=\s*wzs\s*;")) return FieldAccess.W0s;
-        if (Regex.IsMatch(fBody, @"\bonwrite\s*=\s*wot\s*;")) return FieldAccess.W1t;
-        if (Regex.IsMatch(fBody, @"\bonread\s*=\s*rclr\s*;") || Regex.IsMatch(fBody, @"\brclr\s*(?:=\s*true)?\s*;")) return FieldAccess.Rc;
-        if (Regex.IsMatch(fBody, @"\bonread\s*=\s*rset\s*;") || Regex.IsMatch(fBody, @"\brset\s*(?:=\s*true)?\s*;")) return FieldAccess.Rs;
-        if (Regex.IsMatch(fBody, @"\bsinglepulse\s*(?:=\s*true)?\s*;")) return FieldAccess.W1p;
-        var swm = Regex.Match(fBody, @"\bsw\s*=\s*(\w+)\s*;");
-        if (swm.Success)
+        var props = new Dictionary<string, string>();
+        foreach (string item in RdlStatements(body))
         {
-            return swm.Groups[1].Value.ToLowerInvariant() switch
+            var match = Regex.Match(item, @"^(\w+)(?:\s*=\s*(\w+|""\d+""))?\s*;$");
+            if (!match.Success) throw new InvalidDataException($"Unsupported field property {item} in {field}.");
+            string key = match.Groups[1].Value;
+            string value = match.Groups[2].Success ? match.Groups[2].Value : "true";
+            if (key is "woclr" or "woset" or "rclr" or "rset")
             {
-                "r" => FieldAccess.Ro,
-                "w" => FieldAccess.Wo,
-                "rw1" => FieldAccess.Wo1,
-                _ => FieldAccess.Rw
-            };
+                if (value == "false") continue;
+                if (value != "true") throw new InvalidDataException($"Invalid {key} in {field}.");
+                value = key;
+                key = key.StartsWith('r') ? "onread" : "onwrite";
+            }
+            if (key is not ("sw" or "hw" or "onread" or "onwrite" or "singlepulse" or "hwset" or "hwclr"
+                or "name" or "desc" or "reset" or "encode") || !props.TryAdd(key, value))
+                throw new InvalidDataException($"Unsupported or repeated property {key} in {field}.");
         }
-        return FieldAccess.Rw;
-    }
 
-    private static HwAccess ParseRdlHwAccess(string fBody, FieldAccess sw)
-    {
-        var hwm = Regex.Match(fBody, @"\bhw\s*=\s*(\w+)\s*;");
-        if (hwm.Success)
+        string sw = props.GetValueOrDefault("sw", "rw");
+        string read = props.GetValueOrDefault("onread", "");
+        string write = props.GetValueOrDefault("onwrite", "");
+        string pulse = props.GetValueOrDefault("singlepulse", "false");
+        FieldAccess access = (sw, read, write, pulse) switch
         {
-            return hwm.Groups[1].Value.ToLowerInvariant() switch
-            {
-                "r" => HwAccess.Read,
-                "w" => HwAccess.Write,
-                "rw" => HwAccess.ReadWrite,
-                "na" => HwAccess.None,
-                _ => HwAccess.Read
-            };
-        }
-        return sw == FieldAccess.Ro ? HwAccess.Write : HwAccess.Read;
+            ("rw", "", "", "false") => FieldAccess.Rw,
+            ("r", "", "", "false") => FieldAccess.Ro,
+            ("w", "", "", "false") => FieldAccess.Wo,
+            ("rw1", "", "", "false") => FieldAccess.Wo1,
+            ("w", "", "", "true") => FieldAccess.W1p,
+            ("rw", "", "woclr", "false") => FieldAccess.W1c,
+            ("rw", "", "woset", "false") => FieldAccess.W1s,
+            ("rw", "", "wzc", "false") => FieldAccess.W0c,
+            ("rw", "", "wzs", "false") => FieldAccess.W0s,
+            ("rw", "", "wot", "false") => FieldAccess.W1t,
+            ("r", "rclr", "", "false") => FieldAccess.Rc,
+            ("r", "rset", "", "false") => FieldAccess.Rs,
+            ("rw", "rclr", "", "false") => FieldAccess.Wrc,
+            ("rw", "rset", "", "false") => FieldAccess.Wrs,
+            _ => throw new InvalidDataException($"Unsupported access at {field} (sw={sw}, onread={read}, onwrite={write}, singlepulse={pulse}).")
+        };
+        string hw = props.GetValueOrDefault("hw", access == FieldAccess.Ro ? "w" : "r");
+        HwAccess hardware = (hw, props.GetValueOrDefault("hwset", "false"), props.GetValueOrDefault("hwclr", "false")) switch
+        {
+            ("r", "false", "false") => HwAccess.Read,
+            ("w", "false", "false") => HwAccess.Write,
+            ("rw", "false", "false") => HwAccess.ReadWrite,
+            ("na", "false", "false") => HwAccess.None,
+            ("r", "true", "false") => HwAccess.Set,
+            ("r", "false", "true") => HwAccess.Clear,
+            _ => throw new InvalidDataException($"Unsupported hardware access at {field} (hw={hw}).")
+        };
+        return (access == FieldAccess.Ro && hardware == HwAccess.None ? FieldAccess.RoConst : access, hardware);
     }
 
     private static void ApplyYamlRegKv(RegisterDef reg, string k, string v)
@@ -553,7 +681,7 @@ public static partial class SpecImporters
         }
     }
 
-    private static void ApplyYamlFieldKv(FieldDef f, string k, string v)
+    private static void ApplyYamlFieldKv(FieldDef f, string k, string v, List<Diagnostic> diags, SourceSpan span)
     {
         switch (k.ToLowerInvariant())
         {
@@ -567,8 +695,14 @@ public static partial class SpecImporters
                 else { f.Msb = f.Lsb = (int)ParseNum(parts[0]); }
                 f.DeclaredHigh = f.Msb; f.DeclaredLow = f.Lsb;
                 break;
-            case "access" or "sw": f.Access = ParseAccess(Unquote(v)); break;
-            case "hw" or "hardware": f.HwAccess = ParseHw(Unquote(v)); break;
+            case "access" or "sw":
+                if (ParseAccess(Unquote(v)) is FieldAccess access) f.Access = access;
+                else diags.Add(new(DiagnosticSeverity.Error, "RF212", $"Unknown software access {v}.", span));
+                break;
+            case "hw" or "hardware":
+                if (ParseHw(Unquote(v)) is HwAccess hardware) f.HwAccess = hardware;
+                else diags.Add(new(DiagnosticSeverity.Error, "RF212", $"Unknown hardware access {v}.", span));
+                break;
             case "reset" or "resval": f.ResetValue = ParseNum(v); break;
             case "description" or "desc": f.Description = Unquote(v); break;
         }
@@ -650,8 +784,9 @@ public static partial class SpecImporters
         _ => CdcKind.None
     };
 
-    private static FieldAccess ParseAccess(string? s) => (s ?? "").ToLowerInvariant() switch
+    private static FieldAccess? ParseAccess(string? s) => (s ?? "").ToLowerInvariant() switch
     {
+        "rw" or "r_w" => FieldAccess.Rw,
         "ro" or "r" => FieldAccess.Ro,
         "wo" or "w" => FieldAccess.Wo,
         "w1c" or "rw1c" => FieldAccess.W1c,
@@ -665,17 +800,18 @@ public static partial class SpecImporters
         "wrs" => FieldAccess.Wrs,
         "w1p" => FieldAccess.W1p,
         "wo1" => FieldAccess.Wo1,
-        "ro_const" or "const" => FieldAccess.RoConst,
-        _ => FieldAccess.Rw
+        "ro_const" or "roconst" or "const" => FieldAccess.RoConst,
+        _ => null
     };
 
-    private static HwAccess ParseHw(string? s) => (s ?? "").ToLowerInvariant() switch
+    private static HwAccess? ParseHw(string? s) => (s ?? "").ToLowerInvariant() switch
     {
+        "r" or "ro" or "o" => HwAccess.Read,
         "w" or "wo" or "i" => HwAccess.Write,
         "rw" or "io" => HwAccess.ReadWrite,
         "set" => HwAccess.Set,
         "clear" or "clr" => HwAccess.Clear,
         "none" or "n" => HwAccess.None,
-        _ => HwAccess.Read
+        _ => null
     };
 }

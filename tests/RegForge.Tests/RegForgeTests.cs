@@ -302,10 +302,17 @@ block bad_blk {
         var pipe = RegForgePipeline.RunFromSource(rfg, $"{expectedName}.rfg", EmitTargets.Verilog | EmitTargets.Cpp | EmitTargets.Formal);
         Assert.False(pipe.HasErrors, $"Translated {fmt} failed RegForge DRC:\n{string.Join('\n', pipe.Diagnostics)}\n\n{rfg}");
 
-        // Verify reverse export back to SystemRDL / hdl-registers TOML / OpenTitan Hjson
+        // Mixed RO/W1C cannot be expressed in TOML. A pulse cannot be reduced
+        // to plain OpenTitan WO without losing its one-cycle behavior.
         Assert.Contains("addrmap", RegForge.Core.Translators.UtilityTranslators.Export("peakrdl", pipe.Block));
-        Assert.Contains("mode =", RegForge.Core.Translators.UtilityTranslators.Export("hdl-registers", pipe.Block));
-        Assert.Contains("registers:", RegForge.Core.Translators.UtilityTranslators.Export("opentitan", pipe.Block));
+        if (fmt == "peakrdl")
+            Assert.Throws<InvalidDataException>(() => RegForge.Core.Translators.UtilityTranslators.Export("hdl-registers", pipe.Block));
+        else
+            Assert.Contains("mode =", RegForge.Core.Translators.UtilityTranslators.Export("hdl-registers", pipe.Block));
+        if (fmt == "hdl-registers")
+            Assert.Throws<InvalidDataException>(() => RegForge.Core.Translators.UtilityTranslators.Export("opentitan", pipe.Block));
+        else
+            Assert.Contains("registers:", RegForge.Core.Translators.UtilityTranslators.Export("opentitan", pipe.Block));
     }
 
     [Fact]

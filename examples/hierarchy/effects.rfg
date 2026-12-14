@@ -1,0 +1,19 @@
+// Use the direct command API for write-one fields. Ordinary writes never read this status.
+@regblock(name = "effects", addr_width = 8, data_width = 32, auto_health = false)
+block effects {
+    @lock(name = "CONFIG", offset = 0x10, keys = [0xCAFE, 0xABCD], mode = "auto_relock_after_write", timeout_cycles = 256)
+    @reg(offset = 0)
+    reg EVENTS {
+        field DONE [0] : w1c = 0, hw = set
+        field REQUEST [4] : w1s = 0
+    }
+    @reg(offset = 4)
+    reg STATUS {
+        field ACK [2] : rc = 0
+        field MODE [7:4] : rw = 0
+    }
+    @reg(offset = 8, hardening = "shadow")
+    reg GUARDED { field LEVEL [3:0] : rw = 0 }
+    @reg(offset = 12, lock = "CONFIG")
+    reg PROTECTED { field LIMIT [3:0] : rw = 0 }
+}

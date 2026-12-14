@@ -1,6 +1,7 @@
 // Run after the Release build. The second argument is a fresh artifact directory on the native filesystem.
 #:property PublishAot=false
 using System.Diagnostics;
+using System.Text.Json;
 
 if (args.Length != 2 || !File.Exists(args[0]) || !Directory.Exists(args[1]))
     throw new ArgumentException("Expected the Release CLI DLL and an existing empty artifact directory.");
@@ -86,7 +87,7 @@ async Task Cpp()
     else
     {
         await Run(folder, "g++", "-std=c++20", "-Wall", "-Wextra", "-Werror", "-pedantic", "probe.cpp", "-o", "cppcheck");
-        await Run(folder, "./cppcheck");
+        await Run(folder, Path.Combine(folder, "cppcheck"));
     }
 }
 async Task Rust()
@@ -97,9 +98,12 @@ async Task Rust()
 }
 async Task Board()
 {
-    string core = Path.Combine(folder, "modules", "EAST__ADC1", "rtl", "adc_regblock.sv");
+    using var index = JsonDocument.Parse(File.ReadAllText(Path.Combine(folder, "rtl.json")));
+    var sources = index.RootElement.GetProperty("sources").EnumerateArray().Select(e => e.GetString()!).ToArray();
+    if (sources.Length != 4 || sources.Distinct().Count() != 4 || index.RootElement.GetProperty("slots").GetArrayLength() != 5)
+        throw new InvalidDataException("Expected one fabric and three register blocks for five slots.");
     string bench = Path.Combine(Path.GetDirectoryName(spec)!, "board_probe.sv");
-    await Run(folder, "iverilog", "-g2012", "-Wall", "-s", "board_probe", "-o", "board.vvp", "board_fabric.sv", core, bench);
+    await Run(folder, "iverilog", ["-g2012", "-Wall", "-s", "board_probe", "-o", "board.vvp", .. sources, bench]);
     await Run(folder, "vvp", "board.vvp");
 }
 await Task.WhenAll(Board(), Rust(), Cpp(), Run(folder, OperatingSystem.IsWindows() ? "python" : "python3", "-B", "probe.py"),

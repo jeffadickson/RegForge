@@ -1,0 +1,5 @@
+soc DEMO {
+    origin = 0x80000000
+    import "effects.rfg" as effects
+    instance IP : effects { address = 0 }
+}

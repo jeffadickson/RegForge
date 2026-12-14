@@ -52,7 +52,7 @@ dotnet $cli soc $source -o $out --locked-layout $review
 if ($LASTEXITCODE) { throw 'Review address or schema drift' }
 ```
 
-The v1 layout contains paths, placements, reservations, sizes, effective alignments, parameters and leaf schema hashes. Locked builds recompute placement and compare the canonical review record. A lock is a change detector, not a signature. Every run audits the models. Byte-identical files keep their timestamps. The audit sidecar contains new timings. Removed instance files may remain in reused directories, so distribute only files named by the current audit. A normal flat JSON command retains its original four exporters. Use --hierarchy to opt a JSON project into the new workflow.
+The v1 layout contains paths, placements, reservations, sizes, effective alignments, parameters and leaf schema hashes. Locked builds recompute placement and compare the canonical review record. A lock is a change detector, not a signature. Every run audits the models. Byte-identical files keep their timestamps. The audit sidecar contains new timings. When the same named system is rebuilt, RegForge retires obsolete module maps, RTL and stamps whose bytes match its previous audit. Edited and unrelated files remain. Distribute only files listed by the current audit. A normal flat JSON command retains its original four exporters. Use --hierarchy to opt a JSON project into the new workflow.
 
 ## Connect the generated direct bus
 
@@ -70,9 +70,15 @@ ulong level = gain.Read((address, bytes) => bus.Read(address, bytes));
 gain.Write((field, bits) => bus.WriteMasked(field.Address, field.Mask, bits), 7);
 ```
 
-The C++20 equivalent is BOARD::EAST::ADC1::CONTROL::GAIN.read(bus, result). Rust uses BOARD::EAST::ADC1::CONTROL::GAIN.read(bus) and returns an Option. In Python import BOARD from board_fields and use BOARD.EAST.ADC1.CONTROL.GAIN.read(bus). Writes reject out-of-range and read-only requests before calling the driver. The write callback receives the descriptor and bits already shifted into place. For gain 7, the mask is 0xF0 and the data is 0x70. The policy string identifies access, write mask mode, hardening and lock name. The driver must implement those semantics, including shadow sequences. A generic read-modify-write is unsafe for registers with side effects. Memory windows and special commands still use the module-specific interface.
+The C++20 equivalent is BOARD::EAST::ADC1::CONTROL::GAIN.read(bus, result). Rust uses BOARD::EAST::ADC1::CONTROL::GAIN.read(bus) and returns an Option. In Python import BOARD from board_fields and use BOARD.EAST.ADC1.CONTROL.GAIN.read(bus). Writes reject out-of-range and read-only requests before calling the driver. The write callback receives the descriptor and bits already shifted into place. For gain 7, the mask is 0xF0 and the data is 0x70. The policy string identifies access, write mask mode, hardening and lock name. Ordinary writes accept only plain writable words. A direct command writes the shifted bits with every other bit zero and performs no read. Mixed effects, locks, upper-half masks and shadow sequences require the dedicated module interface. Memory windows and special commands still use the module-specific interface.
 
-Browse soc/board_soc_manual.html to follow instance links to register addresses and field ranges. The system build emits the direct register RTL and any required hardening or CDC primitives under soc/modules/<instance>/rtl. Compile one copy for repeated instances of an identical variant. Different parameter variants of the same block retain the original module name. Use distinct HDL libraries or unique block names when integrating them. The fabric exposes direct ports for wiring into the system. External protocol bridges and clock crossings belong at the bus boundary.
+Browse soc/board_soc_manual.html to follow instance links to register addresses and field ranges. Use `soc/rtl.json` to select the HDL for one library. Its sources are relative to the soc directory and include the fabric and one copy of each distinct variant, with any required hardening and CDC primitives. Its slots are in ascending address order. Each slot identifies the logical instance and the specialized HDL module. The first slot using a variant owns its files under `modules/<owner>/rtl`. For example WEST.ADC1 and EAST.ADC1 use separate instances of `rfv_WEST__ADC1_regblock`, while ADC0 uses `rfv_WEST__ADC0_regblock`. Both variants can be compiled together. Regenerate the index after a layout change, since the first slot may move. The original block name, schema hash and instance-specific software maps are retained. The fabric exposes direct ports for wiring into the system. External protocol bridges and clock crossings belong at the bus boundary.
+
+## Field effects and interchange
+
+Build examples/hierarchy/effects.soc.rfg with the same soc command and a separate output directory. In C# use `DEMO.IP.EVENTS.REQUEST.Command(writeWord, 1)` to write 0x10 to 0x80000000. The callback receives the byte address, word size and positioned value. The corresponding method in Rust, Python and C++ is command. It never reads EVENTS or writes one to DONE. The generic write method rejects this register. Reading STATUS clears ACK, so generic MODE updates are rejected too. A shadow LEVEL update requires its block-specific sequence.
+
+The system SVD uses the widest leaf data port for the device width. Each register retains its own size, and fields retain physical positions, access and applicable read or write effects. In the flat C++ base header, a hierarchical path or a name beginning with RFZ becomes RFZ followed by hexadecimal UTF-8 bytes of the uppercase path. This preserves path boundaries without reserved double underscores. The nested field API still uses namespaces. The audit reads back each generated field declaration in all four languages, including its instance path and access metadata.
 
 ## Incremental generation and verification
 
@@ -87,7 +93,7 @@ foreach ($dir in @('scripts', 'examples/hierarchy', $out)) {
 dotnet run --file scripts/CheckSoc.cs -- $cli $out
 ```
 
-This exercise builds BOARD, replays the reviewed address map, checks timestamps, probes field reads and rejected writes in all four languages, and drives the EAST.ADC1 port using its actual generated register block.
+This exercise builds BOARD, replays the reviewed address map, checks timestamps, probes field reads and rejected writes in all four languages, and drives all five fabric ports through both ADC variants and GPIO, checking reset values, independent writes and per-instance inputs.
 
 ## Run the example
 

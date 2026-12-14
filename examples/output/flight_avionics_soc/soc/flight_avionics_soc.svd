@@ -22,6 +22,15 @@
           <addressOffset>0x0</addressOffset>
           <size>32</size>
           <resetValue>0x0</resetValue>
+          <fields>
+            <field>
+              <name>KEY_OR_STATUS</name>
+              <description>Write unlock key sequence (3 step(s)). Reads return {step[7:1], unlocked[0]} (keys are never readable).</description>
+              <bitOffset>0</bitOffset>
+              <bitWidth>32</bitWidth>
+              <access>read-write</access>
+            </field>
+          </fields>
         </register>
         <register>
           <name>ADCS_MODE_CTRL</name>
@@ -29,6 +38,36 @@
           <addressOffset>0x4</addressOffset>
           <size>32</size>
           <resetValue>0x20</resetValue>
+          <fields>
+            <field>
+              <name>WHEEL_EN</name>
+              <description>Reaction wheel torque master enable</description>
+              <bitOffset>0</bitOffset>
+              <bitWidth>1</bitWidth>
+              <access>read-write</access>
+            </field>
+            <field>
+              <name>MODE</name>
+              <description>Autonomous attitude operating mode</description>
+              <bitOffset>1</bitOffset>
+              <bitWidth>3</bitWidth>
+              <access>read-write</access>
+            </field>
+            <field>
+              <name>EXPOSE_TRIG</name>
+              <description>Trigger optical star-centroid exposure</description>
+              <bitOffset>4</bitOffset>
+              <bitWidth>1</bitWidth>
+              <access>write-only</access>
+            </field>
+            <field>
+              <name>KALMAN_EN</name>
+              <description>Closed-loop Kalman filter enable</description>
+              <bitOffset>5</bitOffset>
+              <bitWidth>1</bitWidth>
+              <access>read-write</access>
+            </field>
+          </fields>
         </register>
         <register>
           <name>MODE_ALIAS</name>
@@ -36,6 +75,22 @@
           <addressOffset>0x8</addressOffset>
           <size>32</size>
           <resetValue>0x0</resetValue>
+          <fields>
+            <field>
+              <name>WHEEL_EN</name>
+              <description></description>
+              <bitOffset>0</bitOffset>
+              <bitWidth>1</bitWidth>
+              <access>read-write</access>
+            </field>
+            <field>
+              <name>MODE</name>
+              <description></description>
+              <bitOffset>1</bitOffset>
+              <bitWidth>3</bitWidth>
+              <access>read-write</access>
+            </field>
+          </fields>
         </register>
         <register>
           <name>POWER_SWITCHES</name>
@@ -43,6 +98,36 @@
           <addressOffset>0xC</addressOffset>
           <size>32</size>
           <resetValue>0x22</resetValue>
+          <fields>
+            <field>
+              <name>CAM_PWR</name>
+              <description>Star-tracker CMOS sensor power rail</description>
+              <bitOffset>0</bitOffset>
+              <bitWidth>1</bitWidth>
+              <access>read-write</access>
+            </field>
+            <field>
+              <name>GYRO_PWR</name>
+              <description>MEMS 3-axis gyroscope power rail</description>
+              <bitOffset>1</bitOffset>
+              <bitWidth>1</bitWidth>
+              <access>read-write</access>
+            </field>
+            <field>
+              <name>RW_PWR</name>
+              <description>Reaction wheel bus power (3 wheels)</description>
+              <bitOffset>2</bitOffset>
+              <bitWidth>3</bitWidth>
+              <access>read-write</access>
+            </field>
+            <field>
+              <name>HEATER_EN</name>
+              <description>Optical baffle survival heater</description>
+              <bitOffset>5</bitOffset>
+              <bitWidth>1</bitWidth>
+              <access>read-write</access>
+            </field>
+          </fields>
         </register>
         <register>
           <name>PID_KP</name>
@@ -50,6 +135,15 @@
           <addressOffset>0x10</addressOffset>
           <size>32</size>
           <resetValue>0x28000</resetValue>
+          <fields>
+            <field>
+              <name>KP</name>
+              <description></description>
+              <bitOffset>0</bitOffset>
+              <bitWidth>32</bitWidth>
+              <access>read-write</access>
+            </field>
+          </fields>
         </register>
         <register>
           <name>PID_KD</name>
@@ -57,6 +151,15 @@
           <addressOffset>0x14</addressOffset>
           <size>32</size>
           <resetValue>0xC000</resetValue>
+          <fields>
+            <field>
+              <name>KD</name>
+              <description></description>
+              <bitOffset>0</bitOffset>
+              <bitWidth>32</bitWidth>
+              <access>read-write</access>
+            </field>
+          </fields>
         </register>
         <register>
           <name>THRUSTER_ARM</name>
@@ -64,6 +167,22 @@
           <addressOffset>0x18</addressOffset>
           <size>32</size>
           <resetValue>0x0</resetValue>
+          <fields>
+            <field>
+              <name>ARM_SIG</name>
+              <description>Arm signature (0xA55A required by flight interlock)</description>
+              <bitOffset>0</bitOffset>
+              <bitWidth>16</bitWidth>
+              <access>read-write</access>
+            </field>
+            <field>
+              <name>VALVE_EN</name>
+              <description>Master thruster valve enable</description>
+              <bitOffset>16</bitOffset>
+              <bitWidth>1</bitWidth>
+              <access>read-write</access>
+            </field>
+          </fields>
         </register>
         <register>
           <name>STAR_CENTROID_FIFO</name>
@@ -71,6 +190,15 @@
           <addressOffset>0x1C</addressOffset>
           <size>32</size>
           <resetValue>0x0</resetValue>
+          <fields>
+            <field>
+              <name>CENTROID_XY</name>
+              <description></description>
+              <bitOffset>0</bitOffset>
+              <bitWidth>32</bitWidth>
+              <access>read-only</access>
+            </field>
+          </fields>
         </register>
         <register>
           <name>TELEM_DOWNLINK_FIFO</name>
@@ -78,6 +206,15 @@
           <addressOffset>0x20</addressOffset>
           <size>32</size>
           <resetValue>0x0</resetValue>
+          <fields>
+            <field>
+              <name>PACKET_WORD</name>
+              <description></description>
+              <bitOffset>0</bitOffset>
+              <bitWidth>32</bitWidth>
+              <access>write-only</access>
+            </field>
+          </fields>
         </register>
         <register>
           <name>FRAME_COUNTER</name>
@@ -85,6 +222,15 @@
           <addressOffset>0x24</addressOffset>
           <size>32</size>
           <resetValue>0x0</resetValue>
+          <fields>
+            <field>
+              <name>FRAMES</name>
+              <description></description>
+              <bitOffset>0</bitOffset>
+              <bitWidth>32</bitWidth>
+              <access>read-write</access>
+            </field>
+          </fields>
         </register>
         <register>
           <name>ADCS_IRQ_STATUS</name>
@@ -92,6 +238,40 @@
           <addressOffset>0x28</addressOffset>
           <size>32</size>
           <resetValue>0x0</resetValue>
+          <fields>
+            <field>
+              <name>FRAME_READY</name>
+              <description></description>
+              <bitOffset>0</bitOffset>
+              <bitWidth>1</bitWidth>
+              <access>read-write</access>
+              <modifiedWriteValues>oneToClear</modifiedWriteValues>
+            </field>
+            <field>
+              <name>SLEW_DONE</name>
+              <description></description>
+              <bitOffset>1</bitOffset>
+              <bitWidth>1</bitWidth>
+              <access>read-write</access>
+              <modifiedWriteValues>oneToClear</modifiedWriteValues>
+            </field>
+            <field>
+              <name>STAR_LOST</name>
+              <description></description>
+              <bitOffset>2</bitOffset>
+              <bitWidth>1</bitWidth>
+              <access>read-write</access>
+              <modifiedWriteValues>oneToClear</modifiedWriteValues>
+            </field>
+            <field>
+              <name>WHEEL_SAT</name>
+              <description></description>
+              <bitOffset>3</bitOffset>
+              <bitWidth>1</bitWidth>
+              <access>read-write</access>
+              <modifiedWriteValues>oneToClear</modifiedWriteValues>
+            </field>
+          </fields>
         </register>
         <register>
           <name>TARGET_RA</name>
@@ -99,6 +279,15 @@
           <addressOffset>0x40</addressOffset>
           <size>32</size>
           <resetValue>0x0</resetValue>
+          <fields>
+            <field>
+              <name>MICRODEG</name>
+              <description></description>
+              <bitOffset>0</bitOffset>
+              <bitWidth>32</bitWidth>
+              <access>read-write</access>
+            </field>
+          </fields>
         </register>
         <register>
           <name>TARGET_DEC</name>
@@ -106,6 +295,15 @@
           <addressOffset>0x44</addressOffset>
           <size>32</size>
           <resetValue>0x0</resetValue>
+          <fields>
+            <field>
+              <name>MICRODEG</name>
+              <description></description>
+              <bitOffset>0</bitOffset>
+              <bitWidth>32</bitWidth>
+              <access>read-write</access>
+            </field>
+          </fields>
         </register>
         <register>
           <name>TARGET_COMMIT</name>
@@ -113,6 +311,22 @@
           <addressOffset>0x48</addressOffset>
           <size>32</size>
           <resetValue>0x1F4</resetValue>
+          <fields>
+            <field>
+              <name>MAX_RATE_MDPS</name>
+              <description></description>
+              <bitOffset>0</bitOffset>
+              <bitWidth>16</bitWidth>
+              <access>read-write</access>
+            </field>
+            <field>
+              <name>MANEUVER_ID</name>
+              <description></description>
+              <bitOffset>16</bitOffset>
+              <bitWidth>8</bitWidth>
+              <access>read-write</access>
+            </field>
+          </fields>
         </register>
         <register>
           <name>STAR_CATALOG_LUT</name>
@@ -120,6 +334,15 @@
           <addressOffset>0x80</addressOffset>
           <size>32</size>
           <resetValue>0x0</resetValue>
+          <fields>
+            <field>
+              <name>DATA</name>
+              <description>Word element [0..15] inside STAR_CATALOG_LUT burst memory window.</description>
+              <bitOffset>0</bitOffset>
+              <bitWidth>32</bitWidth>
+              <access>read-write</access>
+            </field>
+          </fields>
         </register>
         <register>
           <name>MISSION_AUTH_KEY_W0</name>
@@ -127,6 +350,15 @@
           <addressOffset>0xC0</addressOffset>
           <size>32</size>
           <resetValue>0x0</resetValue>
+          <fields>
+            <field>
+              <name>WORD0</name>
+              <description>Bits [31:0] of 128-bit register MISSION_AUTH_KEY.</description>
+              <bitOffset>0</bitOffset>
+              <bitWidth>32</bitWidth>
+              <access>read-write</access>
+            </field>
+          </fields>
         </register>
         <register>
           <name>MISSION_AUTH_KEY_W1</name>
@@ -134,6 +366,15 @@
           <addressOffset>0xC4</addressOffset>
           <size>32</size>
           <resetValue>0x0</resetValue>
+          <fields>
+            <field>
+              <name>WORD1</name>
+              <description>Bits [63:32] of 128-bit register MISSION_AUTH_KEY.</description>
+              <bitOffset>0</bitOffset>
+              <bitWidth>32</bitWidth>
+              <access>read-write</access>
+            </field>
+          </fields>
         </register>
         <register>
           <name>MISSION_AUTH_KEY_W2</name>
@@ -141,6 +382,15 @@
           <addressOffset>0xC8</addressOffset>
           <size>32</size>
           <resetValue>0x0</resetValue>
+          <fields>
+            <field>
+              <name>WORD2</name>
+              <description>Bits [95:64] of 128-bit register MISSION_AUTH_KEY.</description>
+              <bitOffset>0</bitOffset>
+              <bitWidth>32</bitWidth>
+              <access>read-write</access>
+            </field>
+          </fields>
         </register>
         <register>
           <name>MISSION_AUTH_KEY_W3</name>
@@ -148,6 +398,15 @@
           <addressOffset>0xCC</addressOffset>
           <size>32</size>
           <resetValue>0x0</resetValue>
+          <fields>
+            <field>
+              <name>WORD3</name>
+              <description>Bits [127:96] of 128-bit register MISSION_AUTH_KEY.</description>
+              <bitOffset>0</bitOffset>
+              <bitWidth>32</bitWidth>
+              <access>read-write</access>
+            </field>
+          </fields>
         </register>
         <register>
           <name>RF_MAGIC_ID</name>
@@ -155,6 +414,15 @@
           <addressOffset>0x100</addressOffset>
           <size>32</size>
           <resetValue>0x52464731</resetValue>
+          <fields>
+            <field>
+              <name>MAGIC</name>
+              <description>ASCII &apos;RFG1&apos; magic identifier.</description>
+              <bitOffset>0</bitOffset>
+              <bitWidth>32</bitWidth>
+              <access>read-only</access>
+            </field>
+          </fields>
         </register>
         <register>
           <name>RF_SCHEMA_HASH</name>
@@ -162,6 +430,15 @@
           <addressOffset>0x104</addressOffset>
           <size>32</size>
           <resetValue>0xF6852A34</resetValue>
+          <fields>
+            <field>
+              <name>HASH</name>
+              <description>Compile-time register map fingerprint.</description>
+              <bitOffset>0</bitOffset>
+              <bitWidth>32</bitWidth>
+              <access>read-only</access>
+            </field>
+          </fields>
         </register>
         <register>
           <name>RF_HEALTH_FLAGS</name>
@@ -169,6 +446,72 @@
           <addressOffset>0x108</addressOffset>
           <size>32</size>
           <resetValue>0x0</resetValue>
+          <fields>
+            <field>
+              <name>PARITY_ERR</name>
+              <description>Sticky parity check mismatch detected on a protected register.</description>
+              <bitOffset>0</bitOffset>
+              <bitWidth>1</bitWidth>
+              <access>read-write</access>
+              <modifiedWriteValues>oneToClear</modifiedWriteValues>
+            </field>
+            <field>
+              <name>SECDED_SBE</name>
+              <description>Sticky SECDED single-bit error corrected (and scrubbed if enabled).</description>
+              <bitOffset>1</bitOffset>
+              <bitWidth>1</bitWidth>
+              <access>read-write</access>
+              <modifiedWriteValues>oneToClear</modifiedWriteValues>
+            </field>
+            <field>
+              <name>SECDED_DBE</name>
+              <description>Sticky SECDED uncorrectable double-bit error detected.</description>
+              <bitOffset>2</bitOffset>
+              <bitWidth>1</bitWidth>
+              <access>read-write</access>
+              <modifiedWriteValues>oneToClear</modifiedWriteValues>
+            </field>
+            <field>
+              <name>TMR_MISMATCH</name>
+              <description>Sticky TMR replica voter disagreement detected.</description>
+              <bitOffset>3</bitOffset>
+              <bitWidth>1</bitWidth>
+              <access>read-write</access>
+              <modifiedWriteValues>oneToClear</modifiedWriteValues>
+            </field>
+            <field>
+              <name>LOCK_VIOLATION</name>
+              <description>Sticky lock sequence wrong-key or write-while-locked violation.</description>
+              <bitOffset>4</bitOffset>
+              <bitWidth>1</bitWidth>
+              <access>read-write</access>
+              <modifiedWriteValues>oneToClear</modifiedWriteValues>
+            </field>
+            <field>
+              <name>SHADOW_UPD_ERR</name>
+              <description>Sticky shadowed register dual-write mismatch error.</description>
+              <bitOffset>5</bitOffset>
+              <bitWidth>1</bitWidth>
+              <access>read-write</access>
+              <modifiedWriteValues>oneToClear</modifiedWriteValues>
+            </field>
+            <field>
+              <name>SHADOW_STG_ERR</name>
+              <description>Sticky shadowed register storage replica mismatch error.</description>
+              <bitOffset>6</bitOffset>
+              <bitWidth>1</bitWidth>
+              <access>read-write</access>
+              <modifiedWriteValues>oneToClear</modifiedWriteValues>
+            </field>
+            <field>
+              <name>BUS_DECODE_ERR</name>
+              <description>Sticky bus unmapped-address decode error.</description>
+              <bitOffset>7</bitOffset>
+              <bitWidth>1</bitWidth>
+              <access>read-write</access>
+              <modifiedWriteValues>oneToClear</modifiedWriteValues>
+            </field>
+          </fields>
         </register>
         <register>
           <name>RF_FAULT_ADDR</name>
@@ -176,6 +519,15 @@
           <addressOffset>0x10C</addressOffset>
           <size>32</size>
           <resetValue>0x0</resetValue>
+          <fields>
+            <field>
+              <name>ADDR</name>
+              <description>Latched fault register byte offset.</description>
+              <bitOffset>0</bitOffset>
+              <bitWidth>12</bitWidth>
+              <access>read-only</access>
+            </field>
+          </fields>
         </register>
         <register>
           <name>RF_ERR_COUNTERS</name>
@@ -183,6 +535,36 @@
           <addressOffset>0x110</addressOffset>
           <size>32</size>
           <resetValue>0x0</resetValue>
+          <fields>
+            <field>
+              <name>PARITY_CNT</name>
+              <description>Parity error count (saturates at 255).</description>
+              <bitOffset>0</bitOffset>
+              <bitWidth>8</bitWidth>
+              <access>read-only</access>
+            </field>
+            <field>
+              <name>SECDED_SBE_CNT</name>
+              <description>SECDED single-bit error correction count.</description>
+              <bitOffset>8</bitOffset>
+              <bitWidth>8</bitWidth>
+              <access>read-only</access>
+            </field>
+            <field>
+              <name>SECDED_DBE_CNT</name>
+              <description>SECDED double-bit error detection count.</description>
+              <bitOffset>16</bitOffset>
+              <bitWidth>8</bitWidth>
+              <access>read-only</access>
+            </field>
+            <field>
+              <name>TMR_CNT</name>
+              <description>TMR voter disagreement count.</description>
+              <bitOffset>24</bitOffset>
+              <bitWidth>8</bitWidth>
+              <access>read-only</access>
+            </field>
+          </fields>
         </register>
         <register>
           <name>RF_SEC_COUNTERS</name>
@@ -190,6 +572,29 @@
           <addressOffset>0x114</addressOffset>
           <size>32</size>
           <resetValue>0x0</resetValue>
+          <fields>
+            <field>
+              <name>LOCK_ERR_CNT</name>
+              <description>Lock sequence &amp; write-while-locked violation count.</description>
+              <bitOffset>0</bitOffset>
+              <bitWidth>8</bitWidth>
+              <access>read-only</access>
+            </field>
+            <field>
+              <name>SHADOW_ERR_CNT</name>
+              <description>Shadow register update/storage error count.</description>
+              <bitOffset>8</bitOffset>
+              <bitWidth>8</bitWidth>
+              <access>read-only</access>
+            </field>
+            <field>
+              <name>BUS_ERR_CNT</name>
+              <description>Unmapped bus address error count.</description>
+              <bitOffset>16</bitOffset>
+              <bitWidth>8</bitWidth>
+              <access>read-only</access>
+            </field>
+          </fields>
         </register>
         <register>
           <name>RF_SCRUB_CTRL</name>
@@ -197,6 +602,36 @@
           <addressOffset>0x118</addressOffset>
           <size>32</size>
           <resetValue>0x1</resetValue>
+          <fields>
+            <field>
+              <name>SCRUB_EN</name>
+              <description>Master enable for automatic/periodic ECC &amp; TMR scrubbing.</description>
+              <bitOffset>0</bitOffset>
+              <bitWidth>1</bitWidth>
+              <access>read-write</access>
+            </field>
+            <field>
+              <name>SCRUB_FORCE</name>
+              <description>Write 1 to trigger an immediate 1-cycle scrub sweep across all SECDED &amp; TMR registers.</description>
+              <bitOffset>1</bitOffset>
+              <bitWidth>1</bitWidth>
+              <access>write-only</access>
+            </field>
+            <field>
+              <name>SCRUB_CNT_CLR</name>
+              <description>Write 1 to clear SCRUB_CNT.</description>
+              <bitOffset>2</bitOffset>
+              <bitWidth>1</bitWidth>
+              <access>write-only</access>
+            </field>
+            <field>
+              <name>SCRUB_CNT</name>
+              <description>Saturating count of SEU upsets healed by hardware ECC/TMR scrubbing.</description>
+              <bitOffset>8</bitOffset>
+              <bitWidth>8</bitWidth>
+              <access>read-only</access>
+            </field>
+          </fields>
         </register>
       </registers>
     </peripheral>
@@ -216,6 +651,15 @@
           <addressOffset>0x0</addressOffset>
           <size>32</size>
           <resetValue>0x0</resetValue>
+          <fields>
+            <field>
+              <name>KEY_OR_STATUS</name>
+              <description>Write unlock key sequence (3 step(s)). Reads return {step[7:1], unlocked[0]} (keys are never readable).</description>
+              <bitOffset>0</bitOffset>
+              <bitWidth>32</bitWidth>
+              <access>read-write</access>
+            </field>
+          </fields>
         </register>
         <register>
           <name>ARRAY_CTRL</name>
@@ -223,6 +667,29 @@
           <addressOffset>0x4</addressOffset>
           <size>32</size>
           <resetValue>0x0</resetValue>
+          <fields>
+            <field>
+              <name>TX_EN</name>
+              <description>Master RF PA transmit enable</description>
+              <bitOffset>0</bitOffset>
+              <bitWidth>1</bitWidth>
+              <access>read-write</access>
+            </field>
+            <field>
+              <name>MODE</name>
+              <description>Beamformer operating mode</description>
+              <bitOffset>1</bitOffset>
+              <bitWidth>3</bitWidth>
+              <access>read-write</access>
+            </field>
+            <field>
+              <name>SYNC_TRIG</name>
+              <description>Trigger coherent phase latch</description>
+              <bitOffset>4</bitOffset>
+              <bitWidth>1</bitWidth>
+              <access>write-only</access>
+            </field>
+          </fields>
         </register>
         <register>
           <name>TR_POWER</name>
@@ -230,6 +697,22 @@
           <addressOffset>0x8</addressOffset>
           <size>32</size>
           <resetValue>0xF</resetValue>
+          <fields>
+            <field>
+              <name>LNA_EN</name>
+              <description>Low-noise amplifier enables</description>
+              <bitOffset>0</bitOffset>
+              <bitWidth>4</bitWidth>
+              <access>read-write</access>
+            </field>
+            <field>
+              <name>PA_EN</name>
+              <description>Power amplifier enables</description>
+              <bitOffset>4</bitOffset>
+              <bitWidth>4</bitWidth>
+              <access>read-write</access>
+            </field>
+          </fields>
         </register>
         <register>
           <name>DAC_CTRL</name>
@@ -237,6 +720,22 @@
           <addressOffset>0xC</addressOffset>
           <size>32</size>
           <resetValue>0x0</resetValue>
+          <fields>
+            <field>
+              <name>VBIAS</name>
+              <description>12-bit unipolar bias DAC (0.0V..3.3V)</description>
+              <bitOffset>0</bitOffset>
+              <bitWidth>12</bitWidth>
+              <access>read-write</access>
+            </field>
+            <field>
+              <name>VSTEER</name>
+              <description>16-bit bipolar two&apos;s-complement steering DAC (-10V..+10V)</description>
+              <bitOffset>16</bitOffset>
+              <bitWidth>16</bitWidth>
+              <access>read-write</access>
+            </field>
+          </fields>
         </register>
         <register>
           <name>TEMP_SNS</name>
@@ -244,6 +743,15 @@
           <addressOffset>0x10</addressOffset>
           <size>32</size>
           <resetValue>0x800</resetValue>
+          <fields>
+            <field>
+              <name>PA_TEMP</name>
+              <description>Non-linear NTC thermistor curve (-40..125 C)</description>
+              <bitOffset>0</bitOffset>
+              <bitWidth>12</bitWidth>
+              <access>read-write</access>
+            </field>
+          </fields>
         </register>
         <register>
           <name>CH0_PHASE_GAIN</name>
@@ -251,6 +759,29 @@
           <addressOffset>0x20</addressOffset>
           <size>32</size>
           <resetValue>0x0</resetValue>
+          <fields>
+            <field>
+              <name>PHASE_DEG</name>
+              <description>Phase shift (0.1 deg LSB)</description>
+              <bitOffset>0</bitOffset>
+              <bitWidth>12</bitWidth>
+              <access>read-write</access>
+            </field>
+            <field>
+              <name>ATTEN_DB</name>
+              <description>Digital step attenuator (0.5 dB LSB)</description>
+              <bitOffset>12</bitOffset>
+              <bitWidth>8</bitWidth>
+              <access>read-write</access>
+            </field>
+            <field>
+              <name>ACTIVE</name>
+              <description>Element active flag</description>
+              <bitOffset>20</bitOffset>
+              <bitWidth>1</bitWidth>
+              <access>read-write</access>
+            </field>
+          </fields>
         </register>
         <register>
           <name>CH0_RSSI</name>
@@ -258,6 +789,15 @@
           <addressOffset>0x24</addressOffset>
           <size>32</size>
           <resetValue>0x0</resetValue>
+          <fields>
+            <field>
+              <name>RSSI_RAW</name>
+              <description>Measured RF power</description>
+              <bitOffset>0</bitOffset>
+              <bitWidth>16</bitWidth>
+              <access>read-only</access>
+            </field>
+          </fields>
         </register>
         <register>
           <name>CH1_PHASE_GAIN</name>
@@ -265,6 +805,29 @@
           <addressOffset>0x30</addressOffset>
           <size>32</size>
           <resetValue>0x0</resetValue>
+          <fields>
+            <field>
+              <name>PHASE_DEG</name>
+              <description>Phase shift (0.1 deg LSB)</description>
+              <bitOffset>0</bitOffset>
+              <bitWidth>12</bitWidth>
+              <access>read-write</access>
+            </field>
+            <field>
+              <name>ATTEN_DB</name>
+              <description>Digital step attenuator (0.5 dB LSB)</description>
+              <bitOffset>12</bitOffset>
+              <bitWidth>8</bitWidth>
+              <access>read-write</access>
+            </field>
+            <field>
+              <name>ACTIVE</name>
+              <description>Element active flag</description>
+              <bitOffset>20</bitOffset>
+              <bitWidth>1</bitWidth>
+              <access>read-write</access>
+            </field>
+          </fields>
         </register>
         <register>
           <name>CH1_RSSI</name>
@@ -272,6 +835,15 @@
           <addressOffset>0x34</addressOffset>
           <size>32</size>
           <resetValue>0x0</resetValue>
+          <fields>
+            <field>
+              <name>RSSI_RAW</name>
+              <description>Measured RF power</description>
+              <bitOffset>0</bitOffset>
+              <bitWidth>16</bitWidth>
+              <access>read-only</access>
+            </field>
+          </fields>
         </register>
         <register>
           <name>CH2_PHASE_GAIN</name>
@@ -279,6 +851,29 @@
           <addressOffset>0x40</addressOffset>
           <size>32</size>
           <resetValue>0x0</resetValue>
+          <fields>
+            <field>
+              <name>PHASE_DEG</name>
+              <description>Phase shift (0.1 deg LSB)</description>
+              <bitOffset>0</bitOffset>
+              <bitWidth>12</bitWidth>
+              <access>read-write</access>
+            </field>
+            <field>
+              <name>ATTEN_DB</name>
+              <description>Digital step attenuator (0.5 dB LSB)</description>
+              <bitOffset>12</bitOffset>
+              <bitWidth>8</bitWidth>
+              <access>read-write</access>
+            </field>
+            <field>
+              <name>ACTIVE</name>
+              <description>Element active flag</description>
+              <bitOffset>20</bitOffset>
+              <bitWidth>1</bitWidth>
+              <access>read-write</access>
+            </field>
+          </fields>
         </register>
         <register>
           <name>CH2_RSSI</name>
@@ -286,6 +881,15 @@
           <addressOffset>0x44</addressOffset>
           <size>32</size>
           <resetValue>0x0</resetValue>
+          <fields>
+            <field>
+              <name>RSSI_RAW</name>
+              <description>Measured RF power</description>
+              <bitOffset>0</bitOffset>
+              <bitWidth>16</bitWidth>
+              <access>read-only</access>
+            </field>
+          </fields>
         </register>
         <register>
           <name>CH3_PHASE_GAIN</name>
@@ -293,6 +897,29 @@
           <addressOffset>0x50</addressOffset>
           <size>32</size>
           <resetValue>0x0</resetValue>
+          <fields>
+            <field>
+              <name>PHASE_DEG</name>
+              <description>Phase shift (0.1 deg LSB)</description>
+              <bitOffset>0</bitOffset>
+              <bitWidth>12</bitWidth>
+              <access>read-write</access>
+            </field>
+            <field>
+              <name>ATTEN_DB</name>
+              <description>Digital step attenuator (0.5 dB LSB)</description>
+              <bitOffset>12</bitOffset>
+              <bitWidth>8</bitWidth>
+              <access>read-write</access>
+            </field>
+            <field>
+              <name>ACTIVE</name>
+              <description>Element active flag</description>
+              <bitOffset>20</bitOffset>
+              <bitWidth>1</bitWidth>
+              <access>read-write</access>
+            </field>
+          </fields>
         </register>
         <register>
           <name>CH3_RSSI</name>
@@ -300,6 +927,15 @@
           <addressOffset>0x54</addressOffset>
           <size>32</size>
           <resetValue>0x0</resetValue>
+          <fields>
+            <field>
+              <name>RSSI_RAW</name>
+              <description>Measured RF power</description>
+              <bitOffset>0</bitOffset>
+              <bitWidth>16</bitWidth>
+              <access>read-only</access>
+            </field>
+          </fields>
         </register>
         <register>
           <name>BEAM_WEIGHT_LUT</name>
@@ -307,6 +943,15 @@
           <addressOffset>0x80</addressOffset>
           <size>32</size>
           <resetValue>0x0</resetValue>
+          <fields>
+            <field>
+              <name>DATA</name>
+              <description></description>
+              <bitOffset>0</bitOffset>
+              <bitWidth>32</bitWidth>
+              <access>read-write</access>
+            </field>
+          </fields>
         </register>
         <register>
           <name>RF_MAGIC_ID</name>
@@ -314,6 +959,15 @@
           <addressOffset>0x100</addressOffset>
           <size>32</size>
           <resetValue>0x52464731</resetValue>
+          <fields>
+            <field>
+              <name>MAGIC</name>
+              <description>ASCII &apos;RFG1&apos; magic identifier.</description>
+              <bitOffset>0</bitOffset>
+              <bitWidth>32</bitWidth>
+              <access>read-only</access>
+            </field>
+          </fields>
         </register>
         <register>
           <name>RF_SCHEMA_HASH</name>
@@ -321,6 +975,15 @@
           <addressOffset>0x104</addressOffset>
           <size>32</size>
           <resetValue>0xF7498B30</resetValue>
+          <fields>
+            <field>
+              <name>HASH</name>
+              <description>Compile-time register map fingerprint.</description>
+              <bitOffset>0</bitOffset>
+              <bitWidth>32</bitWidth>
+              <access>read-only</access>
+            </field>
+          </fields>
         </register>
         <register>
           <name>RF_HEALTH_FLAGS</name>
@@ -328,6 +991,72 @@
           <addressOffset>0x108</addressOffset>
           <size>32</size>
           <resetValue>0x0</resetValue>
+          <fields>
+            <field>
+              <name>PARITY_ERR</name>
+              <description>Sticky parity check mismatch detected on a protected register.</description>
+              <bitOffset>0</bitOffset>
+              <bitWidth>1</bitWidth>
+              <access>read-write</access>
+              <modifiedWriteValues>oneToClear</modifiedWriteValues>
+            </field>
+            <field>
+              <name>SECDED_SBE</name>
+              <description>Sticky SECDED single-bit error corrected (and scrubbed if enabled).</description>
+              <bitOffset>1</bitOffset>
+              <bitWidth>1</bitWidth>
+              <access>read-write</access>
+              <modifiedWriteValues>oneToClear</modifiedWriteValues>
+            </field>
+            <field>
+              <name>SECDED_DBE</name>
+              <description>Sticky SECDED uncorrectable double-bit error detected.</description>
+              <bitOffset>2</bitOffset>
+              <bitWidth>1</bitWidth>
+              <access>read-write</access>
+              <modifiedWriteValues>oneToClear</modifiedWriteValues>
+            </field>
+            <field>
+              <name>TMR_MISMATCH</name>
+              <description>Sticky TMR replica voter disagreement detected.</description>
+              <bitOffset>3</bitOffset>
+              <bitWidth>1</bitWidth>
+              <access>read-write</access>
+              <modifiedWriteValues>oneToClear</modifiedWriteValues>
+            </field>
+            <field>
+              <name>LOCK_VIOLATION</name>
+              <description>Sticky lock sequence wrong-key or write-while-locked violation.</description>
+              <bitOffset>4</bitOffset>
+              <bitWidth>1</bitWidth>
+              <access>read-write</access>
+              <modifiedWriteValues>oneToClear</modifiedWriteValues>
+            </field>
+            <field>
+              <name>SHADOW_UPD_ERR</name>
+              <description>Sticky shadowed register dual-write mismatch error.</description>
+              <bitOffset>5</bitOffset>
+              <bitWidth>1</bitWidth>
+              <access>read-write</access>
+              <modifiedWriteValues>oneToClear</modifiedWriteValues>
+            </field>
+            <field>
+              <name>SHADOW_STG_ERR</name>
+              <description>Sticky shadowed register storage replica mismatch error.</description>
+              <bitOffset>6</bitOffset>
+              <bitWidth>1</bitWidth>
+              <access>read-write</access>
+              <modifiedWriteValues>oneToClear</modifiedWriteValues>
+            </field>
+            <field>
+              <name>BUS_DECODE_ERR</name>
+              <description>Sticky bus unmapped-address decode error.</description>
+              <bitOffset>7</bitOffset>
+              <bitWidth>1</bitWidth>
+              <access>read-write</access>
+              <modifiedWriteValues>oneToClear</modifiedWriteValues>
+            </field>
+          </fields>
         </register>
         <register>
           <name>RF_FAULT_ADDR</name>
@@ -335,6 +1064,15 @@
           <addressOffset>0x10C</addressOffset>
           <size>32</size>
           <resetValue>0x0</resetValue>
+          <fields>
+            <field>
+              <name>ADDR</name>
+              <description>Latched fault register byte offset.</description>
+              <bitOffset>0</bitOffset>
+              <bitWidth>10</bitWidth>
+              <access>read-only</access>
+            </field>
+          </fields>
         </register>
         <register>
           <name>RF_ERR_COUNTERS</name>
@@ -342,6 +1080,36 @@
           <addressOffset>0x110</addressOffset>
           <size>32</size>
           <resetValue>0x0</resetValue>
+          <fields>
+            <field>
+              <name>PARITY_CNT</name>
+              <description>Parity error count (saturates at 255).</description>
+              <bitOffset>0</bitOffset>
+              <bitWidth>8</bitWidth>
+              <access>read-only</access>
+            </field>
+            <field>
+              <name>SECDED_SBE_CNT</name>
+              <description>SECDED single-bit error correction count.</description>
+              <bitOffset>8</bitOffset>
+              <bitWidth>8</bitWidth>
+              <access>read-only</access>
+            </field>
+            <field>
+              <name>SECDED_DBE_CNT</name>
+              <description>SECDED double-bit error detection count.</description>
+              <bitOffset>16</bitOffset>
+              <bitWidth>8</bitWidth>
+              <access>read-only</access>
+            </field>
+            <field>
+              <name>TMR_CNT</name>
+              <description>TMR voter disagreement count.</description>
+              <bitOffset>24</bitOffset>
+              <bitWidth>8</bitWidth>
+              <access>read-only</access>
+            </field>
+          </fields>
         </register>
         <register>
           <name>RF_SEC_COUNTERS</name>
@@ -349,6 +1117,29 @@
           <addressOffset>0x114</addressOffset>
           <size>32</size>
           <resetValue>0x0</resetValue>
+          <fields>
+            <field>
+              <name>LOCK_ERR_CNT</name>
+              <description>Lock sequence &amp; write-while-locked violation count.</description>
+              <bitOffset>0</bitOffset>
+              <bitWidth>8</bitWidth>
+              <access>read-only</access>
+            </field>
+            <field>
+              <name>SHADOW_ERR_CNT</name>
+              <description>Shadow register update/storage error count.</description>
+              <bitOffset>8</bitOffset>
+              <bitWidth>8</bitWidth>
+              <access>read-only</access>
+            </field>
+            <field>
+              <name>BUS_ERR_CNT</name>
+              <description>Unmapped bus address error count.</description>
+              <bitOffset>16</bitOffset>
+              <bitWidth>8</bitWidth>
+              <access>read-only</access>
+            </field>
+          </fields>
         </register>
         <register>
           <name>RF_SCRUB_CTRL</name>
@@ -356,6 +1147,36 @@
           <addressOffset>0x118</addressOffset>
           <size>32</size>
           <resetValue>0x1</resetValue>
+          <fields>
+            <field>
+              <name>SCRUB_EN</name>
+              <description>Master enable for automatic/periodic ECC &amp; TMR scrubbing.</description>
+              <bitOffset>0</bitOffset>
+              <bitWidth>1</bitWidth>
+              <access>read-write</access>
+            </field>
+            <field>
+              <name>SCRUB_FORCE</name>
+              <description>Write 1 to trigger an immediate 1-cycle scrub sweep across all SECDED &amp; TMR registers.</description>
+              <bitOffset>1</bitOffset>
+              <bitWidth>1</bitWidth>
+              <access>write-only</access>
+            </field>
+            <field>
+              <name>SCRUB_CNT_CLR</name>
+              <description>Write 1 to clear SCRUB_CNT.</description>
+              <bitOffset>2</bitOffset>
+              <bitWidth>1</bitWidth>
+              <access>write-only</access>
+            </field>
+            <field>
+              <name>SCRUB_CNT</name>
+              <description>Saturating count of SEU upsets healed by hardware ECC/TMR scrubbing.</description>
+              <bitOffset>8</bitOffset>
+              <bitWidth>8</bitWidth>
+              <access>read-only</access>
+            </field>
+          </fields>
         </register>
       </registers>
     </peripheral>
@@ -375,6 +1196,29 @@
           <addressOffset>0x0</addressOffset>
           <size>32</size>
           <resetValue>0x1</resetValue>
+          <fields>
+            <field>
+              <name>ENABLE</name>
+              <description>Master enable</description>
+              <bitOffset>0</bitOffset>
+              <bitWidth>1</bitWidth>
+              <access>read-write</access>
+            </field>
+            <field>
+              <name>LOOPBACK</name>
+              <description>Loopback diagnostic mode</description>
+              <bitOffset>1</bitOffset>
+              <bitWidth>1</bitWidth>
+              <access>read-write</access>
+            </field>
+            <field>
+              <name>GO</name>
+              <description>Trigger waveform DMA burst</description>
+              <bitOffset>2</bitOffset>
+              <bitWidth>1</bitWidth>
+              <access>write-only</access>
+            </field>
+          </fields>
         </register>
         <register>
           <name>CMD_FIFO</name>
@@ -382,6 +1226,15 @@
           <addressOffset>0x4</addressOffset>
           <size>32</size>
           <resetValue>0x0</resetValue>
+          <fields>
+            <field>
+              <name>DATA</name>
+              <description>32-bit command word pushed into TX FIFO</description>
+              <bitOffset>0</bitOffset>
+              <bitWidth>32</bitWidth>
+              <access>write-only</access>
+            </field>
+          </fields>
         </register>
         <register>
           <name>RESP_FIFO</name>
@@ -389,6 +1242,15 @@
           <addressOffset>0x8</addressOffset>
           <size>32</size>
           <resetValue>0x0</resetValue>
+          <fields>
+            <field>
+              <name>DATA</name>
+              <description>32-bit response word popped from RX FIFO</description>
+              <bitOffset>0</bitOffset>
+              <bitWidth>32</bitWidth>
+              <access>read-only</access>
+            </field>
+          </fields>
         </register>
         <register>
           <name>STREAM_FIFO</name>
@@ -396,6 +1258,15 @@
           <addressOffset>0xC</addressOffset>
           <size>32</size>
           <resetValue>0x0</resetValue>
+          <fields>
+            <field>
+              <name>DATA</name>
+              <description>Bidirectional FIFO data word</description>
+              <bitOffset>0</bitOffset>
+              <bitWidth>32</bitWidth>
+              <access>read-write</access>
+            </field>
+          </fields>
         </register>
         <register>
           <name>WAVE_RAM</name>
@@ -403,6 +1274,15 @@
           <addressOffset>0x40</addressOffset>
           <size>32</size>
           <resetValue>0x0</resetValue>
+          <fields>
+            <field>
+              <name>DATA</name>
+              <description>Word element [0..15] inside WAVE_RAM burst memory window.</description>
+              <bitOffset>0</bitOffset>
+              <bitWidth>32</bitWidth>
+              <access>read-write</access>
+            </field>
+          </fields>
         </register>
         <register>
           <name>PKT_COUNTER</name>
@@ -410,6 +1290,15 @@
           <addressOffset>0x80</addressOffset>
           <size>32</size>
           <resetValue>0x0</resetValue>
+          <fields>
+            <field>
+              <name>COUNT</name>
+              <description></description>
+              <bitOffset>0</bitOffset>
+              <bitWidth>32</bitWidth>
+              <access>read-write</access>
+            </field>
+          </fields>
         </register>
         <register>
           <name>HUB_CTRL_ALIAS</name>
@@ -417,6 +1306,22 @@
           <addressOffset>0x84</addressOffset>
           <size>32</size>
           <resetValue>0x1</resetValue>
+          <fields>
+            <field>
+              <name>ENABLE</name>
+              <description></description>
+              <bitOffset>0</bitOffset>
+              <bitWidth>1</bitWidth>
+              <access>read-write</access>
+            </field>
+            <field>
+              <name>LOOPBACK</name>
+              <description></description>
+              <bitOffset>1</bitOffset>
+              <bitWidth>1</bitWidth>
+              <access>read-write</access>
+            </field>
+          </fields>
         </register>
         <register>
           <name>AES_KEY_128_W0</name>
@@ -424,6 +1329,15 @@
           <addressOffset>0x90</addressOffset>
           <size>32</size>
           <resetValue>0x0</resetValue>
+          <fields>
+            <field>
+              <name>WORD0</name>
+              <description>Bits [31:0] of 128-bit register AES_KEY_128.</description>
+              <bitOffset>0</bitOffset>
+              <bitWidth>32</bitWidth>
+              <access>read-write</access>
+            </field>
+          </fields>
         </register>
         <register>
           <name>AES_KEY_128_W1</name>
@@ -431,6 +1345,15 @@
           <addressOffset>0x94</addressOffset>
           <size>32</size>
           <resetValue>0x0</resetValue>
+          <fields>
+            <field>
+              <name>WORD1</name>
+              <description>Bits [63:32] of 128-bit register AES_KEY_128.</description>
+              <bitOffset>0</bitOffset>
+              <bitWidth>32</bitWidth>
+              <access>read-write</access>
+            </field>
+          </fields>
         </register>
         <register>
           <name>AES_KEY_128_W2</name>
@@ -438,6 +1361,15 @@
           <addressOffset>0x98</addressOffset>
           <size>32</size>
           <resetValue>0x0</resetValue>
+          <fields>
+            <field>
+              <name>WORD2</name>
+              <description>Bits [95:64] of 128-bit register AES_KEY_128.</description>
+              <bitOffset>0</bitOffset>
+              <bitWidth>32</bitWidth>
+              <access>read-write</access>
+            </field>
+          </fields>
         </register>
         <register>
           <name>AES_KEY_128_W3</name>
@@ -445,6 +1377,15 @@
           <addressOffset>0x9C</addressOffset>
           <size>32</size>
           <resetValue>0x0</resetValue>
+          <fields>
+            <field>
+              <name>WORD3</name>
+              <description>Bits [127:96] of 128-bit register AES_KEY_128.</description>
+              <bitOffset>0</bitOffset>
+              <bitWidth>32</bitWidth>
+              <access>read-write</access>
+            </field>
+          </fields>
         </register>
         <register>
           <name>RF_MAGIC_ID</name>
@@ -452,6 +1393,15 @@
           <addressOffset>0x100</addressOffset>
           <size>32</size>
           <resetValue>0x52464731</resetValue>
+          <fields>
+            <field>
+              <name>MAGIC</name>
+              <description>ASCII &apos;RFG1&apos; magic identifier.</description>
+              <bitOffset>0</bitOffset>
+              <bitWidth>32</bitWidth>
+              <access>read-only</access>
+            </field>
+          </fields>
         </register>
         <register>
           <name>RF_SCHEMA_HASH</name>
@@ -459,6 +1409,15 @@
           <addressOffset>0x104</addressOffset>
           <size>32</size>
           <resetValue>0x63F717C3</resetValue>
+          <fields>
+            <field>
+              <name>HASH</name>
+              <description>Compile-time register map fingerprint.</description>
+              <bitOffset>0</bitOffset>
+              <bitWidth>32</bitWidth>
+              <access>read-only</access>
+            </field>
+          </fields>
         </register>
         <register>
           <name>RF_HEALTH_FLAGS</name>
@@ -466,6 +1425,72 @@
           <addressOffset>0x108</addressOffset>
           <size>32</size>
           <resetValue>0x0</resetValue>
+          <fields>
+            <field>
+              <name>PARITY_ERR</name>
+              <description>Sticky parity check mismatch detected on a protected register.</description>
+              <bitOffset>0</bitOffset>
+              <bitWidth>1</bitWidth>
+              <access>read-write</access>
+              <modifiedWriteValues>oneToClear</modifiedWriteValues>
+            </field>
+            <field>
+              <name>SECDED_SBE</name>
+              <description>Sticky SECDED single-bit error corrected (and scrubbed if enabled).</description>
+              <bitOffset>1</bitOffset>
+              <bitWidth>1</bitWidth>
+              <access>read-write</access>
+              <modifiedWriteValues>oneToClear</modifiedWriteValues>
+            </field>
+            <field>
+              <name>SECDED_DBE</name>
+              <description>Sticky SECDED uncorrectable double-bit error detected.</description>
+              <bitOffset>2</bitOffset>
+              <bitWidth>1</bitWidth>
+              <access>read-write</access>
+              <modifiedWriteValues>oneToClear</modifiedWriteValues>
+            </field>
+            <field>
+              <name>TMR_MISMATCH</name>
+              <description>Sticky TMR replica voter disagreement detected.</description>
+              <bitOffset>3</bitOffset>
+              <bitWidth>1</bitWidth>
+              <access>read-write</access>
+              <modifiedWriteValues>oneToClear</modifiedWriteValues>
+            </field>
+            <field>
+              <name>LOCK_VIOLATION</name>
+              <description>Sticky lock sequence wrong-key or write-while-locked violation.</description>
+              <bitOffset>4</bitOffset>
+              <bitWidth>1</bitWidth>
+              <access>read-write</access>
+              <modifiedWriteValues>oneToClear</modifiedWriteValues>
+            </field>
+            <field>
+              <name>SHADOW_UPD_ERR</name>
+              <description>Sticky shadowed register dual-write mismatch error.</description>
+              <bitOffset>5</bitOffset>
+              <bitWidth>1</bitWidth>
+              <access>read-write</access>
+              <modifiedWriteValues>oneToClear</modifiedWriteValues>
+            </field>
+            <field>
+              <name>SHADOW_STG_ERR</name>
+              <description>Sticky shadowed register storage replica mismatch error.</description>
+              <bitOffset>6</bitOffset>
+              <bitWidth>1</bitWidth>
+              <access>read-write</access>
+              <modifiedWriteValues>oneToClear</modifiedWriteValues>
+            </field>
+            <field>
+              <name>BUS_DECODE_ERR</name>
+              <description>Sticky bus unmapped-address decode error.</description>
+              <bitOffset>7</bitOffset>
+              <bitWidth>1</bitWidth>
+              <access>read-write</access>
+              <modifiedWriteValues>oneToClear</modifiedWriteValues>
+            </field>
+          </fields>
         </register>
         <register>
           <name>RF_FAULT_ADDR</name>
@@ -473,6 +1498,15 @@
           <addressOffset>0x10C</addressOffset>
           <size>32</size>
           <resetValue>0x0</resetValue>
+          <fields>
+            <field>
+              <name>ADDR</name>
+              <description>Latched fault register byte offset.</description>
+              <bitOffset>0</bitOffset>
+              <bitWidth>10</bitWidth>
+              <access>read-only</access>
+            </field>
+          </fields>
         </register>
         <register>
           <name>RF_ERR_COUNTERS</name>
@@ -480,6 +1514,36 @@
           <addressOffset>0x110</addressOffset>
           <size>32</size>
           <resetValue>0x0</resetValue>
+          <fields>
+            <field>
+              <name>PARITY_CNT</name>
+              <description>Parity error count (saturates at 255).</description>
+              <bitOffset>0</bitOffset>
+              <bitWidth>8</bitWidth>
+              <access>read-only</access>
+            </field>
+            <field>
+              <name>SECDED_SBE_CNT</name>
+              <description>SECDED single-bit error correction count.</description>
+              <bitOffset>8</bitOffset>
+              <bitWidth>8</bitWidth>
+              <access>read-only</access>
+            </field>
+            <field>
+              <name>SECDED_DBE_CNT</name>
+              <description>SECDED double-bit error detection count.</description>
+              <bitOffset>16</bitOffset>
+              <bitWidth>8</bitWidth>
+              <access>read-only</access>
+            </field>
+            <field>
+              <name>TMR_CNT</name>
+              <description>TMR voter disagreement count.</description>
+              <bitOffset>24</bitOffset>
+              <bitWidth>8</bitWidth>
+              <access>read-only</access>
+            </field>
+          </fields>
         </register>
         <register>
           <name>RF_SEC_COUNTERS</name>
@@ -487,6 +1551,29 @@
           <addressOffset>0x114</addressOffset>
           <size>32</size>
           <resetValue>0x0</resetValue>
+          <fields>
+            <field>
+              <name>LOCK_ERR_CNT</name>
+              <description>Lock sequence &amp; write-while-locked violation count.</description>
+              <bitOffset>0</bitOffset>
+              <bitWidth>8</bitWidth>
+              <access>read-only</access>
+            </field>
+            <field>
+              <name>SHADOW_ERR_CNT</name>
+              <description>Shadow register update/storage error count.</description>
+              <bitOffset>8</bitOffset>
+              <bitWidth>8</bitWidth>
+              <access>read-only</access>
+            </field>
+            <field>
+              <name>BUS_ERR_CNT</name>
+              <description>Unmapped bus address error count.</description>
+              <bitOffset>16</bitOffset>
+              <bitWidth>8</bitWidth>
+              <access>read-only</access>
+            </field>
+          </fields>
         </register>
         <register>
           <name>RF_SCRUB_CTRL</name>
@@ -494,6 +1581,36 @@
           <addressOffset>0x118</addressOffset>
           <size>32</size>
           <resetValue>0x1</resetValue>
+          <fields>
+            <field>
+              <name>SCRUB_EN</name>
+              <description>Master enable for automatic/periodic ECC &amp; TMR scrubbing.</description>
+              <bitOffset>0</bitOffset>
+              <bitWidth>1</bitWidth>
+              <access>read-write</access>
+            </field>
+            <field>
+              <name>SCRUB_FORCE</name>
+              <description>Write 1 to trigger an immediate 1-cycle scrub sweep across all SECDED &amp; TMR registers.</description>
+              <bitOffset>1</bitOffset>
+              <bitWidth>1</bitWidth>
+              <access>write-only</access>
+            </field>
+            <field>
+              <name>SCRUB_CNT_CLR</name>
+              <description>Write 1 to clear SCRUB_CNT.</description>
+              <bitOffset>2</bitOffset>
+              <bitWidth>1</bitWidth>
+              <access>write-only</access>
+            </field>
+            <field>
+              <name>SCRUB_CNT</name>
+              <description>Saturating count of SEU upsets healed by hardware ECC/TMR scrubbing.</description>
+              <bitOffset>8</bitOffset>
+              <bitWidth>8</bitWidth>
+              <access>read-only</access>
+            </field>
+          </fields>
         </register>
       </registers>
     </peripheral>

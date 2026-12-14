@@ -30,6 +30,12 @@ jobs:
           dotnet build src/RegForge.Cli/RegForge.Cli.csproj -c Release
           dotnet test tests/RegForge.Tests/RegForge.Tests.csproj -c Release
 
+      - name: Check all SoC RTL variants and C#, C++, Rust and Python consumers
+        run: |
+          out="$(mktemp -d)"
+          cli=src/RegForge.Cli/bin/Release/net11.0/regforge.dll
+          dotnet run --file scripts/CheckSoc.cs -- "$cli" "$out"
+
       - name: Check optimal layout through CLI and simulated RTL
         run: |
           out="$(mktemp -d)"
