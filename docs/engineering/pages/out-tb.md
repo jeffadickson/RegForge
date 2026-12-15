@@ -81,9 +81,15 @@ dotnet src/RegForge.Cli/bin/Release/net11.0/regforge.dll wave-check "$tb" "$out/
 
 The same command is available as MCP tool `regforge.wave-check` with string arguments `bench`, `trace` and `report`. It creates a file and refuses to overwrite an existing one. To undo, discard the newly created report. Exit 0 means validation passed. Exit 2 retains a rejected capture's diagnostic report. Exit 1 indicates an invocation or file error.
 
-Check `valid` first. Compare `assertions` with the bench totals and inspect `transactions` for unmatched events. Review `unhitBins` for missing stimulus. In minimal_gpio the full-strobe writes hit each of the four WSTRB goals four times. GPIO_IN has no read hit. Coverage counts do not establish correctness. Inspect the full waveform in WaveForge for individual timing and source locations.
+Check `valid` first. Compare `assertions` with the bench totals and inspect `transactions` for unmatched events. Review `unhitBins` for missing stimulus. In minimal_gpio the full-strobe writes hit each of the four WSTRB goals four times. GPIO_IN has one direct read. The deliberate invalid write hits WRITE_ERR and contributes no successful strobe hits. Coverage counts do not establish correctness. Inspect the full waveform in WaveForge for individual timing and source locations.
 
 Use complete VCDs from the generated Icarus bench. The checker validates the recorded sequence, source macro and caption, observed verdicts, matching transactions and completion checkpoint. It does not authenticate build identity, recover changes discarded by the simulator or support arbitrary VCD dialects. The Ubuntu job publishes one JSON report per example in `waveforge-reports`.
+
+## Trace the original register coverage goals
+
+The reviewed inventory in `docs/waveforge-bins.csv` freezes 323 goals from the 11 example traces at revision 206cab5. Filter `baseline` for `unhit` to see each of the 122 original gaps and the proposed witness. The reachability classification starts as a design assessment. A positive hit in a fresh valid report supplies execution evidence. Match by block and ID and check the full label because IDs repeat between blocks.
+
+After the original directed scenarios, the bench drains responses, resets the block and its secondary domains, then reads unguarded scalar words. It checks the response independently of live data. The highest aligned unused slot supplies the negative write. Memory windows occupy their entire span. A fully mapped block skips this probe. Where auto-health is enabled, inspect bit 7 and the latched address before and after the write-one-to-clear operation. The address is checked before clearing. The scrub control check enables scrubbing without a force pulse. These tests run with and without tags.
 
 ## Compiler reference
 

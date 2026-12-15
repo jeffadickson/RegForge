@@ -1,5 +1,11 @@
 # Verification evidence
 
+## WaveForge coverage 1 of 2 — Trace the original register coverage goals on 2026-12-15
+
+RF-WAVE-INVENTORY. Tested tree 4a3162cbda7777970bcddf9f65ca58fe8aefd971 before this entry. Windows .NET 11.0.101 Release. Ran scripts/verify_all.ps1 -CoverageDirectory $out with a fresh folder, all eight gates passed. 758 managed passes, 16 optional skips, 22 Python passes. Lines 20008/21437, branches 12811/16377. AccessStimulus 49/49 lines and 36/38 branches. Coverage is Coverlet 10.1.1 on the four managed assemblies only. External processes and HDL are separate. CsCheck seed 0N0XIzNsQ0O2. StrictDoc exported both documents and DocForge built the 101-page manual.
+
+Baseline 206cab5, Actions run 49598198488. Inventory of 323 goals includes 88 read, 30 write and four write-error gaps. Matched every block, ID and full label to the new wave-check JSON. All 201 previous hits remain, 100 additional hits give 301/323, with six FIFO directions and 16 writes pending. Both Icarus modes passed on all 11. Tagged totals were 637 passing assertions and 609 complete transactions. WaveBinInventoryTests rejected deleted, changed and duplicate goals. AccessStimulusTests used 512 seeded maps and full-window boundary cases. In a scratch copy of uart_periph_regblock.sv change fault_addr_r <= req_addr to latch zero, then run the ordinary Icarus bench. DECODE_ADDR failed with 0 instead of FC as expected. Separate Stryker results deferred to the final milestone.
+
 ## WaveForge 5 of 5 — Validate traces and review unhit bins on 2026-12-15
 
 RF-WAVE-REPORT. Tested tree 62377faf67f37132946b202a678c5e4532d8c31e before this entry. Windows .NET 11.0.101 Release. Ran scripts/verify_all.ps1 -CoverageDirectory $out with a fresh folder, all eight gates passed. 766 .NET passed without skips including all optional reference tools, 22 Python passed. Managed lines 20,012/21,388 and branches 12,822/16,339. WaveCheckCommand 156/166 lines and 173/214 branches. Coverage is Coverlet 10.1.1 on the four managed assemblies only. External processes and HDL are separate. CsCheck seed 0N0XIzNsQ0O2. StrictDoc exported both documents and DocForge built the 101-page manual.

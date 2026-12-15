@@ -1721,3 +1721,14 @@ The CLI and MCP command shall validate complete annotated Icarus captures, rejec
 COMMENT: >>>
 WaveCheckCommand, Program.Commands and CommandService. WaveReportTests, CommandServiceTests and the Ubuntu workflow. See engineering/pages/out-tb.md and evidence.md.
 <<<
+
+[REQUIREMENT]
+UID: RF-WAVE-INVENTORY
+STATUS: Draft
+TITLE: Trace the original register coverage goals
+STATEMENT: >>>
+The generated SystemVerilog bench shall exercise unguarded readable scalar words on the primary instance, check an unmapped write when an aligned hole exists and verify the auto-health bus fault address and sticky clear. Verification shall retain every published block, bin ID and label from 206cab5.
+<<<
+COMMENT: >>>
+Inferred from the coverage review. AccessStimulus.cs and TestbenchGenerator.cs implement the pass. AccessStimulusTests, WaveReportTests and WaveBinInventoryTests cover address selection, VCD observations and inventory drift. See engineering/pages/out-tb.md and evidence.md.
+<<<

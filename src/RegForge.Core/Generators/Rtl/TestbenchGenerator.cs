@@ -508,8 +508,7 @@ public static class TestbenchGenerator
             sb.AppendLine($"        check_eq(\"RF_SCHEMA_HASH\", rd_val, {dw}'h{hashReg.ResetValue:X});");
         }
 
-        ulong unmapped = (1UL << aw) - block.AddrStride;
-        if (!block.Registers.Any(r => r.Offset == unmapped))
+        if (AccessStimulus.Hole(block) is ulong unmapped)
         {
             sb.AppendLine($"        bus_read({aw}'h{unmapped:X}, rd_val, err_flag);");
             sb.AppendLine($"        check_eq(\"UNMAPPED_ERR\", {{{dw - 1}'d0, err_flag}}, {dw}'d1);");
@@ -971,6 +970,7 @@ public static class TestbenchGenerator
                 }
             }
         }
+        AccessStimulus.Append(sb, block, rstPort, rstAssert, rstDeassert);
         sb.AppendLine("        $display(\"=== RegForge TB Complete: %0d PASSED, %0d FAILED ===\", pass_cnt, fail_cnt);");
         sb.AppendLine("        if (fail_cnt != 0) $fatal(1, \"RegForge self-checking testbench FAILED\");");
         sb.AppendLine("`ifdef WAVEFORGE_TAGS");

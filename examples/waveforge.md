@@ -17,9 +17,11 @@ Cli study "$out/run.vcd" tags - "$tb" 0 "1 transaction"
 Cli study "$out/run.vcd" tags - "$tb" 0 "1 checkpoint"
 ```
 
-1. Check the simulator summary for 54 passing comparisons. Confirm the report records 54 passing assertions, 59 completed transactions, no unmatched ends and no open requests.
+1. Check the simulator summary for 91 passing comparisons. Confirm the report records 91 passing assertions, 92 completed transactions, no unmatched ends and no open requests.
 2. Locate the first AXI4-Lite read in the transaction view. In the reference Icarus run the read took 60,000 ticks at 1 ps per tick, or 60 ns. The following write took 70 ns. Look at the response ready signal to see where the extra time went. Transaction numbers repeat across independent scopes.
 3. Find checkpoint 15 in the FLIGHT_CTRL channel. It marks restored triplicate agreement. Compare the subsequent read with the expected value before concluding that the contents survived the fault.
 4. Review `unhitBins` in the report. Use each available source reference to find its declaration. Decide whether the goal needs new stimulus or represents an operation you deliberately exclude.
+
+Compare the report with the [reviewed inventory](../docs/waveforge-bins.csv). In the primary access pass, find `UNMAPPED_WRITE_ERR`, `DECODE_STICKY`, `DECODE_ADDR` and `DECODE_CLEARED`. The write must return an error. The following checks verify the latched fault and its clearance.
 
 For the smaller GPIO example, event conventions and scope limits, see the [simulation manual](../docs/engineering/pages/out-tb.md).

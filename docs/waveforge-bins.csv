@@ -1,0 +1,324 @@
+block,id,label,baseline,classification,stimulus
+adc24_ctrl,1,READ_ERR,hit,observed,Existing directed stimulus
+adc24_ctrl,2,WRITE_ERR,hit,observed,Existing directed stimulus
+adc24_ctrl,3,WSTRB 0,hit,observed,Existing directed stimulus
+adc24_ctrl,4,WSTRB 1,hit,observed,Existing directed stimulus
+adc24_ctrl,5,WSTRB 2,hit,observed,Existing directed stimulus
+adc24_ctrl,100,READ_OK CAL_LOCK,unhit,reachable,Read lock state after reset
+adc24_ctrl,101,WRITE_OK CAL_LOCK,hit,observed,Existing directed stimulus
+adc24_ctrl,102,READ_OK ADC_CTRL,hit,observed,Existing directed stimulus
+adc24_ctrl,103,WRITE_OK ADC_CTRL,hit,observed,Existing directed stimulus
+adc24_ctrl,104,READ_OK CAL_OFFSET_24,hit,observed,Existing directed stimulus
+adc24_ctrl,105,WRITE_OK CAL_OFFSET_24,hit,observed,Existing directed stimulus
+adc24_ctrl,106,READ_OK CAL_SCALE_24,unhit,reachable,Direct register read after reset
+adc24_ctrl,107,WRITE_OK CAL_SCALE_24,hit,observed,Existing directed stimulus
+adc24_ctrl,108,READ_OK SAMPLE_DATA,unhit,reachable,Direct register read after reset
+adc24_ctrl,110,READ_OK RF_MAGIC_ID,hit,observed,Existing directed stimulus
+adc24_ctrl,112,READ_OK RF_SCHEMA_HASH,hit,observed,Existing directed stimulus
+adc24_ctrl,114,READ_OK RF_HEALTH_FLAGS,unhit,reachable,Read health state
+adc24_ctrl,115,WRITE_OK RF_HEALTH_FLAGS,unhit,reachable,Clear sticky bus error
+adc24_ctrl,116,READ_OK RF_FAULT_ADDR,unhit,reachable,Read health state
+adc24_ctrl,118,READ_OK RF_SCRUB_CTRL,hit,observed,Existing directed stimulus
+adc24_ctrl,119,WRITE_OK RF_SCRUB_CTRL,hit,observed,Existing directed stimulus
+io_hub,1,READ_ERR,hit,observed,Existing directed stimulus
+io_hub,2,WRITE_ERR,unhit,reachable,Unmapped aligned write
+io_hub,3,WSTRB 0,hit,observed,Existing directed stimulus
+io_hub,4,WSTRB 1,hit,observed,Existing directed stimulus
+io_hub,5,WSTRB 2,hit,observed,Existing directed stimulus
+io_hub,6,WSTRB 3,hit,observed,Existing directed stimulus
+io_hub,100,READ_OK HUB_CTRL,hit,observed,Existing directed stimulus
+io_hub,101,WRITE_OK HUB_CTRL,hit,observed,Existing directed stimulus
+io_hub,103,WRITE_OK CMD_FIFO,unhit,reachable,Push with space available
+io_hub,104,READ_OK RESP_FIFO,unhit,reachable,Pop supplied sentinel
+io_hub,106,READ_OK STREAM_FIFO,unhit,reachable,Pop supplied sentinel
+io_hub,107,WRITE_OK STREAM_FIFO,unhit,reachable,Push with space available
+io_hub,108,READ_OK WAVE_RAM,hit,observed,Existing directed stimulus
+io_hub,109,WRITE_OK WAVE_RAM,hit,observed,Existing directed stimulus
+io_hub,110,READ_OK PKT_COUNTER,hit,observed,Existing directed stimulus
+io_hub,111,WRITE_OK PKT_COUNTER,unhit,reachable,Counter preload
+io_hub,112,READ_OK HUB_CTRL_ALIAS,hit,observed,Existing directed stimulus
+io_hub,113,WRITE_OK HUB_CTRL_ALIAS,hit,observed,Existing directed stimulus
+io_hub,114,READ_OK AES_KEY_128_W0,unhit,reachable,Read wide word
+io_hub,115,WRITE_OK AES_KEY_128_W0,unhit,reachable,Full strobe data write
+io_hub,116,READ_OK AES_KEY_128_W1,unhit,reachable,Read wide word
+io_hub,117,WRITE_OK AES_KEY_128_W1,unhit,reachable,Full strobe data write
+io_hub,118,READ_OK AES_KEY_128_W2,unhit,reachable,Read wide word
+io_hub,119,WRITE_OK AES_KEY_128_W2,unhit,reachable,Full strobe data write
+io_hub,120,READ_OK AES_KEY_128_W3,unhit,reachable,Read wide word
+io_hub,121,WRITE_OK AES_KEY_128_W3,unhit,reachable,Full strobe data write
+io_hub,122,READ_OK RF_MAGIC_ID,hit,observed,Existing directed stimulus
+io_hub,124,READ_OK RF_SCHEMA_HASH,hit,observed,Existing directed stimulus
+io_hub,126,READ_OK RF_HEALTH_FLAGS,unhit,reachable,Read health state
+io_hub,127,WRITE_OK RF_HEALTH_FLAGS,unhit,reachable,Clear sticky bus error
+io_hub,128,READ_OK RF_FAULT_ADDR,unhit,reachable,Read health state
+io_hub,130,READ_OK RF_ERR_COUNTERS,unhit,reachable,Read health state
+io_hub,132,READ_OK RF_SEC_COUNTERS,unhit,reachable,Read health state
+io_hub,134,READ_OK RF_SCRUB_CTRL,unhit,reachable,Read health state
+io_hub,135,WRITE_OK RF_SCRUB_CTRL,unhit,reachable,Enable scrubber
+minimal_gpio,1,READ_ERR,hit,observed,Existing directed stimulus
+minimal_gpio,2,WRITE_ERR,unhit,reachable,Unmapped aligned write
+minimal_gpio,3,WSTRB 0,hit,observed,Existing directed stimulus
+minimal_gpio,4,WSTRB 1,hit,observed,Existing directed stimulus
+minimal_gpio,5,WSTRB 2,hit,observed,Existing directed stimulus
+minimal_gpio,6,WSTRB 3,hit,observed,Existing directed stimulus
+minimal_gpio,100,READ_OK GPIO_OUT,hit,observed,Existing directed stimulus
+minimal_gpio,101,WRITE_OK GPIO_OUT,hit,observed,Existing directed stimulus
+minimal_gpio,102,READ_OK GPIO_DIR,hit,observed,Existing directed stimulus
+minimal_gpio,103,WRITE_OK GPIO_DIR,hit,observed,Existing directed stimulus
+minimal_gpio,104,READ_OK GPIO_IN,unhit,reachable,Direct register read after reset
+minimal_gpio,106,READ_OK PWM_CFG,unhit,reachable,Direct register read after reset
+minimal_gpio,107,WRITE_OK PWM_CFG,unhit,reachable,Full strobe data write
+phased_array_dsp,1,READ_ERR,hit,observed,Existing directed stimulus
+phased_array_dsp,2,WRITE_ERR,hit,observed,Existing directed stimulus
+phased_array_dsp,3,WSTRB 0,hit,observed,Existing directed stimulus
+phased_array_dsp,4,WSTRB 1,hit,observed,Existing directed stimulus
+phased_array_dsp,5,WSTRB 2,hit,observed,Existing directed stimulus
+phased_array_dsp,6,WSTRB 3,hit,observed,Existing directed stimulus
+phased_array_dsp,100,READ_OK RF_TX_LOCK,unhit,reachable,Read lock state after reset
+phased_array_dsp,101,WRITE_OK RF_TX_LOCK,hit,observed,Existing directed stimulus
+phased_array_dsp,102,READ_OK ARRAY_CTRL,hit,observed,Existing directed stimulus
+phased_array_dsp,103,WRITE_OK ARRAY_CTRL,hit,observed,Existing directed stimulus
+phased_array_dsp,104,READ_OK TR_POWER,hit,observed,Existing directed stimulus
+phased_array_dsp,105,WRITE_OK TR_POWER,hit,observed,Existing directed stimulus
+phased_array_dsp,106,READ_OK DAC_CTRL,hit,observed,Existing directed stimulus
+phased_array_dsp,107,WRITE_OK DAC_CTRL,hit,observed,Existing directed stimulus
+phased_array_dsp,108,READ_OK TEMP_SNS,hit,observed,Existing directed stimulus
+phased_array_dsp,109,WRITE_OK TEMP_SNS,hit,observed,Existing directed stimulus
+phased_array_dsp,110,READ_OK CH0_PHASE_GAIN,hit,observed,Existing directed stimulus
+phased_array_dsp,111,WRITE_OK CH0_PHASE_GAIN,hit,observed,Existing directed stimulus
+phased_array_dsp,112,READ_OK CH0_RSSI,unhit,reachable,Direct register read after reset
+phased_array_dsp,114,READ_OK CH1_PHASE_GAIN,hit,observed,Existing directed stimulus
+phased_array_dsp,115,WRITE_OK CH1_PHASE_GAIN,hit,observed,Existing directed stimulus
+phased_array_dsp,116,READ_OK CH1_RSSI,unhit,reachable,Direct register read after reset
+phased_array_dsp,118,READ_OK CH2_PHASE_GAIN,hit,observed,Existing directed stimulus
+phased_array_dsp,119,WRITE_OK CH2_PHASE_GAIN,hit,observed,Existing directed stimulus
+phased_array_dsp,120,READ_OK CH2_RSSI,unhit,reachable,Direct register read after reset
+phased_array_dsp,122,READ_OK CH3_PHASE_GAIN,hit,observed,Existing directed stimulus
+phased_array_dsp,123,WRITE_OK CH3_PHASE_GAIN,hit,observed,Existing directed stimulus
+phased_array_dsp,124,READ_OK CH3_RSSI,unhit,reachable,Direct register read after reset
+phased_array_dsp,126,READ_OK BEAM_WEIGHT_LUT,hit,observed,Existing directed stimulus
+phased_array_dsp,127,WRITE_OK BEAM_WEIGHT_LUT,hit,observed,Existing directed stimulus
+phased_array_dsp,128,READ_OK RF_MAGIC_ID,hit,observed,Existing directed stimulus
+phased_array_dsp,130,READ_OK RF_SCHEMA_HASH,hit,observed,Existing directed stimulus
+phased_array_dsp,132,READ_OK RF_HEALTH_FLAGS,unhit,reachable,Read health state
+phased_array_dsp,133,WRITE_OK RF_HEALTH_FLAGS,unhit,reachable,Clear sticky bus error
+phased_array_dsp,134,READ_OK RF_FAULT_ADDR,unhit,reachable,Read health state
+phased_array_dsp,136,READ_OK RF_ERR_COUNTERS,unhit,reachable,Read health state
+phased_array_dsp,138,READ_OK RF_SEC_COUNTERS,unhit,reachable,Read health state
+phased_array_dsp,140,READ_OK RF_SCRUB_CTRL,hit,observed,Existing directed stimulus
+phased_array_dsp,141,WRITE_OK RF_SCRUB_CTRL,hit,observed,Existing directed stimulus
+sensor_hub,1,READ_ERR,hit,observed,Existing directed stimulus
+sensor_hub,2,WRITE_ERR,unhit,reachable,Unmapped aligned write
+sensor_hub,3,WSTRB 0,hit,observed,Existing directed stimulus
+sensor_hub,4,WSTRB 1,hit,observed,Existing directed stimulus
+sensor_hub,5,WSTRB 2,hit,observed,Existing directed stimulus
+sensor_hub,6,WSTRB 3,hit,observed,Existing directed stimulus
+sensor_hub,100,READ_OK CTRL,unhit,reachable,Direct register read after reset
+sensor_hub,101,WRITE_OK CTRL,hit,observed,Existing directed stimulus
+sensor_hub,102,READ_OK CAL_COEFF,hit,observed,Existing directed stimulus
+sensor_hub,103,WRITE_OK CAL_COEFF,hit,observed,Existing directed stimulus
+sensor_hub,104,READ_OK IRQ_STAT,unhit,reachable,Direct register read after reset
+sensor_hub,105,WRITE_OK IRQ_STAT,unhit,reachable,Write one to clear
+spacecraft_ctrl,1,READ_ERR,hit,observed,Existing directed stimulus
+spacecraft_ctrl,2,WRITE_ERR,hit,observed,Existing directed stimulus
+spacecraft_ctrl,3,WSTRB 0,hit,observed,Existing directed stimulus
+spacecraft_ctrl,4,WSTRB 1,hit,observed,Existing directed stimulus
+spacecraft_ctrl,5,WSTRB 2,hit,observed,Existing directed stimulus
+spacecraft_ctrl,6,WSTRB 3,hit,observed,Existing directed stimulus
+spacecraft_ctrl,100,READ_OK FLIGHT_LOCK,unhit,reachable,Read lock state after reset
+spacecraft_ctrl,101,WRITE_OK FLIGHT_LOCK,hit,observed,Existing directed stimulus
+spacecraft_ctrl,102,READ_OK BOOT_CFG_LOCK,unhit,reachable,Read lock state after reset
+spacecraft_ctrl,103,WRITE_OK BOOT_CFG_LOCK,hit,observed,Existing directed stimulus
+spacecraft_ctrl,104,READ_OK FLIGHT_CTRL,hit,observed,Existing directed stimulus
+spacecraft_ctrl,105,WRITE_OK FLIGHT_CTRL,hit,observed,Existing directed stimulus
+spacecraft_ctrl,106,READ_OK NAV_GAIN,hit,observed,Existing directed stimulus
+spacecraft_ctrl,107,WRITE_OK NAV_GAIN,hit,observed,Existing directed stimulus
+spacecraft_ctrl,108,READ_OK ATTITUDE_REF,hit,observed,Existing directed stimulus
+spacecraft_ctrl,109,WRITE_OK ATTITUDE_REF,hit,observed,Existing directed stimulus
+spacecraft_ctrl,110,READ_OK SENSOR_CFG,unhit,reachable,Direct register read after reset
+spacecraft_ctrl,111,WRITE_OK SENSOR_CFG,hit,observed,Existing directed stimulus
+spacecraft_ctrl,112,READ_OK PYRO_ARM,hit,observed,Existing directed stimulus
+spacecraft_ctrl,113,WRITE_OK PYRO_ARM,hit,observed,Existing directed stimulus
+spacecraft_ctrl,114,READ_OK GPIO_ATOMIC,hit,observed,Existing directed stimulus
+spacecraft_ctrl,115,WRITE_OK GPIO_ATOMIC,hit,observed,Existing directed stimulus
+spacecraft_ctrl,116,READ_OK ADC_CTRL,unhit,reachable,Direct register read after reset
+spacecraft_ctrl,117,WRITE_OK ADC_CTRL,hit,observed,Existing directed stimulus
+spacecraft_ctrl,118,READ_OK ADC_SAMPLE_CNT,hit,observed,Existing directed stimulus
+spacecraft_ctrl,121,WRITE_OK RF_TRIGGER,unhit,reachable,Pulse command
+spacecraft_ctrl,122,READ_OK IRQ_STATUS,unhit,reachable,Direct register read after reset
+spacecraft_ctrl,123,WRITE_OK IRQ_STATUS,hit,observed,Existing directed stimulus
+spacecraft_ctrl,124,READ_OK CH_0_THRESHOLD,unhit,reachable,Direct register read after reset
+spacecraft_ctrl,125,WRITE_OK CH_0_THRESHOLD,unhit,reachable,Full strobe data write
+spacecraft_ctrl,126,READ_OK CH_1_THRESHOLD,unhit,reachable,Direct register read after reset
+spacecraft_ctrl,127,WRITE_OK CH_1_THRESHOLD,unhit,reachable,Full strobe data write
+spacecraft_ctrl,128,READ_OK CH_2_THRESHOLD,unhit,reachable,Direct register read after reset
+spacecraft_ctrl,129,WRITE_OK CH_2_THRESHOLD,unhit,reachable,Full strobe data write
+spacecraft_ctrl,130,READ_OK CH_3_THRESHOLD,unhit,reachable,Direct register read after reset
+spacecraft_ctrl,131,WRITE_OK CH_3_THRESHOLD,unhit,reachable,Full strobe data write
+spacecraft_ctrl,132,READ_OK TELEM_FIFO,hit,observed,Existing directed stimulus
+spacecraft_ctrl,133,WRITE_OK TELEM_FIFO,hit,observed,Existing directed stimulus
+spacecraft_ctrl,134,READ_OK RF_CMD_MBOX,unhit,reachable,Direct register read after reset
+spacecraft_ctrl,135,WRITE_OK RF_CMD_MBOX,hit,observed,Existing directed stimulus
+spacecraft_ctrl,136,READ_OK RF_PKT_HDR,unhit,reachable,Direct register read after reset
+spacecraft_ctrl,137,WRITE_OK RF_PKT_HDR,hit,observed,Existing directed stimulus
+spacecraft_ctrl,138,READ_OK RF_PKT_DATA,unhit,reachable,Direct register read after reset
+spacecraft_ctrl,139,WRITE_OK RF_PKT_DATA,hit,observed,Existing directed stimulus
+spacecraft_ctrl,140,READ_OK RF_PKT_COMMIT,unhit,reachable,Direct register read after reset
+spacecraft_ctrl,141,WRITE_OK RF_PKT_COMMIT,hit,observed,Existing directed stimulus
+spacecraft_ctrl,142,READ_OK RF_MAGIC_ID,hit,observed,Existing directed stimulus
+spacecraft_ctrl,144,READ_OK RF_SCHEMA_HASH,hit,observed,Existing directed stimulus
+spacecraft_ctrl,146,READ_OK RF_HEALTH_FLAGS,unhit,reachable,Read health state
+spacecraft_ctrl,147,WRITE_OK RF_HEALTH_FLAGS,unhit,reachable,Clear sticky bus error
+spacecraft_ctrl,148,READ_OK RF_FAULT_ADDR,unhit,reachable,Read health state
+spacecraft_ctrl,150,READ_OK RF_ERR_COUNTERS,unhit,reachable,Read health state
+spacecraft_ctrl,152,READ_OK RF_SEC_COUNTERS,unhit,reachable,Read health state
+spacecraft_ctrl,154,READ_OK RF_SCRUB_CTRL,hit,observed,Existing directed stimulus
+spacecraft_ctrl,155,WRITE_OK RF_SCRUB_CTRL,hit,observed,Existing directed stimulus
+spacewire_dsp,1,READ_ERR,hit,observed,Existing directed stimulus
+spacewire_dsp,2,WRITE_ERR,hit,observed,Existing directed stimulus
+spacewire_dsp,3,WSTRB 0,hit,observed,Existing directed stimulus
+spacewire_dsp,4,WSTRB 1,hit,observed,Existing directed stimulus
+spacewire_dsp,5,WSTRB 2,hit,observed,Existing directed stimulus
+spacewire_dsp,6,WSTRB 3,hit,observed,Existing directed stimulus
+spacewire_dsp,100,READ_OK LINK_LOCK,unhit,reachable,Read lock state after reset
+spacewire_dsp,101,WRITE_OK LINK_LOCK,hit,observed,Existing directed stimulus
+spacewire_dsp,102,READ_OK LINK_CTRL,unhit,reachable,Direct register read after reset
+spacewire_dsp,103,WRITE_OK LINK_CTRL,hit,observed,Existing directed stimulus
+spacewire_dsp,104,READ_OK ROUTE_KEY,hit,observed,Existing directed stimulus
+spacewire_dsp,105,WRITE_OK ROUTE_KEY,hit,observed,Existing directed stimulus
+spacewire_dsp,106,READ_OK LINK_STATUS,unhit,reachable,Direct register read after reset
+spacewire_dsp,107,WRITE_OK LINK_STATUS,unhit,reachable,Write one to clear
+spacewire_dsp,108,READ_OK RF_MAGIC_ID,hit,observed,Existing directed stimulus
+spacewire_dsp,110,READ_OK RF_SCHEMA_HASH,hit,observed,Existing directed stimulus
+spacewire_dsp,112,READ_OK RF_HEALTH_FLAGS,unhit,reachable,Read health state
+spacewire_dsp,113,WRITE_OK RF_HEALTH_FLAGS,unhit,reachable,Clear sticky bus error
+spacewire_dsp,114,READ_OK RF_FAULT_ADDR,unhit,reachable,Read health state
+spacewire_dsp,116,READ_OK RF_ERR_COUNTERS,unhit,reachable,Read health state
+spacewire_dsp,118,READ_OK RF_SEC_COUNTERS,unhit,reachable,Read health state
+spacewire_dsp,120,READ_OK RF_SCRUB_CTRL,hit,observed,Existing directed stimulus
+spacewire_dsp,121,WRITE_OK RF_SCRUB_CTRL,hit,observed,Existing directed stimulus
+startracker_g4,1,READ_ERR,hit,observed,Existing directed stimulus
+startracker_g4,2,WRITE_ERR,hit,observed,Existing directed stimulus
+startracker_g4,3,WSTRB 0,hit,observed,Existing directed stimulus
+startracker_g4,4,WSTRB 1,hit,observed,Existing directed stimulus
+startracker_g4,5,WSTRB 2,hit,observed,Existing directed stimulus
+startracker_g4,6,WSTRB 3,hit,observed,Existing directed stimulus
+startracker_g4,100,READ_OK ADCS_SAFE_LOCK,unhit,reachable,Read lock state after reset
+startracker_g4,101,WRITE_OK ADCS_SAFE_LOCK,hit,observed,Existing directed stimulus
+startracker_g4,102,READ_OK ADCS_MODE_CTRL,hit,observed,Existing directed stimulus
+startracker_g4,103,WRITE_OK ADCS_MODE_CTRL,hit,observed,Existing directed stimulus
+startracker_g4,104,READ_OK MODE_ALIAS,hit,observed,Existing directed stimulus
+startracker_g4,105,WRITE_OK MODE_ALIAS,hit,observed,Existing directed stimulus
+startracker_g4,106,READ_OK POWER_SWITCHES,hit,observed,Existing directed stimulus
+startracker_g4,107,WRITE_OK POWER_SWITCHES,hit,observed,Existing directed stimulus
+startracker_g4,108,READ_OK PID_KP,hit,observed,Existing directed stimulus
+startracker_g4,109,WRITE_OK PID_KP,hit,observed,Existing directed stimulus
+startracker_g4,110,READ_OK PID_KD,hit,observed,Existing directed stimulus
+startracker_g4,111,WRITE_OK PID_KD,hit,observed,Existing directed stimulus
+startracker_g4,112,READ_OK THRUSTER_ARM,hit,observed,Existing directed stimulus
+startracker_g4,113,WRITE_OK THRUSTER_ARM,hit,observed,Existing directed stimulus
+startracker_g4,114,READ_OK STAR_CENTROID_FIFO,unhit,reachable,Pop supplied sentinel
+startracker_g4,117,WRITE_OK TELEM_DOWNLINK_FIFO,unhit,reachable,Push with space available
+startracker_g4,118,READ_OK FRAME_COUNTER,hit,observed,Existing directed stimulus
+startracker_g4,119,WRITE_OK FRAME_COUNTER,unhit,reachable,Counter preload
+startracker_g4,120,READ_OK ADCS_IRQ_STATUS,unhit,reachable,Direct register read after reset
+startracker_g4,121,WRITE_OK ADCS_IRQ_STATUS,hit,observed,Existing directed stimulus
+startracker_g4,122,READ_OK TARGET_RA,unhit,reachable,Direct register read after reset
+startracker_g4,123,WRITE_OK TARGET_RA,hit,observed,Existing directed stimulus
+startracker_g4,124,READ_OK TARGET_DEC,unhit,reachable,Direct register read after reset
+startracker_g4,125,WRITE_OK TARGET_DEC,hit,observed,Existing directed stimulus
+startracker_g4,126,READ_OK TARGET_COMMIT,unhit,reachable,Direct register read after reset
+startracker_g4,127,WRITE_OK TARGET_COMMIT,hit,observed,Existing directed stimulus
+startracker_g4,128,READ_OK STAR_CATALOG_LUT,hit,observed,Existing directed stimulus
+startracker_g4,129,WRITE_OK STAR_CATALOG_LUT,hit,observed,Existing directed stimulus
+startracker_g4,130,READ_OK MISSION_AUTH_KEY_W0,unhit,reachable,Read wide word
+startracker_g4,131,WRITE_OK MISSION_AUTH_KEY_W0,hit,observed,Existing directed stimulus
+startracker_g4,132,READ_OK MISSION_AUTH_KEY_W1,unhit,reachable,Read wide word
+startracker_g4,133,WRITE_OK MISSION_AUTH_KEY_W1,hit,observed,Existing directed stimulus
+startracker_g4,134,READ_OK MISSION_AUTH_KEY_W2,unhit,reachable,Read wide word
+startracker_g4,135,WRITE_OK MISSION_AUTH_KEY_W2,hit,observed,Existing directed stimulus
+startracker_g4,136,READ_OK MISSION_AUTH_KEY_W3,unhit,reachable,Read wide word
+startracker_g4,137,WRITE_OK MISSION_AUTH_KEY_W3,hit,observed,Existing directed stimulus
+startracker_g4,138,READ_OK RF_MAGIC_ID,hit,observed,Existing directed stimulus
+startracker_g4,140,READ_OK RF_SCHEMA_HASH,hit,observed,Existing directed stimulus
+startracker_g4,142,READ_OK RF_HEALTH_FLAGS,unhit,reachable,Read health state
+startracker_g4,143,WRITE_OK RF_HEALTH_FLAGS,unhit,reachable,Clear sticky bus error
+startracker_g4,144,READ_OK RF_FAULT_ADDR,unhit,reachable,Read health state
+startracker_g4,146,READ_OK RF_ERR_COUNTERS,unhit,reachable,Read health state
+startracker_g4,148,READ_OK RF_SEC_COUNTERS,unhit,reachable,Read health state
+startracker_g4,150,READ_OK RF_SCRUB_CTRL,hit,observed,Existing directed stimulus
+startracker_g4,151,WRITE_OK RF_SCRUB_CTRL,hit,observed,Existing directed stimulus
+uart_periph,1,READ_ERR,hit,observed,Existing directed stimulus
+uart_periph,2,WRITE_ERR,unhit,reachable,Unmapped aligned write
+uart_periph,3,WSTRB 0,hit,observed,Existing directed stimulus
+uart_periph,4,WSTRB 1,hit,observed,Existing directed stimulus
+uart_periph,5,WSTRB 2,hit,observed,Existing directed stimulus
+uart_periph,6,WSTRB 3,hit,observed,Existing directed stimulus
+uart_periph,100,READ_OK CTRL,hit,observed,Existing directed stimulus
+uart_periph,101,WRITE_OK CTRL,hit,observed,Existing directed stimulus
+uart_periph,102,READ_OK BAUD_DIV,unhit,reachable,Direct register read after reset
+uart_periph,103,WRITE_OK BAUD_DIV,hit,observed,Existing directed stimulus
+uart_periph,104,READ_OK STATUS,unhit,reachable,Direct register read after reset
+uart_periph,105,WRITE_OK STATUS,unhit,reachable,Write one to clear
+uart_periph,106,READ_OK RF_MAGIC_ID,hit,observed,Existing directed stimulus
+uart_periph,108,READ_OK RF_SCHEMA_HASH,hit,observed,Existing directed stimulus
+uart_periph,110,READ_OK RF_HEALTH_FLAGS,unhit,reachable,Read health state
+uart_periph,111,WRITE_OK RF_HEALTH_FLAGS,unhit,reachable,Clear sticky bus error
+uart_periph,112,READ_OK RF_FAULT_ADDR,unhit,reachable,Read health state
+uart_periph,114,READ_OK RF_ERR_COUNTERS,unhit,reachable,Read health state
+uart_periph,116,READ_OK RF_SEC_COUNTERS,unhit,reachable,Read health state
+uart_periph,118,READ_OK RF_SCRUB_CTRL,unhit,reachable,Read health state
+uart_periph,119,WRITE_OK RF_SCRUB_CTRL,unhit,reachable,Enable scrubber
+v2_telemetry_hub,1,READ_ERR,hit,observed,Existing directed stimulus
+v2_telemetry_hub,2,WRITE_ERR,hit,observed,Existing directed stimulus
+v2_telemetry_hub,3,WSTRB 0,hit,observed,Existing directed stimulus
+v2_telemetry_hub,4,WSTRB 1,hit,observed,Existing directed stimulus
+v2_telemetry_hub,5,WSTRB 2,hit,observed,Existing directed stimulus
+v2_telemetry_hub,6,WSTRB 3,hit,observed,Existing directed stimulus
+v2_telemetry_hub,100,READ_OK ARM_LOCK,unhit,reachable,Read lock state after reset
+v2_telemetry_hub,101,WRITE_OK ARM_LOCK,hit,observed,Existing directed stimulus
+v2_telemetry_hub,102,READ_OK MASTER_CTRL,hit,observed,Existing directed stimulus
+v2_telemetry_hub,103,WRITE_OK MASTER_CTRL,hit,observed,Existing directed stimulus
+v2_telemetry_hub,104,READ_OK CAL_SCALE,hit,observed,Existing directed stimulus
+v2_telemetry_hub,105,WRITE_OK CAL_SCALE,hit,observed,Existing directed stimulus
+v2_telemetry_hub,106,READ_OK CH0_CTRL,hit,observed,Existing directed stimulus
+v2_telemetry_hub,107,WRITE_OK CH0_CTRL,hit,observed,Existing directed stimulus
+v2_telemetry_hub,108,READ_OK CH0_DATA,unhit,reachable,Direct register read after reset
+v2_telemetry_hub,110,READ_OK CH1_CTRL,hit,observed,Existing directed stimulus
+v2_telemetry_hub,111,WRITE_OK CH1_CTRL,hit,observed,Existing directed stimulus
+v2_telemetry_hub,112,READ_OK CH1_DATA,unhit,reachable,Direct register read after reset
+v2_telemetry_hub,114,READ_OK RF_MAGIC_ID,hit,observed,Existing directed stimulus
+v2_telemetry_hub,116,READ_OK RF_SCHEMA_HASH,hit,observed,Existing directed stimulus
+v2_telemetry_hub,118,READ_OK RF_HEALTH_FLAGS,unhit,reachable,Read health state
+v2_telemetry_hub,119,WRITE_OK RF_HEALTH_FLAGS,unhit,reachable,Clear sticky bus error
+v2_telemetry_hub,120,READ_OK RF_FAULT_ADDR,unhit,reachable,Read health state
+v2_telemetry_hub,122,READ_OK RF_ERR_COUNTERS,unhit,reachable,Read health state
+v2_telemetry_hub,124,READ_OK RF_SEC_COUNTERS,unhit,reachable,Read health state
+v2_telemetry_hub,126,READ_OK RF_SCRUB_CTRL,hit,observed,Existing directed stimulus
+v2_telemetry_hub,127,WRITE_OK RF_SCRUB_CTRL,hit,observed,Existing directed stimulus
+watchdog_ctrl,1,READ_ERR,hit,observed,Existing directed stimulus
+watchdog_ctrl,2,WRITE_ERR,hit,observed,Existing directed stimulus
+watchdog_ctrl,3,WSTRB 0,hit,observed,Existing directed stimulus
+watchdog_ctrl,4,WSTRB 1,hit,observed,Existing directed stimulus
+watchdog_ctrl,5,WSTRB 2,hit,observed,Existing directed stimulus
+watchdog_ctrl,6,WSTRB 3,hit,observed,Existing directed stimulus
+watchdog_ctrl,100,READ_OK WDT_LOCK,unhit,reachable,Read lock state after reset
+watchdog_ctrl,101,WRITE_OK WDT_LOCK,hit,observed,Existing directed stimulus
+watchdog_ctrl,102,READ_OK WDT_PRESCALE_LOCK,unhit,reachable,Read lock state after reset
+watchdog_ctrl,103,WRITE_OK WDT_PRESCALE_LOCK,hit,observed,Existing directed stimulus
+watchdog_ctrl,104,READ_OK WDT_CTRL,hit,observed,Existing directed stimulus
+watchdog_ctrl,105,WRITE_OK WDT_CTRL,hit,observed,Existing directed stimulus
+watchdog_ctrl,107,WRITE_OK WDT_KICK,unhit,reachable,Pulse command
+watchdog_ctrl,108,READ_OK WDT_PERIOD,hit,observed,Existing directed stimulus
+watchdog_ctrl,109,WRITE_OK WDT_PERIOD,hit,observed,Existing directed stimulus
+watchdog_ctrl,110,READ_OK WDT_STATUS,unhit,reachable,Direct register read after reset
+watchdog_ctrl,111,WRITE_OK WDT_STATUS,hit,observed,Existing directed stimulus
+watchdog_ctrl,112,READ_OK RF_MAGIC_ID,hit,observed,Existing directed stimulus
+watchdog_ctrl,114,READ_OK RF_SCHEMA_HASH,hit,observed,Existing directed stimulus
+watchdog_ctrl,116,READ_OK RF_HEALTH_FLAGS,unhit,reachable,Read health state
+watchdog_ctrl,117,WRITE_OK RF_HEALTH_FLAGS,unhit,reachable,Clear sticky bus error
+watchdog_ctrl,118,READ_OK RF_FAULT_ADDR,unhit,reachable,Read health state
+watchdog_ctrl,120,READ_OK RF_ERR_COUNTERS,unhit,reachable,Read health state
+watchdog_ctrl,122,READ_OK RF_SEC_COUNTERS,unhit,reachable,Read health state
+watchdog_ctrl,124,READ_OK RF_SCRUB_CTRL,hit,observed,Existing directed stimulus
+watchdog_ctrl,125,WRITE_OK RF_SCRUB_CTRL,hit,observed,Existing directed stimulus

@@ -406,6 +406,130 @@ module io_hub_tb;
 `ifdef WAVEFORGE_TAGS
         `WF_ASSERT(1, check_eq.got == check_eq.exp, "ALIAS_VALUE_HUB_CTRL_ALIAS");
 `endif
+        // Primary-port access checks
+        repeat (2) @(posedge clk);
+        @(negedge clk);
+        rst_n = 1'b0;
+        repeat (6) @(posedge clk);
+        @(negedge clk);
+        rst_n = 1'b1;
+        repeat (6) @(posedge clk);
+        bus_read(10'h0, rd_val, err_flag);
+        check_eq("ACCESS_HUB_CTRL", err_flag, 32'd0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "ACCESS_HUB_CTRL");
+`endif
+        bus_read(10'h80, rd_val, err_flag);
+        check_eq("ACCESS_PKT_COUNTER", err_flag, 32'd0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "ACCESS_PKT_COUNTER");
+`endif
+        bus_read(10'h90, rd_val, err_flag);
+        check_eq("ACCESS_AES_KEY_128_W0", err_flag, 32'd0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "ACCESS_AES_KEY_128_W0");
+`endif
+        bus_read(10'h94, rd_val, err_flag);
+        check_eq("ACCESS_AES_KEY_128_W1", err_flag, 32'd0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "ACCESS_AES_KEY_128_W1");
+`endif
+        bus_read(10'h98, rd_val, err_flag);
+        check_eq("ACCESS_AES_KEY_128_W2", err_flag, 32'd0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "ACCESS_AES_KEY_128_W2");
+`endif
+        bus_read(10'h9C, rd_val, err_flag);
+        check_eq("ACCESS_AES_KEY_128_W3", err_flag, 32'd0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "ACCESS_AES_KEY_128_W3");
+`endif
+        bus_read(10'h100, rd_val, err_flag);
+        check_eq("ACCESS_RF_MAGIC_ID", err_flag, 32'd0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "ACCESS_RF_MAGIC_ID");
+`endif
+        bus_read(10'h104, rd_val, err_flag);
+        check_eq("ACCESS_RF_SCHEMA_HASH", err_flag, 32'd0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "ACCESS_RF_SCHEMA_HASH");
+`endif
+        bus_read(10'h108, rd_val, err_flag);
+        check_eq("ACCESS_RF_HEALTH_FLAGS", err_flag, 32'd0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "ACCESS_RF_HEALTH_FLAGS");
+`endif
+        bus_read(10'h10C, rd_val, err_flag);
+        check_eq("ACCESS_RF_FAULT_ADDR", err_flag, 32'd0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "ACCESS_RF_FAULT_ADDR");
+`endif
+        bus_read(10'h110, rd_val, err_flag);
+        check_eq("ACCESS_RF_ERR_COUNTERS", err_flag, 32'd0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "ACCESS_RF_ERR_COUNTERS");
+`endif
+        bus_read(10'h114, rd_val, err_flag);
+        check_eq("ACCESS_RF_SEC_COUNTERS", err_flag, 32'd0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "ACCESS_RF_SEC_COUNTERS");
+`endif
+        bus_read(10'h118, rd_val, err_flag);
+        check_eq("ACCESS_RF_SCRUB_CTRL", err_flag, 32'd0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "ACCESS_RF_SCRUB_CTRL");
+`endif
+        bus_write(10'h3FC, 32'h0, {4{1'b1}}, err_flag);
+        check_eq("UNMAPPED_WRITE_ERR", err_flag, 32'd1);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "UNMAPPED_WRITE_ERR");
+`endif
+        bus_read(10'h108, rd_val, err_flag);
+        check_eq("FAULT_RF_HEALTH_FLAGS", err_flag, 32'd0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "FAULT_RF_HEALTH_FLAGS");
+`endif
+        check_eq("DECODE_STICKY", rd_val & 32'h80, 32'h80);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "DECODE_STICKY");
+`endif
+        bus_read(10'h10C, rd_val, err_flag);
+        check_eq("FAULT_RF_FAULT_ADDR", err_flag, 32'd0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "FAULT_RF_FAULT_ADDR");
+`endif
+        check_eq("DECODE_ADDR", rd_val, 32'h3FC);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "DECODE_ADDR");
+`endif
+        bus_write(10'h108, 32'h80, {4{1'b1}}, err_flag);
+        check_eq("CLEAR_BUS_FAULT", err_flag, 32'd0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "CLEAR_BUS_FAULT");
+`endif
+        bus_read(10'h108, rd_val, err_flag);
+        check_eq("CLEARED_RF_HEALTH_FLAGS", err_flag, 32'd0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "CLEARED_RF_HEALTH_FLAGS");
+`endif
+        check_eq("DECODE_CLEARED", rd_val & 32'h80, 32'd0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "DECODE_CLEARED");
+`endif
+        bus_write(10'h118, 32'h1, {4{1'b1}}, err_flag);
+        check_eq("SCRUB_ENABLE", err_flag, 32'd0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "SCRUB_ENABLE");
+`endif
+        bus_read(10'h118, rd_val, err_flag);
+        check_eq("ENABLED_RF_SCRUB_CTRL", err_flag, 32'd0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "ENABLED_RF_SCRUB_CTRL");
+`endif
+        check_eq("SCRUB_ENABLED", rd_val & 32'd1, 32'd1);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "SCRUB_ENABLED");
+`endif
         $display("=== RegForge TB Complete: %0d PASSED, %0d FAILED ===", pass_cnt, fail_cnt);
         if (fail_cnt != 0) $fatal(1, "RegForge self-checking testbench FAILED");
 `ifdef WAVEFORGE_TAGS

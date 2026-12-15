@@ -55,16 +55,18 @@ public sealed class WaveReportTests
             using var doc = JsonDocument.Parse(original);
             var root = doc.RootElement;
             Assert.True(root.GetProperty("valid").GetBoolean());
-            Assert.Equal(5, root.GetProperty("assertions").GetProperty("pass").GetInt32());
-            Assert.Equal(9, root.GetProperty("transactions").GetProperty("complete").GetInt32());
+            Assert.Equal(10, root.GetProperty("assertions").GetProperty("pass").GetInt32());
+            Assert.Equal(14, root.GetProperty("transactions").GetProperty("complete").GetInt32());
             var bins = root.GetProperty("bins").EnumerateArray().ToDictionary(
                 item => item.GetProperty("label").GetString()!, item => item);
             Assert.Equal(2, bins["WRITE_OK GPIO_DIR"].GetProperty("hits").GetInt32());
             Assert.Equal("03_minimal_direct.rfg:15", bins["READ_OK GPIO_OUT"].GetProperty("source").GetString());
             Assert.Equal(1, bins["READ_ERR"].GetProperty("hits").GetInt32());
             for (int i = 0; i < 4; i++) Assert.Equal(4, bins[$"WSTRB {i}"].GetProperty("hits").GetInt32());
+            Assert.Equal(1, bins["WRITE_ERR"].GetProperty("hits").GetInt32());
+            Assert.Equal(1, bins["READ_OK GPIO_IN"].GetProperty("hits").GetInt32());
             Assert.Contains(root.GetProperty("unhitBins").EnumerateArray(), bin =>
-                bin.GetProperty("label").GetString() == "READ_OK GPIO_IN");
+                bin.GetProperty("label").GetString() == "WRITE_OK PWM_CFG");
             Assert.Equal(1, Run(bench, trace, report));
             Assert.Equal(original, File.ReadAllText(report));
 
