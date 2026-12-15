@@ -119,6 +119,10 @@ module v2_telemetry_hub_tb;
         end
     endfunction
 
+`ifdef WAVEFORGE_TAGS
+`undef WF_ASSERT
+`define WF_ASSERT(S,V,T) rf_check(S,`__LINE__,(V),T)
+`endif
     task check_eq;
         input [255:0] label;
         input [31:0] got, exp;
@@ -195,14 +199,29 @@ module v2_telemetry_hub_tb;
         repeat (6) @(posedge clk);
         bus_read(10'h100, rd_val, err_flag);
         check_eq("RF_MAGIC_ID", rd_val, 32'h52464731);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "RF_MAGIC_ID");
+`endif
         bus_read(10'h104, rd_val, err_flag);
         check_eq("RF_SCHEMA_HASH", rd_val, 32'h781348B);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "RF_SCHEMA_HASH");
+`endif
         bus_read(10'h3FC, rd_val, err_flag);
         check_eq("UNMAPPED_ERR", {31'd0, err_flag}, 32'd1);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "UNMAPPED_ERR");
+`endif
         bus_write(10'h4, 32'h5A5A5A5A, {4{1'b1}}, err_flag);
         check_eq("LOCKED_BLOCK_MASTER_CTRL", {31'd0, err_flag}, 32'd1);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "LOCKED_BLOCK_MASTER_CTRL");
+`endif
         bus_write(10'h0, 32'hDEADBEEF, {4{1'b1}}, err_flag);
         check_eq("LOCK_BADKEY_ARM_LOCK", {31'd0, err_flag}, 32'd1);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "LOCK_BADKEY_ARM_LOCK");
+`endif
         bus_write(10'h0, 32'h41, {4{1'b1}}, err_flag);
         bus_write(10'h0, 32'h52, {4{1'b1}}, err_flag);
         bus_write(10'h0, 32'h4D, {4{1'b1}}, err_flag);
@@ -210,66 +229,162 @@ module v2_telemetry_hub_tb;
         u_dut.u_tmr_master_ctrl.q_a = ~u_dut.u_tmr_master_ctrl.q_a;
         bus_read(10'h4, rd_val, err_flag);
         check_eq("TMR_VOTED_MASTER_CTRL", rd_val, 32'h5503);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "TMR_VOTED_MASTER_CTRL");
+`endif
         bus_write(10'h8, 32'h13572468, {4{1'b1}}, err_flag);
         u_dut.u_secded_cal_scale.data_q = u_dut.u_secded_cal_scale.data_q ^ 32'h8;
         bus_read(10'h8, rd_val, err_flag);
         check_eq("SECDED_SBE_CORR_CAL_SCALE", rd_val, 32'h13572468);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "SECDED_SBE_CORR_CAL_SCALE");
+`endif
         check_eq("SECDED_SBE_OK_CAL_SCALE", {31'd0, err_flag}, 32'd0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "SECDED_SBE_OK_CAL_SCALE");
+`endif
         repeat (2) @(posedge clk); #1;
         check_eq("SECDED_SCRUBBED_CAL_SCALE", u_dut.u_secded_cal_scale.data_q, 32'h13572468);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "SECDED_SCRUBBED_CAL_SCALE");
+`endif
         u_dut.u_secded_cal_scale.data_q = u_dut.u_secded_cal_scale.data_q ^ 32'h3;
         @(posedge clk); #1;
         bus_read(10'h8, rd_val, err_flag);
         check_eq("SECDED_DBE_ERR_CAL_SCALE", {31'd0, err_flag}, 32'd1);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "SECDED_DBE_ERR_CAL_SCALE");
+`endif
         bus_write(10'h8, 32'h13572468, {4{1'b1}}, err_flag);
         // HDL Physical-Unit Calibrated Boundary Vectors on CAL_SCALE (min / mid / max)
         bus_write(10'h8, 32'h0, {4{1'b1}}, err_flag);
         check_eq("PHYS_MIN_WR_CAL_SCALE", {31'd0, err_flag}, 32'd0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "PHYS_MIN_WR_CAL_SCALE");
+`endif
         bus_read(10'h8, rd_val, err_flag);
         check_eq("PHYS_MIN_RD_CAL_SCALE_COEFF", (rd_val >> 0) & 32'hFFFFFFFF, 32'h0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "PHYS_MIN_RD_CAL_SCALE_COEFF");
+`endif
         check_eq("PHYS_MIN_HW_CAL_SCALE_COEFF", tb_cal_scale_coeff_o, 32'h0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "PHYS_MIN_HW_CAL_SCALE_COEFF");
+`endif
         bus_write(10'h8, 32'h7FFFFFFF, {4{1'b1}}, err_flag);
         check_eq("PHYS_MID_WR_CAL_SCALE", {31'd0, err_flag}, 32'd0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "PHYS_MID_WR_CAL_SCALE");
+`endif
         bus_read(10'h8, rd_val, err_flag);
         check_eq("PHYS_MID_RD_CAL_SCALE_COEFF", (rd_val >> 0) & 32'hFFFFFFFF, 32'h7FFFFFFF);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "PHYS_MID_RD_CAL_SCALE_COEFF");
+`endif
         check_eq("PHYS_MID_HW_CAL_SCALE_COEFF", tb_cal_scale_coeff_o, 32'h7FFFFFFF);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "PHYS_MID_HW_CAL_SCALE_COEFF");
+`endif
         bus_write(10'h8, 32'hFFFFFFFF, {4{1'b1}}, err_flag);
         check_eq("PHYS_MAX_WR_CAL_SCALE", {31'd0, err_flag}, 32'd0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "PHYS_MAX_WR_CAL_SCALE");
+`endif
         bus_read(10'h8, rd_val, err_flag);
         check_eq("PHYS_MAX_RD_CAL_SCALE_COEFF", (rd_val >> 0) & 32'hFFFFFFFF, 32'hFFFFFFFF);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "PHYS_MAX_RD_CAL_SCALE_COEFF");
+`endif
         check_eq("PHYS_MAX_HW_CAL_SCALE_COEFF", tb_cal_scale_coeff_o, 32'hFFFFFFFF);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "PHYS_MAX_HW_CAL_SCALE_COEFF");
+`endif
         // HDL Physical-Unit Calibrated Boundary Vectors on CH0_CTRL (min / mid / max)
         bus_write(10'h40, 32'h100, {4{1'b1}}, err_flag);
         check_eq("PHYS_MIN_WR_CH0_CTRL", {31'd0, err_flag}, 32'd0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "PHYS_MIN_WR_CH0_CTRL");
+`endif
         bus_read(10'h40, rd_val, err_flag);
         check_eq("PHYS_MIN_RD_CH0_CTRL_GAIN", (rd_val >> 8) & 32'hFF, 32'h1);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "PHYS_MIN_RD_CH0_CTRL_GAIN");
+`endif
         check_eq("PHYS_MIN_HW_CH0_CTRL_GAIN", {24'd0, tb_ch0_ctrl_gain_o}, 32'h1);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "PHYS_MIN_HW_CH0_CTRL_GAIN");
+`endif
         bus_write(10'h40, 32'h6400, {4{1'b1}}, err_flag);
         check_eq("PHYS_MID_WR_CH0_CTRL", {31'd0, err_flag}, 32'd0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "PHYS_MID_WR_CH0_CTRL");
+`endif
         bus_read(10'h40, rd_val, err_flag);
         check_eq("PHYS_MID_RD_CH0_CTRL_GAIN", (rd_val >> 8) & 32'hFF, 32'h64);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "PHYS_MID_RD_CH0_CTRL_GAIN");
+`endif
         check_eq("PHYS_MID_HW_CH0_CTRL_GAIN", {24'd0, tb_ch0_ctrl_gain_o}, 32'h64);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "PHYS_MID_HW_CH0_CTRL_GAIN");
+`endif
         bus_write(10'h40, 32'hC800, {4{1'b1}}, err_flag);
         check_eq("PHYS_MAX_WR_CH0_CTRL", {31'd0, err_flag}, 32'd0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "PHYS_MAX_WR_CH0_CTRL");
+`endif
         bus_read(10'h40, rd_val, err_flag);
         check_eq("PHYS_MAX_RD_CH0_CTRL_GAIN", (rd_val >> 8) & 32'hFF, 32'hC8);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "PHYS_MAX_RD_CH0_CTRL_GAIN");
+`endif
         check_eq("PHYS_MAX_HW_CH0_CTRL_GAIN", {24'd0, tb_ch0_ctrl_gain_o}, 32'hC8);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "PHYS_MAX_HW_CH0_CTRL_GAIN");
+`endif
         // HDL Physical-Unit Calibrated Boundary Vectors on CH1_CTRL (min / mid / max)
         bus_write(10'h50, 32'h100, {4{1'b1}}, err_flag);
         check_eq("PHYS_MIN_WR_CH1_CTRL", {31'd0, err_flag}, 32'd0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "PHYS_MIN_WR_CH1_CTRL");
+`endif
         bus_read(10'h50, rd_val, err_flag);
         check_eq("PHYS_MIN_RD_CH1_CTRL_GAIN", (rd_val >> 8) & 32'hFF, 32'h1);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "PHYS_MIN_RD_CH1_CTRL_GAIN");
+`endif
         check_eq("PHYS_MIN_HW_CH1_CTRL_GAIN", {24'd0, tb_ch1_ctrl_gain_o}, 32'h1);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "PHYS_MIN_HW_CH1_CTRL_GAIN");
+`endif
         bus_write(10'h50, 32'h6400, {4{1'b1}}, err_flag);
         check_eq("PHYS_MID_WR_CH1_CTRL", {31'd0, err_flag}, 32'd0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "PHYS_MID_WR_CH1_CTRL");
+`endif
         bus_read(10'h50, rd_val, err_flag);
         check_eq("PHYS_MID_RD_CH1_CTRL_GAIN", (rd_val >> 8) & 32'hFF, 32'h64);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "PHYS_MID_RD_CH1_CTRL_GAIN");
+`endif
         check_eq("PHYS_MID_HW_CH1_CTRL_GAIN", {24'd0, tb_ch1_ctrl_gain_o}, 32'h64);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "PHYS_MID_HW_CH1_CTRL_GAIN");
+`endif
         bus_write(10'h50, 32'hC800, {4{1'b1}}, err_flag);
         check_eq("PHYS_MAX_WR_CH1_CTRL", {31'd0, err_flag}, 32'd0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "PHYS_MAX_WR_CH1_CTRL");
+`endif
         bus_read(10'h50, rd_val, err_flag);
         check_eq("PHYS_MAX_RD_CH1_CTRL_GAIN", (rd_val >> 8) & 32'hFF, 32'hC8);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "PHYS_MAX_RD_CH1_CTRL_GAIN");
+`endif
         check_eq("PHYS_MAX_HW_CH1_CTRL_GAIN", {24'd0, tb_ch1_ctrl_gain_o}, 32'hC8);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "PHYS_MAX_HW_CH1_CTRL_GAIN");
+`endif
         // Verify RF_SCRUB_CTRL on-demand SCRUB_FORCE heals an upset when auto-scrub is disabled
         bus_write(10'h118, 32'h4, {4{1'b1}}, err_flag); // disable auto-scrub + clear SCRUB_CNT
         u_dut.u_secded_cal_scale.data_q = u_dut.u_secded_cal_scale.data_q ^ 32'h4;
@@ -278,22 +393,206 @@ module v2_telemetry_hub_tb;
         repeat (2) @(posedge clk);
         bus_read(10'h118, rd_val, err_flag);
         check_eq("SCRUB_FORCE_CNT", (rd_val >> 8) & 32'hFF, 32'd1);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "SCRUB_FORCE_CNT");
+`endif
         bus_write(10'h118, 32'h1, {4{1'b1}}, err_flag); // re-enable auto-scrub
         axil_read_stalled(10'h100, rd_val, axi_resp);
         check_eq("AXIL_STALL_MAGIC", rd_val, 32'h52464731);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "AXIL_STALL_MAGIC");
+`endif
         check_eq("AXIL_STALL_OKAY", {30'd0, axi_resp}, 32'd0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "AXIL_STALL_OKAY");
+`endif
         axil_write_stalled(10'h40, 32'h101, axi_resp);
         check_eq("AXIL_WR_STALL_OK", {30'd0, axi_resp}, 32'd0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "AXIL_WR_STALL_OK");
+`endif
         axil_read_stalled(10'h40, rd_val, axi_resp);
         check_eq("AXIL_WR_STALL_RD", rd_val, 32'h101);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "AXIL_WR_STALL_RD");
+`endif
         $display("=== RegForge TB Complete: %0d PASSED, %0d FAILED ===", pass_cnt, fail_cnt);
         if (fail_cnt != 0) $fatal(1, "RegForge self-checking testbench FAILED");
 `ifdef WAVEFORGE_TAGS
+        if (rf_wf_direct_0.active || rf_wf_direct_1.active) begin @(posedge clk); #1; end
         `WF_CHECKPOINT(1, 1, "Self-check complete");
 `endif
         $finish;
     end
+`ifdef WAVEFORGE_TAGS
+    // Simultaneous results must remain distinct in a value change dump.
+    if (1) begin : rf_check0
+        `RF_WF_CHANNEL
+    end
+    if (1) begin : rf_check1
+        `RF_WF_CHANNEL
+    end
+    if (1) begin : rf_check2
+        `RF_WF_CHANNEL
+    end
+    if (1) begin : rf_check3
+        `RF_WF_CHANNEL
+    end
+    time rf_checked_at;
+    integer rf_slot = 0;
+    task automatic rf_check(input [15:0] src, input integer ln, input verdict, input [255:0] caption);
+        integer result;
+        begin
+            result = verdict === 1'b1 ? 1 : verdict === 1'b0 ? 0 : 2;
+            if (rf_checked_at != $time) rf_slot = 0;
+            rf_checked_at = $time;
+            case (rf_slot)
+                0: rf_check0.rf_publish(src, ln, 1, result, caption);
+                1: rf_check1.rf_publish(src, ln, 1, result, caption);
+                2: rf_check2.rf_publish(src, ln, 1, result, caption);
+                3: rf_check3.rf_publish(src, ln, 1, result, caption);
+                default: $fatal(1, "Too many simultaneous RegForge comparisons");
+            endcase
+            rf_slot = rf_slot + 1;
+        end
+    endtask
+`undef WF_ASSERT
+`define WF_ASSERT(S,V,T) rf_publish(S,`__LINE__,1,((V) === 1'b1 ? 1 : (V) === 1'b0 ? 0 : 2),T)
+`endif
+`ifdef WAVEFORGE_TAGS
+    // WaveForge intervals start on accepted requests and end on consumed responses.
+    reg rf_wf_direct_next = 1'b0;
+    always @(posedge clk) begin
+        if (!rst_n) rf_wf_direct_next <= 1'b0;
+        else if (req_valid && req_ready) rf_wf_direct_next <= ~rf_wf_direct_next;
+    end
+    generate if (1) begin : rf_wf_direct_0
+        `RF_WF_CHANNEL
+        reg active = 0;
+        reg [31:0] key = 0;
+        reg [9:0] accepted_address;
+        always @(posedge clk) begin
+            if (!rst_n) begin
+                if (active) `WF_END(1, key, "Direct reset");
+                active <= 0;
+            end else if (!active && ((req_valid && req_ready) && rf_wf_direct_next == 1'b0)) begin
+                active <= 1;
+                key <= key + 32'd1;
+                accepted_address <= req_addr;
+                if (req_write) `WF_BEGIN(1, key + 32'd1, "Direct write");
+                else `WF_BEGIN(1, key + 32'd1, "Direct read");
+            end else if (active && (resp_valid)) begin
+                active <= 0;
+                if (resp_err) `WF_END(1, key, "Direct error");
+                else `WF_END(1, key, "Direct complete");
+            end
+        end
+    end endgenerate
+    generate if (1) begin : rf_wf_direct_1
+        `RF_WF_CHANNEL
+        reg active = 0;
+        reg [31:0] key = 0;
+        reg [9:0] accepted_address;
+        always @(posedge clk) begin
+            if (!rst_n) begin
+                if (active) `WF_END(1, key, "Direct reset");
+                active <= 0;
+            end else if (!active && ((req_valid && req_ready) && rf_wf_direct_next == 1'b1)) begin
+                active <= 1;
+                key <= key + 32'd1;
+                accepted_address <= req_addr;
+                if (req_write) `WF_BEGIN(1, key + 32'd1, "Direct write");
+                else `WF_BEGIN(1, key + 32'd1, "Direct read");
+            end else if (active && (resp_valid)) begin
+                active <= 0;
+                if (resp_err) `WF_END(1, key, "Direct error");
+                else `WF_END(1, key, "Direct complete");
+            end
+        end
+    end endgenerate
+    generate if (1) begin : rf_wf_axil_write
+        `RF_WF_CHANNEL
+        reg active = 0;
+        reg [31:0] key = 0;
+        reg [9:0] accepted_address;
+        always @(posedge clk) begin
+            if (!axil_aresetn) begin
+                if (active) `WF_END(1, key, "AXI4-Lite write reset");
+                active <= 0;
+            end else if (!active && ((axil_awvalid && axil_awready) || (axil_wvalid && axil_wready))) begin
+                active <= 1;
+                key <= key + 32'd1;
+                accepted_address <= (axil_awvalid && axil_awready) ? axil_awaddr : 'x;
+                `WF_BEGIN(1, key + 32'd1, "AXI4-Lite write");
+            end else if (active && (axil_awvalid && axil_awready)) begin
+                accepted_address <= axil_awaddr;
+            end else if (active && (axil_bvalid && axil_bready)) begin
+                active <= 0;
+                if (axil_bresp[1]) `WF_END(1, key, "AXI4-Lite write error");
+                else `WF_END(1, key, "AXI4-Lite write complete");
+            end
+        end
+    end endgenerate
+    generate if (1) begin : rf_wf_axil_read
+        `RF_WF_CHANNEL
+        reg active = 0;
+        reg [31:0] key = 0;
+        reg [9:0] accepted_address;
+        always @(posedge clk) begin
+            if (!axil_aresetn) begin
+                if (active) `WF_END(1, key, "AXI4-Lite read reset");
+                active <= 0;
+            end else if (!active && (axil_arvalid && axil_arready)) begin
+                active <= 1;
+                key <= key + 32'd1;
+                accepted_address <= axil_araddr;
+                `WF_BEGIN(1, key + 32'd1, "AXI4-Lite read");
+            end else if (active && (axil_rvalid && axil_rready)) begin
+                active <= 0;
+                if (axil_rresp[1]) `WF_END(1, key, "AXI4-Lite read error");
+                else `WF_END(1, key, "AXI4-Lite read complete");
+            end
+        end
+    end endgenerate
+`endif
 endmodule
+`ifdef WAVEFORGE_TAGS
+// Instantiate v2_telemetry_hub_wf_tlul trace (.*); beside the adapter using its pin names.
+// Match the adapter's ID/source width parameter when overriding the default.
+module v2_telemetry_hub_wf_tlul #(parameter integer SRC_W = 4) (
+input wire clk_i, rst_ni, tl_a_valid, tl_a_ready, tl_d_valid, tl_d_ready, tl_d_error,
+input wire [2:0] tl_a_opcode,
+input wire [9:0] tl_a_address,
+input wire [SRC_W-1:0] tl_a_source, tl_d_source
+);
+    generate if (1) begin : rf_wf_tlul
+        `RF_WF_CHANNEL
+        reg active = 0;
+        reg [31:0] key = 0;
+        reg [9:0] accepted_address;
+        reg [SRC_W-1:0] transaction_id;
+        always @(posedge clk_i) begin
+            if (!rst_ni) begin
+                if (active) `WF_END(1, key, "TL-UL reset");
+                active <= 0;
+            end else if (!active && (tl_a_valid && tl_a_ready)) begin
+                active <= 1;
+                key <= key + 32'd1;
+                transaction_id <= tl_a_source;
+                accepted_address <= tl_a_address;
+                if (tl_a_opcode <= 3'd1) `WF_BEGIN(1, key + 32'd1, "TL-UL write");
+                else `WF_BEGIN(1, key + 32'd1, "TL-UL read");
+            end else if (active && (tl_d_valid && tl_d_ready) && (tl_d_source !== transaction_id)) begin
+                `WF_ASSERT(1, tl_d_source == transaction_id, "TL-UL response ID");
+            end else if (active && (tl_d_valid && tl_d_ready)) begin
+                active <= 0;
+                if (tl_d_error) `WF_END(1, key, "TL-UL error");
+                else `WF_END(1, key, "TL-UL complete");
+            end
+        end
+    end endgenerate
+endmodule
+`endif
 `ifdef WAVEFORGE_TAGS
 `undef WF_NOTE
 `undef WF_ASSERT

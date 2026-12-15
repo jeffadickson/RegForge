@@ -35,6 +35,14 @@ Without the define, the generated bench makes no waveform dump. With it, the def
 
 The standalone emitter implements [WaveForge WF-TAGS-01/02](https://github.com/jeffadickson/WaveForge/blob/1fcf4e1c57cafd7afc12fce741ae4121cbe3f70a/docs/verification/structured-tags.md). Compile one bench per simulation. Source ID 1 selects that exact generated file. Use the unmodified source from the run because line numbers change on regeneration. Each scope has one writer and at most one event per tick. Source lines must fit in 16 bits, and captions are limited to 32 printable ASCII bytes. The simulator fails on an event line overflow or same-channel collision.
 
+## Read assertions and transaction latency
+
+Select `1 assert` in WaveForge to see each generated check_eq comparison. Four channels keep simultaneous comparisons separate. An indeterminate equality reports unknown. This observation leaves the simulator's case-inequality self-check and exit status unchanged. A fifth simultaneous comparison fails explicitly.
+
+Select `1 transaction` and match within one scope. A key is a local sequence number. Duration is in VCD ticks. Direct and CDC start on request acceptance. AXI4-Lite writes start with the first accepted address or data beat and finish when B is consumed. APB includes the setup phase. A UART frame and its internal register transactions have distinct lanes. An error response closes the interval and is labelled as such. When the last direct request is still active, a tagged run waits one additional sampling edge after the last check to record its response. Negative tests intentionally exercise some of these errors.
+
+The normal bench instantiates the Direct core and its configured AXI4-Lite, APB4, CDC and UART instances. For adapters tested separately, compile the generated bench file and select your own simulation top. Instantiate the matching passive monitor beside the adapter, for example `io_hub_wf_wishbone trace (.*);` with identical pin names. Available suffixes include `_wf_axi4_full`, `_wf_risc_slave`, `_wf_wishbone` and `_wf_tlul`. Match ID and source widths to the adapter. The optional `_wf_spi_bus` monitor connects to either SPI adapter. SPI monitoring observes the register-side handshake. It does not measure serial bit timing. Dump the monitor hierarchy in your custom top.
+
 ## Compiler reference
 
 - CLI spellings include `tb`, `testbench`. In C# select `EmitTargets.Testbench`.

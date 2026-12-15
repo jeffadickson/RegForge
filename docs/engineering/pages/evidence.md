@@ -1,5 +1,11 @@
 # Verification evidence
 
+## WaveForge 2 of 5 — Read assertions and transaction latency on 2026-12-15
+
+RF-WAVE-BUS. Tested tree 0a5030a613192ef00b9b08039c14788f1b9733f7 before this entry. Windows .NET 11.0.101 Release. Ran scripts/verify_all.ps1 -CoverageDirectory $out with a fresh folder, all eight gates passed. 735 .NET passed, 16 optional interop skips, 22 Python passed. Managed lines 19,596/21,013 and branches 12,471/16,006. WaveForgeTransactions 145/145 lines and 54/54 branches. Coverage is Coverlet 10.1.1 on the four managed assemblies only. External processes and HDL are separate. CsCheck seed 0N0XIzNsQ0O2. StrictDoc exported both documents and DocForge built the 101-page manual.
+
+Icarus and WaveForge CLI 1fcf4e1 read 391 passing comparisons and 399 matched transactions across the eleven examples. The initial four open final requests motivated the conditional extra observation edge. The synthetic pin test detected seven directed mutations involving backpressure, ID matching, burst handling and key sequencing. The optional adapter tests drive monitor pins separately from generated adapter RTL.
+
 ## WaveForge 1 of 5 — Capture a WaveForge trace on 2026-12-15
 
 RF-WAVE-TAGS. Tested tree 4bc399c9018cdc26ff71b13682667e331f1ac1a0 before this entry. Windows .NET 11.0.101 Release. Ran scripts/verify_all.ps1 -CoverageDirectory $out with a fresh folder, all eight gates passed. 734 .NET passed, 16 optional interop skips, 22 Python passed. Managed lines 19,389/20,808 and branches 12,418/15,946. WaveForgeTags 42/42 lines and 2/2 branches. Coverage is Coverlet 10.1.1 on the four managed assemblies only. External processes and HDL are separate. CsCheck seed 0N0XIzNsQ0O2. StrictDoc exported both documents and DocForge built the 101-page manual.

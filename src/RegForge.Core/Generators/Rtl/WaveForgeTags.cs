@@ -46,6 +46,67 @@ internal static class WaveForgeTags
         sb.AppendLine("`endif");
     }
 
+    /// <summary>Give consecutive checks independent channels without changing their timing.</summary>
+    internal static void AddChecks(StringBuilder sb)
+    {
+        // All comparisons use the static check_eq task, which retains the exact
+        // width-adjusted operands. Observe them after the call, never re-evaluate
+        // a generated test expression. Preserve the call-site line in the trace.
+        string original = sb.ToString();
+        sb.Clear();
+        const string check = "check_eq(\"";
+        using var lines = new StringReader(original);
+        while (lines.ReadLine() is { } line)
+        {
+            sb.AppendLine(line);
+            int at = line.IndexOf(check, StringComparison.Ordinal);
+            if (at < 0) continue;
+            int start = at + check.Length;
+            string caption = line[start..line.IndexOf('"', start)];
+            if (caption.Length > 32) caption = caption[..32];
+            sb.AppendLine("`ifdef WAVEFORGE_TAGS");
+            sb.AppendLine($"        `WF_ASSERT(1, check_eq.got == check_eq.exp, \"{caption}\");");
+            sb.AppendLine("`endif");
+        }
+        sb.AppendLine("""
+            `ifdef WAVEFORGE_TAGS
+                // Simultaneous results must remain distinct in a value change dump.
+                if (1) begin : rf_check0
+                    `RF_WF_CHANNEL
+                end
+                if (1) begin : rf_check1
+                    `RF_WF_CHANNEL
+                end
+                if (1) begin : rf_check2
+                    `RF_WF_CHANNEL
+                end
+                if (1) begin : rf_check3
+                    `RF_WF_CHANNEL
+                end
+                time rf_checked_at;
+                integer rf_slot = 0;
+                task automatic rf_check(input [15:0] src, input integer ln, input verdict, input [255:0] caption);
+                    integer result;
+                    begin
+                        result = verdict === 1'b1 ? 1 : verdict === 1'b0 ? 0 : 2;
+                        if (rf_checked_at != $time) rf_slot = 0;
+                        rf_checked_at = $time;
+                        case (rf_slot)
+                            0: rf_check0.rf_publish(src, ln, 1, result, caption);
+                            1: rf_check1.rf_publish(src, ln, 1, result, caption);
+                            2: rf_check2.rf_publish(src, ln, 1, result, caption);
+                            3: rf_check3.rf_publish(src, ln, 1, result, caption);
+                            default: $fatal(1, "Too many simultaneous RegForge comparisons");
+                        endcase
+                        rf_slot = rf_slot + 1;
+                    end
+                endtask
+            `undef WF_ASSERT
+            `define WF_ASSERT(S,V,T) rf_publish(S,`__LINE__,1,((V) === 1'b1 ? 1 : (V) === 1'b0 ? 0 : 2),T)
+            `endif
+            """);
+    }
+
     internal static void Close(StringBuilder sb)
     {
         sb.AppendLine("`ifdef WAVEFORGE_TAGS");

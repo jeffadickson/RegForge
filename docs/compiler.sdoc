@@ -1677,3 +1677,14 @@ The generated SystemVerilog bench shall run without WaveForge dependencies by de
 COMMENT: >>>
 WaveForgeTags and TestbenchGenerator. WaveForgeTests.TagsAreOptionalAndDoNotChangeSelfChecks. See engineering/pages/out-tb.md and evidence.md.
 <<<
+
+[REQUIREMENT]
+UID: RF-WAVE-BUS
+STATUS: Draft
+TITLE: Read assertions and transaction latency
+STATEMENT: >>>
+Tagged benches shall expose four-state comparison results and correlate accepted requests with terminal responses without counting stalled cycles as new transactions. All seven BusProtocol variants shall have monitors.
+<<<
+COMMENT: >>>
+WaveForgeTags.AddChecks, WaveForgeTransactions and WaveForgeTransactionTests. See engineering/pages/out-tb.md and evidence.md.
+<<<

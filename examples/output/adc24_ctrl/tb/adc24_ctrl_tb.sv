@@ -117,6 +117,10 @@ module adc24_ctrl_tb;
         end
     endfunction
 
+`ifdef WAVEFORGE_TAGS
+`undef WF_ASSERT
+`define WF_ASSERT(S,V,T) rf_check(S,`__LINE__,(V),T)
+`endif
     task check_eq;
         input [255:0] label;
         input [23:0] got, exp;
@@ -221,14 +225,29 @@ module adc24_ctrl_tb;
         repeat (6) @(posedge clk);
         bus_read(10'h100, rd_val, err_flag);
         check_eq("RF_MAGIC_ID", rd_val, 24'h464731);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "RF_MAGIC_ID");
+`endif
         bus_read(10'h104, rd_val, err_flag);
         check_eq("RF_SCHEMA_HASH", rd_val, 24'h5DE9C1);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "RF_SCHEMA_HASH");
+`endif
         bus_read(10'h3FC, rd_val, err_flag);
         check_eq("UNMAPPED_ERR", {23'd0, err_flag}, 24'd1);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "UNMAPPED_ERR");
+`endif
         bus_write(10'h4, 24'h5A5A5A, {3{1'b1}}, err_flag);
         check_eq("LOCKED_BLOCK_ADC_CTRL", {23'd0, err_flag}, 24'd1);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "LOCKED_BLOCK_ADC_CTRL");
+`endif
         bus_write(10'h0, 24'hADBEEF, {3{1'b1}}, err_flag);
         check_eq("LOCK_BADKEY_CAL_LOCK", {23'd0, err_flag}, 24'd1);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "LOCK_BADKEY_CAL_LOCK");
+`endif
         bus_write(10'h0, 24'hAD, {3{1'b1}}, err_flag);
         bus_write(10'h0, 24'hC2, {3{1'b1}}, err_flag);
         bus_write(10'h0, 24'h40, {3{1'b1}}, err_flag);
@@ -236,32 +255,59 @@ module adc24_ctrl_tb;
         u_top.u_regblock.u_tmr_adc_ctrl.q_a = ~u_top.u_regblock.u_tmr_adc_ctrl.q_a;
         bus_read(10'h4, rd_val, err_flag);
         check_eq("TMR_VOTED_ADC_CTRL", rd_val, 24'h107);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "TMR_VOTED_ADC_CTRL");
+`endif
         repeat (2) @(posedge clk); #1;
         check_eq("TMR_SCRUBBED_ADC_CTRL", u_top.u_regblock.u_tmr_adc_ctrl.q_a, 24'h107);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "TMR_SCRUBBED_ADC_CTRL");
+`endif
         bus_write(10'h8, 24'h572468, {3{1'b1}}, err_flag);
         u_top.u_regblock.u_secded_cal_offset_24.data_q = u_top.u_regblock.u_secded_cal_offset_24.data_q ^ 24'h8;
         bus_read(10'h8, rd_val, err_flag);
         check_eq("SECDED_SBE_CORR_CAL_OFFSET_24", rd_val, 24'h572468);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "SECDED_SBE_CORR_CAL_OFFSET_24");
+`endif
         check_eq("SECDED_SBE_OK_CAL_OFFSET_24", {23'd0, err_flag}, 24'd0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "SECDED_SBE_OK_CAL_OFFSET_24");
+`endif
         repeat (2) @(posedge clk); #1;
         check_eq("SECDED_SCRUBBED_CAL_OFFSET_24", u_top.u_regblock.u_secded_cal_offset_24.data_q, 24'h572468);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "SECDED_SCRUBBED_CAL_OFFSET_24");
+`endif
         u_top.u_regblock.u_secded_cal_offset_24.data_q = u_top.u_regblock.u_secded_cal_offset_24.data_q ^ 24'h3;
         @(posedge clk); #1;
         bus_read(10'h8, rd_val, err_flag);
         check_eq("SECDED_DBE_ERR_CAL_OFFSET_24", {23'd0, err_flag}, 24'd1);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "SECDED_DBE_ERR_CAL_OFFSET_24");
+`endif
         bus_write(10'h8, 24'h572468, {3{1'b1}}, err_flag);
         bus_write(10'hC, 24'hA51234, {3{1'b1}}, err_flag);
         u_top.u_regblock.u_parity_cal_scale_24.q_r = u_top.u_regblock.u_parity_cal_scale_24.q_r ^ 24'h1;
         @(posedge clk); #1;
         check_eq("PARITY_FAULT_IRQ_CAL_SCALE_24", {23'd0, irq_fault}, 24'd1);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "PARITY_FAULT_IRQ_CAL_SCALE_24");
+`endif
         bus_read(10'hC, rd_val, err_flag);
         check_eq("PARITY_RD_ERR_CAL_SCALE_24", {23'd0, err_flag}, 24'd1);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "PARITY_RD_ERR_CAL_SCALE_24");
+`endif
         bus_write(10'hC, 24'hA51234, {3{1'b1}}, err_flag);
         // Verify sequence window expiry on CAL_LOCK (seq_timeout=30 cycles)
         bus_write(10'h0, 24'hAD, {3{1'b1}}, err_flag); // key 0
         repeat (34) @(posedge clk); // expire sequence window!
         bus_write(10'h0, 24'hC2, {3{1'b1}}, err_flag); // key 1 too late -> rejected!
         check_eq("SEQ_TIMEOUT_CAL_LOCK", {23'd0, err_flag}, 24'd1);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "SEQ_TIMEOUT_CAL_LOCK");
+`endif
         // Verify unlock window expiry auto-relock on CAL_LOCK (unlock_timeout=60 cycles)
         bus_write(10'h0, 24'hAD, {3{1'b1}}, err_flag);
         bus_write(10'h0, 24'hC2, {3{1'b1}}, err_flag);
@@ -269,6 +315,9 @@ module adc24_ctrl_tb;
         repeat (64) @(posedge clk); // expire unlock window without writing ADC_CTRL!
         bus_write(10'h4, 24'h1, {3{1'b1}}, err_flag);
         check_eq("UNLOCK_TIMEOUT_CAL_LOCK", {23'd0, err_flag}, 24'd1);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "UNLOCK_TIMEOUT_CAL_LOCK");
+`endif
         // Verify RF_SCRUB_CTRL on-demand SCRUB_FORCE heals an upset when auto-scrub is disabled
         bus_write(10'h110, 24'h4, {3{1'b1}}, err_flag); // disable auto-scrub + clear SCRUB_CNT
         u_top.u_regblock.u_secded_cal_offset_24.data_q = u_top.u_regblock.u_secded_cal_offset_24.data_q ^ 24'h4;
@@ -277,10 +326,19 @@ module adc24_ctrl_tb;
         repeat (2) @(posedge clk);
         bus_read(10'h110, rd_val, err_flag);
         check_eq("SCRUB_FORCE_CNT", (rd_val >> 8) & 24'hFF, 24'd1);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "SCRUB_FORCE_CNT");
+`endif
         bus_write(10'h110, 24'h1, {3{1'b1}}, err_flag); // re-enable auto-scrub
         axil_read_stalled(10'h100, rd_val, axi_resp);
         check_eq("AXIL_STALL_MAGIC", rd_val, 24'h464731);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "AXIL_STALL_MAGIC");
+`endif
         check_eq("AXIL_STALL_OKAY", {22'd0, axi_resp}, 24'd0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "AXIL_STALL_OKAY");
+`endif
         // Debug UART RFGP v1: PING + ERR_CRC + READ_REG + HEALTH
         ucrc = 16'hFFFF;
         ucrc = tb_crc16(ucrc, 8'h01); ucrc = tb_crc16(ucrc, 8'h42); ucrc = tb_crc16(ucrc, 8'h01); ucrc = tb_crc16(ucrc, 8'h00); ucrc = tb_crc16(ucrc, 8'h00);
@@ -289,6 +347,9 @@ module adc24_ctrl_tb;
             begin for (ui = 0; ui < 17; ui = ui + 1) uart_recv_byte(ub[ui]); end
         join
         check_eq("UART_PING_ST", {16'd0, ub[7]}, 24'h00);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "UART_PING_ST");
+`endif
         ucrc = 16'hFFFF;
         ucrc = tb_crc16(ucrc, 8'h01); ucrc = tb_crc16(ucrc, 8'h43); ucrc = tb_crc16(ucrc, 8'h07); ucrc = tb_crc16(ucrc, 8'h00); ucrc = tb_crc16(ucrc, 8'h00);
         fork
@@ -296,19 +357,229 @@ module adc24_ctrl_tb;
             begin for (ui = 0; ui < 18; ui = ui + 1) uart_recv_byte(ub[ui]); end
         join
         check_eq("UART_HEALTH_ST", {16'd0, ub[7]}, 24'h00);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "UART_HEALTH_ST");
+`endif
         fork
             begin uart_send_byte(8'hA5); uart_send_byte(8'h5A); uart_send_byte(8'h01); uart_send_byte(8'h99); uart_send_byte(8'h01); uart_send_byte(8'h00); uart_send_byte(8'h00); uart_send_byte(8'hFF); uart_send_byte(8'hEE); end
             begin for (ui = 0; ui < 10; ui = ui + 1) uart_recv_byte(ub[ui]); end
         join
         check_eq("UART_BAD_CRC", {16'd0, ub[7]}, 24'h01);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "UART_BAD_CRC");
+`endif
         $display("=== RegForge TB Complete: %0d PASSED, %0d FAILED ===", pass_cnt, fail_cnt);
         if (fail_cnt != 0) $fatal(1, "RegForge self-checking testbench FAILED");
 `ifdef WAVEFORGE_TAGS
+        if (rf_wf_direct_0.active || rf_wf_direct_1.active) begin @(posedge clk); #1; end
         `WF_CHECKPOINT(1, 1, "Self-check complete");
 `endif
         $finish;
     end
+`ifdef WAVEFORGE_TAGS
+    // Simultaneous results must remain distinct in a value change dump.
+    if (1) begin : rf_check0
+        `RF_WF_CHANNEL
+    end
+    if (1) begin : rf_check1
+        `RF_WF_CHANNEL
+    end
+    if (1) begin : rf_check2
+        `RF_WF_CHANNEL
+    end
+    if (1) begin : rf_check3
+        `RF_WF_CHANNEL
+    end
+    time rf_checked_at;
+    integer rf_slot = 0;
+    task automatic rf_check(input [15:0] src, input integer ln, input verdict, input [255:0] caption);
+        integer result;
+        begin
+            result = verdict === 1'b1 ? 1 : verdict === 1'b0 ? 0 : 2;
+            if (rf_checked_at != $time) rf_slot = 0;
+            rf_checked_at = $time;
+            case (rf_slot)
+                0: rf_check0.rf_publish(src, ln, 1, result, caption);
+                1: rf_check1.rf_publish(src, ln, 1, result, caption);
+                2: rf_check2.rf_publish(src, ln, 1, result, caption);
+                3: rf_check3.rf_publish(src, ln, 1, result, caption);
+                default: $fatal(1, "Too many simultaneous RegForge comparisons");
+            endcase
+            rf_slot = rf_slot + 1;
+        end
+    endtask
+`undef WF_ASSERT
+`define WF_ASSERT(S,V,T) rf_publish(S,`__LINE__,1,((V) === 1'b1 ? 1 : (V) === 1'b0 ? 0 : 2),T)
+`endif
+`ifdef WAVEFORGE_TAGS
+    // WaveForge intervals start on accepted requests and end on consumed responses.
+    reg rf_wf_direct_next = 1'b0;
+    always @(posedge clk) begin
+        if (!rst_n) rf_wf_direct_next <= 1'b0;
+        else if (req_valid && req_ready) rf_wf_direct_next <= ~rf_wf_direct_next;
+    end
+    generate if (1) begin : rf_wf_direct_0
+        `RF_WF_CHANNEL
+        reg active = 0;
+        reg [31:0] key = 0;
+        reg [9:0] accepted_address;
+        always @(posedge clk) begin
+            if (!rst_n) begin
+                if (active) `WF_END(1, key, "Direct reset");
+                active <= 0;
+            end else if (!active && ((req_valid && req_ready) && rf_wf_direct_next == 1'b0)) begin
+                active <= 1;
+                key <= key + 32'd1;
+                accepted_address <= req_addr;
+                if (req_write) `WF_BEGIN(1, key + 32'd1, "Direct write");
+                else `WF_BEGIN(1, key + 32'd1, "Direct read");
+            end else if (active && (resp_valid)) begin
+                active <= 0;
+                if (resp_err) `WF_END(1, key, "Direct error");
+                else `WF_END(1, key, "Direct complete");
+            end
+        end
+    end endgenerate
+    generate if (1) begin : rf_wf_direct_1
+        `RF_WF_CHANNEL
+        reg active = 0;
+        reg [31:0] key = 0;
+        reg [9:0] accepted_address;
+        always @(posedge clk) begin
+            if (!rst_n) begin
+                if (active) `WF_END(1, key, "Direct reset");
+                active <= 0;
+            end else if (!active && ((req_valid && req_ready) && rf_wf_direct_next == 1'b1)) begin
+                active <= 1;
+                key <= key + 32'd1;
+                accepted_address <= req_addr;
+                if (req_write) `WF_BEGIN(1, key + 32'd1, "Direct write");
+                else `WF_BEGIN(1, key + 32'd1, "Direct read");
+            end else if (active && (resp_valid)) begin
+                active <= 0;
+                if (resp_err) `WF_END(1, key, "Direct error");
+                else `WF_END(1, key, "Direct complete");
+            end
+        end
+    end endgenerate
+    generate if (1) begin : rf_wf_axil_write
+        `RF_WF_CHANNEL
+        reg active = 0;
+        reg [31:0] key = 0;
+        reg [9:0] accepted_address;
+        always @(posedge clk) begin
+            if (!axil_aresetn) begin
+                if (active) `WF_END(1, key, "AXI4-Lite write reset");
+                active <= 0;
+            end else if (!active && ((axil_awvalid && axil_awready) || (axil_wvalid && axil_wready))) begin
+                active <= 1;
+                key <= key + 32'd1;
+                accepted_address <= (axil_awvalid && axil_awready) ? axil_awaddr : 'x;
+                `WF_BEGIN(1, key + 32'd1, "AXI4-Lite write");
+            end else if (active && (axil_awvalid && axil_awready)) begin
+                accepted_address <= axil_awaddr;
+            end else if (active && (axil_bvalid && axil_bready)) begin
+                active <= 0;
+                if (axil_bresp[1]) `WF_END(1, key, "AXI4-Lite write error");
+                else `WF_END(1, key, "AXI4-Lite write complete");
+            end
+        end
+    end endgenerate
+    generate if (1) begin : rf_wf_axil_read
+        `RF_WF_CHANNEL
+        reg active = 0;
+        reg [31:0] key = 0;
+        reg [9:0] accepted_address;
+        always @(posedge clk) begin
+            if (!axil_aresetn) begin
+                if (active) `WF_END(1, key, "AXI4-Lite read reset");
+                active <= 0;
+            end else if (!active && (axil_arvalid && axil_arready)) begin
+                active <= 1;
+                key <= key + 32'd1;
+                accepted_address <= axil_araddr;
+                `WF_BEGIN(1, key + 32'd1, "AXI4-Lite read");
+            end else if (active && (axil_rvalid && axil_rready)) begin
+                active <= 0;
+                if (axil_rresp[1]) `WF_END(1, key, "AXI4-Lite read error");
+                else `WF_END(1, key, "AXI4-Lite read complete");
+            end
+        end
+    end endgenerate
+    generate if (1) begin : rf_wf_uart_frame
+        `RF_WF_CHANNEL
+        reg active = 0;
+        reg [31:0] key = 0;
+        reg [7:0] packet_sequence;
+        always @(posedge clk) begin
+            if (!rst_n) begin
+                if (active) `WF_END(1, key, "UART frame reset");
+                active <= 0;
+            end else if (!active && (u_top.u_uart_bridge.rx_valid && u_top.u_uart_bridge.p_state == u_top.u_uart_bridge.P_CRC_LO)) begin
+                active <= 1;
+                key <= key + 32'd1;
+                packet_sequence <= u_top.u_uart_bridge.pkt_seq;
+                `WF_BEGIN(1, key + 32'd1, "UART frame");
+            end else if (active && (u_top.u_uart_bridge.tx_start && u_top.u_uart_bridge.tx_idx == u_top.u_uart_bridge.tx_total)) begin
+                active <= 0;
+                if (u_top.u_uart_bridge.tx_buf[7] != 0) `WF_END(1, key, "UART frame error");
+                else `WF_END(1, key, "UART frame complete");
+            end
+        end
+    end endgenerate
+    reg rf_wf_uart_bus_next = 1'b0;
+    always @(posedge clk) begin
+        if (!rst_n) rf_wf_uart_bus_next <= 1'b0;
+        else if (u_top.uart_req_valid && u_top.uart_req_ready) rf_wf_uart_bus_next <= ~rf_wf_uart_bus_next;
+    end
+    generate if (1) begin : rf_wf_uart_bus_0
+        `RF_WF_CHANNEL
+        reg active = 0;
+        reg [31:0] key = 0;
+        reg [9:0] accepted_address;
+        always @(posedge clk) begin
+            if (!rst_n) begin
+                if (active) `WF_END(1, key, "UART bus reset");
+                active <= 0;
+            end else if (!active && ((u_top.uart_req_valid && u_top.uart_req_ready) && rf_wf_uart_bus_next == 1'b0)) begin
+                active <= 1;
+                key <= key + 32'd1;
+                accepted_address <= u_top.uart_req_addr;
+                if (u_top.uart_req_write) `WF_BEGIN(1, key + 32'd1, "UART bus write");
+                else `WF_BEGIN(1, key + 32'd1, "UART bus read");
+            end else if (active && (u_top.uart_resp_valid)) begin
+                active <= 0;
+                if (u_top.uart_resp_err) `WF_END(1, key, "UART bus error");
+                else `WF_END(1, key, "UART bus complete");
+            end
+        end
+    end endgenerate
+    generate if (1) begin : rf_wf_uart_bus_1
+        `RF_WF_CHANNEL
+        reg active = 0;
+        reg [31:0] key = 0;
+        reg [9:0] accepted_address;
+        always @(posedge clk) begin
+            if (!rst_n) begin
+                if (active) `WF_END(1, key, "UART bus reset");
+                active <= 0;
+            end else if (!active && ((u_top.uart_req_valid && u_top.uart_req_ready) && rf_wf_uart_bus_next == 1'b1)) begin
+                active <= 1;
+                key <= key + 32'd1;
+                accepted_address <= u_top.uart_req_addr;
+                if (u_top.uart_req_write) `WF_BEGIN(1, key + 32'd1, "UART bus write");
+                else `WF_BEGIN(1, key + 32'd1, "UART bus read");
+            end else if (active && (u_top.uart_resp_valid)) begin
+                active <= 0;
+                if (u_top.uart_resp_err) `WF_END(1, key, "UART bus error");
+                else `WF_END(1, key, "UART bus complete");
+            end
+        end
+    end endgenerate
+`endif
 endmodule
+`ifdef WAVEFORGE_TAGS
+`endif
 `ifdef WAVEFORGE_TAGS
 `undef WF_NOTE
 `undef WF_ASSERT

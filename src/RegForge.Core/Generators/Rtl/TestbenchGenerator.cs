@@ -361,6 +361,10 @@ public static class TestbenchGenerator
         sb.AppendLine("    endfunction");
         sb.AppendLine();
 
+        sb.AppendLine("`ifdef WAVEFORGE_TAGS");
+        sb.AppendLine("`undef WF_ASSERT");
+        sb.AppendLine("`define WF_ASSERT(S,V,T) rf_check(S,`__LINE__,(V),T)");
+        sb.AppendLine("`endif");
         sb.AppendLine("    task check_eq;");
         sb.AppendLine("        input [255:0] label;");
         sb.AppendLine($"        input [{dw - 1}:0] got, exp;");
@@ -970,11 +974,17 @@ public static class TestbenchGenerator
         sb.AppendLine("        $display(\"=== RegForge TB Complete: %0d PASSED, %0d FAILED ===\", pass_cnt, fail_cnt);");
         sb.AppendLine("        if (fail_cnt != 0) $fatal(1, \"RegForge self-checking testbench FAILED\");");
         sb.AppendLine("`ifdef WAVEFORGE_TAGS");
+        // The driver can sample registered read data well before the next
+        // rising edge. Let the passive monitor observe that last response.
+        sb.AppendLine("        if (rf_wf_direct_0.active || rf_wf_direct_1.active) begin @(posedge clk); #1; end");
         sb.AppendLine("        `WF_CHECKPOINT(1, 1, \"Self-check complete\");");
         sb.AppendLine("`endif");
         sb.AppendLine("        $finish;");
         sb.AppendLine("    end");
+        WaveForgeTags.AddChecks(sb);
+        WaveForgeTransactions.Append(sb, block);
         sb.AppendLine("endmodule");
+        WaveForgeTransactions.AppendAdapters(sb, block);
         WaveForgeTags.Close(sb);
         return sb.ToString();
     }

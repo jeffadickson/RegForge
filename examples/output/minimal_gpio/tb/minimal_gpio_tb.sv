@@ -87,6 +87,10 @@ module minimal_gpio_tb;
         end
     endfunction
 
+`ifdef WAVEFORGE_TAGS
+`undef WF_ASSERT
+`define WF_ASSERT(S,V,T) rf_check(S,`__LINE__,(V),T)
+`endif
     task check_eq;
         input [255:0] label;
         input [31:0] got, exp;
@@ -133,26 +137,131 @@ module minimal_gpio_tb;
         repeat (6) @(posedge clk);
         bus_read(8'hFC, rd_val, err_flag);
         check_eq("UNMAPPED_ERR", {31'd0, err_flag}, 32'd1);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "UNMAPPED_ERR");
+`endif
         bus_write(8'h0, 32'h10001, {4{1'b1}}, err_flag);
         bus_read(8'h0, rd_val, err_flag);
         check_eq("WMASK_SET_GPIO_OUT", rd_val & 32'h1, 32'h1);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "WMASK_SET_GPIO_OUT");
+`endif
         bus_write(8'h0, 32'h10000, {4{1'b1}}, err_flag);
         bus_read(8'h0, rd_val, err_flag);
         check_eq("WMASK_CLR_GPIO_OUT", rd_val & 32'h1, 32'd0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "WMASK_CLR_GPIO_OUT");
+`endif
         bus_write(8'h4, 32'h10001, {4{1'b1}}, err_flag);
         bus_read(8'h4, rd_val, err_flag);
         check_eq("WMASK_SET_GPIO_DIR", rd_val & 32'h1, 32'h1);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "WMASK_SET_GPIO_DIR");
+`endif
         bus_write(8'h4, 32'h10000, {4{1'b1}}, err_flag);
         bus_read(8'h4, rd_val, err_flag);
         check_eq("WMASK_CLR_GPIO_DIR", rd_val & 32'h1, 32'd0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "WMASK_CLR_GPIO_DIR");
+`endif
         $display("=== RegForge TB Complete: %0d PASSED, %0d FAILED ===", pass_cnt, fail_cnt);
         if (fail_cnt != 0) $fatal(1, "RegForge self-checking testbench FAILED");
 `ifdef WAVEFORGE_TAGS
+        if (rf_wf_direct_0.active || rf_wf_direct_1.active) begin @(posedge clk); #1; end
         `WF_CHECKPOINT(1, 1, "Self-check complete");
 `endif
         $finish;
     end
+`ifdef WAVEFORGE_TAGS
+    // Simultaneous results must remain distinct in a value change dump.
+    if (1) begin : rf_check0
+        `RF_WF_CHANNEL
+    end
+    if (1) begin : rf_check1
+        `RF_WF_CHANNEL
+    end
+    if (1) begin : rf_check2
+        `RF_WF_CHANNEL
+    end
+    if (1) begin : rf_check3
+        `RF_WF_CHANNEL
+    end
+    time rf_checked_at;
+    integer rf_slot = 0;
+    task automatic rf_check(input [15:0] src, input integer ln, input verdict, input [255:0] caption);
+        integer result;
+        begin
+            result = verdict === 1'b1 ? 1 : verdict === 1'b0 ? 0 : 2;
+            if (rf_checked_at != $time) rf_slot = 0;
+            rf_checked_at = $time;
+            case (rf_slot)
+                0: rf_check0.rf_publish(src, ln, 1, result, caption);
+                1: rf_check1.rf_publish(src, ln, 1, result, caption);
+                2: rf_check2.rf_publish(src, ln, 1, result, caption);
+                3: rf_check3.rf_publish(src, ln, 1, result, caption);
+                default: $fatal(1, "Too many simultaneous RegForge comparisons");
+            endcase
+            rf_slot = rf_slot + 1;
+        end
+    endtask
+`undef WF_ASSERT
+`define WF_ASSERT(S,V,T) rf_publish(S,`__LINE__,1,((V) === 1'b1 ? 1 : (V) === 1'b0 ? 0 : 2),T)
+`endif
+`ifdef WAVEFORGE_TAGS
+    // WaveForge intervals start on accepted requests and end on consumed responses.
+    reg rf_wf_direct_next = 1'b0;
+    always @(posedge clk) begin
+        if (!rst_n) rf_wf_direct_next <= 1'b0;
+        else if (req_valid && req_ready) rf_wf_direct_next <= ~rf_wf_direct_next;
+    end
+    generate if (1) begin : rf_wf_direct_0
+        `RF_WF_CHANNEL
+        reg active = 0;
+        reg [31:0] key = 0;
+        reg [7:0] accepted_address;
+        always @(posedge clk) begin
+            if (!rst_n) begin
+                if (active) `WF_END(1, key, "Direct reset");
+                active <= 0;
+            end else if (!active && ((req_valid && req_ready) && rf_wf_direct_next == 1'b0)) begin
+                active <= 1;
+                key <= key + 32'd1;
+                accepted_address <= req_addr;
+                if (req_write) `WF_BEGIN(1, key + 32'd1, "Direct write");
+                else `WF_BEGIN(1, key + 32'd1, "Direct read");
+            end else if (active && (resp_valid)) begin
+                active <= 0;
+                if (resp_err) `WF_END(1, key, "Direct error");
+                else `WF_END(1, key, "Direct complete");
+            end
+        end
+    end endgenerate
+    generate if (1) begin : rf_wf_direct_1
+        `RF_WF_CHANNEL
+        reg active = 0;
+        reg [31:0] key = 0;
+        reg [7:0] accepted_address;
+        always @(posedge clk) begin
+            if (!rst_n) begin
+                if (active) `WF_END(1, key, "Direct reset");
+                active <= 0;
+            end else if (!active && ((req_valid && req_ready) && rf_wf_direct_next == 1'b1)) begin
+                active <= 1;
+                key <= key + 32'd1;
+                accepted_address <= req_addr;
+                if (req_write) `WF_BEGIN(1, key + 32'd1, "Direct write");
+                else `WF_BEGIN(1, key + 32'd1, "Direct read");
+            end else if (active && (resp_valid)) begin
+                active <= 0;
+                if (resp_err) `WF_END(1, key, "Direct error");
+                else `WF_END(1, key, "Direct complete");
+            end
+        end
+    end endgenerate
+`endif
 endmodule
+`ifdef WAVEFORGE_TAGS
+`endif
 `ifdef WAVEFORGE_TAGS
 `undef WF_NOTE
 `undef WF_ASSERT
