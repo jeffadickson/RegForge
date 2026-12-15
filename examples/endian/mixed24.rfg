@@ -1,0 +1,19 @@
+/// Three active bytes. Logical reset 0x36271A, bus readback 0x1A2736.
+/// Lane 2 writes the low byte. An MMIO carrier may have an unused fourth byte.
+@regblock(
+    name = "lanes",
+    addr_width = 8,
+    data_width = 24,
+    bus = "direct",
+    endian = "little",
+    bus_endian = "big",
+    bit_order = "lsb0",
+    auto_health = false
+)
+block lanes {
+    @reg(offset = 0x00)
+    reg DATA {
+        field LOW [3:0] : rw = 0xA, hw = r
+        field HIGH [23:4] : rw = 0x36271, hw = r
+    }
+}

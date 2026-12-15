@@ -62,7 +62,8 @@ struct BlockInfo {
  * @return Byte-reversed word.
  */
 [[nodiscard]] constexpr Word bswap_word(Word v) noexcept {
-    return static_cast<Word>((((v & 0x000000FFU) << 24U) | ((v & 0x0000FF00U) << 8U) | ((v & 0x00FF0000U) >> 8U) | ((v & 0xFF000000U) >> 24U)) & BlockInfo::kDataMask);
+    // Swap only active bus lanes. Preserve upper padding in the supplied word.
+    return static_cast<Word>((v & 0xFF000000ULL) | ((v & 0xFFULL) << 16U) | (v & 0xFF00ULL) | ((v & 0xFF0000ULL) >> 16U));
 }
 
 /// Convert a host-order logical word to wire/bus byte order when Endian != BusEndian.

@@ -1,0 +1,19 @@
+/// One register with three independent conventions. Logical reset 0x4536271A.
+/// The direct bus reads 0x1A273645. LOW occupies physical bits 3:0.
+@regblock(
+    name = "lanes",
+    addr_width = 8,
+    data_width = 32,
+    bus = "direct",
+    endian = "big",
+    bus_endian = "little",
+    bit_order = "msb0",
+    auto_health = false
+)
+block lanes {
+    @reg(offset = 0x00)
+    reg DATA {
+        field LOW [28:31] : rw = 0xA, hw = r
+        field HIGH [0:27] : rw = 0x4536271, hw = r
+    }
+}

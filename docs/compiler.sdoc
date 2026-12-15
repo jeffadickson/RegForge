@@ -1611,3 +1611,25 @@ G62. With no staged candidate and a persistent storage mismatch, the SystemVeril
 COMMENT: >>>
 HardeningPrimitives, tb_directed_tmr_and_parity_faults.sv and scripts/CheckOpenTitanShadow.cs with tests/rtl_verify/ot_shadow_diff.sv. The upstream comparison covers accepted software-only 32-bit RW transactions. See engineering/pages/shadow.md and engineering/pages/evidence.md.
 <<<
+
+[REQUIREMENT]
+UID: RF-ORDER-INTERCHANGE
+STATUS: Draft
+TITLE: Preserve logical word geometry across interchange
+STATEMENT: >>>
+For 8, 16, 24, 32 and 64 bit words, each combination of numbering, logical order and bus order shall preserve physical positions, resets and declared ranges through supported interchange. SystemRDL shall reject unsupported 24-bit register widths.
+<<<
+COMMENT: >>>
+Inferred. SpecImporters, ReferenceInterchange, UtilityTranslators and Exchange. EndianInterchangeTests and EndianRdlTests. See engineering/pages/lanes.md and evidence.md.
+<<<
+
+[REQUIREMENT]
+UID: RF-ORDER-DRIVERS
+STATUS: Draft
+TITLE: Convert active bytes at driver boundaries
+STATEMENT: >>>
+Logical C, C++ and Rust MMIO accessors shall map only active bytes between logical and bus order. UART shall preserve logical RFGP data and byte enables across either bus order.
+<<<
+COMMENT: >>>
+Inferred. CHeaderGenerator, CppHeaderGenerator, EcosystemGenerators and UartDebugGenerator. EndianDriverTests, EndianRustTests and EndianUartTests complement EndianRtlTests for RF-BUS-ORDER. See engineering/pages/evidence.md.
+<<<

@@ -221,7 +221,7 @@ module spacewire_dsp_uart_bridge #(
     function automatic [31:0] unpack_word(input [7:0] b0, input [7:0] b1, input [7:0] b2, input [7:0] b3, input [7:0] b4, input [7:0] b5, input [7:0] b6, input [7:0] b7);
         reg [63:0] tmp;
         begin
-            tmp = {32'd0, b0, b1, b2, b3};
+            tmp = {32'd0, b3, b2, b1, b0};
             unpack_word = tmp[31:0];
         end
     endfunction
@@ -231,7 +231,7 @@ module spacewire_dsp_uart_bridge #(
         integer idx;
         begin
             ext = {32'd0, w};
-            idx = (3 - bi) * 8;
+            idx = bi * 8;
             word_byte = ext[idx +: 8];
         end
     endfunction
@@ -432,7 +432,7 @@ module spacewire_dsp_uart_bridge #(
                                 req_valid  <= 1'b1;
                                 req_write  <= 1'b1;
                                 req_addr   <= cmd_addr32[9:0];
-                                req_wstrb  <= rx_buf[4][3:0];
+                                req_wstrb  <= {rx_buf[4][0], rx_buf[4][1], rx_buf[4][2], rx_buf[4][3]};
                                 req_wdata  <= unpack_word(rx_buf[5], rx_buf[6], rx_buf[7], rx_buf[8], rx_buf[9], rx_buf[10], rx_buf[11], rx_buf[12]);
                                 burst_rem  <= 8'd1;
                                 burst_idx  <= 8'd0;

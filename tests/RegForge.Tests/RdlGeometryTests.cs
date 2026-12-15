@@ -33,7 +33,7 @@ public sealed class RdlGeometryTests
         Assert.Equal(0xA0000001UL, word.ResetValue);
         var mode = word.Fields.Single(f => f.Name == "MODE");
         Assert.Equal(0xF0000000UL, mode.Mask);
-        Assert.Equal((0, 3), (mode.DeclaredLow, mode.DeclaredHigh));
+        Assert.Equal((0, 3), (mode.DeclaredHigh, mode.DeclaredLow));
         Assert.Equal(1UL, word.Fields.Single(f => f.Name == "FLAG").Mask);
     }
 

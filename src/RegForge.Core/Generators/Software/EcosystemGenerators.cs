@@ -197,6 +197,7 @@ public static class EcosystemGenerators
 
         sb.AppendLine($"//! Auto-generated `#![no_std]` Rust Register HAL for `{block.Name}`.");
         sb.AppendLine($"//! Version: {block.Version} | Schema Hash: 0x{block.SchemaHash:X8} | Width: {block.DataWidth}-bit ({block.Endian})");
+        sb.AppendLine($"//! Register modules use logical words. Device raw methods transfer unchanged {block.BusEndian} bus words.");
         sb.AppendLine("#![allow(dead_code, non_camel_case_types)]");
         sb.AppendLine();
         sb.AppendLine($"pub const MAGIC_ID: u32 = 0x{Validation.DesignRuleChecker.MagicId:X8};");
@@ -218,6 +219,26 @@ public static class EcosystemGenerators
             sb.AppendLine($"    pub const RESET: {wordT} = 0x{r.ResetValue:X};");
             if (r.Kind == RegisterKind.MemWindow)
                 sb.AppendLine($"    pub const DEPTH: usize = {r.MemDepth};");
+            else
+            {
+                // Keep access in the register module. In particular, a register
+                // named RAW must never override the Device wire-level methods.
+                if (r.HasSwReadableFields)
+                {
+                    sb.AppendLine("    /// Read a logical word for use with the field getters.");
+                    sb.AppendLine($"    #[inline] pub fn read(device: &super::Device) -> {wordT} {{ super::convert_order(device.read_raw(OFFSET)) }}");
+                }
+                if (r.HasSwWritableFields)
+                {
+                    sb.AppendLine("    /// Write a logical word including any required write-mask or command bits.");
+                    sb.AppendLine($"    #[inline] pub fn write(device: &super::Device, value: {wordT}) {{");
+                    sb.AppendLine("        let wire = super::convert_order(value);");
+                    sb.AppendLine("        device.write_raw(OFFSET, wire);");
+                    if (r.Hardening == HardeningKind.Shadow)
+                        sb.AppendLine("        device.write_raw(OFFSET, wire); // Commit the same staged word.");
+                    sb.AppendLine("    }");
+                }
+            }
             foreach (var f in r.Fields.OrderBy(x => x.Lsb))
             {
                 string fn = f.Name.ToUpperInvariant();
@@ -255,11 +276,30 @@ public static class EcosystemGenerators
             sb.AppendLine();
         }
 
+        sb.AppendLine("/// Conversion is its own inverse. Preserve any upper carrier padding supplied by the caller.");
+        sb.AppendLine($"#[inline] fn convert_order(value: {wordT}) -> {wordT} {{");
+        if (!block.NeedsByteSwap)
+            sb.AppendLine("    value");
+        else if (block.ByteWidth is 3 or 5 or 6 or 7)
+        {
+            sb.AppendLine("    let mut bytes = value.to_le_bytes();");
+            sb.AppendLine($"    bytes[..{block.ByteWidth}].reverse();");
+            sb.AppendLine($"    {wordT}::from_le_bytes(bytes)");
+        }
+        else
+            sb.AppendLine("    value.swap_bytes()");
+        sb.AppendLine("}");
+        sb.AppendLine();
         sb.AppendLine("/// Zero-overhead volatile MMIO register block handle.");
         sb.AppendLine("pub struct Device { base: usize }");
         sb.AppendLine("impl Device {");
+        sb.AppendLine("    /// # Safety");
+        sb.AppendLine("    /// The caller must ensure every accessed byte offset resolves to a valid,");
+        sb.AppendLine("    /// aligned MMIO word and prevent conflicting access for the lifetime of the device.");
         sb.AppendLine("    #[inline] pub const unsafe fn new(base: usize) -> Self { Self { base } }");
+        sb.AppendLine("    /// Read one wire word at a byte offset without lane conversion.");
         sb.AppendLine($"    #[inline] pub fn read_raw(&self, offset: usize) -> {wordT} {{ unsafe {{ core::ptr::read_volatile((self.base + offset) as *const {wordT}) }} }}");
+        sb.AppendLine("    /// Write one wire word at a byte offset without lane conversion or shadow sequencing.");
         sb.AppendLine($"    #[inline] pub fn write_raw(&self, offset: usize, val: {wordT}) {{ unsafe {{ core::ptr::write_volatile((self.base + offset) as *mut {wordT}, val) }} }}");
         sb.AppendLine("}");
         return sb.ToString();

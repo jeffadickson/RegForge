@@ -264,11 +264,15 @@ public static class UartDebugGenerator
         sb.AppendLine("    reg [7:0]  resp_body [0:MAX_PAYLOAD-1];");
         sb.AppendLine();
 
-        // Helper functions to pack/unpack arbitrary-width DATA_WIDTH (4..64 bits) according to block.Endian
+        // RFGP serializes logical words in block.Endian. The register core swaps
+        // physical lanes when the orders differ. Compose that permutation with
+        // the wire order here, so unpack_word, word_byte and RMW all operate on
+        // physical bus words. Address fields remain little-endian.
+        bool highestLaneFirst = block.BusEndian == Endianness.Big;
         sb.AppendLine($"    function automatic [{dw - 1}:0] unpack_word(input [7:0] b0, input [7:0] b1, input [7:0] b2, input [7:0] b3, input [7:0] b4, input [7:0] b5, input [7:0] b6, input [7:0] b7);");
         sb.AppendLine("        reg [63:0] tmp;");
         sb.AppendLine("        begin");
-        if (block.Endian == Endianness.Big)
+        if (highestLaneFirst)
         {
             var bytes = Enumerable.Range(0, bw).Select(i => $"b{i}").ToList();
             int padBytes = 8 - bw;
@@ -296,7 +300,7 @@ public static class UartDebugGenerator
         sb.AppendLine("        integer idx;");
         sb.AppendLine("        begin");
         sb.AppendLine(dw < 64 ? $"            ext = {{{64 - dw}'d0, w}};" : "            ext = w;");
-        if (block.Endian == Endianness.Big)
+        if (highestLaneFirst)
             sb.AppendLine($"            idx = ({bw - 1} - bi) * 8;");
         else
             sb.AppendLine("            idx = bi * 8;");
@@ -507,7 +511,13 @@ public static class UartDebugGenerator
         sb.AppendLine("                                req_valid  <= 1'b1;");
         sb.AppendLine("                                req_write  <= 1'b1;");
         sb.AppendLine($"                                req_addr   <= cmd_addr32[{aw - 1}:0];");
-        sb.AppendLine($"                                req_wstrb  <= rx_buf[4][{bw - 1}:0];");
+        // RFGP strobe bit zero selects the least significant logical byte,
+        // independently of which data byte is sent first. Reverse active lanes
+        // only (three bits on a 24-bit bus), never the whole 8-bit payload.
+        string strobes = block.NeedsByteSwap
+            ? "{" + string.Join(", ", Enumerable.Range(0, bw).Select(i => $"rx_buf[4][{i}]")) + "}"
+            : $"rx_buf[4][{bw - 1}:0]";
+        sb.AppendLine($"                                req_wstrb  <= {strobes};");
         sb.AppendLine("                                req_wdata  <= unpack_word(rx_buf[5], rx_buf[6], rx_buf[7], rx_buf[8], rx_buf[9], rx_buf[10], rx_buf[11], rx_buf[12]);");
         sb.AppendLine("                                burst_rem  <= 8'd1;");
         sb.AppendLine("                                burst_idx  <= 8'd0;");

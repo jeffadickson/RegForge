@@ -47,7 +47,7 @@ internal static class ReferenceInterchange
             attrs = {}
             for key in n.list_properties(list_all=True, include_native=False):
                 value = n.get_property(key)
-                if value is not None:
+                if value is not None and key not in mapped:
                     attrs[key] = scalar(value)
             for key in n.list_properties(include_udp=False):
                 if key not in mapped:
@@ -84,7 +84,7 @@ internal static class ReferenceInterchange
                     external=n.external, alias=n.alias_primary.get_path() if n.is_alias else None,
                     description=n.get_property("desc") or "", fields=fields))
             elif isinstance(n, (AddrmapNode, RegfileNode)):
-                annotate(n, ("bigendian","littleendian") if n is top else ())
+                annotate(n, ("bigendian","littleendian","msb0","lsb0","rf_bus_big") if n is top else ())
                 path = parents if n is top else parents + [dict(name=name(n), base=n.absolute_address, range=n.size)]
                 for child in n.children(unroll=True):
                     visit(child, path)
@@ -96,8 +96,16 @@ internal static class ReferenceInterchange
         for reg in registers:
             if reg["alias"] is not None:
                 reg["alias"] = physical_names[reg["alias"]]
+        big = top.get_property("bigendian")
+        bus_big = big
+        if "rf_bus_big" in top.list_properties(list_all=True, include_native=False):
+            value = top.get_property("rf_bus_big")
+            if value is not None:
+                if not isinstance(value, bool):
+                    raise ValueError("Expected boolean rf_bus_big")
+                bus_big = value
         print(json.dumps(dict(version=1, name=name(top), width=max(r["width"] for r in registers),
-            big=top.get_property("bigendian"), bit_order="msb0" if True in orders else "lsb0",
+            big=big, bus_big=bus_big, bit_order="msb0" if True in orders else "lsb0",
             registers=registers, properties=properties, locations=locations)))
         """;
 
@@ -206,6 +214,10 @@ internal static class ReferenceInterchange
         if (Str(root, "version") != "1") throw new InvalidDataException("Expected exchange v1.");
         var block = new RegisterBlock { Name = Str(root, "name"), DataWidth = Integer(Str(root, "width")), AutoHealth = false, AddrWidth = 32 };
         if (Need(root, "big").GetBoolean()) block.Endian = block.BusEndian = Endianness.Big;
+        // Exchange v1 originally carried only logical order. Its historical
+        // meaning is that the bus uses that order unless explicitly overridden.
+        if (root.TryGetProperty("bus_big", out var busBig))
+            block.BusEndian = busBig.GetBoolean() ? Endianness.Big : Endianness.Little;
         // Existing exchange v1 documents omit this optional display convention.
         block.BitOrder = root.TryGetProperty("bit_order", out var order) ? order.GetString() switch
         {
@@ -260,6 +272,8 @@ internal static class ReferenceInterchange
                     var reflected = (r.Width - 1 - high, r.Width - 1 - low);
                     if (elaborated) (low, high) = reflected;
                     else (declaredLow, declaredHigh) = reflected;
+                    // DeclaredHigh is the left endpoint of the printed field range.
+                    (declaredLow, declaredHigh) = (declaredHigh, declaredLow);
                 }
                 FieldAccess access;
                 HwAccess hw;
@@ -293,6 +307,7 @@ internal static class ReferenceInterchange
         JsonSerializer.Serialize(new
         {
             version = 1, name = map.Block.Name, width = map.Block.DataWidth, big = map.Block.Endian == Endianness.Big,
+            bus_big = map.Block.BusEndian == Endianness.Big,
             bit_order = map.Block.BitOrder == BitOrder.Msb0 ? "msb0" : "lsb0",
             properties = map.Properties,
             registers = map.Block.Registers.Select(r => new

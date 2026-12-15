@@ -1,5 +1,6 @@
 //! Auto-generated `#![no_std]` Rust Register HAL for `sensor_hub`.
 //! Version: 1.0.0 | Schema Hash: 0x3943EEB6 | Width: 32-bit (Little)
+//! Register modules use logical words. Device raw methods transfer unchanged Little bus words.
 #![allow(dead_code, non_camel_case_types)]
 
 pub const MAGIC_ID: u32 = 0x52464731;
@@ -20,6 +21,13 @@ pub const ADDR_STRIDE: usize = 4;
 pub mod reg_ctrl {
     pub const OFFSET: usize = 0x0;
     pub const RESET: u32 = 0x4;
+    /// Read a logical word for use with the field getters.
+    #[inline] pub fn read(device: &super::Device) -> u32 { super::convert_order(device.read_raw(OFFSET)) }
+    /// Write a logical word including any required write-mask or command bits.
+    #[inline] pub fn write(device: &super::Device, value: u32) {
+        let wire = super::convert_order(value);
+        device.write_raw(OFFSET, wire);
+    }
     pub const ENABLE_LSB: u32 = 0;
     pub const ENABLE_MASK: u32 = 0x1;
     #[inline] pub const fn get_enable(v: u32) -> u32 { (v >> 0) & 0x1 }
@@ -46,6 +54,13 @@ pub mod reg_ctrl {
 pub mod reg_cal_coeff {
     pub const OFFSET: usize = 0x4;
     pub const RESET: u32 = 0x10000;
+    /// Read a logical word for use with the field getters.
+    #[inline] pub fn read(device: &super::Device) -> u32 { super::convert_order(device.read_raw(OFFSET)) }
+    /// Write a logical word including any required write-mask or command bits.
+    #[inline] pub fn write(device: &super::Device, value: u32) {
+        let wire = super::convert_order(value);
+        device.write_raw(OFFSET, wire);
+    }
     pub const GAIN_LSB: u32 = 0;
     pub const GAIN_MASK: u32 = 0xFFFFFFFF;
     #[inline] pub const fn get_gain(v: u32) -> u32 { (v >> 0) & 0xFFFFFFFF }
@@ -64,6 +79,13 @@ pub mod reg_cal_coeff {
 pub mod reg_irq_stat {
     pub const OFFSET: usize = 0x8;
     pub const RESET: u32 = 0x0;
+    /// Read a logical word for use with the field getters.
+    #[inline] pub fn read(device: &super::Device) -> u32 { super::convert_order(device.read_raw(OFFSET)) }
+    /// Write a logical word including any required write-mask or command bits.
+    #[inline] pub fn write(device: &super::Device, value: u32) {
+        let wire = super::convert_order(value);
+        device.write_raw(OFFSET, wire);
+    }
     pub const DATA_RDY_LSB: u32 = 0;
     pub const DATA_RDY_MASK: u32 = 0x1;
     #[inline] pub const fn get_data_rdy(v: u32) -> u32 { (v >> 0) & 0x1 }
@@ -74,10 +96,20 @@ pub mod reg_irq_stat {
     #[inline] pub const fn set_overflow(reg: u32, v: u32) -> u32 { (reg & !0x2) | ((v & 0x1) << 1) }
 }
 
+/// Conversion is its own inverse. Preserve any upper carrier padding supplied by the caller.
+#[inline] fn convert_order(value: u32) -> u32 {
+    value
+}
+
 /// Zero-overhead volatile MMIO register block handle.
 pub struct Device { base: usize }
 impl Device {
+    /// # Safety
+    /// The caller must ensure every accessed byte offset resolves to a valid,
+    /// aligned MMIO word and prevent conflicting access for the lifetime of the device.
     #[inline] pub const unsafe fn new(base: usize) -> Self { Self { base } }
+    /// Read one wire word at a byte offset without lane conversion.
     #[inline] pub fn read_raw(&self, offset: usize) -> u32 { unsafe { core::ptr::read_volatile((self.base + offset) as *const u32) } }
+    /// Write one wire word at a byte offset without lane conversion or shadow sequencing.
     #[inline] pub fn write_raw(&self, offset: usize, val: u32) { unsafe { core::ptr::write_volatile((self.base + offset) as *mut u32, val) } }
 }

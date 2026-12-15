@@ -92,6 +92,11 @@ public static class CppHeaderGenerator
             sb.AppendLine("    return v;");
         else if (block.DataWidth <= 16)
             sb.AppendLine("    return static_cast<Word>(((v >> 8U) | (v << 8U)) & BlockInfo::kDataMask);");
+        else if (block.ByteWidth is 3 or 5 or 6 or 7)
+        {
+            sb.AppendLine("    // Swap only active bus lanes. Preserve upper padding in the supplied word.");
+            sb.AppendLine($"    return static_cast<Word>({CHeaderGenerator.ReversePayloadBytes(block.ByteWidth)});");
+        }
         else if (block.DataWidth <= 32)
             sb.AppendLine("    return static_cast<Word>((((v & 0x000000FFU) << 24U) | ((v & 0x0000FF00U) << 8U) | ((v & 0x00FF0000U) >> 8U) | ((v & 0xFF000000U) >> 24U)) & BlockInfo::kDataMask);");
         else
@@ -131,7 +136,8 @@ public static class CppHeaderGenerator
             }
         }
 
-        // Default volatile MMIO bus implementation
+        // Device and decorators exchange logical words. Only the transport
+        // touches wire order, so custom buses must implement their own conversion.
         sb.AppendLine("// =============================================================================");
         sb.AppendLine("// Built-in Volatile Memory-Mapped I/O (MMIO) Bus Adapter");
         sb.AppendLine("// =============================================================================");

@@ -184,15 +184,15 @@ public sealed class TranslationRegistry
 
     private static string ExportProfile(ExchangeMap map, string format)
     {
-        // These profiles have a fixed 32-bit register model. Reject fields that cannot
+        // The TOML profiles have a fixed 32-bit register model. Reject fields that cannot
         // fit before an invalid text round trip obscures the originating declaration.
         bool toml = format is "toml" or "hdl-registers" or "hdl_registers";
-        if (toml || format is "rdl" or "peakrdl" or "systemrdl")
+        if (toml)
         {
             int start = map.Losses.Count;
             foreach (var word in map.Block.Registers)
             {
-                bool oversized = toml ? word.Fields.Sum(f => f.Width) > 32 : word.Fields.Any(f => f.Msb >= 32);
+                bool oversized = word.Fields.Sum(f => f.Width) > 32;
                 if (oversized)
                     map.Losses.Add(new(word.Name, "width", word.Width.ToString(CultureInfo.InvariantCulture),
                         "32-bit profile cannot represent these fields"));

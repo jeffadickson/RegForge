@@ -305,11 +305,15 @@
 #define SPACEWIRE_DSP_RF_SCRUB_CTRL_SCRUB_CNT_GET(v) ((((uint32_t)(v)) >> SPACEWIRE_DSP_RF_SCRUB_CTRL_SCRUB_CNT_LSB) & 0xFFU)
 #define SPACEWIRE_DSP_RF_SCRUB_CTRL_SCRUB_CNT_SET(v) (((((uint32_t)(v)) & 0xFFU) << SPACEWIRE_DSP_RF_SCRUB_CTRL_SCRUB_CNT_LSB))
 
+/* MMIO accepts logical words. Reverse active bus lanes only, passing through carrier padding. */
+static inline uint32_t spacewire_dsp_swap_payload(uint32_t v) {
+    return (uint32_t)(((v & 0xFFULL) << 24U) | ((v & 0xFF00ULL) << 8U) | ((v & 0xFF0000ULL) >> 8U) | ((v & 0xFF000000ULL) >> 24U));
+}
 static inline uint32_t spacewire_dsp_mmio_read(uintptr_t base, uintptr_t offset) {
-    return *(volatile const uint32_t*)(base + offset);
+    return spacewire_dsp_swap_payload(*(volatile const uint32_t*)(base + offset));
 }
 static inline void spacewire_dsp_mmio_write(uintptr_t base, uintptr_t offset, uint32_t val) {
-    *(volatile uint32_t*)(base + offset) = val;
+    *(volatile uint32_t*)(base + offset) = spacewire_dsp_swap_payload(val);
 }
 
 #endif /* REGFORGE_SPACEWIRE_DSP_REGS_H */

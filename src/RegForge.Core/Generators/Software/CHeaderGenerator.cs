@@ -9,6 +9,26 @@ namespace RegForge.Core.Generators.Software;
 /// </summary>
 public static class CHeaderGenerator
 {
+    // Both MMIO adapters transfer a native integer once. Reverse only payload
+    // bytes, never the extra lane in e.g. the uint32_t carrier of a 24-bit bus.
+    // Pass through the caller's padding without reading a write-only register.
+    internal static string ReversePayloadBytes(int bytes)
+    {
+        List<string> terms = [];
+        if (bytes is 3 or 5 or 6 or 7)
+        {
+            ulong padding = (ulong.MaxValue << (8 * bytes)) & (bytes == 3 ? uint.MaxValue : ulong.MaxValue);
+            terms.Add($"(v & 0x{padding:X}ULL)");
+        }
+        for (int lane = 0; lane < bytes; lane++)
+        {
+            int shift = (bytes - 1 - 2 * lane) * 8;
+            string part = $"(v & 0x{0xFFUL << (8 * lane):X}ULL)";
+            terms.Add(shift == 0 ? part : $"({part} {(shift > 0 ? "<<" : ">>")} {Math.Abs(shift)}U)");
+        }
+        return string.Join(" | ", terms);
+    }
+
     public static string Generate(RegisterBlock block)
     {
         var sb = new StringBuilder();
@@ -102,11 +122,20 @@ public static class CHeaderGenerator
             sb.AppendLine();
         }
 
-        sb.AppendLine($"static inline {wordT} {block.Name.ToLowerInvariant()}_mmio_read(uintptr_t base, uintptr_t offset) {{");
-        sb.AppendLine($"    return *(volatile const {wordT}*)(base + offset);");
+        string io = block.Name.ToLowerInvariant();
+        if (block.NeedsByteSwap)
+        {
+            sb.AppendLine("/* MMIO accepts logical words. Reverse active bus lanes only, passing through carrier padding. */");
+            sb.AppendLine($"static inline {wordT} {io}_swap_payload({wordT} v) {{");
+            sb.AppendLine($"    return ({wordT})({ReversePayloadBytes(block.ByteWidth)});");
+            sb.AppendLine("}");
+        }
+        string ConvertWord(string value) => block.NeedsByteSwap ? $"{io}_swap_payload({value})" : value;
+        sb.AppendLine($"static inline {wordT} {io}_mmio_read(uintptr_t base, uintptr_t offset) {{");
+        sb.AppendLine($"    return {ConvertWord($"*(volatile const {wordT}*)(base + offset)")};");
         sb.AppendLine("}");
-        sb.AppendLine($"static inline void {block.Name.ToLowerInvariant()}_mmio_write(uintptr_t base, uintptr_t offset, {wordT} val) {{");
-        sb.AppendLine($"    *(volatile {wordT}*)(base + offset) = val;");
+        sb.AppendLine($"static inline void {io}_mmio_write(uintptr_t base, uintptr_t offset, {wordT} val) {{");
+        sb.AppendLine($"    *(volatile {wordT}*)(base + offset) = {ConvertWord("val")};");
         sb.AppendLine("}");
         sb.AppendLine();
         sb.AppendLine($"#endif /* {guard} */");

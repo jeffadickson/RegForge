@@ -113,7 +113,7 @@ public sealed class TranslationMatrixTests
                 Assert.Null(result.Output);
                 Assert.Contains(result.Losses, l => l.Property == "bus_interfaces");
             }
-            else if (from == "xlsx" && to is "toml" or "hdl-registers" or "hdl_registers" or "rdl" or "peakrdl" or "systemrdl")
+            else if (from == "xlsx" && to is "toml" or "hdl-registers" or "hdl_registers")
             {
                 Assert.Null(result.Output);
                 Assert.Equal(new SourceSpan("matrix.xlsx", 2, 1), Assert.Single(result.Losses, l => l.Property == "width").Location);

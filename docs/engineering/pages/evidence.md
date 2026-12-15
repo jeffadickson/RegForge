@@ -1,5 +1,13 @@
 # Verification evidence
 
+## Byte order across 40 configurations on 2026-12-14
+
+RF-BUS-ORDER, RF-ORDER-INTERCHANGE and RF-ORDER-DRIVERS. Tested tree 87c7ef244a5fef0e1a2e5ce8fa3aaa144fb62361 before this entry. Windows .NET SDK 11.0.101, Release, with the external SystemRDL 1.33.0, OpenTitan regtool and SVD and IP-XACT schema checks enabled. Ran scripts/verify_all.ps1 on an isolated export of the staged sources and pinned dependencies. Its WSL C and C++ scripts use the development checkout. All eight gates passed, including 690 xUnit rows and 13 Python tests with no skips. External Cameo and SharpTestBench builds emitted warnings. StrictDoc 0.33.1 exported both documents. DocForge built 101 pages.
+
+- Five data widths times two logical orders, two bus orders and two numbering conventions. See [byte lanes](lanes.md). The focused run passed 109 rows. SystemRDL exercises 32 supported tuples and eight required 24-bit rejections. Both new examples generated through the CLI with --emit all.
+- Icarus and GHDL each exercised 2,288 strobed writes, including the empty set. A 24-bit wrong-strobe mutant failed in both. Icarus also exercised generated UART links. Compiled C, C++ and Rust tests observe raw memory and logical values separately. These are simulations and host checks, not target hardware qualification.
+- Baseline from dotnet test tests/RegForge.Tests -c Release --no-build with Coverlet 10.1.1 via --test-adapter-path and --collect "XPlat Code Coverage" on the same compiled endian sources. The four-assembly filter matched RegForge.Core, RegForge.Hse, RegForge.Cameo and regforge. 18,883 of 20,660 lines and 12,008 of 15,800 branches covered. GUI, subprocesses, Python and HDL are outside this metric. The importer fuzz seed was 0N0XIzNsQ0O2.
+
 ## OpenTitan unknown resets and shadow recovery on 2026-12-14
 
 Windows SDK 11.0.101, tree `c9f1a2a6e443ba4588fab2e99f6bbdce6fe7275b` before this entry. The first suite found two stale shadow outputs in GeneratorContractTests. Regenerating spacecraft_ctrl and startracker_g4 with the Release CLI and `--emit all` changed one write condition in each. With the upstream compiler, both schemas and regtool enabled, `./scripts/verify_all.ps1` passed all eight gates, 590 xUnit passes with zero skips, 13 Python passes and 240 directed TMR, parity and shadow checks. The solution build reported zero warnings and errors. StrictDoc 0.33.1 exported both documents and DocForge built 101 pages.

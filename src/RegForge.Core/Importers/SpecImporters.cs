@@ -65,7 +65,7 @@ public static partial class SpecImporters
                 block.BusEndian = block.Endian;
             }
             if (root.TryGetProperty("bus_endian", out var ben)) block.BusEndian = ParseEndian(ben.GetString());
-            if (root.TryGetProperty("bit_order", out var bo)) block.BitOrder = bo.GetString()?.Equals("msb0", StringComparison.OrdinalIgnoreCase) == true ? BitOrder.Msb0 : BitOrder.Lsb0;
+            if (root.TryGetProperty("bit_order", out var bo)) block.BitOrder = ParseBitOrder(bo.GetString());
             if (root.TryGetProperty("auto_health", out var ah)) block.AutoHealth = ah.GetBoolean();
             if (root.TryGetProperty("vendor", out var vn)) block.Vendor = ParseVendor(vn.GetString());
 
@@ -146,11 +146,12 @@ public static partial class SpecImporters
                                 Name = f.GetProperty("name").GetString() ?? "FIELD", Span = locations?[block.Registers.Count]?["fields"]?[reg.Fields.Count]?.At("name"),
                                 Lsb = lsb,
                                 Msb = msb,
-                                DeclaredHigh = msb,
-                                DeclaredLow = lsb,
+                                // JSON coordinates are physical. Only the displayed range changes.
+                                DeclaredHigh = block.BitOrder == BitOrder.Msb0 ? reg.Width - 1 - msb : msb,
+                                DeclaredLow = block.BitOrder == BitOrder.Msb0 ? reg.Width - 1 - lsb : lsb,
                                 Access = f.TryGetProperty("access", out var fa) ? ParseAccess(fa.GetString()) ?? throw new InvalidDataException($"Unknown access {fa}.") : FieldAccess.Rw,
-                                HwAccess = f.TryGetProperty("hw", out var fhw) ? ParseHw(fhw.GetString()) ?? throw new InvalidDataException($"Unknown hardware access {fhw}.") : HwAccess.Read,
-                                ResetValue = f.TryGetProperty("reset", out var fr) ? ParseUlong(fr) : 0UL,
+                                HwAccess = (f.TryGetProperty("hw", out var fhw) || f.TryGetProperty("hw_access", out fhw)) ? ParseHw(fhw.GetString()) ?? throw new InvalidDataException($"Unknown hardware access {fhw}.") : HwAccess.Read,
+                                ResetValue = (f.TryGetProperty("reset", out var fr) || f.TryGetProperty("reset_value", out fr)) ? ParseUlong(fr) : 0UL,
                                 Description = f.TryGetProperty("description", out var fdesc) ? fdesc.GetString() ?? "" : ""
                             };
                             reg.Fields.Add(fd);
@@ -181,6 +182,7 @@ public static partial class SpecImporters
         FieldDef? curField = null;
         string section = "";
         ulong autoOff = 0;
+        bool busSpecified = false;
 
         for (int i = 0; i < lines.Length; i++)
         {
@@ -203,8 +205,27 @@ public static partial class SpecImporters
                     case "description": block.Description = Unquote(v); break;
                     case "addr_width": block.AddrWidth = (int)ParseNum(v); break;
                     case "data_width": block.DataWidth = (int)ParseNum(v); break;
-                    case "endian": block.Endian = ParseEndian(Unquote(v)); block.BusEndian = block.Endian; break;
-                    case "bus_endian": block.BusEndian = ParseEndian(Unquote(v)); break;
+                    case "endian" or "bus_endian" or "bit_order":
+                        try
+                        {
+                            if (k.Equals("bit_order", StringComparison.OrdinalIgnoreCase))
+                                block.BitOrder = ParseBitOrder(Unquote(v));
+                            else if (k.Equals("bus_endian", StringComparison.OrdinalIgnoreCase))
+                            {
+                                block.BusEndian = ParseEndian(Unquote(v));
+                                busSpecified = true;
+                            }
+                            else
+                            {
+                                block.Endian = ParseEndian(Unquote(v));
+                                if (!busSpecified) block.BusEndian = block.Endian;
+                            }
+                        }
+                        catch (InvalidDataException ex)
+                        {
+                            diags.Add(new(DiagnosticSeverity.Error, "RF200", ex.Message, new SourceSpan(file, i + 1, 1)));
+                        }
+                        break;
                     case "auto_health": block.AutoHealth = Unquote(v).Equals("true", StringComparison.OrdinalIgnoreCase); break;
                     case "registers" or "regmap": section = "registers"; break;
                     case "uart_debug": section = "uart_debug"; block.UartDebug.Enabled = true; break;
@@ -275,6 +296,13 @@ public static partial class SpecImporters
                     Description = r.Description
                 });
             }
+            // YAML lsb and msb denote physical positions regardless of key order.
+            if (block.BitOrder == BitOrder.Msb0)
+                foreach (var field in r.Fields)
+                {
+                    field.DeclaredHigh = r.Width - 1 - field.Msb;
+                    field.DeclaredLow = r.Width - 1 - field.Lsb;
+                }
         }
 
         return (block, diags);
@@ -322,13 +350,19 @@ public static partial class SpecImporters
                 shifts.Add(shifts[^1] + m.Length - replacement.Length);
                 return replacement;
             });
-            bool hardeningDeclared = false;
+            bool hardeningDeclared = false, busOrderDeclared = false;
             var definitions = new Dictionary<string, (string Body, int Start, SourceSpan Span)>(StringComparer.Ordinal);
             foreach (var (declaration, start) in RdlStatements(clean))
             {
                 current = At(start);
-                // Recognize only the register UDP emitted by this profile. A changed
+                // Recognize only the UDPs emitted by this profile. A changed
                 // type or scope must still fail the restricted grammar.
+                if (!busOrderDeclared && definitions.Count == 0 && Regex.IsMatch(declaration,
+                    @"^property\s+rf_bus_big\s*\{\s*type\s*=\s*boolean\s*;\s*component\s*=\s*addrmap\s*;\s*\}\s*;$"))
+                {
+                    busOrderDeclared = true;
+                    continue;
+                }
                 if (!hardeningDeclared && definitions.Count == 0 && Regex.IsMatch(declaration,
                     @"^property\s+rf_hardening\s*\{\s*type\s*=\s*string\s*;\s*component\s*=\s*reg\s*;\s*\}\s*;$"))
                 {
@@ -360,9 +394,18 @@ public static partial class SpecImporters
                 current = definition.Span;
                 var local = new StringBuilder();
                 bool hasRegisters = false, hasChildren = false;
+                bool? busBig = null;
                 foreach (var (item, index) in RdlStatements(definition.Body))
                 {
                     current = At(definition.Start + index);
+                    var busOrder = Regex.Match(item, @"^rf_bus_big\s*=\s*(true|false)\s*;$");
+                    if (busOrder.Success)
+                    {
+                        if (!busOrderDeclared || prefix.Length != 0 || busBig.HasValue)
+                            throw new InvalidDataException("rf_bus_big requires a declared boolean UDP assigned once at the root.");
+                        busBig = bool.Parse(busOrder.Groups[1].Value);
+                        continue;
+                    }
                     var child = Regex.Match(item, @"^(\w+)\s+(\w+)\s*@\s*(0x[\da-fA-F_]+|\d+)\s*;$");
                     if (child.Success)
                     {
@@ -390,12 +433,15 @@ public static partial class SpecImporters
                 if (prefix.Length == 0)
                 {
                     map.Endian = leaf.Endian;
-                    map.BusEndian = leaf.BusEndian;
+                    map.BusEndian = busBig switch { true => Endianness.Big, false => Endianness.Little, null => leaf.BusEndian };
                     map.BitOrder = leaf.BitOrder;
                 }
                 if (!hasChildren)
                 {
                     if (leaf.Registers.Count == 0) throw new InvalidDataException($"No supported registers in {type}.");
+                    if (map.Registers.Count != 0 && map.DataWidth != leaf.DataWidth)
+                        throw new InvalidDataException("Native SystemRDL requires a uniform regwidth across leaves.");
+                    map.DataWidth = leaf.DataWidth;
                     if (prefix.Length != 0 && (leaf.Enums.Count != 0 || leaf.BitOrder != BitOrder.Lsb0 || leaf.Endian != Endianness.Little))
                         throw new InvalidDataException($"Hierarchy requires little-endian LSB0 leaves without local enums at {type}.");
                     map.Enums.AddRange(leaf.Enums);
@@ -514,6 +560,17 @@ public static partial class SpecImporters
             var registerSpan = at(start);
             current = registerSpan;
             string rBody = rm.Groups[1].Value;
+            // regwidth belongs to the register. Infer the uniform word size before
+            // deriving implicit byte strides or translating MSB0 coordinates.
+            var widths = Regex.Matches(rBody, @"\bregwidth\s*=\s*(0x[\da-fA-F_]+|\d+)\s*;");
+            if (widths.Count > 1 || widths.Count != Regex.Count(rBody, @"\bregwidth\b"))
+                throw new InvalidDataException("Expected one literal SystemRDL regwidth per register.");
+            ulong width = widths.Count == 0 ? 32UL : ParseNum(widths[0].Groups[1].Value);
+            if (width is not (8 or 16 or 32 or 64))
+                throw new InvalidDataException("SystemRDL regwidth must be 8, 16, 32 or 64 bits in this profile.");
+            if (block.Registers.Count != 0 && block.DataWidth != (int)width)
+                throw new InvalidDataException("Native SystemRDL requires a uniform regwidth.");
+            block.DataWidth = (int)width;
             string? aliasTarget = rm.Groups[2].Success ? rm.Groups[2].Value : null;
             string rName = rm.Groups[3].Value;
             int arrCount = rm.Groups[4].Success ? int.Parse(rm.Groups[4].Value, CultureInfo.InvariantCulture) : 1;
@@ -586,8 +643,8 @@ public static partial class SpecImporters
                         Span = current,
                         Msb = msb,
                         Lsb = lsb,
-                        DeclaredHigh = Math.Max(a, b),
-                        DeclaredLow = Math.Min(a, b),
+                        DeclaredHigh = block.BitOrder == BitOrder.Msb0 ? Math.Min(a, b) : Math.Max(a, b),
+                        DeclaredLow = block.BitOrder == BitOrder.Msb0 ? Math.Max(a, b) : Math.Min(a, b),
                         Access = acc,
                         HwAccess = hw,
                         ResetValue = resetVal,
@@ -739,8 +796,19 @@ public static partial class SpecImporters
     private static ulong ParseUlong(JsonElement el) =>
         el.ValueKind == JsonValueKind.Number ? el.GetUInt64() : ParseNum(el.GetString() ?? "0");
 
-    private static Endianness ParseEndian(string? s) =>
-        s?.Equals("big", StringComparison.OrdinalIgnoreCase) == true ? Endianness.Big : Endianness.Little;
+    private static Endianness ParseEndian(string? s) => s?.ToLowerInvariant() switch
+    {
+        "big" or "be" or "big_endian" => Endianness.Big,
+        "little" or "le" or "little_endian" => Endianness.Little,
+        _ => throw new InvalidDataException($"Unknown byte order '{s}'.")
+    };
+
+    private static BitOrder ParseBitOrder(string? s) => s?.ToLowerInvariant() switch
+    {
+        "msb0" or "msb" => BitOrder.Msb0,
+        "lsb0" or "lsb" => BitOrder.Lsb0,
+        _ => throw new InvalidDataException($"Unknown bit order '{s}'.")
+    };
 
     private static VendorTarget ParseVendor(string? s) => (s ?? "").ToLowerInvariant() switch
     {
@@ -810,9 +878,9 @@ public static partial class SpecImporters
 
     private static HwAccess? ParseHw(string? s) => (s ?? "").ToLowerInvariant() switch
     {
-        "r" or "ro" or "o" => HwAccess.Read,
-        "w" or "wo" or "i" => HwAccess.Write,
-        "rw" or "io" => HwAccess.ReadWrite,
+        "r" or "ro" or "o" or "read" => HwAccess.Read,
+        "w" or "wo" or "i" or "write" => HwAccess.Write,
+        "rw" or "io" or "readwrite" => HwAccess.ReadWrite,
         "set" => HwAccess.Set,
         "clear" or "clr" => HwAccess.Clear,
         "none" or "n" => HwAccess.None,

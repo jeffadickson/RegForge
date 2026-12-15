@@ -32,6 +32,12 @@ public static class DesignRuleChecker
             diags.Add(new Diagnostic(DiagnosticSeverity.Error, "DRC002",
                 $"addr_width={block.AddrWidth} must be between 4 and 32.", block.Span));
 
+        // A partial top lane cannot exchange places with a full low lane.
+        // Refuse the lossy permutation before RTL or a driver can truncate data.
+        if (block.NeedsByteSwap && block.DataWidth % 8 != 0)
+            diags.Add(new Diagnostic(DiagnosticSeverity.Error, "DRC291",
+                "Different byte orders require complete byte lanes for a multi-byte word.", block.Span));
+
         // AxSIZE encodes powers of two bytes. Other block widths remain
         // available on the direct interface but require a width converter.
         if (block.Buses.Contains(BusProtocol.Axi4Full) && block.DataWidth is not (8 or 16 or 32 or 64))

@@ -8,6 +8,7 @@
 // -----------------------------------------------------------------------------
 //! Auto-generated `#![no_std]` Rust Register HAL for `phased_array_dsp`.
 //! Version: 1.0.0 | Schema Hash: 0xF7498B30 | Width: 32-bit (Little)
+//! Register modules use logical words. Device raw methods transfer unchanged Little bus words.
 #![allow(dead_code, non_camel_case_types)]
 
 pub const MAGIC_ID: u32 = 0x52464731;
@@ -28,6 +29,13 @@ pub const ADDR_STRIDE: usize = 4;
 pub mod reg_rf_tx_lock {
     pub const OFFSET: usize = 0x0;
     pub const RESET: u32 = 0x0;
+    /// Read a logical word for use with the field getters.
+    #[inline] pub fn read(device: &super::Device) -> u32 { super::convert_order(device.read_raw(OFFSET)) }
+    /// Write a logical word including any required write-mask or command bits.
+    #[inline] pub fn write(device: &super::Device, value: u32) {
+        let wire = super::convert_order(value);
+        device.write_raw(OFFSET, wire);
+    }
     pub const KEY_OR_STATUS_LSB: u32 = 0;
     pub const KEY_OR_STATUS_MASK: u32 = 0xFFFFFFFF;
     #[inline] pub const fn get_key_or_status(v: u32) -> u32 { (v >> 0) & 0xFFFFFFFF }
@@ -46,6 +54,13 @@ pub mod reg_rf_tx_lock {
 pub mod reg_array_ctrl {
     pub const OFFSET: usize = 0x4;
     pub const RESET: u32 = 0x0;
+    /// Read a logical word for use with the field getters.
+    #[inline] pub fn read(device: &super::Device) -> u32 { super::convert_order(device.read_raw(OFFSET)) }
+    /// Write a logical word including any required write-mask or command bits.
+    #[inline] pub fn write(device: &super::Device, value: u32) {
+        let wire = super::convert_order(value);
+        device.write_raw(OFFSET, wire);
+    }
     pub const TX_EN_LSB: u32 = 0;
     pub const TX_EN_MASK: u32 = 0x1;
     #[inline] pub const fn get_tx_en(v: u32) -> u32 { (v >> 0) & 0x1 }
@@ -72,6 +87,13 @@ pub mod reg_array_ctrl {
 pub mod reg_tr_power {
     pub const OFFSET: usize = 0x8;
     pub const RESET: u32 = 0xF;
+    /// Read a logical word for use with the field getters.
+    #[inline] pub fn read(device: &super::Device) -> u32 { super::convert_order(device.read_raw(OFFSET)) }
+    /// Write a logical word including any required write-mask or command bits.
+    #[inline] pub fn write(device: &super::Device, value: u32) {
+        let wire = super::convert_order(value);
+        device.write_raw(OFFSET, wire);
+    }
     pub const LNA_EN_LSB: u32 = 0;
     pub const LNA_EN_MASK: u32 = 0xF;
     #[inline] pub const fn get_lna_en(v: u32) -> u32 { (v >> 0) & 0xF }
@@ -94,6 +116,13 @@ pub mod reg_tr_power {
 pub mod reg_dac_ctrl {
     pub const OFFSET: usize = 0xC;
     pub const RESET: u32 = 0x0;
+    /// Read a logical word for use with the field getters.
+    #[inline] pub fn read(device: &super::Device) -> u32 { super::convert_order(device.read_raw(OFFSET)) }
+    /// Write a logical word including any required write-mask or command bits.
+    #[inline] pub fn write(device: &super::Device, value: u32) {
+        let wire = super::convert_order(value);
+        device.write_raw(OFFSET, wire);
+    }
     pub const VBIAS_LSB: u32 = 0;
     pub const VBIAS_MASK: u32 = 0xFFF;
     #[inline] pub const fn get_vbias(v: u32) -> u32 { (v >> 0) & 0xFFF }
@@ -134,6 +163,13 @@ pub mod reg_dac_ctrl {
 pub mod reg_temp_sns {
     pub const OFFSET: usize = 0x10;
     pub const RESET: u32 = 0x800;
+    /// Read a logical word for use with the field getters.
+    #[inline] pub fn read(device: &super::Device) -> u32 { super::convert_order(device.read_raw(OFFSET)) }
+    /// Write a logical word including any required write-mask or command bits.
+    #[inline] pub fn write(device: &super::Device, value: u32) {
+        let wire = super::convert_order(value);
+        device.write_raw(OFFSET, wire);
+    }
     pub const PA_TEMP_LSB: u32 = 0;
     pub const PA_TEMP_MASK: u32 = 0xFFF;
     #[inline] pub const fn get_pa_temp(v: u32) -> u32 { (v >> 0) & 0xFFF }
@@ -182,6 +218,13 @@ pub mod reg_temp_sns {
 pub mod reg_ch0_phase_gain {
     pub const OFFSET: usize = 0x20;
     pub const RESET: u32 = 0x0;
+    /// Read a logical word for use with the field getters.
+    #[inline] pub fn read(device: &super::Device) -> u32 { super::convert_order(device.read_raw(OFFSET)) }
+    /// Write a logical word including any required write-mask or command bits.
+    #[inline] pub fn write(device: &super::Device, value: u32) {
+        let wire = super::convert_order(value);
+        device.write_raw(OFFSET, wire);
+    }
     pub const PHASE_DEG_LSB: u32 = 0;
     pub const PHASE_DEG_MASK: u32 = 0xFFF;
     #[inline] pub const fn get_phase_deg(v: u32) -> u32 { (v >> 0) & 0xFFF }
@@ -226,6 +269,8 @@ pub mod reg_ch0_phase_gain {
 pub mod reg_ch0_rssi {
     pub const OFFSET: usize = 0x24;
     pub const RESET: u32 = 0x0;
+    /// Read a logical word for use with the field getters.
+    #[inline] pub fn read(device: &super::Device) -> u32 { super::convert_order(device.read_raw(OFFSET)) }
     pub const RSSI_RAW_LSB: u32 = 0;
     pub const RSSI_RAW_MASK: u32 = 0xFFFF;
     #[inline] pub const fn get_rssi_raw(v: u32) -> u32 { (v >> 0) & 0xFFFF }
@@ -253,6 +298,13 @@ pub mod reg_ch0_rssi {
 pub mod reg_ch1_phase_gain {
     pub const OFFSET: usize = 0x30;
     pub const RESET: u32 = 0x0;
+    /// Read a logical word for use with the field getters.
+    #[inline] pub fn read(device: &super::Device) -> u32 { super::convert_order(device.read_raw(OFFSET)) }
+    /// Write a logical word including any required write-mask or command bits.
+    #[inline] pub fn write(device: &super::Device, value: u32) {
+        let wire = super::convert_order(value);
+        device.write_raw(OFFSET, wire);
+    }
     pub const PHASE_DEG_LSB: u32 = 0;
     pub const PHASE_DEG_MASK: u32 = 0xFFF;
     #[inline] pub const fn get_phase_deg(v: u32) -> u32 { (v >> 0) & 0xFFF }
@@ -297,6 +349,8 @@ pub mod reg_ch1_phase_gain {
 pub mod reg_ch1_rssi {
     pub const OFFSET: usize = 0x34;
     pub const RESET: u32 = 0x0;
+    /// Read a logical word for use with the field getters.
+    #[inline] pub fn read(device: &super::Device) -> u32 { super::convert_order(device.read_raw(OFFSET)) }
     pub const RSSI_RAW_LSB: u32 = 0;
     pub const RSSI_RAW_MASK: u32 = 0xFFFF;
     #[inline] pub const fn get_rssi_raw(v: u32) -> u32 { (v >> 0) & 0xFFFF }
@@ -324,6 +378,13 @@ pub mod reg_ch1_rssi {
 pub mod reg_ch2_phase_gain {
     pub const OFFSET: usize = 0x40;
     pub const RESET: u32 = 0x0;
+    /// Read a logical word for use with the field getters.
+    #[inline] pub fn read(device: &super::Device) -> u32 { super::convert_order(device.read_raw(OFFSET)) }
+    /// Write a logical word including any required write-mask or command bits.
+    #[inline] pub fn write(device: &super::Device, value: u32) {
+        let wire = super::convert_order(value);
+        device.write_raw(OFFSET, wire);
+    }
     pub const PHASE_DEG_LSB: u32 = 0;
     pub const PHASE_DEG_MASK: u32 = 0xFFF;
     #[inline] pub const fn get_phase_deg(v: u32) -> u32 { (v >> 0) & 0xFFF }
@@ -368,6 +429,8 @@ pub mod reg_ch2_phase_gain {
 pub mod reg_ch2_rssi {
     pub const OFFSET: usize = 0x44;
     pub const RESET: u32 = 0x0;
+    /// Read a logical word for use with the field getters.
+    #[inline] pub fn read(device: &super::Device) -> u32 { super::convert_order(device.read_raw(OFFSET)) }
     pub const RSSI_RAW_LSB: u32 = 0;
     pub const RSSI_RAW_MASK: u32 = 0xFFFF;
     #[inline] pub const fn get_rssi_raw(v: u32) -> u32 { (v >> 0) & 0xFFFF }
@@ -395,6 +458,13 @@ pub mod reg_ch2_rssi {
 pub mod reg_ch3_phase_gain {
     pub const OFFSET: usize = 0x50;
     pub const RESET: u32 = 0x0;
+    /// Read a logical word for use with the field getters.
+    #[inline] pub fn read(device: &super::Device) -> u32 { super::convert_order(device.read_raw(OFFSET)) }
+    /// Write a logical word including any required write-mask or command bits.
+    #[inline] pub fn write(device: &super::Device, value: u32) {
+        let wire = super::convert_order(value);
+        device.write_raw(OFFSET, wire);
+    }
     pub const PHASE_DEG_LSB: u32 = 0;
     pub const PHASE_DEG_MASK: u32 = 0xFFF;
     #[inline] pub const fn get_phase_deg(v: u32) -> u32 { (v >> 0) & 0xFFF }
@@ -439,6 +509,8 @@ pub mod reg_ch3_phase_gain {
 pub mod reg_ch3_rssi {
     pub const OFFSET: usize = 0x54;
     pub const RESET: u32 = 0x0;
+    /// Read a logical word for use with the field getters.
+    #[inline] pub fn read(device: &super::Device) -> u32 { super::convert_order(device.read_raw(OFFSET)) }
     pub const RSSI_RAW_LSB: u32 = 0;
     pub const RSSI_RAW_MASK: u32 = 0xFFFF;
     #[inline] pub const fn get_rssi_raw(v: u32) -> u32 { (v >> 0) & 0xFFFF }
@@ -485,6 +557,8 @@ pub mod reg_beam_weight_lut {
 pub mod reg_rf_magic_id {
     pub const OFFSET: usize = 0x100;
     pub const RESET: u32 = 0x52464731;
+    /// Read a logical word for use with the field getters.
+    #[inline] pub fn read(device: &super::Device) -> u32 { super::convert_order(device.read_raw(OFFSET)) }
     pub const MAGIC_LSB: u32 = 0;
     pub const MAGIC_MASK: u32 = 0xFFFFFFFF;
     #[inline] pub const fn get_magic(v: u32) -> u32 { (v >> 0) & 0xFFFFFFFF }
@@ -503,6 +577,8 @@ pub mod reg_rf_magic_id {
 pub mod reg_rf_schema_hash {
     pub const OFFSET: usize = 0x104;
     pub const RESET: u32 = 0xF7498B30;
+    /// Read a logical word for use with the field getters.
+    #[inline] pub fn read(device: &super::Device) -> u32 { super::convert_order(device.read_raw(OFFSET)) }
     pub const HASH_LSB: u32 = 0;
     pub const HASH_MASK: u32 = 0xFFFFFFFF;
     #[inline] pub const fn get_hash(v: u32) -> u32 { (v >> 0) & 0xFFFFFFFF }
@@ -527,6 +603,13 @@ pub mod reg_rf_schema_hash {
 pub mod reg_rf_health_flags {
     pub const OFFSET: usize = 0x108;
     pub const RESET: u32 = 0x0;
+    /// Read a logical word for use with the field getters.
+    #[inline] pub fn read(device: &super::Device) -> u32 { super::convert_order(device.read_raw(OFFSET)) }
+    /// Write a logical word including any required write-mask or command bits.
+    #[inline] pub fn write(device: &super::Device, value: u32) {
+        let wire = super::convert_order(value);
+        device.write_raw(OFFSET, wire);
+    }
     pub const PARITY_ERR_LSB: u32 = 0;
     pub const PARITY_ERR_MASK: u32 = 0x1;
     #[inline] pub const fn get_parity_err(v: u32) -> u32 { (v >> 0) & 0x1 }
@@ -573,6 +656,8 @@ pub mod reg_rf_health_flags {
 pub mod reg_rf_fault_addr {
     pub const OFFSET: usize = 0x10C;
     pub const RESET: u32 = 0x0;
+    /// Read a logical word for use with the field getters.
+    #[inline] pub fn read(device: &super::Device) -> u32 { super::convert_order(device.read_raw(OFFSET)) }
     pub const ADDR_LSB: u32 = 0;
     pub const ADDR_MASK: u32 = 0x3FF;
     #[inline] pub const fn get_addr(v: u32) -> u32 { (v >> 0) & 0x3FF }
@@ -591,6 +676,8 @@ pub mod reg_rf_fault_addr {
 pub mod reg_rf_err_counters {
     pub const OFFSET: usize = 0x110;
     pub const RESET: u32 = 0x0;
+    /// Read a logical word for use with the field getters.
+    #[inline] pub fn read(device: &super::Device) -> u32 { super::convert_order(device.read_raw(OFFSET)) }
     pub const PARITY_CNT_LSB: u32 = 0;
     pub const PARITY_CNT_MASK: u32 = 0xFF;
     #[inline] pub const fn get_parity_cnt(v: u32) -> u32 { (v >> 0) & 0xFF }
@@ -621,6 +708,8 @@ pub mod reg_rf_err_counters {
 pub mod reg_rf_sec_counters {
     pub const OFFSET: usize = 0x114;
     pub const RESET: u32 = 0x0;
+    /// Read a logical word for use with the field getters.
+    #[inline] pub fn read(device: &super::Device) -> u32 { super::convert_order(device.read_raw(OFFSET)) }
     pub const LOCK_ERR_CNT_LSB: u32 = 0;
     pub const LOCK_ERR_CNT_MASK: u32 = 0xFF;
     #[inline] pub const fn get_lock_err_cnt(v: u32) -> u32 { (v >> 0) & 0xFF }
@@ -647,6 +736,13 @@ pub mod reg_rf_sec_counters {
 pub mod reg_rf_scrub_ctrl {
     pub const OFFSET: usize = 0x118;
     pub const RESET: u32 = 0x1;
+    /// Read a logical word for use with the field getters.
+    #[inline] pub fn read(device: &super::Device) -> u32 { super::convert_order(device.read_raw(OFFSET)) }
+    /// Write a logical word including any required write-mask or command bits.
+    #[inline] pub fn write(device: &super::Device, value: u32) {
+        let wire = super::convert_order(value);
+        device.write_raw(OFFSET, wire);
+    }
     pub const SCRUB_EN_LSB: u32 = 0;
     pub const SCRUB_EN_MASK: u32 = 0x1;
     #[inline] pub const fn get_scrub_en(v: u32) -> u32 { (v >> 0) & 0x1 }
@@ -665,11 +761,21 @@ pub mod reg_rf_scrub_ctrl {
     #[inline] pub const fn set_scrub_cnt(reg: u32, v: u32) -> u32 { (reg & !0xFF00) | ((v & 0xFF) << 8) }
 }
 
+/// Conversion is its own inverse. Preserve any upper carrier padding supplied by the caller.
+#[inline] fn convert_order(value: u32) -> u32 {
+    value
+}
+
 /// Zero-overhead volatile MMIO register block handle.
 pub struct Device { base: usize }
 impl Device {
+    /// # Safety
+    /// The caller must ensure every accessed byte offset resolves to a valid,
+    /// aligned MMIO word and prevent conflicting access for the lifetime of the device.
     #[inline] pub const unsafe fn new(base: usize) -> Self { Self { base } }
+    /// Read one wire word at a byte offset without lane conversion.
     #[inline] pub fn read_raw(&self, offset: usize) -> u32 { unsafe { core::ptr::read_volatile((self.base + offset) as *const u32) } }
+    /// Write one wire word at a byte offset without lane conversion or shadow sequencing.
     #[inline] pub fn write_raw(&self, offset: usize, val: u32) { unsafe { core::ptr::write_volatile((self.base + offset) as *mut u32, val) } }
 }
 // -----------------------------------------------------------------------------
