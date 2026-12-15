@@ -112,6 +112,13 @@ public sealed class InMemorySimTransport : IRfgpTransport
         int bw = _manifest.ByteWidth;
         bool be = _manifest.IsBigEndian;
 
+        // CRC validity does not authorize a response or a different protocol
+        // version to act as a request. Reject before any bus side effect.
+        if (req.VerFlags != RfgpProtocol.ProtoVer)
+            return RfgpProtocol.EncodeFrame(req.Seq, req.Command, [(byte)RfgpStatus.ErrBadCmd], isResponse: true);
+        if (req.Command is RfgpCommand.Ping or RfgpCommand.Health && req.Payload.Length != 0)
+            return RfgpProtocol.EncodeFrame(req.Seq, req.Command, [(byte)RfgpStatus.ErrBadLen], isResponse: true);
+
         switch (req.Command)
         {
             case RfgpCommand.Ping:
@@ -120,7 +127,9 @@ public sealed class InMemorySimTransport : IRfgpTransport
                 body[0] = (byte)RfgpStatus.Ok;
                 body[1] = RfgpProtocol.ProtoVer;
                 body[2] = (byte)bw;
-                body[3] = (byte)((be ? 1 : 0) | (_manifest.BitOrder.Equals("msb0", StringComparison.OrdinalIgnoreCase) ? 4 : 0));
+                body[3] = (byte)((be ? 1 : 0)
+                    | (_manifest.BusEndian.Equals("big", StringComparison.OrdinalIgnoreCase) ? 2 : 0)
+                    | (_manifest.BitOrder.Equals("msb0", StringComparison.OrdinalIgnoreCase) ? 4 : 0));
                 body[4] = (byte)(_manifest.SchemaHash & 0xFF);
                 body[5] = (byte)((_manifest.SchemaHash >> 8) & 0xFF);
                 body[6] = (byte)((_manifest.SchemaHash >> 16) & 0xFF);
@@ -164,7 +173,7 @@ public sealed class InMemorySimTransport : IRfgpTransport
 
             case RfgpCommand.BurstRead:
             {
-                if (req.Payload.Length != 6)
+                if (req.Payload.Length != 6 || req.Payload[4] == 0)
                     return RfgpProtocol.EncodeFrame(req.Seq, req.Command, [(byte)RfgpStatus.ErrBadLen], isResponse: true);
                 ulong addr = BitConverter.ToUInt32(req.Payload, 0);
                 int count = req.Payload[4];
@@ -183,7 +192,7 @@ public sealed class InMemorySimTransport : IRfgpTransport
 
             case RfgpCommand.BurstWrite:
             {
-                if (req.Payload.Length < 6)
+                if (req.Payload.Length < 6 || req.Payload[4] == 0)
                     return RfgpProtocol.EncodeFrame(req.Seq, req.Command, [(byte)RfgpStatus.ErrBadLen], isResponse: true);
                 ulong addr = BitConverter.ToUInt32(req.Payload, 0);
                 int count = req.Payload[4];
@@ -333,7 +342,9 @@ public sealed class InMemorySimTransport : IRfgpTransport
         {
             int half = reg.Width / 2;
             ulong loM = (1UL << half) - 1UL;
-            ulong hiEnable = (data >> half) & loM;
+            // RF-BUS-W1C requires a strobe for the enable bit as well as its
+            // paired data bit. An unstrobed high byte is unspecified.
+            ulong hiEnable = ((data & wmask) >> half) & loM;
             wmask = (wmask & loM) & hiEnable;
         }
 

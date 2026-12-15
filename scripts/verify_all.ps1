@@ -1,4 +1,5 @@
 # RegForge One-Command 8-Gate Full-Stack Verification Script
+param([string]$CoverageDirectory)
 $ErrorActionPreference = "Stop"
 $RepoRoot = Split-Path -Parent $PSScriptRoot
 $OssBin   = "J:\dev\veloformal\.tools\oss-cad-suite\bin"
@@ -10,10 +11,24 @@ if (Test-Path $VerRoot) { $env:VERILATOR_ROOT = $VerRoot }
 Write-Host "=== [1/8] .NET 11 Build & xUnit Test Suite (Core + HSE + CLI + WinForms GUI) ===" -ForegroundColor Cyan
 dotnet build "$RepoRoot\RegForge.slnx" -c Release
 if ($LASTEXITCODE -ne 0) { throw "dotnet build failed" }
-dotnet test  "$RepoRoot\RegForge.slnx" -c Release --no-build
+# Instrument the same test run on request, keeping reports outside source directories.
+$coverageArgs = @()
+if ($CoverageDirectory) {
+    $CoverageDirectory = [IO.Path]::GetFullPath($CoverageDirectory)
+    if (!(Test-Path -LiteralPath $CoverageDirectory -PathType Container)) {
+        if (!(Test-Path -LiteralPath (Split-Path -Parent $CoverageDirectory) -PathType Container)) { throw "Missing coverage parent" }
+        New-Item -ItemType Directory -Path $CoverageDirectory | Out-Null
+    }
+    if (Get-ChildItem -LiteralPath $CoverageDirectory -File -Recurse) { throw "Use a fresh coverage directory" }
+    $coverageArgs = @('--collect', 'XPlat Code Coverage', '--settings', "$RepoRoot/tests/coverage.runsettings", '--results-directory', $CoverageDirectory, '--logger', 'trx')
+}
+dotnet test "$RepoRoot\RegForge.slnx" -c Release --no-build @coverageArgs
 if ($LASTEXITCODE -ne 0) { throw "dotnet test failed" }
+if ($CoverageDirectory -and !(Get-ChildItem -LiteralPath $CoverageDirectory -Filter coverage.cobertura.xml -Recurse -File)) {
+    throw "No Coverlet report found in $CoverageDirectory"
+}
 
-Write-Host "=== [2/8] Regenerate All 5 Multi-Format Examples (20+ Emit Targets Each) ===" -ForegroundColor Cyan
+Write-Host "=== [2/8] Regenerate All 11 Multi-Format Examples (20+ Emit Targets Each) ===" -ForegroundColor Cyan
 $cli = "$RepoRoot\src\RegForge.Cli\bin\Release\net11.0\regforge.exe"
 $examples = @(
     @("01_spacecraft_telemetry.rfg",      "spacecraft_ctrl"),
@@ -30,9 +45,10 @@ $examples = @(
 )
 foreach ($e in $examples) {
     & $cli generate "$RepoRoot\examples\$($e[0])" -o "$RepoRoot\examples\output\$($e[1])" --emit all | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw "Generation failed for $($e[0])" }
 }
 
-Write-Host "=== [3/8] Icarus Verilog Self-Checking Simulation (All 5 Examples: SEU + Scrub + CDC + AXI4-Lite Stall + APB4 + UART RFGP) ===" -ForegroundColor Cyan
+Write-Host "=== [3/8] Icarus Verilog Self-Checking Simulation (All 11 Examples: SEU + Scrub + CDC + AXI4-Lite Stall + APB4 + UART RFGP) ===" -ForegroundColor Cyan
 $simTmp = Join-Path $env:TEMP "regforge_sim"
 New-Item -ItemType Directory -Force -Path $simTmp | Out-Null
 foreach ($e in $examples) {
@@ -153,7 +169,7 @@ foreach ($e in $examples) {
     & $py -m py_compile "$RepoRoot\examples\output\$n\rtl\amaranth\${n}_amaranth.py"
     if ($LASTEXITCODE -ne 0) { throw "Amaranth py_compile failed for $n" }
 }
-Write-Host "Amaranth/nMigen Python HDL wrapper syntax check PASSED for all 9 examples!" -ForegroundColor Green
+Write-Host "Amaranth/nMigen Python HDL wrapper syntax check PASSED for all 11 examples!" -ForegroundColor Green
 
 Write-Host "=== [7/8] Freestanding C++20 Embedded Verification + Static-Allocation ELF Symbol & RAM Audit ===" -ForegroundColor Cyan
 if (Get-Command wsl -ErrorAction SilentlyContinue) {
@@ -202,7 +218,7 @@ if ($LASTEXITCODE -ne 0) { throw "Auto-generated C# HSE physical-unit tests fail
 
 $stbProj = "J:\dev\SharpTestBench\src\SharpTestBench\SharpTestBench.csproj"
 if (Test-Path $stbProj) {
-    Write-Host "=== [BONUS] Compile-Verify All 5 Generated SharpTestBench v0.8 C# Testbenches ===" -ForegroundColor Cyan
+    Write-Host "=== [BONUS] Compile-Verify All 11 Generated SharpTestBench v0.8 C# Testbenches ===" -ForegroundColor Cyan
     $stbTmp = Join-Path $env:TEMP "regforge_stb_verify"
     if (Test-Path $stbTmp) { Remove-Item -Recurse -Force $stbTmp }
     New-Item -ItemType Directory -Force -Path $stbTmp | Out-Null

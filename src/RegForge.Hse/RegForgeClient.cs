@@ -100,6 +100,7 @@ public sealed class RegForgeClient : IDisposable
 
     public ulong[] BurstRead(ulong offset, byte count, bool increment = true)
     {
+        ArgumentOutOfRangeException.ThrowIfZero(count);
         var payload = new byte[6];
         BitConverter.GetBytes(checked((uint)offset)).CopyTo(payload, 0);
         payload[4] = count;
@@ -283,15 +284,15 @@ public sealed class RegForgeClient : IDisposable
         return frame;
     }
 
-    private static void EnsureOk(RfgpFrame resp, string op, int minimumBytes = 1)
+    private static void EnsureOk(RfgpFrame resp, string op, int expectedBytes = 1)
     {
         if (resp.Payload.Length == 0)
             throw new InvalidDataException($"Empty RFGP response payload for {op}.");
         var st = (RfgpStatus)resp.Payload[0];
         if (st != RfgpStatus.Ok)
             throw new InvalidOperationException($"RFGP {op} failed with status {st} (0x{resp.Payload[0]:X2}).");
-        if (resp.Payload.Length < minimumBytes)
-            throw new InvalidDataException($"Short RFGP response for {op}.");
+        if (resp.Payload.Length != expectedBytes)
+            throw new InvalidDataException($"RFGP {op} expected {expectedBytes} response bytes, got {resp.Payload.Length}.");
     }
 
     public void Dispose() => _transport.Dispose();

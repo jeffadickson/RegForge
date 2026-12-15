@@ -173,27 +173,45 @@ public static class Program
 
         for (int i = 1; i < args.Length; i++)
         {
+            // A missing value must never consume another switch as an output path.
+            string Value()
+            {
+                string option = args[i];
+                if (++i >= args.Length || string.IsNullOrWhiteSpace(args[i]) || args[i].StartsWith("--", StringComparison.Ordinal))
+                    throw new ArgumentException($"Missing value for {option}.");
+                return args[i];
+            }
             switch (args[i])
             {
-                case "-o" or "--out" or "--output": outDir = args[++i]; break;
-                case "-P" or "--param": ParseParamOverride(args[++i], paramOverrides); break;
-                case "--diagnostics-format": jsonDiags = args[++i].Equals("json", StringComparison.OrdinalIgnoreCase); break;
-                case "--out-rtl": catDirs["rtl"] = args[++i]; break;
-                case "--out-cpp": catDirs["cpp"] = args[++i]; break;
-                case "--out-c": catDirs["c"] = args[++i]; break;
-                case "--out-docs": catDirs["docs"] = args[++i]; break;
-                case "--out-config": catDirs["config"] = args[++i]; break;
-                case "--out-tb": catDirs["testbench"] = args[++i]; break;
-                case "--out-formal": catDirs["formal"] = args[++i]; break;
-                case "--header-file": cliHeader = File.ReadAllText(args[++i]).TrimEnd(); break;
-                case "--footer-file": cliFooter = File.ReadAllText(args[++i]).TrimEnd(); break;
-                case "--header": cliHeader = args[++i]; break;
-                case "--footer": cliFooter = args[++i]; break;
-                case "--copyright": cliCopy = args[++i]; break;
-                case "--license": cliLic = args[++i]; break;
-                case "--author": cliAuth = args[++i]; break;
-                case "--classification": cliClass = args[++i]; break;
-                case "--emit" or "-e": emitSpec = args[++i]; break;
+                case "-o" or "--out" or "--output": outDir = Value(); break;
+                case "-P" or "--param": ParseParamOverride(Value(), paramOverrides); break;
+                case "--diagnostics-format": jsonDiags = Value().ToLowerInvariant() switch
+                {
+                    "json" => true,
+                    "text" => false,
+                    _ => throw new ArgumentException("Expected json or text diagnostics.")
+                }; break;
+                case "--trace" or "--debug" or "--verbose" or "-v": break;
+                case "--log-file" or "--logforge-url": Value(); break;
+                case "--out-rtl": catDirs["rtl"] = Value(); break;
+                case "--out-cpp": catDirs["cpp"] = Value(); break;
+                case "--out-c": catDirs["c"] = Value(); break;
+                case "--out-docs": catDirs["docs"] = Value(); break;
+                case "--out-config": catDirs["config"] = Value(); break;
+                case "--out-tb": catDirs["testbench"] = Value(); break;
+                case "--out-formal": catDirs["formal"] = Value(); break;
+                case "--header-file": cliHeader = File.ReadAllText(Value()).TrimEnd(); break;
+                case "--footer-file": cliFooter = File.ReadAllText(Value()).TrimEnd(); break;
+                case "--header": cliHeader = Value(); break;
+                case "--footer": cliFooter = Value(); break;
+                case "--copyright": cliCopy = Value(); break;
+                case "--license": cliLic = Value(); break;
+                case "--author": cliAuth = Value(); break;
+                case "--classification": cliClass = Value(); break;
+                case "--emit" or "-e": emitSpec = Value();
+                    if (emitSpec.Split(',').Any(string.IsNullOrWhiteSpace))
+                        throw new ArgumentException("Expected a nonempty list of emission targets.");
+                    break;
                 case "--packing-mode":
                     if (++i >= args.Length) throw new ArgumentException("Missing packing mode.");
                     mode = ParseMode(args[i]);
@@ -212,7 +230,7 @@ public static class Program
                     locked = Path.GetFullPath(args[i]);
                     break;
                 case "--bit-packing":
-                    bitPacking = args[++i].ToLowerInvariant() switch
+                    bitPacking = Value().ToLowerInvariant() switch
                     {
                         "none" => BitPackingMode.None,
                         "packed" or "packed_views" => BitPackingMode.PackedViews,
@@ -220,6 +238,7 @@ public static class Program
                         var v => throw new ArgumentException($"Unknown --bit-packing '{v}'")
                     };
                     break;
+                default: throw new ArgumentException($"Unknown generation option '{args[i]}'.");
             }
         }
 
@@ -593,7 +612,10 @@ block {{name}} {
     }
 }
 """;
-        File.WriteAllText(outPath, template);
+        // Scaffolding creates a source file. Never truncate an existing design.
+        using (var stream = new FileStream(outPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+        using (var writer = new StreamWriter(stream))
+            writer.Write(template);
         Console.WriteLine($"Scaffolded Cameo-Reg specification: {Path.GetFullPath(outPath)}");
         return 0;
     }
@@ -618,7 +640,7 @@ Usage:
   regforge validate  <spec.(rfg|rdl|yaml|json)>
   regforge inspect   <spec.(rfg|rdl|yaml|json)>
   regforge hse       <file.regmap.json> [--sim | --tcp host:port | --serial PORT [--baud N]] [--ping] [--health] [--dump]
-  regforge init      <block_name> [-o file.rfg]
+  regforge init      <block_name> [-o new-file.rfg]
   regforge lsp       (language server over stdio)
   regforge mcp       (MCP server over stdio)
   regforge explorer  <system.hse.json> [explorer.operation [arguments.json]]

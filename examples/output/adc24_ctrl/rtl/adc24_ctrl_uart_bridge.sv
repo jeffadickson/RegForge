@@ -246,6 +246,12 @@ module adc24_ctrl_uart_bridge #(
     endfunction
 
     wire [31:0] cmd_addr32 = {rx_buf[3], rx_buf[2], rx_buf[1], rx_buf[0]};
+    // Keep the carry beyond bit 31. Fixed bursts repeatedly access the start address.
+    localparam [39:0] ADDRESS_STEP = 40'd4;
+    wire [39:0] burst_last_addr = {8'd0, cmd_addr32} + (({32'd0, rx_buf[4]} - 40'd1) * ADDRESS_STEP);
+    wire [9:0] next_addr = burst_incr ? cur_addr + ADDRESS_STEP[9:0] : cur_addr;
+    wire address_overflow = |cmd_addr32[31:10];
+    wire burst_overflow = rx_buf[5][0] ? (|burst_last_addr[39:10]) : address_overflow;
 
     integer ti;
     reg [15:0] c_tmp;
@@ -362,14 +368,10 @@ module adc24_ctrl_uart_bridge #(
                     rx_crc_calc   <= crc16_step(rx_crc_calc, rx_byte);
                     pkt_idx       <= 16'd0;
                     if ({rx_byte, pkt_len[7:0]} == 16'd0) p_state <= P_CRC_HI;
-                    else if ({rx_byte, pkt_len[7:0]} > 16'd72) begin
-                        resp_body[0] = ST_ERR_LEN;
-                        build_tx_frame(pkt_cmd, 8'd1);
-                        p_state <= P_TX_SEND;
-                    end else p_state <= P_PAYLOAD;
+                    else p_state <= P_PAYLOAD;
                 end
                 P_PAYLOAD: if (rx_valid) begin
-                    rx_buf[pkt_idx[6:0]] <= rx_byte;
+                    if (pkt_len <= MAX_PAYLOAD[15:0]) rx_buf[pkt_idx[6:0]] <= rx_byte;
                     rx_crc_calc     <= crc16_step(rx_crc_calc, rx_byte);
                     if (pkt_idx + 16'd1 >= pkt_len) p_state <= P_CRC_HI;
                     else pkt_idx <= pkt_idx + 16'd1;
@@ -382,6 +384,16 @@ module adc24_ctrl_uart_bridge #(
                     rx_crc_got[7:0] <= rx_byte;
                     if ({rx_crc_got[15:8], rx_byte} != rx_crc_calc) begin
                         resp_body[0] = ST_ERR_CRC;
+                        build_tx_frame(pkt_cmd, 8'd1);
+                        p_state <= P_TX_SEND;
+                    end else if (pkt_ver != PROTO_VER) begin
+                        // Only v1 requests may issue bus operations. Reject response frames.
+                        resp_body[0] = ST_ERR_CMD;
+                        build_tx_frame(pkt_cmd, 8'd1);
+                        p_state <= P_TX_SEND;
+                    end else if (pkt_len > MAX_PAYLOAD[15:0] ||
+                            ((pkt_cmd == CMD_PING || pkt_cmd == CMD_HEALTH) && pkt_len != 16'd0)) begin
+                        resp_body[0] = ST_ERR_LEN;
                         build_tx_frame(pkt_cmd, 8'd1);
                         p_state <= P_TX_SEND;
                     end else begin
@@ -420,6 +432,10 @@ module adc24_ctrl_uart_bridge #(
                                 resp_body[0] = ST_ERR_LEN;
                                 build_tx_frame(CMD_READ, 8'd1);
                                 p_state <= P_TX_SEND;
+                            end else if (address_overflow) begin
+                                resp_body[0] = ST_ERR_BUS;
+                                build_tx_frame(pkt_cmd, 8'd1);
+                                p_state <= P_TX_SEND;
                             end else begin
                                 req_valid  <= 1'b1;
                                 req_write  <= 1'b0;
@@ -436,6 +452,10 @@ module adc24_ctrl_uart_bridge #(
                             if (pkt_len != 16'd8) begin
                                 resp_body[0] = ST_ERR_LEN;
                                 build_tx_frame(CMD_WRITE, 8'd1);
+                                p_state <= P_TX_SEND;
+                            end else if (address_overflow) begin
+                                resp_body[0] = ST_ERR_BUS;
+                                build_tx_frame(pkt_cmd, 8'd1);
                                 p_state <= P_TX_SEND;
                             end else begin
                                 req_valid  <= 1'b1;
@@ -454,6 +474,10 @@ module adc24_ctrl_uart_bridge #(
                             if (pkt_len != 16'd6 || rx_buf[4] == 8'd0 || (rx_buf[4] * DATA_BYTES) > (MAX_PAYLOAD - 1)) begin
                                 resp_body[0] = ST_ERR_LEN;
                                 build_tx_frame(CMD_BREAD, 8'd1);
+                                p_state <= P_TX_SEND;
+                            end else if (burst_overflow) begin
+                                resp_body[0] = ST_ERR_BUS;
+                                build_tx_frame(pkt_cmd, 8'd1);
                                 p_state <= P_TX_SEND;
                             end else begin
                                 cur_addr   <= cmd_addr32[9:0];
@@ -474,6 +498,10 @@ module adc24_ctrl_uart_bridge #(
                                 resp_body[0] = ST_ERR_LEN;
                                 build_tx_frame(CMD_BWRITE, 8'd1);
                                 p_state <= P_TX_SEND;
+                            end else if (burst_overflow) begin
+                                resp_body[0] = ST_ERR_BUS;
+                                build_tx_frame(pkt_cmd, 8'd1);
+                                p_state <= P_TX_SEND;
                             end else begin
                                 cur_addr   <= cmd_addr32[9:0];
                                 burst_rem  <= rx_buf[4];
@@ -493,6 +521,10 @@ module adc24_ctrl_uart_bridge #(
                             if (pkt_len != 16'd10) begin
                                 resp_body[0] = ST_ERR_LEN;
                                 build_tx_frame(CMD_RMW, 8'd1);
+                                p_state <= P_TX_SEND;
+                            end else if (address_overflow) begin
+                                resp_body[0] = ST_ERR_BUS;
+                                build_tx_frame(pkt_cmd, 8'd1);
                                 p_state <= P_TX_SEND;
                             end else begin
                                 cur_addr  <= cmd_addr32[9:0];
@@ -540,10 +572,10 @@ module adc24_ctrl_uart_bridge #(
                             p_state <= P_TX_SEND;
                         end else begin
                             burst_idx <= burst_idx + 8'd1;
-                            cur_addr  <= burst_incr ? (cur_addr + 10'd4) : cur_addr;
+                            cur_addr  <= next_addr;
                             req_valid <= 1'b1;
                             req_write <= 1'b0;
-                            req_addr  <= burst_incr ? (cur_addr + 10'd4) : cur_addr;
+                            req_addr  <= next_addr;
                         end
                     end else begin // CMD_WRITE or CMD_BWRITE
                         if (resp_err) resp_status <= ST_ERR_BUS;
@@ -553,10 +585,10 @@ module adc24_ctrl_uart_bridge #(
                             p_state <= P_TX_SEND;
                         end else begin
                             burst_idx <= burst_idx + 8'd1;
-                            cur_addr  <= burst_incr ? (cur_addr + 10'd4) : cur_addr;
+                            cur_addr  <= next_addr;
                             req_valid <= 1'b1;
                             req_write <= 1'b1;
-                            req_addr  <= burst_incr ? (cur_addr + 10'd4) : cur_addr;
+                            req_addr  <= next_addr;
                             req_wstrb <= {3{1'b1}};
                             req_wdata <= unpack_word(rx_buf[6 + (burst_idx + 1)*3], rx_buf[7 + (burst_idx + 1)*3], rx_buf[8 + (burst_idx + 1)*3], rx_buf[9 + (burst_idx + 1)*3], rx_buf[10 + (burst_idx + 1)*3], rx_buf[11 + (burst_idx + 1)*3], rx_buf[12 + (burst_idx + 1)*3], rx_buf[13 + (burst_idx + 1)*3]);
                         end

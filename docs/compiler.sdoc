@@ -1633,3 +1633,36 @@ Logical C, C++ and Rust MMIO accessors shall map only active bytes between logic
 COMMENT: >>>
 Inferred. CHeaderGenerator, CppHeaderGenerator, EcosystemGenerators and UartDebugGenerator. EndianDriverTests, EndianRustTests and EndianUartTests complement EndianRtlTests for RF-BUS-ORDER. See engineering/pages/evidence.md.
 <<<
+
+[REQUIREMENT]
+UID: RF-TEST-PUBLICATION
+STATUS: Draft
+TITLE: Reject malformed publication commands and stale examples
+STATEMENT: >>>
+Generation and audit shall reject unknown options and malformed target selections before publishing. Scaffolding shall preserve existing source files. Verification shall compare each of the eleven single-block examples with its current generator output and require positive completion of each wrapper simulation.
+<<<
+COMMENT: >>>
+Inferred. Program.RunGenerate, scripts/verify_all.ps1 and tests/rtl_verify/verify_multi_hdl_blackboxes.py. CliPublicationTests, ExampleFreshnessTests and GeneratedHostTests. See test-audit.md and engineering/pages/evidence.md.
+<<<
+
+[REQUIREMENT]
+UID: RF-MANIFEST-REPLAY
+STATUS: Draft
+TITLE: Preserve protection and order on manifest replay
+STATEMENT: >>>
+The JSON reader shall preserve supported protection, strobe, clock and ordering settings in emitted register maps and reject conflicting field geometry, reset or hardware access aliases. Artifact audit shall detect altered transfer orders and scrub settings.
+<<<
+COMMENT: >>>
+Inferred. SpecImporters and ArtifactChecks. AuditBoundaryTests, including seeded positive and negative cases. See engineering/pages/evidence.md.
+<<<
+
+[REQUIREMENT]
+UID: RF-RFGP-FRAME-CHECKS
+STATUS: Draft
+TITLE: Check request and reply envelopes before use
+STATEMENT: >>>
+Malformed RFGP requests with an invalid version, direction or command-specific payload length shall not modify register state. UART shall reject out-of-range start addresses and incrementing bursts that would wrap before issuing any bus operation. Host clients shall reject mismatched successful replies. Masked writes shall qualify both enable and data bytes with their strobes.
+<<<
+COMMENT: >>>
+Inferred. UartDebugGenerator, RegForge.Hse and runtime/python/regforge_hse. EndianUartTests, HseBoundaryTests and runtime/python/tests/test_endian.py. See engineering/pages/protocol.md and evidence.md.
+<<<

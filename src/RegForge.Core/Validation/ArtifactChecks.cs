@@ -129,6 +129,13 @@ internal static partial class ArtifactChecks
         Require(root.GetProperty("name").GetString() == b.Name && root.GetProperty("schema_hash_u32").GetUInt32() == b.SchemaHash &&
             root.GetProperty("data_width").GetInt32() == b.DataWidth && root.GetProperty("addr_stride").GetUInt64() == b.AddrStride &&
             registers.Count == b.Registers.Count, "Manifest identity or register count mismatch.");
+        // A copied schema hash cannot certify the word order or the lane count
+        // that the host actually uses when packing a transaction.
+        Require(root.GetProperty("addr_width").GetInt32() == b.AddrWidth &&
+            root.GetProperty("byte_width").GetInt32() == b.ByteWidth &&
+            root.GetProperty("endian").GetString() == Lower(b.Endian) &&
+            root.GetProperty("bus_endian").GetString() == Lower(b.BusEndian) &&
+            root.GetProperty("bit_order").GetString() == Lower(b.BitOrder), "Manifest bus geometry mismatch.");
         foreach (var r in b.Registers)
         {
             var reg = registers[r.Name];
@@ -145,12 +152,17 @@ internal static partial class ArtifactChecks
             CheckPolicy("write_when", r.WriteCondition);
             var fields = reg.GetProperty("fields").EnumerateArray().ToDictionary(f => f.GetProperty("name").GetString()!);
             Require(fields.Count == r.Fields.Count && reg.GetProperty("offset").GetUInt64() == r.Offset &&
+                reg.GetProperty("width").GetInt32() == r.Width &&
                 reg.GetProperty("reset_value").GetUInt64() == r.ResetValue &&
                 reg.GetProperty("lock").GetString() == r.LockName &&
                 (reg.TryGetProperty("alias_of", out var storage) ? storage.GetString() : null) == r.AliasOf &&
                 reg.GetProperty("clock_domain").GetString() == (r.ClockDomain ?? "bus_clk") &&
                 reg.GetProperty("cdc").GetString() == Lower(r.CdcKind) &&
+                reg.GetProperty("cdc_stages").GetInt32() == r.CdcStages &&
                 reg.GetProperty("hardening").GetString() == Lower(r.Hardening) &&
+                reg.GetProperty("scrub").GetBoolean() == r.Scrub &&
+                reg.GetProperty("scrub_mode").GetString() == Lower(r.ScrubMode) &&
+                reg.GetProperty("scrub_period").GetInt32() == r.ScrubPeriod &&
                 reg.GetProperty("write_mask").GetString() == Lower(r.WriteMask), $"Manifest mismatch for {r.Name}.");
             foreach (var f in r.Fields)
             {

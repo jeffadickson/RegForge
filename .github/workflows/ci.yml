@@ -28,7 +28,14 @@ jobs:
       - name: Build & Test .NET Core / HSE / CLI
         run: |
           dotnet build src/RegForge.Cli/RegForge.Cli.csproj -c Release
-          dotnet test tests/RegForge.Tests/RegForge.Tests.csproj -c Release
+          dotnet test tests/RegForge.Tests/RegForge.Tests.csproj -c Release --collect "XPlat Code Coverage" --settings tests/coverage.runsettings --results-directory "$RUNNER_TEMP/coverage"
+
+      - name: Preserve managed line and branch coverage
+        uses: actions/upload-artifact@v4
+        with:
+          name: managed-coverage
+          path: ${{ runner.temp }}/coverage/**/coverage.cobertura.xml
+          if-no-files-found: error
 
       - name: Check all SoC RTL variants and C#, C++, Rust and Python consumers
         run: |
@@ -48,7 +55,7 @@ jobs:
           iverilog -g2012 -Wall -s packing_tb -o "$out/packing.vvp" "$out"/rtl/*.sv tests/conformance/packing_tb.sv
           vvp "$out/packing.vvp"
 
-      - name: Simulate All 6 Generated RTL Examples & 5 Exhaustive Directed Testers (Icarus Verilog)
+      - name: Simulate all 11 generated RTL examples and 7 directed benches (Icarus Verilog)
         run: |
           for ex in spacecraft_ctrl spacewire_dsp minimal_gpio sensor_hub uart_periph watchdog_ctrl adc24_ctrl io_hub startracker_g4 v2_telemetry_hub phased_array_dsp; do
             echo "=== Simulating $ex ==="
@@ -60,6 +67,7 @@ jobs:
           iverilog -g2012 -Wall -o /tmp/d3.vvp examples/output/watchdog_ctrl/rtl/watchdog_ctrl_hardening_prims.sv examples/output/watchdog_ctrl/rtl/watchdog_ctrl_regblock.sv tests/rtl_verify/tb_directed_lock_sequences.sv && vvp /tmp/d3.vvp
           iverilog -g2012 -Wall -o /tmp/d4.vvp examples/output/spacecraft_ctrl/rtl/spacecraft_ctrl_hardening_prims.sv examples/output/spacecraft_ctrl/rtl/spacecraft_ctrl_cdc_prims.sv examples/output/spacecraft_ctrl/rtl/spacecraft_ctrl_regblock.sv examples/output/spacecraft_ctrl/rtl/spacecraft_ctrl_uart_bridge.sv examples/output/spacecraft_ctrl/rtl/spacecraft_ctrl_top.sv tests/rtl_verify/tb_directed_uart_rfgp_and_arbiter.sv && vvp /tmp/d4.vvp
           iverilog -g2012 -Wall -o /tmp/d5.vvp examples/output/watchdog_ctrl/rtl/watchdog_ctrl_hardening_prims.sv examples/output/watchdog_ctrl/rtl/watchdog_ctrl_cdc_prims.sv examples/output/watchdog_ctrl/rtl/watchdog_ctrl_regblock.sv examples/output/watchdog_ctrl/rtl/watchdog_ctrl_cdc_bridge.sv tests/rtl_verify/tb_directed_cdc_and_axi4_stress.sv && vvp /tmp/d5.vvp
+          iverilog -g2012 -Wall -o /tmp/d6.vvp examples/output/io_hub/rtl/io_hub_{hardening_prims,regblock,axi_to_risc,wishbone,spi_slave,ext_chip_adapter}.sv tests/rtl_verify/tb_directed_adapters_fifo_mem.sv && vvp /tmp/d6.vvp
           iverilog -g2012 -Wall -o /tmp/d7.vvp examples/output/io_hub/rtl/io_hub_hardening_prims.sv examples/output/io_hub/rtl/io_hub_regblock.sv examples/output/io_hub/rtl/io_hub_axi4_full.sv examples/output/io_hub/rtl/io_hub_tlul.sv tests/rtl_verify/tb_directed_axi4_full_and_tlul.sv && vvp /tmp/d7.vvp
           mkdir -p /tmp/rf_ghdl && cd /tmp/rf_ghdl
           ghdl -a --std=08 "$GITHUB_WORKSPACE/examples/output/startracker_g4/rtl/vhdl/startracker_g4_regblock.vhd" "$GITHUB_WORKSPACE/tests/rtl_verify/tb_vhdl_startracker_g4.vhd"

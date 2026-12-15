@@ -311,7 +311,27 @@ public static class UartDebugGenerator
 
         // Address is always 32-bit little-endian in RFGP header payload (bytes 0..3)
         sb.AppendLine("    wire [31:0] cmd_addr32 = {rx_buf[3], rx_buf[2], rx_buf[1], rx_buf[0]};");
+        // A legal stride can equal the entire address space. With an 8-bit
+        // nonzero count, start + (count - 1) * stride fits in 40 bits even
+        // for a full 32-bit port. Check before the first transfer, not per beat.
+        sb.AppendLine("    // Keep the carry beyond bit 31. Fixed bursts repeatedly access the start address.");
+        sb.AppendLine($"    localparam [39:0] ADDRESS_STEP = 40'd{block.AddrStride};");
+        sb.AppendLine("    wire [39:0] burst_last_addr = {8'd0, cmd_addr32} + (({32'd0, rx_buf[4]} - 40'd1) * ADDRESS_STEP);");
+        sb.AppendLine($"    wire [{aw - 1}:0] next_addr = burst_incr ? cur_addr + ADDRESS_STEP[{aw - 1}:0] : cur_addr;");
+        sb.AppendLine(aw == 32 ? "    wire address_overflow = 1'b0;"
+            : $"    wire address_overflow = |cmd_addr32[31:{aw}];");
+        sb.AppendLine($"    wire burst_overflow = rx_buf[5][0] ? (|burst_last_addr[39:{aw}]) : address_overflow;");
         sb.AppendLine();
+
+        // Emit after the command-specific length check: data left in rx_buf
+        // from an older frame must never change a malformed packet's status.
+        void RejectAddress(bool burst = false)
+        {
+            sb.AppendLine($"                            end else if ({(burst ? "burst_overflow" : "address_overflow")}) begin");
+            sb.AppendLine("                                resp_body[0] = ST_ERR_BUS;");
+            sb.AppendLine("                                build_tx_frame(pkt_cmd, 8'd1);");
+            sb.AppendLine("                                p_state <= P_TX_SEND;");
+        }
 
         // Task to assemble a complete framed RFGP response packet into tx_buf with CRC-16
         sb.AppendLine("    integer ti;");
@@ -432,14 +452,13 @@ public static class UartDebugGenerator
         sb.AppendLine("                    rx_crc_calc   <= crc16_step(rx_crc_calc, rx_byte);");
         sb.AppendLine("                    pkt_idx       <= 16'd0;");
         sb.AppendLine("                    if ({rx_byte, pkt_len[7:0]} == 16'd0) p_state <= P_CRC_HI;");
-        sb.AppendLine("                    else if ({rx_byte, pkt_len[7:0]} > 16'd72) begin");
-        sb.AppendLine("                        resp_body[0] = ST_ERR_LEN;");
-        sb.AppendLine("                        build_tx_frame(pkt_cmd, 8'd1);");
-        sb.AppendLine("                        p_state <= P_TX_SEND;");
-        sb.AppendLine("                    end else p_state <= P_PAYLOAD;");
+        sb.AppendLine("                    else p_state <= P_PAYLOAD;");
         sb.AppendLine("                end");
         sb.AppendLine("                P_PAYLOAD: if (rx_valid) begin");
-        sb.AppendLine("                    rx_buf[pkt_idx[6:0]] <= rx_byte;");
+        // Drain an oversized frame through its CRC. Early resynchronization
+        // could dispatch an embedded SOF and execute bytes of the rejected
+        // payload. The inter-byte watchdog still handles truncated input.
+        sb.AppendLine("                    if (pkt_len <= MAX_PAYLOAD[15:0]) rx_buf[pkt_idx[6:0]] <= rx_byte;");
         sb.AppendLine("                    rx_crc_calc     <= crc16_step(rx_crc_calc, rx_byte);");
         sb.AppendLine("                    if (pkt_idx + 16'd1 >= pkt_len) p_state <= P_CRC_HI;");
         sb.AppendLine("                    else pkt_idx <= pkt_idx + 16'd1;");
@@ -452,6 +471,16 @@ public static class UartDebugGenerator
         sb.AppendLine("                    rx_crc_got[7:0] <= rx_byte;");
         sb.AppendLine("                    if ({rx_crc_got[15:8], rx_byte} != rx_crc_calc) begin");
         sb.AppendLine("                        resp_body[0] = ST_ERR_CRC;");
+        sb.AppendLine("                        build_tx_frame(pkt_cmd, 8'd1);");
+        sb.AppendLine("                        p_state <= P_TX_SEND;");
+        sb.AppendLine("                    end else if (pkt_ver != PROTO_VER) begin");
+        sb.AppendLine("                        // Only v1 requests may issue bus operations. Reject response frames.");
+        sb.AppendLine("                        resp_body[0] = ST_ERR_CMD;");
+        sb.AppendLine("                        build_tx_frame(pkt_cmd, 8'd1);");
+        sb.AppendLine("                        p_state <= P_TX_SEND;");
+        sb.AppendLine("                    end else if (pkt_len > MAX_PAYLOAD[15:0] ||");
+        sb.AppendLine("                            ((pkt_cmd == CMD_PING || pkt_cmd == CMD_HEALTH) && pkt_len != 16'd0)) begin");
+        sb.AppendLine("                        resp_body[0] = ST_ERR_LEN;");
         sb.AppendLine("                        build_tx_frame(pkt_cmd, 8'd1);");
         sb.AppendLine("                        p_state <= P_TX_SEND;");
         sb.AppendLine("                    end else begin");
@@ -490,6 +519,7 @@ public static class UartDebugGenerator
         sb.AppendLine("                                resp_body[0] = ST_ERR_LEN;");
         sb.AppendLine("                                build_tx_frame(CMD_READ, 8'd1);");
         sb.AppendLine("                                p_state <= P_TX_SEND;");
+        RejectAddress();
         sb.AppendLine("                            end else begin");
         sb.AppendLine($"                                req_valid  <= 1'b1;");
         sb.AppendLine("                                req_write  <= 1'b0;");
@@ -507,6 +537,7 @@ public static class UartDebugGenerator
         sb.AppendLine("                                resp_body[0] = ST_ERR_LEN;");
         sb.AppendLine("                                build_tx_frame(CMD_WRITE, 8'd1);");
         sb.AppendLine("                                p_state <= P_TX_SEND;");
+        RejectAddress();
         sb.AppendLine("                            end else begin");
         sb.AppendLine("                                req_valid  <= 1'b1;");
         sb.AppendLine("                                req_write  <= 1'b1;");
@@ -531,6 +562,7 @@ public static class UartDebugGenerator
         sb.AppendLine("                                resp_body[0] = ST_ERR_LEN;");
         sb.AppendLine("                                build_tx_frame(CMD_BREAD, 8'd1);");
         sb.AppendLine("                                p_state <= P_TX_SEND;");
+        RejectAddress(burst: true);
         sb.AppendLine("                            end else begin");
         sb.AppendLine($"                                cur_addr   <= cmd_addr32[{aw - 1}:0];");
         sb.AppendLine("                                burst_rem  <= rx_buf[4];");
@@ -550,6 +582,7 @@ public static class UartDebugGenerator
         sb.AppendLine("                                resp_body[0] = ST_ERR_LEN;");
         sb.AppendLine("                                build_tx_frame(CMD_BWRITE, 8'd1);");
         sb.AppendLine("                                p_state <= P_TX_SEND;");
+        RejectAddress(burst: true);
         sb.AppendLine("                            end else begin");
         sb.AppendLine($"                                cur_addr   <= cmd_addr32[{aw - 1}:0];");
         sb.AppendLine("                                burst_rem  <= rx_buf[4];");
@@ -570,6 +603,7 @@ public static class UartDebugGenerator
         sb.AppendLine("                                resp_body[0] = ST_ERR_LEN;");
         sb.AppendLine("                                build_tx_frame(CMD_RMW, 8'd1);");
         sb.AppendLine("                                p_state <= P_TX_SEND;");
+        RejectAddress();
         sb.AppendLine("                            end else begin");
         sb.AppendLine($"                                cur_addr  <= cmd_addr32[{aw - 1}:0];");
         sb.AppendLine("                                rmw_mask  <= unpack_word(rx_buf[4], rx_buf[5], rx_buf[6], rx_buf[7], rx_buf[8], rx_buf[9], rx_buf[10], rx_buf[11]);");
@@ -616,10 +650,10 @@ public static class UartDebugGenerator
         sb.AppendLine("                            p_state <= P_TX_SEND;");
         sb.AppendLine("                        end else begin");
         sb.AppendLine("                            burst_idx <= burst_idx + 8'd1;");
-        sb.AppendLine($"                            cur_addr  <= burst_incr ? (cur_addr + {aw}'d{block.AddrStride}) : cur_addr;");
+        sb.AppendLine("                            cur_addr  <= next_addr;");
         sb.AppendLine("                            req_valid <= 1'b1;");
         sb.AppendLine("                            req_write <= 1'b0;");
-        sb.AppendLine($"                            req_addr  <= burst_incr ? (cur_addr + {aw}'d{block.AddrStride}) : cur_addr;");
+        sb.AppendLine("                            req_addr  <= next_addr;");
         sb.AppendLine("                        end");
         sb.AppendLine("                    end else begin // CMD_WRITE or CMD_BWRITE");
         sb.AppendLine("                        if (resp_err) resp_status <= ST_ERR_BUS;");
@@ -629,10 +663,10 @@ public static class UartDebugGenerator
         sb.AppendLine("                            p_state <= P_TX_SEND;");
         sb.AppendLine("                        end else begin");
         sb.AppendLine("                            burst_idx <= burst_idx + 8'd1;");
-        sb.AppendLine($"                            cur_addr  <= burst_incr ? (cur_addr + {aw}'d{block.AddrStride}) : cur_addr;");
+        sb.AppendLine("                            cur_addr  <= next_addr;");
         sb.AppendLine("                            req_valid <= 1'b1;");
         sb.AppendLine("                            req_write <= 1'b1;");
-        sb.AppendLine($"                            req_addr  <= burst_incr ? (cur_addr + {aw}'d{block.AddrStride}) : cur_addr;");
+        sb.AppendLine("                            req_addr  <= next_addr;");
         sb.AppendLine($"                            req_wstrb <= {{{bw}{{1'b1}}}};");
         sb.AppendLine($"                            req_wdata <= unpack_word(rx_buf[6 + (burst_idx + 1)*{bw}], rx_buf[7 + (burst_idx + 1)*{bw}], rx_buf[8 + (burst_idx + 1)*{bw}], rx_buf[9 + (burst_idx + 1)*{bw}], rx_buf[10 + (burst_idx + 1)*{bw}], rx_buf[11 + (burst_idx + 1)*{bw}], rx_buf[12 + (burst_idx + 1)*{bw}], rx_buf[13 + (burst_idx + 1)*{bw}]);");
         sb.AppendLine("                        end");

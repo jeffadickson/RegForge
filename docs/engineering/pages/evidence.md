@@ -1,5 +1,24 @@
 # Verification evidence
 
+## Test audit and failure handling on 2026-12-14
+
+RF-TEST-PUBLICATION, RF-MANIFEST-REPLAY and RF-RFGP-FRAME-CHECKS. Release tree 6b050e6ce6b7e0f0f1def97cbab5eb04340e9752 before adding the discovery table and this entry. Windows, .NET SDK 11.0.101. Ran scripts/verify_all.ps1 -CoverageDirectory $out with the same four external tool families as the byte-order baseline. All eight gates passed. All 749 .NET cases and 22 Python tests passed without skips. The [test inventory](https://github.com/jeffadickson/RegForge/blob/main/docs/test-audit.md) lists the 71 classes, reproduction commands and exclusions. StrictDoc 0.33.1 exported both documents and DocForge built 101 pages.
+
+| Coverlet 10.1.1 scope | Lines before | Lines after | Branches before | Branches after |
+| --- | ---: | ---: | ---: | ---: |
+| Four managed assemblies | 18,883/20,660 (91.40%) | 19,390/20,758 (93.41%) | 12,008/15,800 (76.00%) | 12,463/15,944 (78.17%) |
+| Core | 93.94% | 94.89% | 79.87% | 81.11% |
+| CLI | 40.70% | 70.10% | 29.34% | 50.31% |
+| HSE | 91.42% | 93.53% | 73.34% | 75.36% |
+| Cameo frontend | 84.57% | 84.57% | 61.40% | 61.40% |
+
+The baseline was 90c45f4. Production changes alter the denominators. An earlier settings-only report gave just two covered lines in CameoRegScriptHost despite completed frontend tests. Excluded that report and reran with explicit XPlat collection, matching the baseline collector invocation. CLI Program.cs reached 332/486 lines and 248/507 branches. Remaining gaps include PackingCost (32/135 lines), CameoRegParser (992/1,464 branches) and the GUI, which was outside the collector scope.
+
+- JSON replay used CsCheck with seed 0N0XIzNsQ0O2, 256 protection samples and 128 alias samples. An initial fixture omitted required lock offsets. Corrected the input and reran. A separate manifest test changes eleven properties independently. The audit also exercises a deliberately incorrect mask proof.
+- The generated UART rejected 776 frames across 48 configurations, including narrow and 32-bit address limits. The checks require the correct response status, zero bus requests and unchanged register pins. This extends the 40-case order matrix with eight address-boundary cases. Simulation does not qualify physical serial devices.
+- Python 3.13.15 with coverage.py 7.17.0 ran python -m coverage run --branch --source=runtime/python/regforge_hse -m unittest discover -s runtime/python/tests -v. Covered 979/1,239 lines and 277/414 branches. Seven directed faults were detected separately.
+- Stryker.NET 5.2.0 used an isolated Release copy of RegForge.Hse and HseBoundaryTests. Built the reduced test project first to resolve System.IO.Ports. Ran dotnet stryker using scripts/stryker-hse.json narrowed by character offsets from the first frame-length comparison through the line before expectedCrc in RfgpProtocol.cs (lines 82–85). The first valid sample killed seven of fourteen, with four survivors and three uncovered. After checking both diagnostic lengths and truncation, fourteen of fourteen were killed. Report SHA-256 5E5DDAD7F1F720183D7DF4A3D95D4404659B220AC054E6657C2674923B1CDEC9. This is a bounded sample. Ignored and uncompilable changes outside the selected comparisons are excluded.
+
 ## Byte order across 40 configurations on 2026-12-14
 
 RF-BUS-ORDER, RF-ORDER-INTERCHANGE and RF-ORDER-DRIVERS. Tested tree 87c7ef244a5fef0e1a2e5ce8fa3aaa144fb62361 before this entry. Windows .NET SDK 11.0.101, Release, with the external SystemRDL 1.33.0, OpenTitan regtool and SVD and IP-XACT schema checks enabled. Ran scripts/verify_all.ps1 on an isolated export of the staged sources and pinned dependencies. Its WSL C and C++ scripts use the development checkout. All eight gates passed, including 690 xUnit rows and 13 Python tests with no skips. External Cameo and SharpTestBench builds emitted warnings. StrictDoc 0.33.1 exported both documents. DocForge built 101 pages.

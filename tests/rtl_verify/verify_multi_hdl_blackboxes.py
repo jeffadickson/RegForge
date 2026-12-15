@@ -214,15 +214,18 @@ endmodule
             ep = rtl_dir / extra_sv
             if ep.exists():
                 sv_files.insert(0, str(ep))
-        subprocess.run(["iverilog", "-g2012", "-Wall", "-o", str(vvp_path), *sv_files, str(tb_path)], check=True)
-        res = subprocess.run(["vvp", str(vvp_path)], capture_output=True, text=True)
+        subprocess.run(["iverilog", "-g2012", "-Wall", "-o", str(vvp_path), *sv_files, str(tb_path)], check=True, timeout=120)
+        res = subprocess.run(["vvp", str(vvp_path)], capture_output=True, text=True, timeout=120)
         if res.returncode != 0:
             print(res.stdout, file=sys.stderr)
             print(res.stderr, file=sys.stderr)
             raise RuntimeError(f"vvp failed for {spec['lang']} on {spec['mod']}")
-        for line in res.stdout.splitlines():
-            if "[PASS]" in line:
-                print(line)
+        # An early $finish also returns zero. Require the specific final assertion.
+        markers = [line for line in res.stdout.splitlines() if line.strip().startswith("[PASS]")]
+        expected = f"BlackBox co-sim on {spec['mod']} "
+        if len(markers) != 1 or expected not in markers[0] or spec["lang"] not in markers[0]:
+            raise RuntimeError(f"Missing or ambiguous completion for {spec['lang']} on {spec['mod']}: {res.stdout}")
+        print(markers[0])
 
 
 def main() -> None:

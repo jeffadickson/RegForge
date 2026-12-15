@@ -11,6 +11,7 @@ from .protocol import (
     SOF1,
     RfgpCommand,
     RfgpStatus,
+    UnknownCommandError,
     decode_frame,
     encode_frame,
     pack_word,
@@ -103,16 +104,36 @@ class InMemorySimTransport:
     def exchange_frame(self, tx_frame: bytes) -> bytes:
         try:
             req = decode_frame(tx_frame)
+        except UnknownCommandError:
+            return encode_frame(tx_frame[3], tx_frame[4], bytes([RfgpStatus.ERR_BAD_CMD]), is_response=True)
         except ValueError:
             seq = tx_frame[3] if len(tx_frame) > 3 else 0
-            cmd = RfgpCommand(tx_frame[4]) if len(tx_frame) > 4 else RfgpCommand.PING
+            cmd = tx_frame[4] if len(tx_frame) > 4 else RfgpCommand.PING
             return encode_frame(seq, cmd, bytes([RfgpStatus.ERR_CRC]), is_response=True)
 
         bw = self.manifest.byte_width
         be = self.manifest.is_big_endian
 
+        # Reject malformed commands before touching registers, locks or shadow
+        # stages. A valid frame CRC alone says nothing about command geometry.
+        def reject(status: RfgpStatus) -> bytes:
+            return encode_frame(req.seq, req.cmd, bytes([status]), is_response=True)
+
+        if req.ver_flags != PROTO_VER:
+            return reject(RfgpStatus.ERR_BAD_CMD)
+        expected = {
+            RfgpCommand.PING: 0, RfgpCommand.HEALTH: 0,
+            RfgpCommand.READ_REG: 4, RfgpCommand.WRITE_REG: 5 + bw,
+            RfgpCommand.RMW_REG: 4 + 2 * bw, RfgpCommand.BURST_READ: 6,
+        }.get(req.cmd)
+        if expected is None:
+            return reject(RfgpStatus.ERR_BAD_CMD)
+        if len(req.payload) != expected or (req.cmd == RfgpCommand.BURST_READ and not req.payload[4]):
+            return reject(RfgpStatus.ERR_BAD_LEN)
+
         if req.cmd == RfgpCommand.PING:
-            flags = (1 if be else 0) | (4 if self.manifest.bit_order.lower() == "msb0" else 0)
+            flags = ((1 if be else 0) | (2 if self.manifest.bus_endian.lower() == "big" else 0)
+                     | (4 if self.manifest.bit_order.lower() == "msb0" else 0))
             body = struct.pack("<BBBBI", RfgpStatus.OK, PROTO_VER, bw, flags, self.manifest.schema_hash)
             return encode_frame(req.seq, req.cmd, body, is_response=True)
 
@@ -252,7 +273,9 @@ class InMemorySimTransport:
         if r.uses_upper_half_write_mask:
             half = r.width // 2
             lo_m = (1 << half) - 1
-            wmask = (wmask & lo_m) & ((data >> half) & lo_m)
+            # A write enable is valid only when its own lane and the paired
+            # data lane are both strobed, including write-one-to-clear fields.
+            wmask = (wmask & lo_m) & ((data & wmask) >> half)
 
         # All views reference the same word, including any staged update.
         addr = r.offset

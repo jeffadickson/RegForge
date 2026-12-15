@@ -54,6 +54,7 @@ public static class RfgpProtocol
 
     public static byte[] EncodeFrame(byte seq, RfgpCommand cmd, ReadOnlySpan<byte> payload, bool isResponse = false)
     {
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(payload.Length, (int)ushort.MaxValue);
         var buf = new byte[9 + payload.Length];
         buf[0] = Sof0;
         buf[1] = Sof1;
@@ -69,6 +70,7 @@ public static class RfgpProtocol
         return buf;
     }
 
+    /// <summary>Decode one frame. Stream transports must delimit successive frames first.</summary>
     public static RfgpFrame DecodeFrame(ReadOnlySpan<byte> raw)
     {
         if (raw.Length < 9)
@@ -79,6 +81,8 @@ public static class RfgpProtocol
         int len = raw[5] | (raw[6] << 8);
         if (raw.Length < 9 + len)
             throw new InvalidDataException($"Truncated RFGP frame: expected {9 + len} bytes, got {raw.Length}.");
+        if (raw.Length > 9 + len)
+            throw new InvalidDataException($"Unexpected bytes after RFGP frame: expected {9 + len} bytes, got {raw.Length}.");
 
         ushort expectedCrc = ComputeCrc16(raw.Slice(2, 5 + len));
         ushort gotCrc = (ushort)((raw[7 + len] << 8) | raw[8 + len]);

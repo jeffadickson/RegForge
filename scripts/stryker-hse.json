@@ -1,0 +1,11 @@
+{
+  "stryker-config": {
+    "project": "RegForge.Hse.csproj",
+    "target-framework": "net11.0",
+    "configuration": "Release",
+    "mutate": ["**/RfgpProtocol.cs"],
+    "test-case-filter": "FullyQualifiedName~RegForge.Tests.HseBoundaryTests.",
+    "concurrency": 1,
+    "reporters": ["dots", "json", "cleartext"]
+  }
+}

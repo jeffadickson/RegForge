@@ -121,37 +121,82 @@ public static partial class SpecImporters
                 ulong autoOff = 0;
                 foreach (var r in regs.EnumerateArray())
                 {
+                    // The authoring dialect uses domain. Generated manifests use
+                    // clock_domain and spell the implicit bus domain as bus_clk.
+                    string? domain = r.TryGetProperty("domain", out var authorDomain) ? authorDomain.GetString() : null;
+                    if (r.TryGetProperty("clock_domain", out var generatedDomain))
+                    {
+                        string? clock = generatedDomain.GetString();
+                        if (domain != null && domain != clock)
+                            throw new InvalidDataException("Conflicting domain and clock_domain on JSON register.");
+                        domain = clock == "bus_clk" ? null : clock;
+                    }
                     var reg = new RegisterDef
                     {
                         Name = r.GetProperty("name").GetString() ?? "REG", Span = locations?[block.Registers.Count]?.At("name"),
                         Offset = r.TryGetProperty("offset", out var off) ? ParseUlong(off) : autoOff,
                         Width = r.TryGetProperty("width", out var rw) ? rw.GetInt32() : block.DataWidth,
                         Description = r.TryGetProperty("description", out var rd) ? rd.GetString() ?? "" : "",
-                        Hardening = r.TryGetProperty("hardening", out var rh) ? ParseHardening(rh.GetString()) : HardeningKind.None,
+                        Hardening = r.TryGetProperty("hardening", out var rh) ? ParseHardening(rh.GetString(), strict: true) : HardeningKind.None,
                         Scrub = r.TryGetProperty("scrub", out var rsc) && rsc.GetBoolean(),
+                        ScrubMode = r.TryGetProperty("scrub_mode", out var sm) ? sm.GetString()?.ToLowerInvariant() switch
+                        {
+                            "none" => ScrubMode.None,
+                            "auto" => ScrubMode.Auto,
+                            "periodic" => ScrubMode.Periodic,
+                            _ => throw new InvalidDataException($"Unknown scrub_mode {sm}.")
+                        } : ScrubMode.None,
+                        ScrubPeriod = r.TryGetProperty("scrub_period", out var period) ? period.GetInt32() : 0,
+                        WriteMask = r.TryGetProperty("write_mask", out var wm) ? wm.GetString()?.ToLowerInvariant() switch
+                        {
+                            "bytestrobe" or "byte_strobe" => WriteMaskMode.ByteStrobe,
+                            "upperhalf" or "upper_half" => WriteMaskMode.UpperHalf,
+                            _ => throw new InvalidDataException($"Unknown write_mask {wm}.")
+                        } : WriteMaskMode.ByteStrobe,
                         LockName = r.TryGetProperty("lock", out var rlk) ? rlk.GetString() : null,
-                        ClockDomain = r.TryGetProperty("domain", out var rdm) ? rdm.GetString() : null,
-                        CdcKind = r.TryGetProperty("cdc", out var rcdc) ? ParseCdc(rcdc.GetString()) : CdcKind.None,
+                        ClockDomain = domain,
+                        CdcKind = r.TryGetProperty("cdc", out var rcdc) ? ParseCdc(rcdc.GetString(), strict: true) : CdcKind.None,
                         CdcStages = r.TryGetProperty("cdc_stages", out var rcs) ? rcs.GetInt32() : 2
                     };
                     if (r.TryGetProperty("fields", out var flds) && flds.ValueKind == JsonValueKind.Array)
                     {
                         foreach (var f in flds.EnumerateArray())
                         {
+                            string fieldName = f.GetProperty("name").GetString() ?? "FIELD";
                             int lsb = f.GetProperty("lsb").GetInt32();
-                            int width = f.TryGetProperty("width", out var fw) ? fw.GetInt32() : (f.GetProperty("msb").GetInt32() - lsb + 1);
-                            int msb = lsb + width - 1;
+                            int msb = f.TryGetProperty("width", out var fw)
+                                ? checked(lsb + (fw.GetInt32() - 1))
+                                : f.GetProperty("msb").GetInt32();
+                            if (f.TryGetProperty("msb", out var explicitMsb) && explicitMsb.GetInt32() != msb)
+                                throw new InvalidDataException($"Conflicting width and msb on {reg.Name}.{fieldName}.");
+                            if (msb < lsb)
+                                throw new InvalidDataException($"Invalid field width on {reg.Name}.{fieldName}.");
+
+                            // Compare decoded semantics, not spelling or JSON token type.
+                            // In particular, "r" and "read", or "0xA" and 10, agree.
+                            T Alias<T>(string authored, string emitted, Func<JsonElement, T> parse, T fallback)
+                            {
+                                bool supplied = f.TryGetProperty(authored, out var first);
+                                T value = supplied ? parse(first) : fallback;
+                                if (!f.TryGetProperty(emitted, out var second)) return value;
+                                T other = parse(second);
+                                if (supplied && !EqualityComparer<T>.Default.Equals(value, other))
+                                    throw new InvalidDataException($"Conflicting {authored} and {emitted} on {reg.Name}.{fieldName}.");
+                                return other;
+                            }
                             var fd = new FieldDef
                             {
-                                Name = f.GetProperty("name").GetString() ?? "FIELD", Span = locations?[block.Registers.Count]?["fields"]?[reg.Fields.Count]?.At("name"),
+                                Name = fieldName, Span = locations?[block.Registers.Count]?["fields"]?[reg.Fields.Count]?.At("name"),
                                 Lsb = lsb,
                                 Msb = msb,
                                 // JSON coordinates are physical. Only the displayed range changes.
                                 DeclaredHigh = block.BitOrder == BitOrder.Msb0 ? reg.Width - 1 - msb : msb,
                                 DeclaredLow = block.BitOrder == BitOrder.Msb0 ? reg.Width - 1 - lsb : lsb,
                                 Access = f.TryGetProperty("access", out var fa) ? ParseAccess(fa.GetString()) ?? throw new InvalidDataException($"Unknown access {fa}.") : FieldAccess.Rw,
-                                HwAccess = (f.TryGetProperty("hw", out var fhw) || f.TryGetProperty("hw_access", out fhw)) ? ParseHw(fhw.GetString()) ?? throw new InvalidDataException($"Unknown hardware access {fhw}.") : HwAccess.Read,
-                                ResetValue = (f.TryGetProperty("reset", out var fr) || f.TryGetProperty("reset_value", out fr)) ? ParseUlong(fr) : 0UL,
+                                HwAccess = Alias("hw", "hw_access", static value => ParseHw(value.GetString()) ??
+                                    throw new InvalidDataException($"Unknown hardware access {value}."), HwAccess.Read),
+                                ResetValue = Alias("reset", "reset_value", static value => value.ValueKind == JsonValueKind.Number
+                                    ? value.GetUInt64() : ParseNum(value.GetString() ?? "", strict: true), 0UL),
                                 Description = f.TryGetProperty("description", out var fdesc) ? fdesc.GetString() ?? "" : ""
                             };
                             reg.Fields.Add(fd);
@@ -783,14 +828,18 @@ public static partial class SpecImporters
         return s;
     }
 
-    private static ulong ParseNum(string s)
+    private static ulong ParseNum(string s) => ParseNum(s, strict: false);
+
+    private static ulong ParseNum(string s, bool strict)
     {
         s = Unquote(s).Replace("_", "");
         if (s.StartsWith("0x", StringComparison.OrdinalIgnoreCase))
             return ulong.Parse(s[2..], NumberStyles.HexNumber, CultureInfo.InvariantCulture);
         if (s.StartsWith("0b", StringComparison.OrdinalIgnoreCase))
             return Convert.ToUInt64(s[2..], 2);
-        return ulong.TryParse(s, NumberStyles.Integer, CultureInfo.InvariantCulture, out var v) ? v : 0UL;
+        if (ulong.TryParse(s, NumberStyles.Integer, CultureInfo.InvariantCulture, out var v)) return v;
+        if (strict) throw new InvalidDataException($"Invalid numeric reset '{s}'.");
+        return 0UL;
     }
 
     private static ulong ParseUlong(JsonElement el) =>
@@ -830,29 +879,36 @@ public static partial class SpecImporters
 
     private static LockMode ParseLockMode(string? s) => (s ?? "").ToLowerInvariant() switch
     {
-        "auto_relock" or "auto_relock_after_write" => LockMode.AutoRelockAfterWrite,
-        "lock_until_reset" or "regwen" => LockMode.LockUntilReset,
-        _ => LockMode.Sticky
+        "auto_relock" or "auto_relock_after_write" or "autorelockafterwrite" => LockMode.AutoRelockAfterWrite,
+        "lock_until_reset" or "lockuntilreset" or "regwen" => LockMode.LockUntilReset,
+        "sticky" => LockMode.Sticky,
+        _ => throw new InvalidDataException($"Unknown lock mode '{s}'.")
     };
 
-    private static HardeningKind ParseHardening(string? s) => (s ?? "").ToLowerInvariant() switch
+    // A supplied JSON setting is an explicit contract. Keep the legacy native
+    // RDL and YAML readers' separate diagnostic policies for unrecognized values.
+    private static HardeningKind ParseHardening(string? s, bool strict = false) => (s ?? "").ToLowerInvariant() switch
     {
-        "parity" or "parity_even" => HardeningKind.ParityEven,
-        "parity_odd" => HardeningKind.ParityOdd,
-        "secded" or "secded_hsiao" or "hsiao" => HardeningKind.SecdedHsiao,
-        "secded_hamming" or "hamming" => HardeningKind.SecdedHamming,
+        "parity" or "parity_even" or "parityeven" => HardeningKind.ParityEven,
+        "parity_odd" or "parityodd" => HardeningKind.ParityOdd,
+        "secded" or "secded_hsiao" or "secdedhsiao" or "hsiao" => HardeningKind.SecdedHsiao,
+        "secded_hamming" or "secdedhamming" or "hamming" => HardeningKind.SecdedHamming,
         "tmr" => HardeningKind.Tmr,
         "shadow" or "shadowed" => HardeningKind.Shadow,
+        "none" => HardeningKind.None,
+        _ when strict => throw new InvalidDataException($"Unknown hardening '{s}'."),
         _ => HardeningKind.None
     };
 
-    private static CdcKind ParseCdc(string? s) => (s ?? "").ToLowerInvariant() switch
+    private static CdcKind ParseCdc(string? s, bool strict = false) => (s ?? "").ToLowerInvariant() switch
     {
-        "sync_ff" or "2ff" => CdcKind.SyncFf,
-        "toggle" or "toggle_pulse" => CdcKind.TogglePulse,
+        "sync_ff" or "syncff" or "2ff" => CdcKind.SyncFf,
+        "toggle" or "toggle_pulse" or "togglepulse" => CdcKind.TogglePulse,
         "gray" => CdcKind.Gray,
-        "mcp" or "mcp_handshake" => CdcKind.McpHandshake,
+        "mcp" or "mcp_handshake" or "mcphandshake" => CdcKind.McpHandshake,
         "mailbox" or "bus_mailbox" => CdcKind.Mailbox,
+        "none" => CdcKind.None,
+        _ when strict => throw new InvalidDataException($"Unknown CDC '{s}'."),
         _ => CdcKind.None
     };
 

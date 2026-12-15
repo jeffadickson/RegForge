@@ -100,7 +100,9 @@ out/<block>/
 ### 2.1 Top-Level Attributes
 
 #### `@regblock(...)`
-Configures block geometry, buses, endianness, reset style, vendor attributes, and whole-block CDC bridging:
+Choose the logical word first. `bit_order` changes the field labels. `endian` sets byte order by address. `bus_endian` maps addresses to lanes and defaults to `endian`. For logical 0x4536271A with big logical and little bus order, expect bus word 0x1A273645 and strobe 1000 for the logical low byte. See the [lane table and worked examples](engineering/pages/lanes.md).
+
+The block also controls geometry, bus selection, reset style, vendor attributes and whole-block CDC bridging.
 
 | Attribute | Values / Example | Description |
 | :--- | :--- | :--- |
@@ -439,9 +441,11 @@ regforge validate  <spec> [-P KEY=VAL] [--diagnostics-format json]
 regforge inspect   <spec>
 regforge translate <input> [--from peakrdl|hdl-registers|opentitan|yaml|json|cameo] [--to cameo|...] [-o out]
 regforge hse       <manifest.regmap.json> [--sim | --tcp host:port | --serial PORT [--baud N]] [--ping] [--health] [--dump]
-regforge init      <block_name> [-o file.rfg]
+regforge init      <block_name> [-o new-file.rfg]
 regforge llm-guide
 ```
+
+Use a new file for `init`. It refuses to overwrite an existing source. Generation and audit reject unknown switches, empty entries in the emission list and invalid diagnostic formats. Use `--header-file` or `--footer-file` for literal content starting with two hyphens. See [verification scope and reproduction](test-audit.md).
 
 ### Useful CLI Options
 - `--emit <list>`: Comma-separated subset of `verilog, vhdl, chisel, spinalhdl, amaranth, clash, axi4_lite, axi4_full, apb4, risc, wishbone, tlul, spi_slave, ext_chip, uart, cdc_bridge, constraints, tb, cocotb, sharptestbench, formal, uvm, cpp, c, rust, svd, json, html, md, adoc, rst, tex, csv, wavedrom, ipxact, svg, docs, all`.

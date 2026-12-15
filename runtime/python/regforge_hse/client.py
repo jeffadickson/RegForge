@@ -6,7 +6,7 @@ from pathlib import Path
 import struct
 from typing import Dict, List
 
-from .protocol import RfgpCommand, RfgpStatus, decode_frame, encode_frame, pack_word, unpack_word
+from .protocol import PROTO_VER, RESP_FLAG, RfgpCommand, RfgpStatus, decode_frame, encode_frame, pack_word, unpack_word
 from .regmap import FieldSpec, RegMapManifest, RegisterSpec
 
 
@@ -103,25 +103,31 @@ class RegForgeDevice:
     def from_manifest(cls, path: str | Path, transport) -> "RegForgeDevice":
         return cls(RegMapManifest.load(path), transport)
 
-    def _send(self, cmd: RfgpCommand, payload: bytes = b""):
+    def _send(self, cmd: RfgpCommand, payload: bytes = b"", *, reply_bytes: int = 1):
         self._seq = (self._seq + 1) & 0xFF
         tx = encode_frame(self._seq, cmd, payload, is_response=False)
         rx = self._transport.exchange_frame(tx)
         frame = decode_frame(rx)
+        if frame.ver_flags != (PROTO_VER | RESP_FLAG) or frame.cmd != cmd:
+            raise RuntimeError(f"Expected an RFGP v1 response to {cmd.name}")
         if frame.seq != self._seq:
             raise RuntimeError(f"RFGP seq mismatch: sent {self._seq}, got {frame.seq}")
         if not frame.payload or frame.payload[0] != RfgpStatus.OK:
             st = RfgpStatus(frame.payload[0]) if frame.payload else RfgpStatus.ERR_TIMEOUT
             raise RuntimeError(f"RFGP {cmd.name} failed: {st.name}")
+        # An error response may contain only status. A successful response has
+        # a fixed shape, even though int.from_bytes accepts a short slice.
+        if len(frame.payload) != reply_bytes:
+            raise RuntimeError(f"RFGP {cmd.name} expected {reply_bytes} response bytes, got {len(frame.payload)}")
         return frame
 
     def ping(self) -> PingInfo:
-        resp = self._send(RfgpCommand.PING)
+        resp = self._send(RfgpCommand.PING, reply_bytes=8)
         _, ver, dbytes, flags, shash = struct.unpack("<BBBBI", resp.payload[:8])
         return PingInfo(ver, dbytes, flags, shash, shash == self.manifest.schema_hash)
 
     def read_health(self) -> HealthInfo:
-        resp = self._send(RfgpCommand.HEALTH)
+        resp = self._send(RfgpCommand.HEALTH, reply_bytes=9)
         return HealthInfo(*resp.payload[1:9])
 
     def _select_member(self, name: str, index: int) -> int:
@@ -143,7 +149,7 @@ class RegForgeDevice:
         self.write_raw(self._select_member(name, index), value, wstrb)
 
     def read_raw(self, offset: int) -> int:
-        resp = self._send(RfgpCommand.READ_REG, struct.pack("<I", offset))
+        resp = self._send(RfgpCommand.READ_REG, struct.pack("<I", offset), reply_bytes=1 + self.manifest.byte_width)
         return unpack_word(resp.payload[1 : 1 + self.manifest.byte_width], self.manifest.is_big_endian)
 
     def write_raw(self, offset: int, value: int, wstrb: int = 0xFF) -> None:
@@ -155,13 +161,16 @@ class RegForgeDevice:
         bw = self.manifest.byte_width
         be = self.manifest.is_big_endian
         payload = struct.pack("<I", offset) + pack_word(mask, bw, be) + pack_word(value, bw, be)
-        resp = self._send(RfgpCommand.RMW_REG, payload)
+        resp = self._send(RfgpCommand.RMW_REG, payload, reply_bytes=1 + bw)
         return unpack_word(resp.payload[1 : 1 + bw], be)
 
     def burst_read(self, offset: int, count: int, increment: bool = True) -> List[int]:
         bw = self.manifest.byte_width
         be = self.manifest.is_big_endian
-        resp = self._send(RfgpCommand.BURST_READ, struct.pack("<IBB", offset, count, 1 if increment else 0))
+        if not 1 <= count <= 255:
+            raise ValueError("RFGP burst count must be 1..255")
+        resp = self._send(RfgpCommand.BURST_READ, struct.pack("<IBB", offset, count, 1 if increment else 0),
+                          reply_bytes=1 + count * bw)
         return [unpack_word(resp.payload[1 + i * bw : 1 + (i + 1) * bw], be) for i in range(count)]
 
     def unlock(self, lock_name: str) -> None:
