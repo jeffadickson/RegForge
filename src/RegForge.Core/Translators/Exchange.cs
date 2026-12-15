@@ -226,6 +226,19 @@ public sealed class TranslationRegistry
             map = Read(from, source, o);
             if (!_writers.TryGetValue(to, out var writer)) throw new InvalidDataException($"Unknown output format '{to}'.");
             bool platform = to.ToLowerInvariant() is "dtsi" or "vivado" or "platform-designer";
+            // The OpenTitan writers preserve x. Device trees only describe the window. Other writers
+            // require concrete numbers. Even allow-loss cannot choose a reset.
+            if (!to.Equals("exchange", StringComparison.OrdinalIgnoreCase) &&
+                to.ToLowerInvariant() is not ("dtsi" or "hjson" or "opentitan" or "reggen"))
+            {
+                int prior = map.Losses.Count;
+                foreach (var word in map.Block.Registers)
+                foreach (var field in word.Fields)
+                    if (!field.ResetOrUnknown.HasValue)
+                        map.Losses.Add(new(word.Name + "." + field.Name, "reset", "x", "numeric reset required"));
+                if (map.Losses.Count != prior)
+                    throw new InvalidDataException("Resolve unknown reset values before numeric export.");
+            }
             // A packaging recipe relies on generated RTL. An imported OpenTitan
             // enable is metadata only, so otherwise a write could bypass its gate.
             if (platform && !to.Equals("dtsi", StringComparison.OrdinalIgnoreCase))
@@ -273,7 +286,7 @@ public sealed class TranslationRegistry
         {
             using var stream = File.OpenRead(path);
             var map = Standard().Read(format, stream, new(path));
-            if (map.Properties.Count > 0 || map.Losses.Count > 0)
+            if (map.Properties.Count > 0 || map.Losses.Count > 0 || map.Block.Registers.Any(w => w.UnknownResetMask != 0))
                 throw new InvalidDataException("Native lowering would discard properties or unknown values. Use translate to review the loss ledger.");
             return (map.Block, []);
         }

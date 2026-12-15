@@ -1,0 +1,30 @@
+{
+  name: "unknown_reset",
+  cip_id: "99",
+  version: "1.0.0",
+  clocking: [{clock: "clk_i", reset: "rst_ni", primary: true}],
+  bus_interfaces: [{protocol: "tlul", direction: "device"}],
+  regwidth: "32",
+  registers: [
+    {name: "LOCAL", desc: "Local storage.", swaccess: "rw", hwaccess: "hro",
+      fields: [
+        {name: "UNSPEC", desc: "Explicitly unknown.", bits: "0", resval: "x"},
+        {name: "DEFAULTED", desc: "Ordinary zero default.", bits: "3:1"},
+        {name: "MODE", desc: "Known mode.", bits: "7:4", resval: "10"}
+      ]},
+    {name: "SENSE", desc: "External status.", hwext: true, swaccess: "ro", hwaccess: "hwo",
+      fields: [
+        {name: "RAW", desc: "No external default.", bits: "3:0"},
+        {name: "VALID", desc: "Explicitly unknown.", bits: "4", resval: "x"},
+        {name: "ID", desc: "Known ID.", bits: "15:8", resval: "18"}
+      ]},
+    {multireg: {name: "SLOT", desc: "Five compact slots.", count: "5", cname: "SLOT",
+      compact: true, swaccess: "rw", hwaccess: "hro",
+      fields: [{name: "DATA", desc: "Unknown slot.", bits: "7:4", resval: "x"}]}},
+    {name: "INHERIT", desc: "Register reset takes precedence.", swaccess: "rw", hwaccess: "hro", resval: "0x35",
+      fields: [
+        {name: "LOW", desc: "Inherit low bits.", bits: "3:0", resval: "x"},
+        {name: "HIGH", desc: "Inherit high bits.", bits: "7:4"}
+      ]}
+  ]
+}

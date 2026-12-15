@@ -249,7 +249,7 @@ module startracker_g4_shadow_reg #(
                 // Software read cancels pending first-phase write
                 q_shadow <= q_committed;
                 staged_q <= 1'b0;
-            end else if (we) begin
+            end else if (we && !stg_err) begin
                 if (!staged_q) begin
                     q_shadow <= d;
                     staged_q <= 1'b1;

@@ -318,6 +318,12 @@ public static class UtilityTranslators
                 string fieldList = ExtractBalanced(obj, fieldsStart, '[', ']');
                 metadata = obj.Remove(fieldsStart, fieldList.Length + 1);
             }
+            // The lightweight reader has no expression or array elaborator.
+            // Reject template-only interpretations that would invent reset words.
+            if (Regex.IsMatch(metadata, @"(?:^|[{\n,])\s*""?(?:multireg|resval)""?\s*:"))
+                return (new RegisterBlock(), [new(DiagnosticSeverity.Error, "TR102",
+                    "Use opentitan-full for multiregs and register-level resets.", At(origin))]);
+            bool external = Regex.IsMatch(metadata, @"\bhwext\s*:\s*""?true\b", RegexOptions.IgnoreCase);
             string regSw = ExtractHjsonStr(metadata, "swaccess") ?? ExtractHjsonBare(metadata, "swaccess") ?? "rw";
             string regHw = ExtractHjsonStr(metadata, "hwaccess") ?? ExtractHjsonBare(metadata, "hwaccess") ?? "hro";
             string? regwen = ExtractHjsonStr(obj, "regwen");
@@ -338,7 +344,7 @@ public static class UtilityTranslators
 
             var reg = new RegisterDef
             {
-                Name = rName, Span = At(origin),
+                Name = rName, Span = At(origin), IsExternal = external,
                 Offset = off,
                 Width = block.DataWidth,
                 Description = rDesc,
@@ -370,7 +376,22 @@ public static class UtilityTranslators
                             return (new RegisterBlock(), diags);
                         }
                         string fDesc = ExtractHjsonStr(fObj, "desc") ?? "";
-                        ulong resval = ParseNum(ExtractHjsonStr(fObj, "resval") ?? ExtractHjsonBare(fObj, "resval") ?? "0");
+                        // Match a complete literal. Reading just the first digits
+                        // of a reset expression would silently change the value.
+                        var reset = Regex.Match(fObj, @"(?:^|[{\n,])\s*""?resval""?\s*:\s*([^,\r\n}]*)");
+                        string? literal = !reset.Success ? null :
+                            Unquote(reset.Groups[1].Value.Trim());
+                        ulong? resval;
+                        try
+                        {
+                            resval = literal == "x" || literal == null && external
+                                ? null : TranslationRegistry.Number(literal ?? "0");
+                        }
+                        catch (Exception e) when (e is FormatException or OverflowException or ArgumentException)
+                        {
+                            return (new RegisterBlock(), [new(DiagnosticSeverity.Error, "TR102",
+                                $"Invalid reset on {rName}.{fName}. Use opentitan-full for expressions.", span)]);
+                        }
 
                         reg.Fields.Add(new FieldDef
                         {
@@ -381,7 +402,7 @@ public static class UtilityTranslators
                             DeclaredLow = lsb,
                             Access = access,
                             HwAccess = hardware,
-                            ResetValue = resval,
+                            ResetOrUnknown = resval,
                             Description = fDesc
                         });
                         fi++;
@@ -622,6 +643,7 @@ public static class UtilityTranslators
             sb.AppendLine("    {");
             sb.AppendLine($"      name: \"{r.Name}\",");
             sb.AppendLine($"      desc: \"{EscStr(r.Description)}\",");
+            if (r.IsExternal) sb.AppendLine("      hwext: true,");
             if (r.Hardening == HardeningKind.Shadow) sb.AppendLine("      shadowed: \"true\",");
             if (!string.IsNullOrEmpty(r.LockName)) sb.AppendLine($"      regwen: \"{r.LockName}\",");
             sb.AppendLine("      fields: [");
@@ -647,7 +669,7 @@ public static class UtilityTranslators
                     HwAccess.None => "none",
                     _ => throw AccessLoss("OpenTitan", r, f)
                 };
-                sb.AppendLine($"        {{ bits: \"{bits}\", name: \"{f.Name}\", swaccess: \"{sw}\", hwaccess: \"{hw}\", resval: \"0x{f.ResetValue:X}\", desc: \"{EscStr(f.Description)}\" }},");
+                sb.AppendLine($"        {{ bits: \"{bits}\", name: \"{f.Name}\", swaccess: \"{sw}\", hwaccess: \"{hw}\", resval: \"{(f.ResetOrUnknown is ulong reset ? $"0x{reset:X}" : "x")}\", desc: \"{EscStr(f.Description)}\" }},");
             }
             sb.AppendLine("      ]");
             sb.AppendLine("    },");

@@ -55,13 +55,21 @@ internal static class OpenTitanResetWords
             if (Require(prefix + "OFFSET") != word.Offset)
                 throw new InvalidDataException($"regtool -D disagrees with the address of {word.Name}.");
             ulong expected = Require(prefix + "RESVAL");
-            if (word.ResetValue == expected) continue;
+            // The header fills unknown fields with zero. These placeholders
+            // cannot establish a numeric reset for an unspecified field.
+            if ((expected & word.UnknownResetMask) != 0)
+                throw new InvalidDataException($"regtool -D sets unknown reset bits on {word.Name}.");
+            ulong known = 0;
+            foreach (var field in word.Fields)
+                if (field.ResetOrUnknown is ulong value) known |= value << field.Lsb;
+            if (known == expected) continue;
             if (!repeated.Contains(word))
                 throw new InvalidDataException($"regtool -D disagrees with the reset of {word.Name}.");
 
             ulong rebuilt = 0;
             foreach (var field in word.Fields)
             {
+                if (!field.ResetOrUnknown.HasValue) continue;
                 ulong reset = (expected >> field.Lsb) & field.RawMask;
                 rebuilt |= reset << field.Lsb;
                 changes.Add((field, reset));

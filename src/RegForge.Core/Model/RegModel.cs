@@ -233,7 +233,18 @@ public sealed class FieldDef
     public ulong RawMask => Width >= 64 ? ulong.MaxValue : (1UL << Width) - 1UL;
     public FieldAccess Access { get; set; } = FieldAccess.Rw;
     public HwAccess HwAccess { get; set; } = HwAccess.Read;
-    public ulong ResetValue { get; set; }
+    /// <summary>Field-local reset, or null for an unknown interchange reset.
+    /// Native fields default to zero. Assign ResetValue to resolve an unknown.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public ulong? ResetOrUnknown { get; internal set; } = 0;
+
+    /// <summary>Numeric reset. Inspect ResetOrUnknown before consuming imported data.</summary>
+    /// <exception cref="InvalidOperationException">No numeric reset was supplied.</exception>
+    public ulong ResetValue
+    {
+        get => ResetOrUnknown ?? throw new InvalidOperationException($"Unknown reset on field {Name}.");
+        set => ResetOrUnknown = value;
+    }
     /// <summary>Optional unsigned hexadecimal reset on a logical field before word expansion.</summary>
     public string? WideResetHex { get; set; }
     public string? EnumType { get; set; }
@@ -349,6 +360,12 @@ public sealed class RegisterDef
     public List<FieldDef> Fields { get; } = [];
     public SourceSpan? Span { get; set; }
 
+    /// <summary>Physical mask of fields with unspecified reset values. Excludes padding.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public ulong UnknownResetMask => Fields.Where(f => !f.ResetOrUnknown.HasValue)
+        .Aggregate(0UL, (mask, f) => mask | f.Mask);
+
+    /// <summary>Combined physical reset. Throws when a field has an unknown reset.</summary>
     public ulong ResetValue
     {
         get

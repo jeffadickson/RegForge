@@ -1,5 +1,33 @@
 # Verification evidence
 
+## OpenTitan unknown resets and shadow recovery on 2026-12-14
+
+Windows SDK 11.0.101, tree `c9f1a2a6e443ba4588fab2e99f6bbdce6fe7275b` before this entry. The first suite found two stale shadow outputs in GeneratorContractTests. Regenerating spacecraft_ctrl and startracker_g4 with the Release CLI and `--emit all` changed one write condition in each. With the upstream compiler, both schemas and regtool enabled, `./scripts/verify_all.ps1` passed all eight gates, 590 xUnit passes with zero skips, 13 Python passes and 240 directed TMR, parity and shadow checks. The solution build reported zero warnings and errors. StrictDoc 0.33.1 exported both documents and DocForge built 101 pages.
+
+### G62 transaction comparison
+
+Following the [shadow replay](shadow.md) with pinned OpenTitan 3310e7c and Verilator 5.020 on Ubuntu 24.04, the old primitive accepted a first write at step 4108 after the idle replica upset. The generator now inhibits writes while the storage error is asserted. The corrected simulation passed 4,114 cycles with seed `0x8dad734b`, 370 commits, 586 mismatched writes, 305 read cancellations, 300 staged idle holds and 265 reset cycles. A fault on the second write in the negative control failed at step 3. A fresh run in 929,948 bytes of NTFS scratch reproduced both results without the exFAT Make timestamp warning.
+
+The comparison samples the update error relative to its transaction, before the edge for OpenTitan and after it for RegForge. It covers full-word 32-bit software RW, common reset, and idle replica corruption. It excludes simultaneous reads and writes, separate replica resets, hardware updates and whole-device behavior. The comparison runner and RTL were not instrumented for line coverage.
+
+### G62 unknowns
+
+With `regtool -j`, `-D` and `-r` on [the reset example](translate.md), the header words were 0xA0, 0x1200, 0, 0 and 0x35. Exchange replay retained eight unknown fields, including the five compact slots. The CLI refused conversion of this file to CSV under `--allow-loss` and preserved an existing destination. A separate copy passed 10/10 OpenTitanUnknownTests. Replacing the OpenTitan reader's unknown field assignment with numeric zero caused 9/10 to fail. This is one directed mutation. The seeded conversion suite ran with its default seed `0N0XIzNsQ0O2`. No new Stryker campaign ran.
+
+Coverlet 10.1.1 passed 141/141 using `dotnet test tests/RegForge.Tests -c Release --no-restore -m:3 --filter "FullyQualifiedName~ExchangeTests|FullyQualifiedName~TranslationMatrixTests|FullyQualifiedName~DeepAuditTests|FullyQualifiedName~RdlGeometryTests|FullyQualifiedName~NativeRdlLocationTests|FullyQualifiedName~TranslationLocationTests|FullyQualifiedName~OpenTitan|FullyQualifiedName~InterchangeQualificationTests" --collect "XPlat Code Coverage"` with the test adapter path and Core filter. Counts include nested types and exclude external tools.
+
+| Class | Lines | Branches |
+|---|---|---|
+| FieldDef | 36/44 | 16/44 |
+| RegisterDef | 49/50 | 3/4 |
+| TranslationRegistry | 120/136 | 151/169 |
+| ReferenceInterchange | 289/298 | 303/350 |
+| UtilityTranslators | 418/554 | 364/559 |
+| OpenTitanResetWords | 50/50 | 48/48 |
+| DesignRuleChecker | 101/459 | 106/328 |
+| SemanticRegisterCheck | 92/97 | 69/78 |
+| HardeningPrimitives | 81/263 | 9/38 |
+
 ## Register identity and write enables on 2026-12-14
 
 Tested tree `d119fd1190b59f25bfd8bd3edc85ecca4bfa780c` before this entry, Windows SDK 11.0.101. With systemrdl-compiler 1.33.0, regtool 3310e7c and both XML schemas enabled, `./scripts/verify_all.ps1` passed all eight gates, 580 xUnit tests with zero skips and 13 Python tests. This included TranslationFuzzTests with default seed `0N0XIzNsQ0O2`. The solution built with zero warnings. A separate SharpTestBench build emitted 440 warnings. StrictDoc 0.33.1 exported both documents and DocForge built 101 pages.

@@ -100,7 +100,7 @@ The `exchange` target is a versioned RegForge interchange document. It stores th
 | SV, Verilog, VHDL | Put `// @regforge rw offset=0x10 reset=4` or `-- @regforge ro` after one scalar or constant descending vector declaration. | The scanner ignores strings and block comments. It does not elaborate parameter expressions or infer addresses from arbitrary HDL. |
 | CMSIS-SVD | Import devices, peripherals, clusters, registers, and fields. Defaults flow to descendants. | Byte addressing, sibling derivedFrom, bounded zero-based dimensions and constant offsets. Unsupported overrides and unknown reset bits require review. |
 | IP-XACT | Use a 1685-2014 component containing a single memoryMap with named address blocks and nested register files. | Numeric, byte-addressed offsets. Each register can be at most 64 bits. Mixed bus widths, conditional semantics and 2022 namespace input are outside this profile. |
-| OpenTitan | Select `--from reggen-json` for upstream canonical JSON or `--from opentitan-full --tool ABSOLUTE_EXECUTABLE` for an executable regtool supporting `-j`. | Select a named interface with `--top`. Supports reserved slots, skipto, power-of-two windows and numeric multiregs. Compact arrays share a write enable and have one field per element. Noncompact arrays can use indexed one-bit REGWEN controls. Unresolved values and unknown resets fail. Extension values and REGWEN metadata do not implement REGWEN hardware. |
+| OpenTitan | Select `--from reggen-json` for upstream canonical JSON or `--from opentitan-full --tool ABSOLUTE_EXECUTABLE` for an executable regtool supporting `-j`. | Select a named interface with `--top`. Supports reserved slots, skipto, power-of-two windows and numeric multiregs. Compact arrays share a write enable and have one field per element. Noncompact arrays can use indexed one-bit REGWEN controls. Field reset `x` survives exchange. Unresolved expressions fail. Extension values and REGWEN metadata do not implement REGWEN hardware. |
 
 The exchange profile also records commit and snapshot group names, logical wide-register names, total bits and word indices. A target that drops these features reports a loss for each affected word.
 
@@ -152,6 +152,34 @@ if ($LASTEXITCODE) { throw 'Indexed array translation failed' }
 ```
 
 `PORT` uses `multireg_idx + 2`. Its two words at offsets 0 and 4 reset to 2 and 3. `SLOT` uses `multireg_idx + 5`. Its five field values 5 through 9 pack into words at offsets 8 and 12 with resets `0x201c1814` and `0x24`. The upstream JSON template alone shows only 2 and 5.
+
+#### Preserve unknown reset bits
+
+Use `examples/interchange/unknown_reset.hjson` to distinguish requirements on reset from incidental values in generated headers. Following the [pinned OpenTitan field rules](https://github.com/lowRISC/opentitan/blob/3310e7c95d005a0ef5b6e8a1576e52daae6b083a/util/reggen/field.py), an explicit numeric register reset supplies unspecified field values. Otherwise an ordinary omitted field defaults to zero, while an omitted external field or an explicit field `x` remains unknown. A conflicting numeric field is invalid.
+
+```powershell
+foreach ($dir in @($demo, $out, $bin)) {
+    if (!(Test-Path -LiteralPath $dir -PathType Container)) { throw $dir }
+}
+$source = Join-Path $demo 'unknown_reset.hjson'
+dotnet "$bin/regforge.dll" translate $source --from opentitan-full --tool $tool --to exchange -o "$out/resets.json"
+if ($LASTEXITCODE) { throw 'Reset translation failed' }
+(Get-Content -LiteralPath "$out/resets.json" -Raw | ConvertFrom-Json).registers[0].fields
+```
+
+| Register | Unknown physical bits | Expected values |
+|---|---|---|
+| LOCAL | 0x00000001 | UNSPEC is x, DEFAULTED is zero, MODE is 10 |
+| SENSE | 0x0000001F | RAW and VALID are x, ID is 18 |
+| SLOT_0 | 0xF0F0F0F0 | Four packed fields are x |
+| SLOT_1 | 0x000000F0 | The final field is x |
+| INHERIT | 0 | LOW is 5, HIGH is 3 |
+
+The lightweight Hjson profiles also preserve field-level x and reject unsupported reset expressions. Use the full importer for multiregs and whole-register resets. A simple Hjson writer can preserve x where the remaining metadata fits. Check the loss ledger for other properties before publication.
+
+Exchange represents an unknown field with `"reset":"x"`. A missing exchange reset is invalid. Keep the unknown explicit until a hardware specification supplies a value. The C header may show zero placeholders at those positions. In C#, inspect `FieldDef.ResetOrUnknown` and `RegisterDef.UnknownResetMask` before reading a numeric `ResetValue`. Its getter throws for unresolved data. Assign a justified field-local `ResetValue` to resolve it.
+
+Native generation rejects these unknowns before computing hashes. Numeric exports also stop with a field-specific diagnostic even under `--allow-loss`. Device tree output describes only the window. Individual fields are entirely known or entirely unknown. Split a field if its bits require distinct reset semantics.
 
 #### Check one write enable per port
 

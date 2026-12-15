@@ -24,6 +24,25 @@ Use a disposable simulation. Record the original committed value, issue two diff
 
 Inspect the [complete register map](design-01.md) for the reset values and offsets used here.
 
+## Recover from an idle storage mismatch
+
+The generated SystemVerilog primitive uses one committed word and one replica. During a first write the replica holds the proposed value, so the storage comparison is inactive during staging. A mismatched second write raises an update error and discards the candidate. With no candidate pending, unequal replicas instead assert `stg_err`. While that mismatch persists, reads and writes cannot repair the replica or start a new pair. Reset restores both copies. A write request alone is no evidence that the change committed. Check error status and use the system's reset and recovery procedure.
+
+### Replay the OpenTitan comparison
+
+Use a checkout of [OpenTitan revision 3310e7c](https://github.com/lowRISC/opentitan/tree/3310e7c95d005a0ef5b6e8a1576e52daae6b083a/hw/ip/prim/rtl) with the original RTL file bytes. Set `$prim` to its `hw/ip/prim/rtl` directory and `$out` to an empty directory. The runner verifies dependency hashes and generates RTL from `examples/hierarchy/effects.rfg`. It uses Verilator on Linux or the Ubuntu-24.04 WSL distribution on Windows. A regtool installation with only the generator files is insufficient.
+
+```powershell
+$bin = 'src/RegForge.Cli/bin/Release/net11.0'
+foreach ($dir in @('scripts','tests/rtl_verify','examples/hierarchy',$bin,$prim,$out)) {
+    if (!(Test-Path -LiteralPath $dir -PathType Container)) { throw $dir }
+}
+dotnet run --file scripts/CheckOpenTitanShadow.cs -- "$bin/regforge.dll" $prim $out
+if ($LASTEXITCODE) { throw 'Shadow comparison failed' }
+```
+
+The test compares software-only, full-word 32-bit RW transactions, including cancellation, unequal pairs, replica corruption and reset. It samples OpenTitan's combinational update error before the edge and RegForge's registered pulse after it. This compares the event for the same accepted transaction. It does not establish identical timing, independent reset behavior, simultaneous hardware updates, partial writes or equivalence of the entire peripheral.
+
 ## Follow the design
 
 - [DRC050 · Storage and hardening](protection.md)

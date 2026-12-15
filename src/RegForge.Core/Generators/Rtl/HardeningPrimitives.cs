@@ -287,7 +287,9 @@ public static class HardeningPrimitives
             sb.AppendLine("                // Software read cancels pending first-phase write");
             sb.AppendLine("                q_shadow <= q_committed;");
             sb.AppendLine("                staged_q <= 1'b0;");
-            sb.AppendLine("            end else if (we) begin");
+            // The two replicas have diverged. A new first write would erase
+            // the evidence and let software commit without recovery by reset.
+            sb.AppendLine("            end else if (we && !stg_err) begin");
             sb.AppendLine("                if (!staged_q) begin");
             sb.AppendLine("                    q_shadow <= d;");
             sb.AppendLine("                    staged_q <= 1'b1;");

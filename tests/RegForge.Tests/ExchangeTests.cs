@@ -115,7 +115,7 @@ public sealed class ExchangeTests
     [InlineData("csv", "channels.csv", "Read,4", "Read,256")]
     [InlineData("reggen-json", "channels.reggen.json", "0x10", "0x1")]
     [InlineData("reggen-json", "channels.reggen.json", "\"compact\": false", "\"compact\": true, \"regwen_multi\": true")]
-    [InlineData("reggen-json", "channels.reggen.json", "\"resval\": 4", "\"resval\": \"x\"")]
+    [InlineData("reggen-json", "channels.reggen.json", "\"resval\": 4", "\"resval\": \"xx\"")]
     public void InvalidInputCannotProducePartialOutput(string format, string file, string before, string after)
     {
         string original = Example(file);

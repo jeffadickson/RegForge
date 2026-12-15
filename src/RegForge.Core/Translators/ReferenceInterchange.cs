@@ -277,12 +277,12 @@ internal static class ReferenceInterchange
                 var fieldLocation = registerLocation?["fields"]?[r.Fields.Count];
                 fieldLocation?.Track(map, r.Name + "." + name);
                 var reset = Maybe(item, "reset");
-                if (reset == null) map.Losses.Add(new(r.Name + "." + name, "reset", "unknown", "0"));
+                if (!elaborated && reset == null) throw new InvalidDataException($"Missing reset on {r.Name}.{name}. Use explicit x for unknown.");
                 r.Fields.Add(new FieldDef
                 {
                     Name = name, Lsb = low, Msb = high, DeclaredLow = declaredLow, DeclaredHigh = declaredHigh,
                     Span = elaborated ? Origin(Need(item, "origin")) : fieldLocation?.At("name"),
-                    Description = Maybe(item, "description") ?? "", Access = access, HwAccess = hw, ResetValue = Number(reset ?? "0")
+                    Description = Maybe(item, "description") ?? "", Access = access, HwAccess = hw, ResetOrUnknown = reset is null or "x" ? null : Number(reset)
                 });
             }
         }
@@ -306,7 +306,7 @@ internal static class ReferenceInterchange
                 parents = map.PathOf(r).Parents.Select(p => new { name = p.Name, @base = p.Base, range = p.Range, region = p.Region }),
                 fields = r.Fields.Select(f => new
                 {
-                    name = f.Name, lsb = f.Lsb, msb = f.Msb, reset = f.ResetValue, description = f.Description,
+                    name = f.Name, lsb = f.Lsb, msb = f.Msb, reset = (object?)f.ResetOrUnknown ?? "x", description = f.Description,
                     sw = f.Access.ToString(), hw = f.HwAccess.ToString()
                 })
             })
@@ -341,7 +341,7 @@ internal static class ReferenceInterchange
             // Only ordinary one-bit controls are modeled here. MuBi encodings
             // have distinct reset and validity rules and require a separate check.
             if (enable.Fields.Count != 1 || enable.Fields[0] is not { Lsb: 0, Msb: 0 } bit ||
-                !(bit is { Access: FieldAccess.W0c, ResetValue: 1 } or
+                !(bit is { Access: FieldAccess.W0c, ResetOrUnknown: 1 } or
                          { Access: FieldAccess.Ro, HwAccess: HwAccess.Write }))
                 throw new InvalidDataException($"Invalid indexed REGWEN {name} on {word.Name}. " +
                     "Expected bit 0 with RW0C reset enabled or RO/HWO access.");
@@ -481,16 +481,21 @@ internal static class ReferenceInterchange
                     };
                     string? reset = Maybe(field, "resval");
                     string? regReset = Maybe(definition, "resval");
-                    if (reset == "x" || reset == null && (regReset is null or "x"))
-                        throw new InvalidDataException($"Unknown reset on {title}.{name}.");
+                    // Explicit word resets supply missing or x field values.
+                    // Without one, only ordinary local omissions default to zero.
+                    if (field.TryGetProperty("resval", out var token) && token.ValueKind == JsonValueKind.Null)
+                        throw new InvalidDataException($"Null resval on {title}.{name}.");
+                    if (regReset == "x" || definition.TryGetProperty("resval", out var whole) && whole.ValueKind == JsonValueKind.Null)
+                        throw new InvalidDataException($"Expected a numeric register reset on {title}.");
+                    if (reset == "x" || reset == null && r.IsExternal) f.ResetOrUnknown = null;
                     // regtool -j serializes one-bit interrupt defaults as stringified Python
                     // booleans. Do not coerce wider values or unknown resets to zero.
-                    if (reset != null) f.ResetValue = high == low && bool.TryParse(reset, out bool bit)
+                    if (reset is not (null or "x")) f.ResetValue = high == low && bool.TryParse(reset, out bool bit)
                         ? (bit ? 1UL : 0UL) : Number(reset);
-                    if (regReset != null && regReset != "x")
+                    if (regReset != null)
                     {
                         ulong slice = (Number(regReset) >> low) & f.RawMask;
-                        if (reset != null && f.ResetValue != slice) throw new InvalidDataException($"Conflicting resets on {title}.{name}.");
+                        if (reset is not (null or "x") && f.ResetValue != slice) throw new InvalidDataException($"Conflicting resets on {title}.{name}.");
                         f.ResetValue = slice;
                     }
                     Record(map, fieldLocation, field, title + "." + name, "name", "desc", "bits", "swaccess", "hwaccess", "resval");

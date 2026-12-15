@@ -1589,3 +1589,25 @@ G62. On noncompact arrays, resolve each indexed one-bit enable against the physi
 COMMENT: >>>
 ReferenceInterchange.ValidateIndexedEnables and TranslationRegistry.Translate. OpenTitanRegwenTests compares examples/interchange/indexed_regwen.hjson with upstream RTL bindings and rejects malformed controls. This is structural verification only.
 <<<
+
+[REQUIREMENT]
+UID: RF-EXCHANGE-UNKNOWN-RESET
+STATUS: Draft
+TITLE: Keep unknown field resets distinct from known zero
+STATEMENT: >>>
+G62. Preserve unspecified field resets through OpenTitan import and exchange replay, including compact arrays. Numeric translation and native generation shall withhold output until the unknowns are explicitly resolved. A zero placeholder from a generated header shall not resolve an unknown reset.
+<<<
+COMMENT: >>>
+ReferenceInterchange, OpenTitanResetWords, FieldDef, RegisterDef, SemanticRegisterCheck, TranslationRegistry and DesignRuleChecker. OpenTitanUnknownTests exercises examples/interchange/unknown_reset.hjson. See engineering/pages/translate.md and engineering/pages/evidence.md.
+<<<
+
+[REQUIREMENT]
+UID: RF-SHADOW-STORAGE-RECOVERY
+STATUS: Draft
+TITLE: Inhibit shadow writes while idle replicas disagree
+STATEMENT: >>>
+G62. With no staged candidate and a persistent storage mismatch, the SystemVerilog shadow primitive shall keep the storage error visible and inhibit writes. Reset shall restore both replicas and permit a new matching write pair.
+<<<
+COMMENT: >>>
+HardeningPrimitives, tb_directed_tmr_and_parity_faults.sv and scripts/CheckOpenTitanShadow.cs with tests/rtl_verify/ot_shadow_diff.sv. The upstream comparison covers accepted software-only 32-bit RW transactions. See engineering/pages/shadow.md and engineering/pages/evidence.md.
+<<<

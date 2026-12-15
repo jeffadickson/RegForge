@@ -124,6 +124,15 @@ module tb_directed_tmr_and_parity_faults;
         // Storage SEU in q_shadow triggers stg_err immediately
         u_shd.q_shadow = u_shd.q_shadow ^ 32'h1; #1;
         check(sh_stg_err, "SHD_SEU_STG_ERR");
+        // An ordinary matching pair cannot clear an idle replica mismatch.
+        @(negedge clk); we = 1'b1; d = 32'h1111_2222;
+        repeat (2) begin
+            @(posedge clk); #1;
+            check(sh_stg_err && !u_shd.staged_q && q_sh === 32'hBEEF_4321, "SHD_FAULT_BLOCKS_WRITE");
+        end
+        @(negedge clk); we = 1'b0; rst_n = 1'b0;
+        @(posedge clk); #1;
+        check(!sh_stg_err && q_sh === 32'h0000_0000, "SHD_FAULT_RESET");
 
         $display("=== Directed TMR/Parity/Shadow Faults: %0d PASSED, %0d FAILED ===", pass_cnt, fail_cnt);
         if (fail_cnt != 0) $fatal(1, "Directed TMR/Parity/Shadow test FAILED");

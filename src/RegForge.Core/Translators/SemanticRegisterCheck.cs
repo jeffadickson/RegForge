@@ -46,7 +46,7 @@ public static class SemanticRegisterCheck
             foreach (var f in r.Fields)
             {
                 if (!fields.Add(Identifier(f.Name)) || f.Lsb < 0 || f.Msb < f.Lsb || f.Msb >= r.Width ||
-                    (bits & f.Mask) != 0 || (f.ResetValue & ~f.RawMask) != 0)
+                    (bits & f.Mask) != 0 || (f.ResetOrUnknown is ulong reset && (reset & ~f.RawMask) != 0))
                     throw new InvalidDataException($"Invalid field '{r.Name}.{f.Name}', overlap or reset.");
                 bits |= f.Mask;
             }
@@ -123,7 +123,7 @@ public static class SemanticRegisterCheck
                     continue;
                 }
                 Check(path, "mask", f.Mask, actual.Mask);
-                Check(path, "reset", f.ResetValue, actual.ResetValue);
+                Check(path, "reset", (object?)f.ResetOrUnknown ?? "x", (object?)actual.ResetOrUnknown ?? "x");
                 Check(path, "sw", f.Access, actual.Access);
                 Check(path, "hw", f.HwAccess, actual.HwAccess);
                 Check(path, "strobe", f.SwStrobe, actual.SwStrobe);

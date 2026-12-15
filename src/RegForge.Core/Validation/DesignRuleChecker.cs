@@ -15,6 +15,14 @@ public static class DesignRuleChecker
     {
         var diags = new List<Diagnostic>();
 
+        // Interchange retains unknowns. Stop before computing hashes or generating RTL.
+        foreach (var word in block.Registers)
+        foreach (var field in word.Fields)
+            if (!field.ResetOrUnknown.HasValue)
+                diags.Add(new Diagnostic(DiagnosticSeverity.Error, "DRC290",
+                    $"Supply a numeric reset for {word.Name}.{field.Name} before generation.", field.Span));
+        if (diags.Count != 0) return diags;
+
         // 1. Validate global widths & config (arbitrary register widths 4..64 bits supported!)
         if (block.DataWidth < 4 || block.DataWidth > 64)
             diags.Add(new Diagnostic(DiagnosticSeverity.Error, "DRC001",
