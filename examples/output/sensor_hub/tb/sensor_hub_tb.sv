@@ -5,6 +5,39 @@
 `timescale 1ns/1ps
 
 module sensor_hub_tb;
+`ifdef WAVEFORGE_TAGS
+`define RF_WF_CHANNEL \
+    reg [63:0] wf_tag = 0, wf_fields = 0; \
+    reg [63:0] wf_text3 = 0, wf_text2 = 0, wf_text1 = 0, wf_text0 = 0; \
+    time rf_last_tick; \
+    task automatic rf_publish(input [15:0] src, input integer ln, input [7:0] code, \
+                              input [31:0] payload, input [255:0] caption); \
+        reg [15:0] seqno; \
+        begin \
+            if (ln < 1 || ln > 65535) $fatal(1, "WaveForge source line overflow"); \
+            if (wf_tag != 0 && rf_last_tick == $time) $fatal(1, "WaveForge same-tick collision %m"); \
+            rf_last_tick = $time; \
+            seqno = wf_tag[15:0] + 16'd1; \
+            {wf_text3, wf_text2, wf_text1, wf_text0} = caption; \
+            wf_fields = {code, 8'h00, seqno, payload}; \
+            wf_tag = {code == 0 ? 16'h5746 : 16'h5747, src, ln[15:0], seqno}; \
+        end \
+    endtask
+`define WF_NOTE(S,T) rf_publish(S,`__LINE__,0,0,T)
+`define WF_ASSERT(S,V,T) rf_publish(S,`__LINE__,1,((V) === 1'b1 ? 1 : (V) === 1'b0 ? 0 : 2),T)
+`define WF_BEGIN(S,K,T) rf_publish(S,`__LINE__,2,K,T)
+`define WF_END(S,K,T) rf_publish(S,`__LINE__,3,K,T)
+`define WF_COVER(S,K,T) rf_publish(S,`__LINE__,4,K,T)
+`define WF_STATE(S,A,B,T) rf_publish(S,`__LINE__,5,{16'(A),16'(B)},T)
+`define WF_CHECKPOINT(S,K,T) rf_publish(S,`__LINE__,6,K,T)
+    `RF_WF_CHANNEL
+    string rf_wave_path;
+    initial begin
+        if (!$value$plusargs("rf_wave=%s", rf_wave_path)) rf_wave_path = "sensor_hub_tb.vcd";
+        $dumpfile(rf_wave_path);
+        $dumpvars(0, sensor_hub_tb);
+    end
+`endif
     integer fail_cnt = 0;
     integer pass_cnt = 0;
 
@@ -139,6 +172,9 @@ module sensor_hub_tb;
     initial begin
         $display("=== RegForge Self-Checking TB: sensor_hub (Schema 0x3943EEB6) ===");
         repeat (6) @(posedge clk);
+`ifdef WAVEFORGE_TAGS
+        `WF_NOTE(1, "Reset released");
+`endif
         rst_n = 1'b1;
         repeat (6) @(posedge clk);
         bus_read(12'hFFC, rd_val, err_flag);
@@ -163,6 +199,19 @@ module sensor_hub_tb;
         bus_write(12'h4, 32'h13572468, {4{1'b1}}, err_flag);
         $display("=== RegForge TB Complete: %0d PASSED, %0d FAILED ===", pass_cnt, fail_cnt);
         if (fail_cnt != 0) $fatal(1, "RegForge self-checking testbench FAILED");
+`ifdef WAVEFORGE_TAGS
+        `WF_CHECKPOINT(1, 1, "Self-check complete");
+`endif
         $finish;
     end
 endmodule
+`ifdef WAVEFORGE_TAGS
+`undef WF_NOTE
+`undef WF_ASSERT
+`undef WF_BEGIN
+`undef WF_END
+`undef WF_COVER
+`undef WF_STATE
+`undef WF_CHECKPOINT
+`undef RF_WF_CHANNEL
+`endif

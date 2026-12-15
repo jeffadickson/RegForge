@@ -1,5 +1,11 @@
 # Verification evidence
 
+## WaveForge 1 of 5 — Capture a WaveForge trace on 2026-12-15
+
+RF-WAVE-TAGS. Tested tree 4bc399c9018cdc26ff71b13682667e331f1ac1a0 before this entry. Windows .NET 11.0.101 Release. Ran scripts/verify_all.ps1 -CoverageDirectory $out with a fresh folder, all eight gates passed. 734 .NET passed, 16 optional interop skips, 22 Python passed. Managed lines 19,389/20,808 and branches 12,418/15,946. WaveForgeTags 42/42 lines and 2/2 branches. Coverage is Coverlet 10.1.1 on the four managed assemblies only. External processes and HDL are separate. CsCheck seed 0N0XIzNsQ0O2. StrictDoc exported both documents and DocForge built the 101-page manual.
+
+Icarus 14.0 compiled and ran all eleven examples with -g2012 -DWAVEFORGE_TAGS -s <name>_tb. WaveForge CLI 1fcf4e1 study <trace> tags - <bench> 0 "1 all" decoded the reset note and successful completion checkpoint in each capture. The untagged minimal bench produced no trace and reported the same check totals.
+
 ## Test audit and failure handling on 2026-12-14
 
 RF-TEST-PUBLICATION, RF-MANIFEST-REPLAY and RF-RFGP-FRAME-CHECKS. Release tree 6b050e6ce6b7e0f0f1def97cbab5eb04340e9752 before adding the discovery table and this entry. Windows, .NET SDK 11.0.101. Ran scripts/verify_all.ps1 -CoverageDirectory $out with the same four external tool families as the byte-order baseline. All eight gates passed. All 749 .NET cases and 22 Python tests passed without skips. The [test inventory](https://github.com/jeffadickson/RegForge/blob/main/docs/test-audit.md) lists the 71 classes, reproduction commands and exclusions. StrictDoc 0.33.1 exported both documents and DocForge built 101 pages.

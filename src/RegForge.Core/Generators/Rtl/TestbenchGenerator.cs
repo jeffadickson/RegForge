@@ -38,6 +38,7 @@ public static class TestbenchGenerator
         sb.AppendLine("`timescale 1ns/1ps");
         sb.AppendLine();
         sb.AppendLine($"module {pfx}_tb;");
+        WaveForgeTags.Open(sb, pfx + "_tb");
         sb.AppendLine("    integer fail_cnt = 0;");
         sb.AppendLine("    integer pass_cnt = 0;");
         sb.AppendLine();
@@ -486,6 +487,9 @@ public static class TestbenchGenerator
         sb.AppendLine("    initial begin");
         sb.AppendLine($"        $display(\"=== RegForge Self-Checking TB: {pfx} (Schema 0x{block.SchemaHash:X8}) ===\");");
         sb.AppendLine("        repeat (6) @(posedge clk);");
+        sb.AppendLine("`ifdef WAVEFORGE_TAGS");
+        sb.AppendLine("        `WF_NOTE(1, \"Reset released\");");
+        sb.AppendLine("`endif");
         sb.AppendLine($"        {rstPort} = {rstDeassert};");
         foreach (var cd in block.ClockDomains) sb.AppendLine($"        {cd.ResetName} = {rstDeassert};");
         sb.AppendLine("        repeat (6) @(posedge clk);");
@@ -965,9 +969,13 @@ public static class TestbenchGenerator
         }
         sb.AppendLine("        $display(\"=== RegForge TB Complete: %0d PASSED, %0d FAILED ===\", pass_cnt, fail_cnt);");
         sb.AppendLine("        if (fail_cnt != 0) $fatal(1, \"RegForge self-checking testbench FAILED\");");
+        sb.AppendLine("`ifdef WAVEFORGE_TAGS");
+        sb.AppendLine("        `WF_CHECKPOINT(1, 1, \"Self-check complete\");");
+        sb.AppendLine("`endif");
         sb.AppendLine("        $finish;");
         sb.AppendLine("    end");
         sb.AppendLine("endmodule");
+        WaveForgeTags.Close(sb);
         return sb.ToString();
     }
 

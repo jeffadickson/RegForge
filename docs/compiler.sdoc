@@ -1666,3 +1666,14 @@ Malformed RFGP requests with an invalid version, direction or command-specific p
 COMMENT: >>>
 Inferred. UartDebugGenerator, RegForge.Hse and runtime/python/regforge_hse. EndianUartTests, HseBoundaryTests and runtime/python/tests/test_endian.py. See engineering/pages/protocol.md and evidence.md.
 <<<
+
+[REQUIREMENT]
+UID: RF-WAVE-TAGS
+STATUS: Draft
+TITLE: Capture a WaveForge trace
+STATEMENT: >>>
+The generated SystemVerilog bench shall run without WaveForge dependencies by default. Enabling WAVEFORGE_TAGS shall emit a reset note and successful completion checkpoint with correct source lines without changing stimulus or pass counts.
+<<<
+COMMENT: >>>
+WaveForgeTags and TestbenchGenerator. WaveForgeTests.TagsAreOptionalAndDoNotChangeSelfChecks. See engineering/pages/out-tb.md and evidence.md.
+<<<
