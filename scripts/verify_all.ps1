@@ -51,6 +51,14 @@ foreach ($e in $examples) {
 Write-Host "=== [3/8] Icarus Verilog Self-Checking Simulation (All 11 Examples: SEU + Scrub + CDC + AXI4-Lite Stall + APB4 + UART RFGP) ===" -ForegroundColor Cyan
 $simTmp = Join-Path $env:TEMP "regforge_sim"
 New-Item -ItemType Directory -Force -Path $simTmp | Out-Null
+# Retain per-example VCD and JSON evidence separately from the untagged pass.
+$waveRoot = if ($CoverageDirectory) { $CoverageDirectory } elseif ($env:CODEX_ARTIFACT_ROOT) { $env:CODEX_ARTIFACT_ROOT } else { $simTmp }
+if (!(Test-Path -LiteralPath $waveRoot -PathType Container)) { throw "Missing WaveForge output parent" }
+$waveDir = Join-Path $waveRoot ("RegForge-wave-" + [guid]::NewGuid())
+if (!(Test-Path -LiteralPath $waveDir -PathType Container)) {
+    New-Item -ItemType Directory -Path $waveDir | Out-Null
+}
+Write-Host "WaveForge evidence in $waveDir"
 foreach ($e in $examples) {
     $name = $e[1]
     $rtl  = @(Get-ChildItem "$RepoRoot\examples\output\$name\rtl\*.sv" | ForEach-Object { $_.FullName })
@@ -60,6 +68,12 @@ foreach ($e in $examples) {
     if ($LASTEXITCODE -ne 0) { throw "iverilog failed for $name" }
     vvp $vvp
     if ($LASTEXITCODE -ne 0) { throw "vvp failed for $name" }
+    iverilog -g2012 -DWAVEFORGE_TAGS -s "${name}_tb" -o "$waveDir/$name.vvp" @rtl $tb
+    if ($LASTEXITCODE) { throw "WaveForge compilation failed for $name" }
+    vvp "$waveDir/$name.vvp" "+rf_wave=$waveDir/$name.vcd"
+    if ($LASTEXITCODE) { throw "WaveForge simulation failed for $name" }
+    & $cli wave-check $tb "$waveDir/$name.vcd" "$waveDir/$name.json"
+    if ($LASTEXITCODE) { throw "WaveForge validation failed for $name" }
 }
 
 Write-Host "=== [3b/8] Exhaustive Directed RTL Testers (1,100+ Fault-Injection, Lock, UART RFGP, Arbiter & AXI4-Lite CDC Checks) ===" -ForegroundColor Cyan

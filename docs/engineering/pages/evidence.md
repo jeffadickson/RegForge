@@ -1,5 +1,11 @@
 # Verification evidence
 
+## WaveForge 5 of 5 — Validate traces and review unhit bins on 2026-12-15
+
+RF-WAVE-REPORT. Tested tree 62377faf67f37132946b202a678c5e4532d8c31e before this entry. Windows .NET 11.0.101 Release. Ran scripts/verify_all.ps1 -CoverageDirectory $out with a fresh folder, all eight gates passed. 766 .NET passed without skips including all optional reference tools, 22 Python passed. Managed lines 20,012/21,388 and branches 12,822/16,339. WaveCheckCommand 156/166 lines and 173/214 branches. Coverage is Coverlet 10.1.1 on the four managed assemblies only. External processes and HDL are separate. CsCheck seed 0N0XIzNsQ0O2. StrictDoc exported both documents and DocForge built the 101-page manual.
+
+The CLI validated all 11 Icarus traces. Compared each report's event count and every declared bin count with WaveForge CLI 1fcf4e1 using study <vcd> tags - <tb.sv> 0 "1 all". All 5,776 events by total and all 323 bin counts agreed. There were 391 passing assertions, 399 matched transactions, 3,283 state transitions, 1,187 coverage events, 106 checkpoints and 11 notes. Of the 323 register and lane goals, 122 had zero hits. Tests reject deliberately injected false, X and Z verdicts despite clean bench counters, damaged vectors, missing data, incorrect source and invalid manifest entries. Mutation checks are directed, with no repository-wide mutation score. See [the worked trace](https://github.com/jeffadickson/RegForge/blob/main/examples/waveforge.md).
+
 ## WaveForge 4 of 5 — Trace state and fault recovery on 2026-12-15
 
 RF-WAVE-STATE. Tested tree 1fd9ee6fdf208ffb8b33177d141c9251cf99b69c before this entry. Windows .NET 11.0.101 Release. Ran scripts/verify_all.ps1 -CoverageDirectory $out with a fresh folder, all eight gates passed. 746 .NET passed, 16 optional interop skips, 22 Python passed. Managed lines 19,796/21,218 and branches 12,575/16,118. WaveForgeTransitions 96/96 lines and 39/39 branches. Coverage is Coverlet 10.1.1 on the four managed assemblies only. External processes and HDL are separate. CsCheck seed 0N0XIzNsQ0O2. StrictDoc exported both documents and DocForge built the 101-page manual.

@@ -55,6 +55,28 @@ jobs:
           iverilog -g2012 -Wall -s packing_tb -o "$out/packing.vvp" "$out"/rtl/*.sv tests/conformance/packing_tb.sv
           vvp "$out/packing.vvp"
 
+      - name: Validate source-linked WaveForge events and generate bin reports
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/waveforge"
+          mkdir -p "$out"
+          cli=src/RegForge.Cli/bin/Release/net11.0/regforge.dll
+          for tb in examples/output/*/tb/*_tb.sv; do
+            name=$(basename "$tb" _tb.sv)
+            rtl="examples/output/$name/rtl"
+            test -d "$rtl"
+            iverilog -g2012 -DWAVEFORGE_TAGS -s "${name}_tb" -o "$out/$name.vvp" "$rtl"/*.sv "$tb"
+            vvp "$out/$name.vvp" "+rf_wave=$out/$name.vcd"
+            dotnet "$cli" wave-check "$tb" "$out/$name.vcd" "$out/$name.json"
+          done
+
+      - name: Preserve WaveForge functional coverage
+        uses: actions/upload-artifact@v4
+        with:
+          name: waveforge-reports
+          path: ${{ runner.temp }}/waveforge/*.json
+          if-no-files-found: error
+
       - name: Simulate all 11 generated RTL examples and 7 directed benches (Icarus Verilog)
         run: |
           for ex in spacecraft_ctrl spacewire_dsp minimal_gpio sensor_hub uart_periph watchdog_ctrl adc24_ctrl io_hub startracker_g4 v2_telemetry_hub phased_array_dsp; do

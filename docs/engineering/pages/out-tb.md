@@ -70,6 +70,21 @@ The default view collects shared signals plus the first 24 detail channels. Use 
 
 In the spacecraft example, select a channel with an error and use its scope and key to find the later checkpoint. The same key can occur in several registers.
 
+## Validate traces and review unhit bins
+
+After running the first example on this page, point the Release CLI at the exact generated bench and the complete Icarus VCD. Use a new report path.
+
+```bash
+test -d "$out" && test -d src/RegForge.Cli/bin/Release/net11.0 || exit 1
+dotnet src/RegForge.Cli/bin/Release/net11.0/regforge.dll wave-check "$tb" "$out/run.vcd" "$out/coverage.json"
+```
+
+The same command is available as MCP tool `regforge.wave-check` with string arguments `bench`, `trace` and `report`. It creates a file and refuses to overwrite an existing one. To undo, discard the newly created report. Exit 0 means validation passed. Exit 2 retains a rejected capture's diagnostic report. Exit 1 indicates an invocation or file error.
+
+Check `valid` first. Compare `assertions` with the bench totals and inspect `transactions` for unmatched events. Review `unhitBins` for missing stimulus. In minimal_gpio the full-strobe writes hit each of the four WSTRB goals four times. GPIO_IN has no read hit. Coverage counts do not establish correctness. Inspect the full waveform in WaveForge for individual timing and source locations.
+
+Use complete VCDs from the generated Icarus bench. The checker validates the recorded sequence, source macro and caption, observed verdicts, matching transactions and completion checkpoint. It does not authenticate build identity, recover changes discarded by the simulator or support arbitrary VCD dialects. The Ubuntu job publishes one JSON report per example in `waveforge-reports`.
+
 ## Compiler reference
 
 - CLI spellings include `tb`, `testbench`. In C# select `EmitTargets.Testbench`.

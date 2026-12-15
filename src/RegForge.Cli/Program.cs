@@ -15,6 +15,7 @@ public static class Program
     internal static IReadOnlyDictionary<string, Func<string[], int>> Commands { get; } =
         new Dictionary<string, Func<string[], int>>(StringComparer.Ordinal)
         {
+            ["wave-check"] = WaveCheckCommand.Run,
             ["pack"] = args => RunPack(args),
             ["measure-pack"] = args => RunMeasurePack(args),
             ["audit"] = args => RunGenerate(args, auditOnly: true),
@@ -640,6 +641,7 @@ Usage:
   regforge validate  <spec.(rfg|rdl|yaml|json)>
   regforge inspect   <spec.(rfg|rdl|yaml|json)>
   regforge hse       <file.regmap.json> [--sim | --tcp host:port | --serial PORT [--baud N]] [--ping] [--health] [--dump]
+  regforge wave-check <bench.sv> <trace.vcd> <new-report.json>
   regforge init      <block_name> [-o new-file.rfg]
   regforge lsp       (language server over stdio)
   regforge mcp       (MCP server over stdio)

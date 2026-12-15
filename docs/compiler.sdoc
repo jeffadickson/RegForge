@@ -1710,3 +1710,14 @@ Tagged benches shall report monitored transitions and fault clearances on the sa
 COMMENT: >>>
 WaveForgeTransitions and WaveForgeTransitionTests. See engineering/pages/out-tb.md and evidence.md.
 <<<
+
+[REQUIREMENT]
+UID: RF-WAVE-REPORT
+STATUS: Draft
+TITLE: Validate traces and review unhit bins
+STATEMENT: >>>
+The CLI and MCP command shall validate complete annotated Icarus captures, reject failed or unknown checks, malformed markers and unpaired transactions, and report scoped hits and unhit manifest bins. CI shall retain per-example reports.
+<<<
+COMMENT: >>>
+WaveCheckCommand, Program.Commands and CommandService. WaveReportTests, CommandServiceTests and the Ubuntu workflow. See engineering/pages/out-tb.md and evidence.md.
+<<<

@@ -133,9 +133,12 @@ public sealed class CommandService : IAsyncDisposable
             Task<CommandReply> Guide(CancellationToken cancellationToken) => Run([], cancellationToken);
             Task<CommandReply> Initialize(string block, string output, CancellationToken cancellationToken)
                 => Run([block, "-o", output], cancellationToken);
+            Task<CommandReply> WaveCheck(string bench, string trace, string report, CancellationToken cancellationToken)
+                => Run([bench, trace, report], cancellationToken);
             Delegate handler = name switch
             {
                 "diff" => Diff,
+                "wave-check" => WaveCheck,
                 "measure-pack" => Measure,
                 "init" => Initialize,
                 "pack" => Destination,

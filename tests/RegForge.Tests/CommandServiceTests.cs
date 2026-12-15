@@ -42,6 +42,9 @@ public sealed class CommandServiceTests(ExplorerFixture fixture) : IClassFixture
             await server.StandardInput.WriteLineAsync("""{"jsonrpc":"2.0","method":"notifications/initialized"}""");
             var tools = (await Call(2, "tools/list", new { })).GetProperty("result").GetProperty("tools")
                 .EnumerateArray().ToDictionary(x => x.GetProperty("name").GetString()!);
+            var wave = tools["regforge.wave-check"].GetProperty("inputSchema").GetProperty("properties");
+            foreach (string name in new[] { "bench", "trace", "report" })
+                Assert.True(wave.TryGetProperty(name, out _));
             foreach (string operation in CommandService.Operations)
             {
                 var properties = tools[operation].GetProperty("inputSchema").GetProperty("properties");

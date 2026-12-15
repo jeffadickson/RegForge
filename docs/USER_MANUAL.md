@@ -441,11 +441,14 @@ regforge validate  <spec> [-P KEY=VAL] [--diagnostics-format json]
 regforge inspect   <spec>
 regforge translate <input> [--from peakrdl|hdl-registers|opentitan|yaml|json|cameo] [--to cameo|...] [-o out]
 regforge hse       <manifest.regmap.json> [--sim | --tcp host:port | --serial PORT [--baud N]] [--ping] [--health] [--dump]
+regforge wave-check <bench.sv> <capture.vcd> <new-report.json>
 regforge init      <block_name> [-o new-file.rfg]
 regforge llm-guide
 ```
 
 Use a new file for `init`. It refuses to overwrite an existing source. Generation and audit reject unknown switches, empty entries in the emission list and invalid diagnostic formats. Use `--header-file` or `--footer-file` for literal content starting with two hyphens. See [verification scope and reproduction](test-audit.md).
+
+For tagged simulations see [WaveForge traces and functional coverage](engineering/pages/out-tb.md). The default simulation remains untagged. The full verification script checks both modes and prints the evidence directory.
 
 ### Useful CLI Options
 - `--emit <list>`: Comma-separated subset of `verilog, vhdl, chisel, spinalhdl, amaranth, clash, axi4_lite, axi4_full, apb4, risc, wishbone, tlul, spi_slave, ext_chip, uart, cdc_bridge, constraints, tb, cocotb, sharptestbench, formal, uvm, cpp, c, rust, svd, json, html, md, adoc, rst, tex, csv, wavedrom, ipxact, svg, docs, all`.
