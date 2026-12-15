@@ -1039,6 +1039,201 @@ module startracker_g4_tb;
         end
     end endgenerate
 `endif
+`ifdef WAVEFORGE_TAGS
+    // Capture the accepted request before the requester can change it.
+    // The core registers its response on that edge. Sample it after NBA
+    // updates at the falling edge, including on consecutive transfers.
+    generate if (1) begin : rf_word_cov
+        `RF_WF_CHANNEL
+        reg pending = 1'b0;
+        reg writing;
+        reg [11:0] address;
+        reg [3:0] strobes;
+        wire active = (rst_n === 1'b1);
+        wire completed = active && pending && (u_top.u_regblock.resp_valid === 1'b1);
+        always @(posedge clk) begin
+            pending <= active && (u_top.u_regblock.req_valid === 1'b1) && (u_top.u_regblock.req_ready === 1'b1);
+            writing <= u_top.u_regblock.req_write;
+            address <= u_top.u_regblock.req_addr;
+            strobes <= u_top.u_regblock.req_wstrb;
+        end
+        always @(negedge clk) begin
+            if (completed) begin
+                case ({writing, u_top.u_regblock.resp_err})
+                    2'b01: `WF_COVER(1, 1, "READ_ERR");
+                    2'b11: `WF_COVER(1, 2, "WRITE_ERR");
+                    2'b00: case (1'b1)
+                        (address == 12'h0): `WF_COVER(1, 100, "READ_OK ADCS_SAFE_LOCK");
+                        (address == 12'h4): `WF_COVER(1, 102, "READ_OK ADCS_MODE_CTRL");
+                        (address == 12'h8): `WF_COVER(1, 104, "READ_OK MODE_ALIAS");
+                        (address == 12'hC): `WF_COVER(1, 106, "READ_OK POWER_SWITCHES");
+                        (address == 12'h10): `WF_COVER(1, 108, "READ_OK PID_KP");
+                        (address == 12'h14): `WF_COVER(1, 110, "READ_OK PID_KD");
+                        (address == 12'h18): `WF_COVER(1, 112, "READ_OK THRUSTER_ARM");
+                        (address == 12'h1C): `WF_COVER(1, 114, "READ_OK STAR_CENTROID_FIFO");
+                        (address == 12'h24): `WF_COVER(1, 118, "READ_OK FRAME_COUNTER");
+                        (address == 12'h28): `WF_COVER(1, 120, "READ_OK ADCS_IRQ_STATUS");
+                        (address == 12'h40): `WF_COVER(1, 122, "READ_OK TARGET_RA");
+                        (address == 12'h44): `WF_COVER(1, 124, "READ_OK TARGET_DEC");
+                        (address == 12'h48): `WF_COVER(1, 126, "READ_OK TARGET_COMMIT");
+                        (address >= 12'h80 && address <= 12'hBC && ((address - 12'h80) % 64'd4 == 0)): `WF_COVER(1, 128, "READ_OK STAR_CATALOG_LUT");
+                        (address == 12'hC0): `WF_COVER(1, 130, "READ_OK MISSION_AUTH_KEY_W0");
+                        (address == 12'hC4): `WF_COVER(1, 132, "READ_OK MISSION_AUTH_KEY_W1");
+                        (address == 12'hC8): `WF_COVER(1, 134, "READ_OK MISSION_AUTH_KEY_W2");
+                        (address == 12'hCC): `WF_COVER(1, 136, "READ_OK MISSION_AUTH_KEY_W3");
+                        (address == 12'h100): `WF_COVER(1, 138, "READ_OK RF_MAGIC_ID");
+                        (address == 12'h104): `WF_COVER(1, 140, "READ_OK RF_SCHEMA_HASH");
+                        (address == 12'h108): `WF_COVER(1, 142, "READ_OK RF_HEALTH_FLAGS");
+                        (address == 12'h10C): `WF_COVER(1, 144, "READ_OK RF_FAULT_ADDR");
+                        (address == 12'h110): `WF_COVER(1, 146, "READ_OK RF_ERR_COUNTERS");
+                        (address == 12'h114): `WF_COVER(1, 148, "READ_OK RF_SEC_COUNTERS");
+                        (address == 12'h118): `WF_COVER(1, 150, "READ_OK RF_SCRUB_CTRL");
+                        default: begin end
+                    endcase
+                    2'b10: case (1'b1)
+                        (address == 12'h0): `WF_COVER(1, 101, "WRITE_OK ADCS_SAFE_LOCK");
+                        (address == 12'h4): `WF_COVER(1, 103, "WRITE_OK ADCS_MODE_CTRL");
+                        (address == 12'h8): `WF_COVER(1, 105, "WRITE_OK MODE_ALIAS");
+                        (address == 12'hC): `WF_COVER(1, 107, "WRITE_OK POWER_SWITCHES");
+                        (address == 12'h10): `WF_COVER(1, 109, "WRITE_OK PID_KP");
+                        (address == 12'h14): `WF_COVER(1, 111, "WRITE_OK PID_KD");
+                        (address == 12'h18): `WF_COVER(1, 113, "WRITE_OK THRUSTER_ARM");
+                        (address == 12'h20): `WF_COVER(1, 117, "WRITE_OK TELEM_DOWNLINK_FIFO");
+                        (address == 12'h24): `WF_COVER(1, 119, "WRITE_OK FRAME_COUNTER");
+                        (address == 12'h28): `WF_COVER(1, 121, "WRITE_OK ADCS_IRQ_STATUS");
+                        (address == 12'h40): `WF_COVER(1, 123, "WRITE_OK TARGET_RA");
+                        (address == 12'h44): `WF_COVER(1, 125, "WRITE_OK TARGET_DEC");
+                        (address == 12'h48): `WF_COVER(1, 127, "WRITE_OK TARGET_COMMIT");
+                        (address >= 12'h80 && address <= 12'hBC && ((address - 12'h80) % 64'd4 == 0)): `WF_COVER(1, 129, "WRITE_OK STAR_CATALOG_LUT");
+                        (address == 12'hC0): `WF_COVER(1, 131, "WRITE_OK MISSION_AUTH_KEY_W0");
+                        (address == 12'hC4): `WF_COVER(1, 133, "WRITE_OK MISSION_AUTH_KEY_W1");
+                        (address == 12'hC8): `WF_COVER(1, 135, "WRITE_OK MISSION_AUTH_KEY_W2");
+                        (address == 12'hCC): `WF_COVER(1, 137, "WRITE_OK MISSION_AUTH_KEY_W3");
+                        (address == 12'h108): `WF_COVER(1, 143, "WRITE_OK RF_HEALTH_FLAGS");
+                        (address == 12'h118): `WF_COVER(1, 151, "WRITE_OK RF_SCRUB_CTRL");
+                        default: begin end
+                    endcase
+                    default: begin end
+                endcase
+            end
+        end
+    if (1) begin : lane_0
+        `RF_WF_CHANNEL
+        always @(negedge clk) begin
+            if (completed && (writing === 1'b1) && (u_top.u_regblock.resp_err === 1'b0) && (strobes[0] === 1'b1))
+                `WF_COVER(1, 3, "WSTRB 0");
+        end
+    end
+    if (1) begin : lane_1
+        `RF_WF_CHANNEL
+        always @(negedge clk) begin
+            if (completed && (writing === 1'b1) && (u_top.u_regblock.resp_err === 1'b0) && (strobes[1] === 1'b1))
+                `WF_COVER(1, 4, "WSTRB 1");
+        end
+    end
+    if (1) begin : lane_2
+        `RF_WF_CHANNEL
+        always @(negedge clk) begin
+            if (completed && (writing === 1'b1) && (u_top.u_regblock.resp_err === 1'b0) && (strobes[2] === 1'b1))
+                `WF_COVER(1, 5, "WSTRB 2");
+        end
+    end
+    if (1) begin : lane_3
+        `RF_WF_CHANNEL
+        always @(negedge clk) begin
+            if (completed && (writing === 1'b1) && (u_top.u_regblock.resp_err === 1'b0) && (strobes[3] === 1'b1))
+                `WF_COVER(1, 6, "WSTRB 3");
+        end
+    end
+    end endgenerate
+`endif
+// RF_WF_BIN 1 READ_ERR
+// RF_WF_BIN 2 WRITE_ERR
+// RF_WF_BIN 3 WSTRB 0
+// RF_WF_BIN 4 WSTRB 1
+// RF_WF_BIN 5 WSTRB 2
+// RF_WF_BIN 6 WSTRB 3
+// RF_WF_BIN 100 READ_OK ADCS_SAFE_LOCK
+// RF_WF_SOURCE 100 09_startracker_flight_computer.rfg:59
+// RF_WF_BIN 101 WRITE_OK ADCS_SAFE_LOCK
+// RF_WF_SOURCE 101 09_startracker_flight_computer.rfg:59
+// RF_WF_BIN 102 READ_OK ADCS_MODE_CTRL
+// RF_WF_SOURCE 102 09_startracker_flight_computer.rfg:70
+// RF_WF_BIN 103 WRITE_OK ADCS_MODE_CTRL
+// RF_WF_SOURCE 103 09_startracker_flight_computer.rfg:70
+// RF_WF_BIN 104 READ_OK MODE_ALIAS
+// RF_WF_SOURCE 104 09_startracker_flight_computer.rfg:83
+// RF_WF_BIN 105 WRITE_OK MODE_ALIAS
+// RF_WF_SOURCE 105 09_startracker_flight_computer.rfg:83
+// RF_WF_BIN 106 READ_OK POWER_SWITCHES
+// RF_WF_SOURCE 106 09_startracker_flight_computer.rfg:90
+// RF_WF_BIN 107 WRITE_OK POWER_SWITCHES
+// RF_WF_SOURCE 107 09_startracker_flight_computer.rfg:90
+// RF_WF_BIN 108 READ_OK PID_KP
+// RF_WF_SOURCE 108 09_startracker_flight_computer.rfg:103
+// RF_WF_BIN 109 WRITE_OK PID_KP
+// RF_WF_SOURCE 109 09_startracker_flight_computer.rfg:103
+// RF_WF_BIN 110 READ_OK PID_KD
+// RF_WF_SOURCE 110 09_startracker_flight_computer.rfg:109
+// RF_WF_BIN 111 WRITE_OK PID_KD
+// RF_WF_SOURCE 111 09_startracker_flight_computer.rfg:109
+// RF_WF_BIN 112 READ_OK THRUSTER_ARM
+// RF_WF_SOURCE 112 09_startracker_flight_computer.rfg:115
+// RF_WF_BIN 113 WRITE_OK THRUSTER_ARM
+// RF_WF_SOURCE 113 09_startracker_flight_computer.rfg:115
+// RF_WF_BIN 114 READ_OK STAR_CENTROID_FIFO
+// RF_WF_SOURCE 114 09_startracker_flight_computer.rfg:124
+// RF_WF_BIN 117 WRITE_OK TELEM_DOWNLINK_FIFO
+// RF_WF_SOURCE 117 09_startracker_flight_computer.rfg:130
+// RF_WF_BIN 118 READ_OK FRAME_COUNTER
+// RF_WF_SOURCE 118 09_startracker_flight_computer.rfg:136
+// RF_WF_BIN 119 WRITE_OK FRAME_COUNTER
+// RF_WF_SOURCE 119 09_startracker_flight_computer.rfg:136
+// RF_WF_BIN 120 READ_OK ADCS_IRQ_STATUS
+// RF_WF_SOURCE 120 09_startracker_flight_computer.rfg:142
+// RF_WF_BIN 121 WRITE_OK ADCS_IRQ_STATUS
+// RF_WF_SOURCE 121 09_startracker_flight_computer.rfg:142
+// RF_WF_BIN 122 READ_OK TARGET_RA
+// RF_WF_SOURCE 122 09_startracker_flight_computer.rfg:154
+// RF_WF_BIN 123 WRITE_OK TARGET_RA
+// RF_WF_SOURCE 123 09_startracker_flight_computer.rfg:154
+// RF_WF_BIN 124 READ_OK TARGET_DEC
+// RF_WF_SOURCE 124 09_startracker_flight_computer.rfg:159
+// RF_WF_BIN 125 WRITE_OK TARGET_DEC
+// RF_WF_SOURCE 125 09_startracker_flight_computer.rfg:159
+// RF_WF_BIN 126 READ_OK TARGET_COMMIT
+// RF_WF_SOURCE 126 09_startracker_flight_computer.rfg:164
+// RF_WF_BIN 127 WRITE_OK TARGET_COMMIT
+// RF_WF_SOURCE 127 09_startracker_flight_computer.rfg:164
+// RF_WF_BIN 128 READ_OK STAR_CATALOG_LUT
+// RF_WF_SOURCE 128 09_startracker_flight_computer.rfg:172
+// RF_WF_BIN 129 WRITE_OK STAR_CATALOG_LUT
+// RF_WF_SOURCE 129 09_startracker_flight_computer.rfg:172
+// RF_WF_BIN 130 READ_OK MISSION_AUTH_KEY_W0
+// RF_WF_SOURCE 130 09_startracker_flight_computer.rfg:176
+// RF_WF_BIN 131 WRITE_OK MISSION_AUTH_KEY_W0
+// RF_WF_SOURCE 131 09_startracker_flight_computer.rfg:176
+// RF_WF_BIN 132 READ_OK MISSION_AUTH_KEY_W1
+// RF_WF_SOURCE 132 09_startracker_flight_computer.rfg:176
+// RF_WF_BIN 133 WRITE_OK MISSION_AUTH_KEY_W1
+// RF_WF_SOURCE 133 09_startracker_flight_computer.rfg:176
+// RF_WF_BIN 134 READ_OK MISSION_AUTH_KEY_W2
+// RF_WF_SOURCE 134 09_startracker_flight_computer.rfg:176
+// RF_WF_BIN 135 WRITE_OK MISSION_AUTH_KEY_W2
+// RF_WF_SOURCE 135 09_startracker_flight_computer.rfg:176
+// RF_WF_BIN 136 READ_OK MISSION_AUTH_KEY_W3
+// RF_WF_SOURCE 136 09_startracker_flight_computer.rfg:176
+// RF_WF_BIN 137 WRITE_OK MISSION_AUTH_KEY_W3
+// RF_WF_SOURCE 137 09_startracker_flight_computer.rfg:176
+// RF_WF_BIN 138 READ_OK RF_MAGIC_ID
+// RF_WF_BIN 140 READ_OK RF_SCHEMA_HASH
+// RF_WF_BIN 142 READ_OK RF_HEALTH_FLAGS
+// RF_WF_BIN 143 WRITE_OK RF_HEALTH_FLAGS
+// RF_WF_BIN 144 READ_OK RF_FAULT_ADDR
+// RF_WF_BIN 146 READ_OK RF_ERR_COUNTERS
+// RF_WF_BIN 148 READ_OK RF_SEC_COUNTERS
+// RF_WF_BIN 150 READ_OK RF_SCRUB_CTRL
+// RF_WF_BIN 151 WRITE_OK RF_SCRUB_CTRL
 endmodule
 `ifdef WAVEFORGE_TAGS
 // Instantiate startracker_g4_wf_spi_bus trace (.*); beside the adapter using its pin names.

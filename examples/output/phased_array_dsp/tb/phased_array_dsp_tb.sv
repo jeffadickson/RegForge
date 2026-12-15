@@ -1089,6 +1089,165 @@ module phased_array_dsp_tb;
         end
     end endgenerate
 `endif
+`ifdef WAVEFORGE_TAGS
+    // Capture the accepted request before the requester can change it.
+    // The core registers its response on that edge. Sample it after NBA
+    // updates at the falling edge, including on consecutive transfers.
+    generate if (1) begin : rf_word_cov
+        `RF_WF_CHANNEL
+        reg pending = 1'b0;
+        reg writing;
+        reg [9:0] address;
+        reg [3:0] strobes;
+        wire active = (rst_n === 1'b1);
+        wire completed = active && pending && (u_top.u_regblock.resp_valid === 1'b1);
+        always @(posedge clk) begin
+            pending <= active && (u_top.u_regblock.req_valid === 1'b1) && (u_top.u_regblock.req_ready === 1'b1);
+            writing <= u_top.u_regblock.req_write;
+            address <= u_top.u_regblock.req_addr;
+            strobes <= u_top.u_regblock.req_wstrb;
+        end
+        always @(negedge clk) begin
+            if (completed) begin
+                case ({writing, u_top.u_regblock.resp_err})
+                    2'b01: `WF_COVER(1, 1, "READ_ERR");
+                    2'b11: `WF_COVER(1, 2, "WRITE_ERR");
+                    2'b00: case (1'b1)
+                        (address == 10'h0): `WF_COVER(1, 100, "READ_OK RF_TX_LOCK");
+                        (address == 10'h4): `WF_COVER(1, 102, "READ_OK ARRAY_CTRL");
+                        (address == 10'h8): `WF_COVER(1, 104, "READ_OK TR_POWER");
+                        (address == 10'hC): `WF_COVER(1, 106, "READ_OK DAC_CTRL");
+                        (address == 10'h10): `WF_COVER(1, 108, "READ_OK TEMP_SNS");
+                        (address == 10'h20): `WF_COVER(1, 110, "READ_OK CH0_PHASE_GAIN");
+                        (address == 10'h24): `WF_COVER(1, 112, "READ_OK CH0_RSSI");
+                        (address == 10'h30): `WF_COVER(1, 114, "READ_OK CH1_PHASE_GAIN");
+                        (address == 10'h34): `WF_COVER(1, 116, "READ_OK CH1_RSSI");
+                        (address == 10'h40): `WF_COVER(1, 118, "READ_OK CH2_PHASE_GAIN");
+                        (address == 10'h44): `WF_COVER(1, 120, "READ_OK CH2_RSSI");
+                        (address == 10'h50): `WF_COVER(1, 122, "READ_OK CH3_PHASE_GAIN");
+                        (address == 10'h54): `WF_COVER(1, 124, "READ_OK CH3_RSSI");
+                        (address >= 10'h80 && address <= 10'hBC && ((address - 10'h80) % 64'd4 == 0)): `WF_COVER(1, 126, "READ_OK BEAM_WEIGHT_LUT");
+                        (address == 10'h100): `WF_COVER(1, 128, "READ_OK RF_MAGIC_ID");
+                        (address == 10'h104): `WF_COVER(1, 130, "READ_OK RF_SCHEMA_HASH");
+                        (address == 10'h108): `WF_COVER(1, 132, "READ_OK RF_HEALTH_FLAGS");
+                        (address == 10'h10C): `WF_COVER(1, 134, "READ_OK RF_FAULT_ADDR");
+                        (address == 10'h110): `WF_COVER(1, 136, "READ_OK RF_ERR_COUNTERS");
+                        (address == 10'h114): `WF_COVER(1, 138, "READ_OK RF_SEC_COUNTERS");
+                        (address == 10'h118): `WF_COVER(1, 140, "READ_OK RF_SCRUB_CTRL");
+                        default: begin end
+                    endcase
+                    2'b10: case (1'b1)
+                        (address == 10'h0): `WF_COVER(1, 101, "WRITE_OK RF_TX_LOCK");
+                        (address == 10'h4): `WF_COVER(1, 103, "WRITE_OK ARRAY_CTRL");
+                        (address == 10'h8): `WF_COVER(1, 105, "WRITE_OK TR_POWER");
+                        (address == 10'hC): `WF_COVER(1, 107, "WRITE_OK DAC_CTRL");
+                        (address == 10'h10): `WF_COVER(1, 109, "WRITE_OK TEMP_SNS");
+                        (address == 10'h20): `WF_COVER(1, 111, "WRITE_OK CH0_PHASE_GAIN");
+                        (address == 10'h30): `WF_COVER(1, 115, "WRITE_OK CH1_PHASE_GAIN");
+                        (address == 10'h40): `WF_COVER(1, 119, "WRITE_OK CH2_PHASE_GAIN");
+                        (address == 10'h50): `WF_COVER(1, 123, "WRITE_OK CH3_PHASE_GAIN");
+                        (address >= 10'h80 && address <= 10'hBC && ((address - 10'h80) % 64'd4 == 0)): `WF_COVER(1, 127, "WRITE_OK BEAM_WEIGHT_LUT");
+                        (address == 10'h108): `WF_COVER(1, 133, "WRITE_OK RF_HEALTH_FLAGS");
+                        (address == 10'h118): `WF_COVER(1, 141, "WRITE_OK RF_SCRUB_CTRL");
+                        default: begin end
+                    endcase
+                    default: begin end
+                endcase
+            end
+        end
+    if (1) begin : lane_0
+        `RF_WF_CHANNEL
+        always @(negedge clk) begin
+            if (completed && (writing === 1'b1) && (u_top.u_regblock.resp_err === 1'b0) && (strobes[0] === 1'b1))
+                `WF_COVER(1, 3, "WSTRB 0");
+        end
+    end
+    if (1) begin : lane_1
+        `RF_WF_CHANNEL
+        always @(negedge clk) begin
+            if (completed && (writing === 1'b1) && (u_top.u_regblock.resp_err === 1'b0) && (strobes[1] === 1'b1))
+                `WF_COVER(1, 4, "WSTRB 1");
+        end
+    end
+    if (1) begin : lane_2
+        `RF_WF_CHANNEL
+        always @(negedge clk) begin
+            if (completed && (writing === 1'b1) && (u_top.u_regblock.resp_err === 1'b0) && (strobes[2] === 1'b1))
+                `WF_COVER(1, 5, "WSTRB 2");
+        end
+    end
+    if (1) begin : lane_3
+        `RF_WF_CHANNEL
+        always @(negedge clk) begin
+            if (completed && (writing === 1'b1) && (u_top.u_regblock.resp_err === 1'b0) && (strobes[3] === 1'b1))
+                `WF_COVER(1, 6, "WSTRB 3");
+        end
+    end
+    end endgenerate
+`endif
+// RF_WF_BIN 1 READ_ERR
+// RF_WF_BIN 2 WRITE_ERR
+// RF_WF_BIN 3 WSTRB 0
+// RF_WF_BIN 4 WSTRB 1
+// RF_WF_BIN 5 WSTRB 2
+// RF_WF_BIN 6 WSTRB 3
+// RF_WF_BIN 100 READ_OK RF_TX_LOCK
+// RF_WF_SOURCE 100 11_cameo_script_phased_array.cameo:54
+// RF_WF_BIN 101 WRITE_OK RF_TX_LOCK
+// RF_WF_SOURCE 101 11_cameo_script_phased_array.cameo:54
+// RF_WF_BIN 102 READ_OK ARRAY_CTRL
+// RF_WF_SOURCE 102 11_cameo_script_phased_array.cameo:57
+// RF_WF_BIN 103 WRITE_OK ARRAY_CTRL
+// RF_WF_SOURCE 103 11_cameo_script_phased_array.cameo:57
+// RF_WF_BIN 104 READ_OK TR_POWER
+// RF_WF_SOURCE 104 11_cameo_script_phased_array.cameo:64
+// RF_WF_BIN 105 WRITE_OK TR_POWER
+// RF_WF_SOURCE 105 11_cameo_script_phased_array.cameo:64
+// RF_WF_BIN 106 READ_OK DAC_CTRL
+// RF_WF_SOURCE 106 11_cameo_script_phased_array.cameo:71
+// RF_WF_BIN 107 WRITE_OK DAC_CTRL
+// RF_WF_SOURCE 107 11_cameo_script_phased_array.cameo:71
+// RF_WF_BIN 108 READ_OK TEMP_SNS
+// RF_WF_SOURCE 108 11_cameo_script_phased_array.cameo:77
+// RF_WF_BIN 109 WRITE_OK TEMP_SNS
+// RF_WF_SOURCE 109 11_cameo_script_phased_array.cameo:77
+// RF_WF_BIN 110 READ_OK CH0_PHASE_GAIN
+// RF_WF_SOURCE 110 11_cameo_script_phased_array.cameo:85
+// RF_WF_BIN 111 WRITE_OK CH0_PHASE_GAIN
+// RF_WF_SOURCE 111 11_cameo_script_phased_array.cameo:85
+// RF_WF_BIN 112 READ_OK CH0_RSSI
+// RF_WF_SOURCE 112 11_cameo_script_phased_array.cameo:90
+// RF_WF_BIN 114 READ_OK CH1_PHASE_GAIN
+// RF_WF_SOURCE 114 11_cameo_script_phased_array.cameo:85
+// RF_WF_BIN 115 WRITE_OK CH1_PHASE_GAIN
+// RF_WF_SOURCE 115 11_cameo_script_phased_array.cameo:85
+// RF_WF_BIN 116 READ_OK CH1_RSSI
+// RF_WF_SOURCE 116 11_cameo_script_phased_array.cameo:90
+// RF_WF_BIN 118 READ_OK CH2_PHASE_GAIN
+// RF_WF_SOURCE 118 11_cameo_script_phased_array.cameo:85
+// RF_WF_BIN 119 WRITE_OK CH2_PHASE_GAIN
+// RF_WF_SOURCE 119 11_cameo_script_phased_array.cameo:85
+// RF_WF_BIN 120 READ_OK CH2_RSSI
+// RF_WF_SOURCE 120 11_cameo_script_phased_array.cameo:90
+// RF_WF_BIN 122 READ_OK CH3_PHASE_GAIN
+// RF_WF_SOURCE 122 11_cameo_script_phased_array.cameo:85
+// RF_WF_BIN 123 WRITE_OK CH3_PHASE_GAIN
+// RF_WF_SOURCE 123 11_cameo_script_phased_array.cameo:85
+// RF_WF_BIN 124 READ_OK CH3_RSSI
+// RF_WF_SOURCE 124 11_cameo_script_phased_array.cameo:90
+// RF_WF_BIN 126 READ_OK BEAM_WEIGHT_LUT
+// RF_WF_SOURCE 126 11_cameo_script_phased_array.cameo:100
+// RF_WF_BIN 127 WRITE_OK BEAM_WEIGHT_LUT
+// RF_WF_SOURCE 127 11_cameo_script_phased_array.cameo:100
+// RF_WF_BIN 128 READ_OK RF_MAGIC_ID
+// RF_WF_BIN 130 READ_OK RF_SCHEMA_HASH
+// RF_WF_BIN 132 READ_OK RF_HEALTH_FLAGS
+// RF_WF_BIN 133 WRITE_OK RF_HEALTH_FLAGS
+// RF_WF_BIN 134 READ_OK RF_FAULT_ADDR
+// RF_WF_BIN 136 READ_OK RF_ERR_COUNTERS
+// RF_WF_BIN 138 READ_OK RF_SEC_COUNTERS
+// RF_WF_BIN 140 READ_OK RF_SCRUB_CTRL
+// RF_WF_BIN 141 WRITE_OK RF_SCRUB_CTRL
 endmodule
 `ifdef WAVEFORGE_TAGS
 // Instantiate phased_array_dsp_wf_tlul trace (.*); beside the adapter using its pin names.

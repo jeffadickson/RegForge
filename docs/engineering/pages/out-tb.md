@@ -43,6 +43,16 @@ Select `1 transaction` and match within one scope. A key is a local sequence num
 
 The normal bench instantiates the Direct core and its configured AXI4-Lite, APB4, CDC and UART instances. For adapters tested separately, compile the generated bench file and select your own simulation top. Instantiate the matching passive monitor beside the adapter, for example `io_hub_wf_wishbone trace (.*);` with identical pin names. Available suffixes include `_wf_axi4_full`, `_wf_risc_slave`, `_wf_wishbone` and `_wf_tlul`. Match ID and source widths to the adapter. The optional `_wf_spi_bus` monitor connects to either SPI adapter. SPI monitoring observes the register-side handshake. It does not measure serial bit timing. Dump the monitor hierarchy in your custom top.
 
+## Interpret register coverage bins
+
+Search the generated bench for `// RF_WF_BIN`. Each entry pairs a numeric bin with a readable name. The full name remains in the manifest when a waveform caption is shortened. A corresponding `RF_WF_SOURCE` comment records the escaped basename and one-based declaration line when available. A repeated script declaration can produce several registers. The reference identifies the declaration, not a particular loop iteration. Identical basenames in different folders require the original project to disambiguate. Synthetic words can lack a source.
+
+- IDs 1 and 2 count read and write errors. IDs from 3 identify enabled physical write lanes. A full four-byte write can hit four lane bins at once.
+- Word pairs start at 100 in address order. Only supported directions get bins. One memory window has one goal per supported direction. Compare results against the manifest from the same build.
+- The sampler watches the primary register core, including requests routed through its UART arbiter. Separate adapter test instances are outside that scope. Use `1 cover` and select the rf_word_cov hierarchy. Keys in other scopes are independent.
+
+A successful transaction is evidence of a bus operation. It cannot show which field changed, whether a masked write changed storage, or whether a missing bin is reachable. Check field comparisons and the independent byte-lane tests too.
+
 ## Compiler reference
 
 - CLI spellings include `tb`, `testbench`. In C# select `EmitTargets.Testbench`.

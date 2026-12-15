@@ -983,6 +983,7 @@ public static class TestbenchGenerator
         sb.AppendLine("    end");
         WaveForgeTags.AddChecks(sb);
         WaveForgeTransactions.Append(sb, block);
+        sb.Append(RegisterCoverageGenerator.Generate(block));
         sb.AppendLine("endmodule");
         WaveForgeTransactions.AppendAdapters(sb, block);
         WaveForgeTags.Close(sb);

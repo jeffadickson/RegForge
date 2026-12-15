@@ -374,6 +374,111 @@ module uart_periph_tb;
         end
     end endgenerate
 `endif
+`ifdef WAVEFORGE_TAGS
+    // Capture the accepted request before the requester can change it.
+    // The core registers its response on that edge. Sample it after NBA
+    // updates at the falling edge, including on consecutive transfers.
+    generate if (1) begin : rf_word_cov
+        `RF_WF_CHANNEL
+        reg pending = 1'b0;
+        reg writing;
+        reg [7:0] address;
+        reg [3:0] strobes;
+        wire active = (rst_n === 1'b1);
+        wire completed = active && pending && (u_dut.resp_valid === 1'b1);
+        always @(posedge clk) begin
+            pending <= active && (u_dut.req_valid === 1'b1) && (u_dut.req_ready === 1'b1);
+            writing <= u_dut.req_write;
+            address <= u_dut.req_addr;
+            strobes <= u_dut.req_wstrb;
+        end
+        always @(negedge clk) begin
+            if (completed) begin
+                case ({writing, u_dut.resp_err})
+                    2'b01: `WF_COVER(1, 1, "READ_ERR");
+                    2'b11: `WF_COVER(1, 2, "WRITE_ERR");
+                    2'b00: case (1'b1)
+                        (address == 8'h0): `WF_COVER(1, 100, "READ_OK CTRL");
+                        (address == 8'h4): `WF_COVER(1, 102, "READ_OK BAUD_DIV");
+                        (address == 8'h8): `WF_COVER(1, 104, "READ_OK STATUS");
+                        (address == 8'hC): `WF_COVER(1, 106, "READ_OK RF_MAGIC_ID");
+                        (address == 8'h10): `WF_COVER(1, 108, "READ_OK RF_SCHEMA_HASH");
+                        (address == 8'h14): `WF_COVER(1, 110, "READ_OK RF_HEALTH_FLAGS");
+                        (address == 8'h18): `WF_COVER(1, 112, "READ_OK RF_FAULT_ADDR");
+                        (address == 8'h1C): `WF_COVER(1, 114, "READ_OK RF_ERR_COUNTERS");
+                        (address == 8'h20): `WF_COVER(1, 116, "READ_OK RF_SEC_COUNTERS");
+                        (address == 8'h24): `WF_COVER(1, 118, "READ_OK RF_SCRUB_CTRL");
+                        default: begin end
+                    endcase
+                    2'b10: case (1'b1)
+                        (address == 8'h0): `WF_COVER(1, 101, "WRITE_OK CTRL");
+                        (address == 8'h4): `WF_COVER(1, 103, "WRITE_OK BAUD_DIV");
+                        (address == 8'h8): `WF_COVER(1, 105, "WRITE_OK STATUS");
+                        (address == 8'h14): `WF_COVER(1, 111, "WRITE_OK RF_HEALTH_FLAGS");
+                        (address == 8'h24): `WF_COVER(1, 119, "WRITE_OK RF_SCRUB_CTRL");
+                        default: begin end
+                    endcase
+                    default: begin end
+                endcase
+            end
+        end
+    if (1) begin : lane_0
+        `RF_WF_CHANNEL
+        always @(negedge clk) begin
+            if (completed && (writing === 1'b1) && (u_dut.resp_err === 1'b0) && (strobes[0] === 1'b1))
+                `WF_COVER(1, 3, "WSTRB 0");
+        end
+    end
+    if (1) begin : lane_1
+        `RF_WF_CHANNEL
+        always @(negedge clk) begin
+            if (completed && (writing === 1'b1) && (u_dut.resp_err === 1'b0) && (strobes[1] === 1'b1))
+                `WF_COVER(1, 4, "WSTRB 1");
+        end
+    end
+    if (1) begin : lane_2
+        `RF_WF_CHANNEL
+        always @(negedge clk) begin
+            if (completed && (writing === 1'b1) && (u_dut.resp_err === 1'b0) && (strobes[2] === 1'b1))
+                `WF_COVER(1, 5, "WSTRB 2");
+        end
+    end
+    if (1) begin : lane_3
+        `RF_WF_CHANNEL
+        always @(negedge clk) begin
+            if (completed && (writing === 1'b1) && (u_dut.resp_err === 1'b0) && (strobes[3] === 1'b1))
+                `WF_COVER(1, 6, "WSTRB 3");
+        end
+    end
+    end endgenerate
+`endif
+// RF_WF_BIN 1 READ_ERR
+// RF_WF_BIN 2 WRITE_ERR
+// RF_WF_BIN 3 WSTRB 0
+// RF_WF_BIN 4 WSTRB 1
+// RF_WF_BIN 5 WSTRB 2
+// RF_WF_BIN 6 WSTRB 3
+// RF_WF_BIN 100 READ_OK CTRL
+// RF_WF_SOURCE 100 05_uart_peripheral.yaml:11
+// RF_WF_BIN 101 WRITE_OK CTRL
+// RF_WF_SOURCE 101 05_uart_peripheral.yaml:11
+// RF_WF_BIN 102 READ_OK BAUD_DIV
+// RF_WF_SOURCE 102 05_uart_peripheral.yaml:33
+// RF_WF_BIN 103 WRITE_OK BAUD_DIV
+// RF_WF_SOURCE 103 05_uart_peripheral.yaml:33
+// RF_WF_BIN 104 READ_OK STATUS
+// RF_WF_SOURCE 104 05_uart_peripheral.yaml:44
+// RF_WF_BIN 105 WRITE_OK STATUS
+// RF_WF_SOURCE 105 05_uart_peripheral.yaml:44
+// RF_WF_BIN 106 READ_OK RF_MAGIC_ID
+// RF_WF_BIN 108 READ_OK RF_SCHEMA_HASH
+// RF_WF_BIN 110 READ_OK RF_HEALTH_FLAGS
+// RF_WF_BIN 111 WRITE_OK RF_HEALTH_FLAGS
+// RF_WF_BIN 112 READ_OK RF_FAULT_ADDR
+// RF_WF_BIN 114 READ_OK RF_ERR_COUNTERS
+// RF_WF_BIN 116 READ_OK RF_SEC_COUNTERS
+// RF_WF_BIN 118 READ_OK RF_SCRUB_CTRL
+// RF_WF_BIN 119 WRITE_OK RF_SCRUB_CTRL
 endmodule
 `ifdef WAVEFORGE_TAGS
 `endif

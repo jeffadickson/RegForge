@@ -211,6 +211,13 @@ public sealed partial class RegForgeScriptBuilder
 
     public RegisterBlock Block { get; } = new();
 
+    // Read the same live frame as Cameo's [CallerSpan] interop injection.
+    // The VM supplies a one-based line only. Column 1 anchors the whole line.
+    private RegForge.Core.Model.SourceSpan? CallerOrigin() =>
+        _state.GetCallerLocation(1) is { Line: > 0 } site && !string.IsNullOrWhiteSpace(site.File)
+            ? new RegForge.Core.Model.SourceSpan(site.File, site.Line, 1)
+            : null;
+
     internal RegForgeScriptBuilder(
         LuaState state,
         List<Diagnostic> diags,
@@ -266,6 +273,7 @@ public sealed partial class RegForgeScriptBuilder
         string desc = "")
     {
         Block.Name = name.Trim();
+        Block.Span = CallerOrigin();
         Block.Version = version;
         Block.AddrWidth = addrWidth;
         Block.DataWidth = dataWidth;
@@ -411,6 +419,7 @@ public sealed partial class RegForgeScriptBuilder
         var lk = new LockDef
         {
             Name = name,
+            Span = CallerOrigin(),
             Offset = resolvedOff,
             KeyWidth = !string.IsNullOrEmpty(keyAscii) ? 8 : 0,
             SeqTimeoutCycles = seqSec > 0 ? (ulong)Math.Max(1.0, Math.Round(Block.BusClockHz * seqSec)) : 0,
@@ -468,6 +477,7 @@ public sealed partial class RegForgeScriptBuilder
                 var clone = new RegisterDef
                 {
                     Name = instName,
+                    Span = tmpl.Span,
                     Offset = instBase + tmpl.Offset,
                     Width = tmpl.Width,
                     Description = isArray ? $"{tmpl.Description} ({prefix}[{i}])".Trim() : $"{tmpl.Description} ({prefix})".Trim(),
@@ -562,6 +572,7 @@ public sealed partial class RegForgeScriptBuilder
         var r = new RegisterDef
         {
             Name = name,
+            Span = CallerOrigin(),
             Offset = resolvedOff,
             Width = regW,
             Hardening = ParseHardening(hardening),
@@ -853,6 +864,7 @@ public sealed partial class RegForgeScriptBuilder
         var mw = new RegisterDef
         {
             Name = name,
+            Span = CallerOrigin(),
             Offset = mOff,
             Width = Block.DataWidth,
             Kind = RegisterKind.MemWindow,

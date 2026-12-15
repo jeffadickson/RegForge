@@ -1688,3 +1688,14 @@ Tagged benches shall expose four-state comparison results and correlate accepted
 COMMENT: >>>
 WaveForgeTags.AddChecks, WaveForgeTransactions and WaveForgeTransactionTests. See engineering/pages/out-tb.md and evidence.md.
 <<<
+
+[REQUIREMENT]
+UID: RF-WAVE-BINS
+STATUS: Draft
+TITLE: Interpret register coverage bins
+STATEMENT: >>>
+The generated bench shall identify expected read, write, error and physical strobe bins, count actual response-qualified observations and link known word origins to portable source references.
+<<<
+COMMENT: >>>
+RegisterCoverageGenerator, CameoRegScriptHost and RegisterCoverageTests. See engineering/pages/out-tb.md and evidence.md.
+<<<

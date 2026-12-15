@@ -1,5 +1,11 @@
 # Verification evidence
 
+## WaveForge 3 of 5 — Interpret register coverage bins on 2026-12-15
+
+RF-WAVE-BINS. Tested tree 5d7905aab4af7196cff8ebf8fc95adfbbd78fdda before this entry. Windows .NET 11.0.101 Release. Ran scripts/verify_all.ps1 -CoverageDirectory $out with a fresh folder, all eight gates passed. 744 .NET passed, 16 optional interop skips, 22 Python passed. Managed lines 19,698/21,121 and branches 12,536/16,079. RegisterCoverageGenerator 99/99 lines and 63/65 branches. Coverage is Coverlet 10.1.1 on the four managed assemblies only. External processes and HDL are separate. CsCheck seed 0N0XIzNsQ0O2. StrictDoc exported both documents and DocForge built the 101-page manual.
+
+The eleven tagged Icarus runs decoded through WaveForge CLI 1fcf4e1 yielded 1,089 hits on 201 distinct (block, bin) pairs from 323 declared goals. The remaining 122 had no hits. No reachability or functional completeness is implied. Separate tests replayed the register sampler with stalls and errors and verified native and script source anchors.
+
 ## WaveForge 2 of 5 — Read assertions and transaction latency on 2026-12-15
 
 RF-WAVE-BUS. Tested tree 0a5030a613192ef00b9b08039c14788f1b9733f7 before this entry. Windows .NET 11.0.101 Release. Ran scripts/verify_all.ps1 -CoverageDirectory $out with a fresh folder, all eight gates passed. 735 .NET passed, 16 optional interop skips, 22 Python passed. Managed lines 19,596/21,013 and branches 12,471/16,006. WaveForgeTransactions 145/145 lines and 54/54 branches. Coverage is Coverlet 10.1.1 on the four managed assemblies only. External processes and HDL are separate. CsCheck seed 0N0XIzNsQ0O2. StrictDoc exported both documents and DocForge built the 101-page manual.

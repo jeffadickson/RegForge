@@ -706,6 +706,126 @@ module watchdog_ctrl_tb;
         end
     end endgenerate
 `endif
+`ifdef WAVEFORGE_TAGS
+    // Capture the accepted request before the requester can change it.
+    // The core registers its response on that edge. Sample it after NBA
+    // updates at the falling edge, including on consecutive transfers.
+    generate if (1) begin : rf_word_cov
+        `RF_WF_CHANNEL
+        reg pending = 1'b0;
+        reg writing;
+        reg [9:0] address;
+        reg [3:0] strobes;
+        wire active = (rst_n === 1'b1);
+        wire completed = active && pending && (u_top.u_regblock.resp_valid === 1'b1);
+        always @(posedge clk) begin
+            pending <= active && (u_top.u_regblock.req_valid === 1'b1) && (u_top.u_regblock.req_ready === 1'b1);
+            writing <= u_top.u_regblock.req_write;
+            address <= u_top.u_regblock.req_addr;
+            strobes <= u_top.u_regblock.req_wstrb;
+        end
+        always @(negedge clk) begin
+            if (completed) begin
+                case ({writing, u_top.u_regblock.resp_err})
+                    2'b01: `WF_COVER(1, 1, "READ_ERR");
+                    2'b11: `WF_COVER(1, 2, "WRITE_ERR");
+                    2'b00: case (1'b1)
+                        (address == 10'h0): `WF_COVER(1, 100, "READ_OK WDT_LOCK");
+                        (address == 10'h4): `WF_COVER(1, 102, "READ_OK WDT_PRESCALE_LOCK");
+                        (address == 10'h10): `WF_COVER(1, 104, "READ_OK WDT_CTRL");
+                        (address == 10'h18): `WF_COVER(1, 108, "READ_OK WDT_PERIOD");
+                        (address == 10'h1C): `WF_COVER(1, 110, "READ_OK WDT_STATUS");
+                        (address == 10'h100): `WF_COVER(1, 112, "READ_OK RF_MAGIC_ID");
+                        (address == 10'h104): `WF_COVER(1, 114, "READ_OK RF_SCHEMA_HASH");
+                        (address == 10'h108): `WF_COVER(1, 116, "READ_OK RF_HEALTH_FLAGS");
+                        (address == 10'h10C): `WF_COVER(1, 118, "READ_OK RF_FAULT_ADDR");
+                        (address == 10'h110): `WF_COVER(1, 120, "READ_OK RF_ERR_COUNTERS");
+                        (address == 10'h114): `WF_COVER(1, 122, "READ_OK RF_SEC_COUNTERS");
+                        (address == 10'h118): `WF_COVER(1, 124, "READ_OK RF_SCRUB_CTRL");
+                        default: begin end
+                    endcase
+                    2'b10: case (1'b1)
+                        (address == 10'h0): `WF_COVER(1, 101, "WRITE_OK WDT_LOCK");
+                        (address == 10'h4): `WF_COVER(1, 103, "WRITE_OK WDT_PRESCALE_LOCK");
+                        (address == 10'h10): `WF_COVER(1, 105, "WRITE_OK WDT_CTRL");
+                        (address == 10'h14): `WF_COVER(1, 107, "WRITE_OK WDT_KICK");
+                        (address == 10'h18): `WF_COVER(1, 109, "WRITE_OK WDT_PERIOD");
+                        (address == 10'h1C): `WF_COVER(1, 111, "WRITE_OK WDT_STATUS");
+                        (address == 10'h108): `WF_COVER(1, 117, "WRITE_OK RF_HEALTH_FLAGS");
+                        (address == 10'h118): `WF_COVER(1, 125, "WRITE_OK RF_SCRUB_CTRL");
+                        default: begin end
+                    endcase
+                    default: begin end
+                endcase
+            end
+        end
+    if (1) begin : lane_0
+        `RF_WF_CHANNEL
+        always @(negedge clk) begin
+            if (completed && (writing === 1'b1) && (u_top.u_regblock.resp_err === 1'b0) && (strobes[0] === 1'b1))
+                `WF_COVER(1, 3, "WSTRB 0");
+        end
+    end
+    if (1) begin : lane_1
+        `RF_WF_CHANNEL
+        always @(negedge clk) begin
+            if (completed && (writing === 1'b1) && (u_top.u_regblock.resp_err === 1'b0) && (strobes[1] === 1'b1))
+                `WF_COVER(1, 4, "WSTRB 1");
+        end
+    end
+    if (1) begin : lane_2
+        `RF_WF_CHANNEL
+        always @(negedge clk) begin
+            if (completed && (writing === 1'b1) && (u_top.u_regblock.resp_err === 1'b0) && (strobes[2] === 1'b1))
+                `WF_COVER(1, 5, "WSTRB 2");
+        end
+    end
+    if (1) begin : lane_3
+        `RF_WF_CHANNEL
+        always @(negedge clk) begin
+            if (completed && (writing === 1'b1) && (u_top.u_regblock.resp_err === 1'b0) && (strobes[3] === 1'b1))
+                `WF_COVER(1, 6, "WSTRB 3");
+        end
+    end
+    end endgenerate
+`endif
+// RF_WF_BIN 1 READ_ERR
+// RF_WF_BIN 2 WRITE_ERR
+// RF_WF_BIN 3 WSTRB 0
+// RF_WF_BIN 4 WSTRB 1
+// RF_WF_BIN 5 WSTRB 2
+// RF_WF_BIN 6 WSTRB 3
+// RF_WF_BIN 100 READ_OK WDT_LOCK
+// RF_WF_SOURCE 100 06_watchdog_seq_lock.rfg:37
+// RF_WF_BIN 101 WRITE_OK WDT_LOCK
+// RF_WF_SOURCE 101 06_watchdog_seq_lock.rfg:37
+// RF_WF_BIN 102 READ_OK WDT_PRESCALE_LOCK
+// RF_WF_SOURCE 102 06_watchdog_seq_lock.rfg:47
+// RF_WF_BIN 103 WRITE_OK WDT_PRESCALE_LOCK
+// RF_WF_SOURCE 103 06_watchdog_seq_lock.rfg:47
+// RF_WF_BIN 104 READ_OK WDT_CTRL
+// RF_WF_SOURCE 104 06_watchdog_seq_lock.rfg:58
+// RF_WF_BIN 105 WRITE_OK WDT_CTRL
+// RF_WF_SOURCE 105 06_watchdog_seq_lock.rfg:58
+// RF_WF_BIN 107 WRITE_OK WDT_KICK
+// RF_WF_SOURCE 107 06_watchdog_seq_lock.rfg:71
+// RF_WF_BIN 108 READ_OK WDT_PERIOD
+// RF_WF_SOURCE 108 06_watchdog_seq_lock.rfg:78
+// RF_WF_BIN 109 WRITE_OK WDT_PERIOD
+// RF_WF_SOURCE 109 06_watchdog_seq_lock.rfg:78
+// RF_WF_BIN 110 READ_OK WDT_STATUS
+// RF_WF_SOURCE 110 06_watchdog_seq_lock.rfg:85
+// RF_WF_BIN 111 WRITE_OK WDT_STATUS
+// RF_WF_SOURCE 111 06_watchdog_seq_lock.rfg:85
+// RF_WF_BIN 112 READ_OK RF_MAGIC_ID
+// RF_WF_BIN 114 READ_OK RF_SCHEMA_HASH
+// RF_WF_BIN 116 READ_OK RF_HEALTH_FLAGS
+// RF_WF_BIN 117 WRITE_OK RF_HEALTH_FLAGS
+// RF_WF_BIN 118 READ_OK RF_FAULT_ADDR
+// RF_WF_BIN 120 READ_OK RF_ERR_COUNTERS
+// RF_WF_BIN 122 READ_OK RF_SEC_COUNTERS
+// RF_WF_BIN 124 READ_OK RF_SCRUB_CTRL
+// RF_WF_BIN 125 WRITE_OK RF_SCRUB_CTRL
 endmodule
 `ifdef WAVEFORGE_TAGS
 `endif
