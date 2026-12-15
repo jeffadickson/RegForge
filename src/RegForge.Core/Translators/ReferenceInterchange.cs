@@ -22,6 +22,10 @@ internal static class ReferenceInterchange
         compiler.compile_file(sys.argv[1], incl_search_paths=[sys.argv[2]])
         top = compiler.elaborate(top_def_name=sys.argv[3] or None).top
         registers, properties, locations = [], {}, {}
+        # Key by elaborated path, including array indices. A bare register name
+        # cannot distinguish the backing storage in two instances of a tile.
+        physical_names = {}
+        orders = set()
         def source(ref):
             if ref is None:
                 return None
@@ -61,6 +65,8 @@ internal static class ReferenceInterchange
                 raise ValueError("Hierarchy expansion too large")
             if isinstance(n, RegNode):
                 annotate(n, ("regwidth", "desc"))
+                orders.add(n.is_msb0_order)
+                physical_names[n.get_path()] = "_".join([p["name"] for p in parents] + [name(n)])
                 fields = []
                 for f in n.children(unroll=True):
                     if not isinstance(f, FieldNode):
@@ -75,6 +81,7 @@ internal static class ReferenceInterchange
                     fields.append(dict(origin=source(f.inst_src_ref), name=name(f), lsb=f.low, msb=f.high, reset=scalar(f.get_property("reset")),
                         description=f.get_property("desc") or "", rdl=props))
                 registers.append(dict(origin=source(n.inst_src_ref), name=name(n), parents=parents, offset=n.absolute_address, width=n.get_property("regwidth"),
+                    external=n.external, alias=n.alias_primary.get_path() if n.is_alias else None,
                     description=n.get_property("desc") or "", fields=fields))
             elif isinstance(n, (AddrmapNode, RegfileNode)):
                 annotate(n, ("bigendian","littleendian") if n is top else ())
@@ -84,8 +91,14 @@ internal static class ReferenceInterchange
             else:
                 raise ValueError("Unsupported component " + n.get_path())
         visit(top, [])
+        if len(orders) != 1:
+            raise ValueError("Expected a nonempty map with one register bit order")
+        for reg in registers:
+            if reg["alias"] is not None:
+                reg["alias"] = physical_names[reg["alias"]]
         print(json.dumps(dict(version=1, name=name(top), width=max(r["width"] for r in registers),
-            big=top.get_property("bigendian"), registers=registers, properties=properties, locations=locations)))
+            big=top.get_property("bigendian"), bit_order="msb0" if True in orders else "lsb0",
+            registers=registers, properties=properties, locations=locations)))
         """;
 
     private enum EvaluatorOutput { SystemRdl, RegtoolJson, RegtoolHeader }
@@ -165,6 +178,7 @@ internal static class ReferenceInterchange
             using var header = Invoke(snapshot, options, EvaluatorOutput.RegtoolHeader);
             using var reader = new StreamReader(header, Encoding.UTF8);
             OpenTitanResetWords.Apply(map, repeated, reader.ReadToEnd());
+            ValidateIndexedEnables(map);
         }
         return map;
     }
@@ -192,6 +206,13 @@ internal static class ReferenceInterchange
         if (Str(root, "version") != "1") throw new InvalidDataException("Expected exchange v1.");
         var block = new RegisterBlock { Name = Str(root, "name"), DataWidth = Integer(Str(root, "width")), AutoHealth = false, AddrWidth = 32 };
         if (Need(root, "big").GetBoolean()) block.Endian = block.BusEndian = Endianness.Big;
+        // Existing exchange v1 documents omit this optional display convention.
+        block.BitOrder = root.TryGetProperty("bit_order", out var order) ? order.GetString() switch
+        {
+            "msb0" => BitOrder.Msb0,
+            "lsb0" => BitOrder.Lsb0,
+            _ => throw new InvalidDataException("Expected bit_order msb0 or lsb0.")
+        } : BitOrder.Lsb0;
         var map = new ExchangeMap(block);
         var locations = elaborated ? null : new JsonLocations(options.SourceName, text);
         foreach (var property in Need(root, "properties").EnumerateObject())
@@ -231,6 +252,15 @@ internal static class ReferenceInterchange
             {
                 string name = Str(item, "name");
                 int low = Integer(Str(item, "lsb")), high = Integer(Str(item, "msb"));
+                // Only the private compiler bridge carries declared indices.
+                // Public exchange coordinates are always physical, including on replay.
+                int declaredLow = low, declaredHigh = high;
+                if (block.BitOrder == BitOrder.Msb0)
+                {
+                    var reflected = (r.Width - 1 - high, r.Width - 1 - low);
+                    if (elaborated) (low, high) = reflected;
+                    else (declaredLow, declaredHigh) = reflected;
+                }
                 FieldAccess access;
                 HwAccess hw;
                 if (item.TryGetProperty("rdl", out var attrs))
@@ -250,7 +280,7 @@ internal static class ReferenceInterchange
                 if (reset == null) map.Losses.Add(new(r.Name + "." + name, "reset", "unknown", "0"));
                 r.Fields.Add(new FieldDef
                 {
-                    Name = name, Lsb = low, Msb = high, DeclaredLow = low, DeclaredHigh = high,
+                    Name = name, Lsb = low, Msb = high, DeclaredLow = declaredLow, DeclaredHigh = declaredHigh,
                     Span = elaborated ? Origin(Need(item, "origin")) : fieldLocation?.At("name"),
                     Description = Maybe(item, "description") ?? "", Access = access, HwAccess = hw, ResetValue = Number(reset ?? "0")
                 });
@@ -263,6 +293,7 @@ internal static class ReferenceInterchange
         JsonSerializer.Serialize(new
         {
             version = 1, name = map.Block.Name, width = map.Block.DataWidth, big = map.Block.Endian == Endianness.Big,
+            bit_order = map.Block.BitOrder == BitOrder.Msb0 ? "msb0" : "lsb0",
             properties = map.Properties,
             registers = map.Block.Registers.Select(r => new
             {
@@ -281,8 +312,44 @@ internal static class ReferenceInterchange
             })
         }, new JsonSerializerOptions { WriteIndented = true });
 
-    internal static ExchangeMap OpenTitan(Stream input, TranslationOptions options) =>
-        ReadOpenTitan(input, options, null);
+    internal static ExchangeMap OpenTitan(Stream input, TranslationOptions options)
+    {
+        var map = ReadOpenTitan(input, options, null);
+        ValidateIndexedEnables(map);
+        return map;
+    }
+
+    // Resolve against the complete interface so a later declaration is allowed.
+    // For regtool imports this must run AFTER -D has supplied the physical resets.
+    // regtool -j can accept an indexed reference with no matching enable word.
+    private static void ValidateIndexedEnables(ExchangeMap map)
+    {
+        Dictionary<string, RegisterDef>? words = null;
+        foreach (var word in map.Block.Registers)
+        {
+            if (!map.Properties.TryGetValue(word.Name, out var properties) ||
+                !properties.TryGetValue("regwen_multi", out var indexed) || !bool.Parse(indexed.ToString())) continue;
+
+            words ??= map.Block.Registers.ToDictionary(r => r.Name, StringComparer.OrdinalIgnoreCase);
+            string name = properties["regwen"].GetString()!;
+            if (!words.TryGetValue(name, out var enable) || enable == word)
+                throw new InvalidDataException($"Unresolved indexed REGWEN {name} on {word.Name}.");
+            if (map.Properties.TryGetValue(enable.Name, out var metadata) &&
+                (metadata.ContainsKey("async") || metadata.ContainsKey("reinit")))
+                throw new InvalidDataException($"Unsupported asynchronous or reinitializable REGWEN {name}.");
+
+            // Only ordinary one-bit controls are modeled here. MuBi encodings
+            // have distinct reset and validity rules and require a separate check.
+            if (enable.Fields.Count != 1 || enable.Fields[0] is not { Lsb: 0, Msb: 0 } bit ||
+                !(bit is { Access: FieldAccess.W0c, ResetValue: 1 } or
+                         { Access: FieldAccess.Ro, HwAccess: HwAccess.Write }))
+                throw new InvalidDataException($"Invalid indexed REGWEN {name} on {word.Name}. " +
+                    "Expected bit 0 with RW0C reset enabled or RO/HWO access.");
+
+            // Store the exact declared spelling in the exchange link.
+            properties["regwen"] = JsonSerializer.SerializeToElement(enable.Name);
+        }
+    }
 
     private static ExchangeMap ReadOpenTitan(Stream input, TranslationOptions options, HashSet<RegisterDef>? repeated)
     {
@@ -358,7 +425,11 @@ internal static class ReferenceInterchange
                 ? fields.Length == 1 && !indexedEnable : Flag(definition, "compact"));
             if (compact && (fields.Length != 1 || indexedEnable))
                 throw new InvalidDataException("Compact multireg requires one field and a shared enable.");
-            if (indexedEnable) throw new InvalidDataException("Expand regwen_multi first.");
+            string? enableBase = Maybe(definition, "regwen");
+            if (indexedEnable && (!multiple || enableBase == null ||
+                (enableBase != "REGWEN" && !enableBase.EndsWith("_REGWEN", StringComparison.Ordinal)) ||
+                definition.TryGetProperty("regwen_template", out _)))
+                throw new InvalidDataException("regwen_multi requires a multireg with a REGWEN base name and no precomputed regwen_template.");
 
             // reggen concatenates whole pseudo-registers, including any gap below the field.
             // The logical index on each field continues across physical word boundaries.
@@ -378,6 +449,14 @@ internal static class ReferenceInterchange
                 };
                 // OpenTitan REGWEN is an enable field and cannot be replaced by a key-sequence lock.
                 Record(map, registerLocation, definition, title, "name", "fields", "desc", "swaccess", "hwaccess", "resval", "count", "compact");
+                if (indexedEnable)
+                {
+                    // reggen appends the physical word suffix only for more than
+                    // one concrete register. Preserve the template for provenance.
+                    var properties = map.Properties[title];
+                    properties.Add("regwen_template", properties["regwen"]);
+                    properties["regwen"] = JsonSerializer.SerializeToElement(words == 1 ? enableBase : $"{enableBase}_{i}");
+                }
                 int first = i * perWord;
                 for (int index = first; index < Math.Min(first + perWord, copies); index++)
                 foreach (var field in fields)

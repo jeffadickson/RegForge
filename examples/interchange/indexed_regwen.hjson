@@ -1,0 +1,16 @@
+{
+  name: "indexed_regwen",
+  cip_id: "99",
+  version: "1.0.0",
+  clocking: [{clock: "clk_i", reset: "rst_ni", primary: true}],
+  bus_interfaces: [{protocol: "tlul", direction: "device"}],
+  regwidth: "32",
+  registers: [
+    {multireg: {name: "PORT_REGWEN", desc: "Independent enables.", count: "2", cname: "ENABLE",
+      compact: false, swaccess: "rw0c", hwaccess: "hro",
+      fields: [{name: "EN", desc: "Port enabled.", bits: "0", resval: "1"}]}},
+    {multireg: {name: "PORT", desc: "One enable per port.", count: "2", cname: "PORT",
+      regwen: "PORT_REGWEN", regwen_multi: true, swaccess: "rw", hwaccess: "hro",
+      fields: [{name: "RATE", desc: "Rate.", bits: "7:0", resval: "multireg_idx + 2"}]}}
+  ]
+}

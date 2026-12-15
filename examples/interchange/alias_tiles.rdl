@@ -1,0 +1,6 @@
+addrmap tile {
+    reg ctrl_t { field { sw=rw; hw=r; } GAIN[3:0]=10; };
+    ctrl_t CTRL @ 0;
+    alias CTRL ctrl_t SECOND @ 4;
+};
+addrmap fabric { tile TILE[2] @ 0x100 += 0x10; };

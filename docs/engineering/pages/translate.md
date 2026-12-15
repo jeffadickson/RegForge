@@ -100,7 +100,7 @@ The `exchange` target is a versioned RegForge interchange document. It stores th
 | SV, Verilog, VHDL | Put `// @regforge rw offset=0x10 reset=4` or `-- @regforge ro` after one scalar or constant descending vector declaration. | The scanner ignores strings and block comments. It does not elaborate parameter expressions or infer addresses from arbitrary HDL. |
 | CMSIS-SVD | Import devices, peripherals, clusters, registers, and fields. Defaults flow to descendants. | Byte addressing, sibling derivedFrom, bounded zero-based dimensions and constant offsets. Unsupported overrides and unknown reset bits require review. |
 | IP-XACT | Use a 1685-2014 component containing a single memoryMap with named address blocks and nested register files. | Numeric, byte-addressed offsets. Each register can be at most 64 bits. Mixed bus widths, conditional semantics and 2022 namespace input are outside this profile. |
-| OpenTitan | Select `--from reggen-json` for upstream canonical JSON or `--from opentitan-full --tool ABSOLUTE_EXECUTABLE` for an executable regtool supporting `-j`. | Select a named interface with `--top`. Supports reserved slots, skipto, power-of-two windows and numeric multiregs. Compact arrays share a write enable and have one field per element. Indexed REGWEN, unresolved values and unknown resets fail. Extension values and REGWEN metadata do not implement REGWEN hardware. |
+| OpenTitan | Select `--from reggen-json` for upstream canonical JSON or `--from opentitan-full --tool ABSOLUTE_EXECUTABLE` for an executable regtool supporting `-j`. | Select a named interface with `--top`. Supports reserved slots, skipto, power-of-two windows and numeric multiregs. Compact arrays share a write enable and have one field per element. Noncompact arrays can use indexed one-bit REGWEN controls. Unresolved values and unknown resets fail. Extension values and REGWEN metadata do not implement REGWEN hardware. |
 
 The exchange profile also records commit and snapshot group names, logical wide-register names, total bits and word indices. A target that drops these features reports a loss for each affected word.
 
@@ -153,6 +153,22 @@ if ($LASTEXITCODE) { throw 'Indexed array translation failed' }
 
 `PORT` uses `multireg_idx + 2`. Its two words at offsets 0 and 4 reset to 2 and 3. `SLOT` uses `multireg_idx + 5`. Its five field values 5 through 9 pack into words at offsets 8 and 12 with resets `0x201c1814` and `0x24`. The upstream JSON template alone shows only 2 and 5.
 
+#### Check one write enable per port
+
+Use `examples/interchange/indexed_regwen.hjson` in the same session as the indexed reset example. Each software enable starts at one and can be cleared by writing zero. The two PORT words have independent enable bits.
+
+```powershell
+foreach ($dir in @($demo, $out, $bin)) {
+    if (!(Test-Path -LiteralPath $dir -PathType Container)) { throw $dir }
+}
+$source = Join-Path $demo 'indexed_regwen.hjson'
+dotnet "$bin/regforge.dll" translate $source --from opentitan-full --tool $tool --to exchange -o "$out/gated.json"
+if ($LASTEXITCODE) { throw 'Indexed enable translation failed' }
+(Get-Content -LiteralPath "$out/gated.json" -Raw | ConvertFrom-Json).properties.PORT_1
+```
+
+Expect `regwen_template` to retain PORT_REGWEN and `regwen` to select PORT_REGWEN_1. Singletons keep the unsuffixed name. The reader checks the referenced word after recovering physical resets. It accepts one bit at position zero with software RW0C reset to one or hardware-written RO. It rejects unresolved targets, compact indexed gates and unsupported control encodings. Use the original OpenTitan RTL for gated hardware. The Vivado and Platform Designer writers reject REGWEN metadata even with `--allow-loss` because their generated register blocks cannot enforce that gate. Device tree output describes the address range only.
+
 ## Opt in to external SystemRDL elaboration
 
 The native `peakrdl` reader remains available without Python. To use the upstream compiler's own parameter resolution, array expansion, nested register files and user-defined property rules, supply an existing interpreter with [systemrdl-compiler 1.33.0](https://pypi.org/project/systemrdl-compiler/1.33.0/) installed. Use trusted source files and include directories because the upstream preprocessor can run Perl. RegForge does not install or discover this tool automatically.
@@ -168,6 +184,27 @@ if ($LASTEXITCODE) { throw 'External elaboration failed' }
 ```
 
 Check the two expanded CTRL registers at 0x104 and 0x114, each with DIV equal to seven and the field property owner equal to firmware. Non-scalar native properties can require an unsupported reference representation. The bridge currently accepts maps, register files, registers and fields. It fails on memory and signal nodes. The compiler itself lists [limits on constraints, heterogeneous arrays and references](https://systemrdl-compiler.readthedocs.io/en/stable/known_issues.html). Keep the source alongside any exchange document. The document preserves elaborated values rather than the original declarations and expressions.
+
+### Check physical bit positions and storage
+
+Try the two readers on the same register. Use the preceding session with the pinned compiler enabled.
+
+```powershell
+foreach ($dir in @('examples/interchange', $out)) {
+    if (!(Test-Path -LiteralPath $dir -PathType Container)) { throw $dir }
+}
+foreach ($reader in 'rdl','systemrdl2') {
+    $opts = @()
+    if ($reader -eq 'systemrdl2') { $opts = @('--tool', $python) }
+    dotnet $cli translate examples/interchange/numbering.rdl --from $reader @opts --to exchange -o "$out/$reader.json"
+    if ($LASTEXITCODE) { throw $reader }
+    (Get-Content -LiteralPath "$out/$reader.json" -Raw | ConvertFrom-Json).registers[0].fields
+}
+```
+
+Both paths place MODE in physical bits 31 through 28 and FLAG at bit zero, giving a reset word of `0xA0000001`. Exchange v1 stores physical `lsb` and `msb`. Its optional `bit_order` records how to display the original indices and defaults to `lsb0`. Never reverse physical indices again on import. The compiler bridge rejects mixed register numbering within a single block.
+
+In `examples/interchange/alias_tiles.rdl`, use the external reader and top `fabric`. The two SECOND words alias TILE_0_CTRL and TILE_1_CTRL respectively. The bridge also preserves external register storage. Native SystemRDL diagnostics report the original declaration in one-based UTF-16 coordinates. Repeated instances share the source position of the defining field.
 
 ## Check against independent schemas
 

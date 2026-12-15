@@ -1,0 +1,7 @@
+addrmap numbering {
+    msb0;
+    reg {
+        field { sw = rw; hw = r; } MODE[0:3] = 10;
+        field { sw = rw; hw = r; } FLAG[31:31] = 1;
+    } CONFIG @ 0;
+};

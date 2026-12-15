@@ -1,5 +1,14 @@
 # Verification evidence
 
+## Register identity and write enables on 2026-12-14
+
+Tested tree `d119fd1190b59f25bfd8bd3edc85ecca4bfa780c` before this entry, Windows SDK 11.0.101. With systemrdl-compiler 1.33.0, regtool 3310e7c and both XML schemas enabled, `./scripts/verify_all.ps1` passed all eight gates, 580 xUnit tests with zero skips and 13 Python tests. This included TranslationFuzzTests with default seed `0N0XIzNsQ0O2`. The solution built with zero warnings. A separate SharpTestBench build emitted 440 warnings. StrictDoc 0.33.1 exported both documents and DocForge built 101 pages.
+
+- RF-EXCHANGE-RDL-GEOMETRY. At 98acb2f the external CLI placed MODE in bits 3 through 0 and FLAG at 31. The native path refused exchange due to missing bit order. Replaying [the numbering example](translate.md) now yields bits 31 through 28 and bit 0 from both readers. Tests checked all 32 single-bit positions, per-instance aliases, external storage, mixed-order rejection and one-based native source positions after flattening.
+- RF-EXCHANGE-REGWEN. The CLI recovered PORT_REGWEN_1 for PORT_1. The upstream RTL gate assignments match both enables. Invalid bindings, disabled software controls and missing hardware gates fail before publication. This is a comparison of RTL connections. No full OpenTitan transaction equivalence or unknown-reset support is claimed.
+- Coverlet 10.1.1 passed 61/61 using `dotnet test tests/RegForge.Tests -c Release --no-restore -m:3 --filter "FullyQualifiedName~RdlGeometryTests|FullyQualifiedName~NativeRdlLocationTests|FullyQualifiedName~TranslationLocationTests|FullyQualifiedName~OpenTitan|FullyQualifiedName~InterchangeQualificationTests" --collect "XPlat Code Coverage"` with the collector adapter path and Core filter. Including nested types, ReferenceInterchange reached 278/295 lines and 269/332 branches, TranslationRegistry 107/127 and 128/147, SpecImporters 428/608 and 421/966. The external compiler and regtool are outside Coverlet.
+- An isolated Release replay of RdlGeometryTests, NativeRdlLocationTests and OpenTitanRegwenTests passed 25/25. In a copy of Core, reversing the elaborated-index branch, adding one to source columns, removing indexed-enable validation and applying the package guard only to device trees caused 19 failures and six passes. The four changes were injected together. This is a directed fault check without an individual Stryker score.
+
 ## Packing, RAL and mutation follow-up on 2026-12-14
 
 Windows tree `c21daa600a34b981b995b56e80e16ad7ed49b1b8` before this entry. SDK 11.0.101 passed `./scripts/verify_all.ps1` across eight gates with 555 xUnit passes, zero skips and 13 Python passes. StrictDoc 0.33.1 exported both documents and DocForge built 101 pages.

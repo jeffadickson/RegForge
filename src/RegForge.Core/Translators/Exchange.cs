@@ -226,6 +226,16 @@ public sealed class TranslationRegistry
             map = Read(from, source, o);
             if (!_writers.TryGetValue(to, out var writer)) throw new InvalidDataException($"Unknown output format '{to}'.");
             bool platform = to.ToLowerInvariant() is "dtsi" or "vivado" or "platform-designer";
+            // A packaging recipe relies on generated RTL. An imported OpenTitan
+            // enable is metadata only, so otherwise a write could bypass its gate.
+            if (platform && !to.Equals("dtsi", StringComparison.OrdinalIgnoreCase))
+            {
+                foreach (var (path, attrs) in map.Properties)
+                    if (attrs.TryGetValue("regwen", out var enable))
+                        map.Losses.Add(new(path, "regwen", enable.GetRawText(), "write gate missing from RTL"));
+                if (map.Losses.Any(loss => loss.Property == "regwen"))
+                    throw new InvalidDataException("Packaging requires implemented REGWEN hardware.");
+            }
             if (!platform && !to.Equals("exchange", StringComparison.OrdinalIgnoreCase))
             {
                 foreach (var (path, attrs) in map.Properties)

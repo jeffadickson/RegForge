@@ -287,21 +287,46 @@ public static partial class SpecImporters
     public static (RegisterBlock Block, List<Diagnostic> Diagnostics) ParseSystemRdl(string rdl, string file = "<rdl>")
     {
         var map = new RegisterBlock { AutoHealth = false };
+        var current = new SourceSpan(file, 1, 1);
         try
         {
+            // Translate masked offsets back to one-based UTF-16 coordinates. Keep a
+            // breakpoint per replacement, so empty literals can grow as well as shrink.
+            List<int> lines = [0], ends = [0], shifts = [0];
+            foreach (var newline in Regex.EnumerateMatches(rdl, @"\r\n?|\n"))
+                lines.Add(newline.Index + newline.Length);
+            static int Floor(List<int> offsets, int value)
+            {
+                int index = offsets.BinarySearch(value);
+                return index >= 0 ? index : ~index - 1;
+            }
+            SourceSpan At(int index)
+            {
+                int offset = index + shifts[Floor(ends, index)];
+                int line = Floor(lines, offset);
+                return new(file, line + 1, offset - lines[line] + 1);
+            }
+
             // Preserve quoted text separately. A description can contain a URL, braces,
             // semicolons, or examples of properties without changing the register model.
             var strings = new List<string>();
-            string clean = Regex.Replace(rdl, @"""(?:\\.|[^""\\])*""|//[^\n]*|/\*[\s\S]*?\*/", m =>
+            string clean = Regex.Replace(rdl, @"""(?:\\.|[^""\\])*""|//[^\r\n]*|/\*[\s\S]*?\*/", m =>
             {
-                if (m.Value[0] != '"') return " ";
-                strings.Add(m.Value[1..^1].Replace("\\\"", "\"").Replace("\\\\", "\\"));
-                return $"\"{strings.Count - 1}\"";
+                string replacement = " ";
+                if (m.Value[0] == '"')
+                {
+                    strings.Add(m.Value[1..^1].Replace("\\\"", "\"").Replace("\\\\", "\\"));
+                    replacement = $"\"{strings.Count - 1}\"";
+                }
+                ends.Add(m.Index - shifts[^1] + replacement.Length);
+                shifts.Add(shifts[^1] + m.Length - replacement.Length);
+                return replacement;
             });
             bool hardeningDeclared = false;
-            var definitions = new Dictionary<string, string>(StringComparer.Ordinal);
-            foreach (string declaration in RdlStatements(clean))
+            var definitions = new Dictionary<string, (string Body, int Start, SourceSpan Span)>(StringComparer.Ordinal);
+            foreach (var (declaration, start) in RdlStatements(clean))
             {
+                current = At(start);
                 // Recognize only the register UDP emitted by this profile. A changed
                 // type or scope must still fail the restricted grammar.
                 if (!hardeningDeclared && definitions.Count == 0 && Regex.IsMatch(declaration,
@@ -311,9 +336,11 @@ public static partial class SpecImporters
                     continue;
                 }
                 var decl = Regex.Match(declaration, @"^addrmap\s+(\w+)\s*\{([\s\S]*)\}\s*;$");
-                if (!decl.Success || !definitions.TryAdd(decl.Groups[1].Value, decl.Groups[2].Value))
+                if (!decl.Success || !definitions.TryAdd(decl.Groups[1].Value,
+                    (decl.Groups[2].Value, start + decl.Groups[2].Index, current)))
                     throw new InvalidDataException("Expected distinct named addrmap declarations.");
                 map.Name = decl.Groups[1].Value;
+                map.Span = current;
             }
             if (definitions.Count == 0)
                 return (map, [new(DiagnosticSeverity.Error, "RF210", "No addrmap found.", new(file, 1, 1))]);
@@ -325,15 +352,17 @@ public static partial class SpecImporters
             int expansions = 0;
             void Expand(string type, string prefix, ulong origin)
             {
-                if (!definitions.TryGetValue(type, out string? body))
+                if (!definitions.TryGetValue(type, out var definition))
                     throw new InvalidDataException($"Unknown addrmap type {type}.");
                 if (!active.Add(type) || active.Count > 64 || ++expansions > 65536)
                     throw new InvalidDataException($"Cyclic or oversized hierarchy at {type}.");
                 used.Add(type);
+                current = definition.Span;
                 var local = new StringBuilder();
                 bool hasRegisters = false, hasChildren = false;
-                foreach (string item in RdlStatements(body))
+                foreach (var (item, index) in RdlStatements(definition.Body))
                 {
+                    current = At(definition.Start + index);
                     var child = Regex.Match(item, @"^(\w+)\s+(\w+)\s*@\s*(0x[\da-fA-F_]+|\d+)\s*;$");
                     if (child.Success)
                     {
@@ -347,12 +376,17 @@ public static partial class SpecImporters
                         if (!registers && !Regex.IsMatch(item, @"^(?:bigendian|littleendian|msb0|lsb0)\s*;$|^(?:name|desc)\s*=\s*""\d+""\s*;$"))
                             throw new InvalidDataException($"Unsupported declaration in {type}: {item[..Math.Min(80, item.Length)]}");
                         hasRegisters |= registers;
-                        local.AppendLine(item);
+                        if (!registers) local.AppendLine(item);
                     }
                 }
+                current = definition.Span;
                 if (hasChildren && hasRegisters)
                     throw new InvalidDataException($"Mixed registers and addrmap instances in {type} require separate leaves.");
-                var leaf = ParseRdlLeaf(local.ToString(), strings);
+                // Only groups strip child instances. Preserve the entire masked leaf
+                // to retain the original spacing between successive declarations.
+                var leaf = ParseRdlLeaf(hasChildren ? local.ToString() : definition.Body, strings,
+                    index => At(definition.Start + index), ref current);
+                current = definition.Span;
                 if (prefix.Length == 0)
                 {
                     map.Endian = leaf.Endian;
@@ -367,6 +401,7 @@ public static partial class SpecImporters
                     map.Enums.AddRange(leaf.Enums);
                     foreach (var reg in leaf.Registers)
                     {
+                        current = reg.Span ?? definition.Span;
                         reg.Name = prefix + reg.Name;
                         if (reg.AliasOf != null) reg.AliasOf = prefix + reg.AliasOf;
                         reg.Offset = checked(origin + reg.Offset);
@@ -378,6 +413,7 @@ public static partial class SpecImporters
                 active.Remove(type);
             }
             Expand(map.Name, "", 0);
+            current = map.Span ?? current;
             if (used.Count != definitions.Count)
                 throw new InvalidDataException($"Unreachable addrmap definition. The last map ({map.Name}) must instantiate every other map.");
             if (map.Registers.Select(r => r.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count() != map.Registers.Count)
@@ -387,12 +423,12 @@ public static partial class SpecImporters
         catch (Exception ex) when (ex is InvalidDataException or OverflowException or FormatException)
         {
             return (new RegisterBlock { AutoHealth = false },
-                [new(DiagnosticSeverity.Error, "RF211", ex.Message, new(file, 1, 1))]);
+                [new(DiagnosticSeverity.Error, "RF211", ex.Message, current)]);
         }
     }
 
     // Quoted literals and comments are already masked before balancing declarations.
-    private static IEnumerable<string> RdlStatements(string source)
+    private static IEnumerable<(string Text, int Index)> RdlStatements(string source)
     {
         int start = 0, depth = 0;
         for (int i = 0; i < source.Length; i++)
@@ -401,7 +437,8 @@ public static partial class SpecImporters
             if (source[i] == '}' && --depth < 0) throw new InvalidDataException("Unmatched closing brace.");
             if (source[i] == ';' && depth == 0)
             {
-                yield return source[start..(i + 1)].Trim();
+                while (char.IsWhiteSpace(source[start])) start++;
+                yield return (source[start..(i + 1)], start);
                 start = i + 1;
             }
         }
@@ -409,7 +446,7 @@ public static partial class SpecImporters
             throw new InvalidDataException("Unterminated SystemRDL declaration.");
     }
 
-    private static RegisterBlock ParseRdlLeaf(string body, List<string> strings)
+    private static RegisterBlock ParseRdlLeaf(string body, List<string> strings, Func<int, SourceSpan> at, ref SourceSpan current)
     {
         var block = new RegisterBlock { AutoHealth = false };
         string? ExtractRdlStringProp(string source, string prop)
@@ -436,6 +473,9 @@ public static partial class SpecImporters
             block.Enums.Add(ed);
         }
 
+        // Regfile flattening rewrites names and addresses after each closing brace.
+        // Register order and field offsets relative to each reg keyword stay intact.
+        var starts = Regex.Matches(body, @"\breg\b");
         // Flatten regfile blocks using balanced braces so nested reg/field braces never truncate
         while (true)
         {
@@ -465,10 +505,14 @@ public static partial class SpecImporters
         ulong autoOff = 0;
         // Match reg { ... } [alias TARGET] NAME [[COUNT]] [@ OFFSET] [+= STRIDE];
         var regMatches = Regex.Matches(body, @"\breg\s*(?:\w+\s*)?\{([^{}]*(?:\{[^{}]*\}[^{}]*)*)\}\s*(?:alias\s+(\w+)\s+)?(\w+)\s*(?:\[\s*(\d+)\s*\])?\s*(?:@\s*(0x[0-9A-Fa-f_]+|\d+))?\s*(?:\+=\s*(0x[0-9A-Fa-f_]+|\d+))?\s*;");
-        if (regMatches.Count != Regex.Count(body, @"\breg\b"))
+        if (regMatches.Count != starts.Count || regMatches.Count != Regex.Count(body, @"\breg\b"))
             throw new InvalidDataException("Unsupported register declaration or instance. Use inline registers with explicit fields.");
+        int ordinal = 0;
         foreach (Match rm in regMatches)
         {
+            int start = starts[ordinal++].Index;
+            var registerSpan = at(start);
+            current = registerSpan;
             string rBody = rm.Groups[1].Value;
             string? aliasTarget = rm.Groups[2].Success ? rm.Groups[2].Value : null;
             string rName = rm.Groups[3].Value;
@@ -480,11 +524,13 @@ public static partial class SpecImporters
                 throw new InvalidDataException($"Invalid or oversized register array {rName}.");
             for (int ai = 0; ai < arrCount; ai++)
             {
+                current = registerSpan;
                 string instName = arrCount > 1 ? $"{rName}_{ai}" : rName;
                 ulong instOff = checked(rOff + (ulong)ai * rStride);
                 var reg = new RegisterDef
                 {
                     Name = instName,
+                    Span = registerSpan,
                     Offset = instOff,
                     Width = block.DataWidth,
                     AliasOf = aliasTarget,
@@ -511,6 +557,7 @@ public static partial class SpecImporters
                     throw new InvalidDataException($"Unsupported field declaration in {rName}.");
                 foreach (Match fm in fieldMatches)
                 {
+                    current = at(start + (rm.Groups[1].Index - rm.Index) + fm.Index);
                     string fBody = fm.Groups[1].Value;
                     string fName = fm.Groups[2].Value;
                     int a = int.Parse(fm.Groups[3].Value, CultureInfo.InvariantCulture);
@@ -536,6 +583,7 @@ public static partial class SpecImporters
                     reg.Fields.Add(new FieldDef
                     {
                         Name = fName,
+                        Span = current,
                         Msb = msb,
                         Lsb = lsb,
                         DeclaredHigh = Math.Max(a, b),
@@ -561,7 +609,7 @@ public static partial class SpecImporters
     private static (FieldAccess, HwAccess) ParseRdlAccess(string body, string field)
     {
         var props = new Dictionary<string, string>();
-        foreach (string item in RdlStatements(body))
+        foreach (var (item, _) in RdlStatements(body))
         {
             var match = Regex.Match(item, @"^(\w+)(?:\s*=\s*(\w+|""\d+""))?\s*;$");
             if (!match.Success) throw new InvalidDataException($"Unsupported field property {item} in {field}.");

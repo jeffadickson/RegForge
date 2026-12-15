@@ -1567,3 +1567,25 @@ For G64 the qualification suite shall visit each registered input and output pai
 COMMENT: >>>
 TranslationMatrixTests and examples/interchange/matrix.hjson cover the native and opt-in reference readers. These finite cases exclude board-specific binding correctness, actual vendor package imports and exhaustive language conformance.
 <<<
+
+[REQUIREMENT]
+UID: RF-EXCHANGE-RDL-GEOMETRY
+STATUS: Draft
+TITLE: Keep elaborated register geometry and storage identity
+STATEMENT: >>>
+G53 and G63. Translate declared bit indices to physical coordinates once, preserve external storage and resolve aliases within each elaborated instance. Reject mixed numbering when one block cannot represent it. Native register and field diagnostics shall retain the original declaration position through flattening.
+<<<
+COMMENT: >>>
+ReferenceInterchange and SpecImporters. RdlGeometryTests and NativeRdlLocationTests exercise numbering.rdl, alias_tiles.rdl, malformed orders and repeated declarations. See engineering/pages/translate.md and engineering/pages/evidence.md.
+<<<
+
+[REQUIREMENT]
+UID: RF-EXCHANGE-REGWEN
+STATUS: Draft
+TITLE: Resolve indexed OpenTitan write enables before publication
+STATEMENT: >>>
+G62. On noncompact arrays, resolve each indexed one-bit enable against the physical register list and validate its access and reset. Preserve the template and resolved target. Hardware packaging shall reject unimplemented REGWEN gates.
+<<<
+COMMENT: >>>
+ReferenceInterchange.ValidateIndexedEnables and TranslationRegistry.Translate. OpenTitanRegwenTests compares examples/interchange/indexed_regwen.hjson with upstream RTL bindings and rejects malformed controls. This is structural verification only.
+<<<
