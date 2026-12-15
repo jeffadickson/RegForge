@@ -784,6 +784,158 @@ module io_hub_tb;
 // RF_WF_BIN 132 READ_OK RF_SEC_COUNTERS
 // RF_WF_BIN 134 READ_OK RF_SCRUB_CTRL
 // RF_WF_BIN 135 WRITE_OK RF_SCRUB_CTRL
+`ifdef WAVEFORGE_TAGS
+    // Sample on acceptance, before nonblocking updates can scrub a transient fault.
+    // Shared monitors stay active. Select another 24 detail channels at compile time.
+    `ifdef RF_WF_STATE_PAGE
+        localparam integer RF_WF_SELECTED_PAGE = `RF_WF_STATE_PAGE;
+    `else
+        localparam integer RF_WF_SELECTED_PAGE = 0;
+    `endif
+    generate
+        if (1) begin : rf_wf_bus
+            `RF_WF_CHANNEL
+            wire [15:0] observed = 16'({u_top.u_regblock.resp_valid, (u_top.u_regblock.req_valid & u_top.u_regblock.req_ready)});
+            reg [15:0] previous;
+            reg sampled = 1'b0;
+            always @(posedge clk) begin
+                if ((rst_n !== 1'b1) || (^observed === 1'bx)) sampled <= 1'b0;
+                else begin
+                    if (sampled && previous != observed) begin
+                        `WF_STATE(1, previous, observed, "bus reply and accept");
+                    end
+                    previous <= observed;
+                    sampled <= 1'b1;
+                end
+            end
+        end
+        if (1) begin : rf_wf_response
+            `RF_WF_CHANNEL
+            reg pending = 1'b0;
+            always @(posedge clk) begin
+                if (rst_n !== 1'b1) pending <= 1'b0;
+                else if (!pending && (u_top.u_regblock.resp_valid && u_top.u_regblock.resp_err)) begin
+                    `WF_COVER(1, 32'd11, "bus error");
+                    pending <= 1'b1;
+                end else if (pending && (u_top.u_regblock.resp_valid && !u_top.u_regblock.resp_err)) begin
+                    `WF_CHECKPOINT(1, 32'd11, "bus success after error");
+                    pending <= 1'b0;
+                end
+            end
+        end
+        if (1) begin : rf_wf_uart_rx
+            `RF_WF_CHANNEL
+            wire [15:0] observed = 16'(u_top.u_uart_bridge.rx_state);
+            reg [15:0] previous;
+            reg sampled = 1'b0;
+            always @(posedge clk) begin
+                if ((rst_n !== 1'b1) || (^observed === 1'bx)) sampled <= 1'b0;
+                else begin
+                    if (sampled && previous != observed) begin
+                        `WF_STATE(1, previous, observed, "UART receiver");
+                    end
+                    previous <= observed;
+                    sampled <= 1'b1;
+                end
+            end
+        end
+        if (1) begin : rf_wf_uart_tx
+            `RF_WF_CHANNEL
+            wire [15:0] observed = 16'(u_top.u_uart_bridge.tx_state);
+            reg [15:0] previous;
+            reg sampled = 1'b0;
+            always @(posedge clk) begin
+                if ((rst_n !== 1'b1) || (^observed === 1'bx)) sampled <= 1'b0;
+                else begin
+                    if (sampled && previous != observed) begin
+                        `WF_STATE(1, previous, observed, "UART transmitter");
+                    end
+                    previous <= observed;
+                    sampled <= 1'b1;
+                end
+            end
+        end
+        if (1) begin : rf_wf_uart_parser
+            `RF_WF_CHANNEL
+            wire [15:0] observed = 16'(u_top.u_uart_bridge.p_state);
+            reg [15:0] previous;
+            reg sampled = 1'b0;
+            always @(posedge clk) begin
+                if ((rst_n !== 1'b1) || (^observed === 1'bx)) sampled <= 1'b0;
+                else begin
+                    if (sampled && previous != observed) begin
+                        `WF_STATE(1, previous, observed, "RFGP parser");
+                    end
+                    previous <= observed;
+                    sampled <= 1'b1;
+                end
+            end
+        end
+        if (1) begin : rf_wf_uart_owner
+            `RF_WF_CHANNEL
+            wire [15:0] observed = 16'(u_top.last_owner_uart);
+            reg [15:0] previous;
+            reg sampled = 1'b0;
+            always @(posedge clk) begin
+                if ((rst_n !== 1'b1) || (^observed === 1'bx)) sampled <= 1'b0;
+                else begin
+                    if (sampled && previous != observed) begin
+                        `WF_STATE(1, previous, observed, "UART response owner");
+                    end
+                    previous <= observed;
+                    sampled <= 1'b1;
+                end
+            end
+        end
+        // Fault bits 6:0 = lock, parity, SBE, DBE, TMR, shadow update, shadow storage.
+        if (1) begin : rf_wf_faults
+            `RF_WF_CHANNEL
+            wire [15:0] observed = 16'({u_top.u_regblock.any_lock_err, u_top.u_regblock.any_parity_err, u_top.u_regblock.any_sbe_err, u_top.u_regblock.any_dbe_err, u_top.u_regblock.any_tmr_err, u_top.u_regblock.any_shd_upd_err, u_top.u_regblock.any_shd_stg_err});
+            reg [15:0] previous;
+            reg sampled = 1'b0;
+            always @(posedge clk) begin
+                if ((rst_n !== 1'b1) || (^observed === 1'bx)) sampled <= 1'b0;
+                else begin
+                    if (sampled && previous != observed) begin
+                        `WF_STATE(1, previous, observed, "fault flags");
+                    end
+                    previous <= observed;
+                    sampled <= 1'b1;
+                end
+            end
+        end
+        if (1) begin : rf_wf_scrub
+            `RF_WF_CHANNEL
+            wire [15:0] observed = 16'(u_top.u_regblock.ecc_scrub_pulse_o);
+            reg [15:0] previous;
+            reg sampled = 1'b0;
+            always @(posedge clk) begin
+                if ((rst_n !== 1'b1) || (^observed === 1'bx)) sampled <= 1'b0;
+                else begin
+                    if (sampled && previous != observed) begin
+                        `WF_STATE(1, previous, observed, "ECC or TMR scrub pulse");
+                    end
+                    previous <= observed;
+                    sampled <= 1'b1;
+                end
+            end
+        end
+        if (RF_WF_SELECTED_PAGE == 0) begin : rf_wf_tmr_hub_ctrl
+            `RF_WF_CHANNEL
+            reg pending = 1'b0;
+            always @(posedge clk) begin
+                if (rst_n !== 1'b1) pending <= 1'b0;
+                else if (!pending && (u_top.u_regblock.reg_hub_ctrl_tmr_err)) begin
+                    `WF_COVER(1, 32'd15, "TMR disagreement");
+                    pending <= 1'b1;
+                end else if (pending && (!u_top.u_regblock.reg_hub_ctrl_tmr_err)) begin
+                    `WF_CHECKPOINT(1, 32'd15, "TMR agreement restored");
+                    pending <= 1'b0;
+                end
+            end
+        end
+    endgenerate
+`endif
 endmodule
 `ifdef WAVEFORGE_TAGS
 // Instantiate io_hub_wf_spi_bus trace (.*); beside the adapter using its pin names.

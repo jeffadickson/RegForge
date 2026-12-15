@@ -1,5 +1,11 @@
 # Verification evidence
 
+## WaveForge 4 of 5 — Trace state and fault recovery on 2026-12-15
+
+RF-WAVE-STATE. Tested tree 1fd9ee6fdf208ffb8b33177d141c9251cf99b69c before this entry. Windows .NET 11.0.101 Release. Ran scripts/verify_all.ps1 -CoverageDirectory $out with a fresh folder, all eight gates passed. 746 .NET passed, 16 optional interop skips, 22 Python passed. Managed lines 19,796/21,218 and branches 12,575/16,118. WaveForgeTransitions 96/96 lines and 39/39 branches. Coverage is Coverlet 10.1.1 on the four managed assemblies only. External processes and HDL are separate. CsCheck seed 0N0XIzNsQ0O2. StrictDoc exported both documents and DocForge built the 101-page manual.
+
+Icarus and WaveForge 1fcf4e1 decoded 3,283 sampled state changes, 106 checkpoints including eleven completions, and 98 fault observations in addition to 1,089 word and lane hits across eleven benches. Both shadow scenarios rejected an isolated mutant that reported recovery before a matching retry. Reset polarity and channel pages 0 and 1 were exercised. These tests do not cover all possible state sequences.
+
 ## WaveForge 3 of 5 — Interpret register coverage bins on 2026-12-15
 
 RF-WAVE-BINS. Tested tree 5d7905aab4af7196cff8ebf8fc95adfbbd78fdda before this entry. Windows .NET 11.0.101 Release. Ran scripts/verify_all.ps1 -CoverageDirectory $out with a fresh folder, all eight gates passed. 744 .NET passed, 16 optional interop skips, 22 Python passed. Managed lines 19,698/21,121 and branches 12,536/16,079. RegisterCoverageGenerator 99/99 lines and 63/65 branches. Coverage is Coverlet 10.1.1 on the four managed assemblies only. External processes and HDL are separate. CsCheck seed 0N0XIzNsQ0O2. StrictDoc exported both documents and DocForge built the 101-page manual.

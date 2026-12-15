@@ -53,6 +53,23 @@ Search the generated bench for `// RF_WF_BIN`. Each entry pairs a numeric bin wi
 
 A successful transaction is evidence of a bus operation. It cannot show which field changed, whether a masked write changed storage, or whether a missing bin is reachable. Check field comparisons and the independent byte-lane tests too.
 
+## Trace state and fault recovery
+
+Use `1 state` to inspect sampled transitions and `1 checkpoint` to locate recovery. State codes use the RTL encoding. A sampled return to a clean fault flag records clearance, not proof of data integrity. Compare readback with an independently known value. A shadow retry follows a mismatch and a matching commit. Reset establishes a new baseline.
+
+The default view collects shared signals plus the first 24 detail channels. Use `-DRF_WF_STATE_PAGE=1` at compile time to capture the next 24, and continue for larger designs. The generated rf_wf scopes identify the lock, protection or shadow signal being observed. This keeps the ordinary view within WaveForge’s 64-channel default. For a custom top with extra monitor instances, select an individual wf_tag lane if needed. Sampled monitors cannot reconstruct a pulse that begins and ends between sampling edges.
+
+| Scoped key | Fault observation | Recovery checkpoint |
+| --- | --- | --- |
+| 11 | Bus error | Later successful response |
+| 12 | Parity error | Parity flag clear |
+| 13 | SECDED single-bit error | Both ECC flags clear |
+| 14 | SECDED double-bit error | Both ECC flags clear |
+| 15 | TMR mismatch | Mismatch clear |
+| 16 | Shadow update mismatch | Accepted matching retry |
+
+In the spacecraft example, select a channel with an error and use its scope and key to find the later checkpoint. The same key can occur in several registers.
+
 ## Compiler reference
 
 - CLI spellings include `tb`, `testbench`. In C# select `EmitTargets.Testbench`.

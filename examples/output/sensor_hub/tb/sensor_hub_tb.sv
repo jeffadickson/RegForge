@@ -445,6 +445,122 @@ module sensor_hub_tb;
 // RF_WF_SOURCE 104 04_sensor_hub.rdl:39
 // RF_WF_BIN 105 WRITE_OK IRQ_STAT
 // RF_WF_SOURCE 105 04_sensor_hub.rdl:39
+`ifdef WAVEFORGE_TAGS
+    // Sample on acceptance, before nonblocking updates can scrub a transient fault.
+    // Shared monitors stay active. Select another 24 detail channels at compile time.
+    `ifdef RF_WF_STATE_PAGE
+        localparam integer RF_WF_SELECTED_PAGE = `RF_WF_STATE_PAGE;
+    `else
+        localparam integer RF_WF_SELECTED_PAGE = 0;
+    `endif
+    generate
+        if (1) begin : rf_wf_bus
+            `RF_WF_CHANNEL
+            wire [15:0] observed = 16'({u_dut.resp_valid, (u_dut.req_valid & u_dut.req_ready)});
+            reg [15:0] previous;
+            reg sampled = 1'b0;
+            always @(posedge clk) begin
+                if ((rst_n !== 1'b1) || (^observed === 1'bx)) sampled <= 1'b0;
+                else begin
+                    if (sampled && previous != observed) begin
+                        `WF_STATE(1, previous, observed, "bus reply and accept");
+                    end
+                    previous <= observed;
+                    sampled <= 1'b1;
+                end
+            end
+        end
+        if (1) begin : rf_wf_response
+            `RF_WF_CHANNEL
+            reg pending = 1'b0;
+            always @(posedge clk) begin
+                if (rst_n !== 1'b1) pending <= 1'b0;
+                else if (!pending && (u_dut.resp_valid && u_dut.resp_err)) begin
+                    `WF_COVER(1, 32'd11, "bus error");
+                    pending <= 1'b1;
+                end else if (pending && (u_dut.resp_valid && !u_dut.resp_err)) begin
+                    `WF_CHECKPOINT(1, 32'd11, "bus success after error");
+                    pending <= 1'b0;
+                end
+            end
+        end
+        // Fault bits 6:0 = lock, parity, SBE, DBE, TMR, shadow update, shadow storage.
+        if (1) begin : rf_wf_faults
+            `RF_WF_CHANNEL
+            wire [15:0] observed = 16'({u_dut.any_lock_err, u_dut.any_parity_err, u_dut.any_sbe_err, u_dut.any_dbe_err, u_dut.any_tmr_err, u_dut.any_shd_upd_err, u_dut.any_shd_stg_err});
+            reg [15:0] previous;
+            reg sampled = 1'b0;
+            always @(posedge clk) begin
+                if ((rst_n !== 1'b1) || (^observed === 1'bx)) sampled <= 1'b0;
+                else begin
+                    if (sampled && previous != observed) begin
+                        `WF_STATE(1, previous, observed, "fault flags");
+                    end
+                    previous <= observed;
+                    sampled <= 1'b1;
+                end
+            end
+        end
+        if (1) begin : rf_wf_scrub
+            `RF_WF_CHANNEL
+            wire [15:0] observed = 16'(u_dut.ecc_scrub_pulse_o);
+            reg [15:0] previous;
+            reg sampled = 1'b0;
+            always @(posedge clk) begin
+                if ((rst_n !== 1'b1) || (^observed === 1'bx)) sampled <= 1'b0;
+                else begin
+                    if (sampled && previous != observed) begin
+                        `WF_STATE(1, previous, observed, "ECC or TMR scrub pulse");
+                    end
+                    previous <= observed;
+                    sampled <= 1'b1;
+                end
+            end
+        end
+        if (RF_WF_SELECTED_PAGE == 0) begin : rf_wf_parity_ctrl
+            `RF_WF_CHANNEL
+            reg pending = 1'b0;
+            always @(posedge clk) begin
+                if (rst_n !== 1'b1) pending <= 1'b0;
+                else if (!pending && (u_dut.reg_ctrl_parity_err)) begin
+                    `WF_COVER(1, 32'd12, "parity error");
+                    pending <= 1'b1;
+                end else if (pending && (!u_dut.reg_ctrl_parity_err)) begin
+                    `WF_CHECKPOINT(1, 32'd12, "parity clear");
+                    pending <= 1'b0;
+                end
+            end
+        end
+        if (RF_WF_SELECTED_PAGE == 0) begin : rf_wf_sbe_cal_coeff
+            `RF_WF_CHANNEL
+            reg pending = 1'b0;
+            always @(posedge clk) begin
+                if (rst_n !== 1'b1) pending <= 1'b0;
+                else if (!pending && (u_dut.reg_cal_coeff_sbe_err)) begin
+                    `WF_COVER(1, 32'd13, "SECDED single-bit error");
+                    pending <= 1'b1;
+                end else if (pending && (!u_dut.reg_cal_coeff_sbe_err && !u_dut.reg_cal_coeff_dbe_err)) begin
+                    `WF_CHECKPOINT(1, 32'd13, "SECDED clear after SBE");
+                    pending <= 1'b0;
+                end
+            end
+        end
+        if (RF_WF_SELECTED_PAGE == 0) begin : rf_wf_dbe_cal_coeff
+            `RF_WF_CHANNEL
+            reg pending = 1'b0;
+            always @(posedge clk) begin
+                if (rst_n !== 1'b1) pending <= 1'b0;
+                else if (!pending && (u_dut.reg_cal_coeff_dbe_err)) begin
+                    `WF_COVER(1, 32'd14, "SECDED double-bit error");
+                    pending <= 1'b1;
+                end else if (pending && (!u_dut.reg_cal_coeff_sbe_err && !u_dut.reg_cal_coeff_dbe_err)) begin
+                    `WF_CHECKPOINT(1, 32'd14, "SECDED clear after DBE");
+                    pending <= 1'b0;
+                end
+            end
+        end
+    endgenerate
+`endif
 endmodule
 `ifdef WAVEFORGE_TAGS
 `endif

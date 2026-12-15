@@ -984,6 +984,7 @@ public static class TestbenchGenerator
         WaveForgeTags.AddChecks(sb);
         WaveForgeTransactions.Append(sb, block);
         sb.Append(RegisterCoverageGenerator.Generate(block));
+        WaveForgeTransitions.Append(sb, block, dutInst, rstPort, activeHigh, "1");
         sb.AppendLine("endmodule");
         WaveForgeTransactions.AppendAdapters(sb, block);
         WaveForgeTags.Close(sb);

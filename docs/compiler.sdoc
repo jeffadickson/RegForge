@@ -1699,3 +1699,14 @@ The generated bench shall identify expected read, write, error and physical stro
 COMMENT: >>>
 RegisterCoverageGenerator, CameoRegScriptHost and RegisterCoverageTests. See engineering/pages/out-tb.md and evidence.md.
 <<<
+
+[REQUIREMENT]
+UID: RF-WAVE-STATE
+STATUS: Draft
+TITLE: Trace state and fault recovery
+STATEMENT: >>>
+Tagged benches shall report monitored transitions and fault clearances on the sampling clock. Reset and unknown observations shall invalidate previous-state baselines. Shadow cancellation and successful retry shall remain distinguishable.
+<<<
+COMMENT: >>>
+WaveForgeTransitions and WaveForgeTransitionTests. See engineering/pages/out-tb.md and evidence.md.
+<<<
