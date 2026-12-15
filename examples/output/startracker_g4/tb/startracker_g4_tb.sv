@@ -356,6 +356,13 @@ module startracker_g4_tb;
         end
     endtask
 
+    // Sample all FIFO strobes together to catch unintended transfers on other ports.
+    reg [1:0] fifo_sampled_controls;
+    reg [31:0] tb_fifo_telem_downlink_fifo_sampled_wdata;
+    always @(posedge clk) if (req_valid && req_ready) begin
+        fifo_sampled_controls <= {tb_fifo_star_centroid_fifo_pop, tb_fifo_telem_downlink_fifo_push};
+        tb_fifo_telem_downlink_fifo_sampled_wdata <= tb_fifo_telem_downlink_fifo_wdata;
+    end
     reg [31:0] rd_val;
     reg        err_flag;
     reg        cdc_tout_flag;
@@ -929,6 +936,115 @@ module startracker_g4_tb;
         check_eq("SCRUB_ENABLED", rd_val & 32'd1, 32'd1);
 `ifdef WAVEFORGE_TAGS
         `WF_ASSERT(1, check_eq.got == check_eq.exp, "SCRUB_ENABLED");
+`endif
+        // FIFO STAR_CENTROID_FIFO: keep both directions available to expose stray strobes.
+        tb_fifo_star_centroid_fifo_rdata = 32'hA53CE719;
+        tb_fifo_star_centroid_fifo_empty = 1'b0;
+        bus_read(12'h1C, rd_val, err_flag);
+        check_eq("FIFO_POP_ERR_STAR_CENTROID_FIFO", err_flag, 1'b0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "FIFO_POP_ERR_STAR_CENTROID_FIFO");
+`endif
+        check_eq("FIFO_POP_PINS_STAR_CENTROID_FIFO", (fifo_sampled_controls == (2'b1 << 1)), 1'b1);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "FIFO_POP_PINS_STAR_CENTROID_FIFO");
+`endif
+        check_eq("FIFO_POP_DATA_STAR_CENTROID_FIFO", rd_val, 32'hA53CE719);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "FIFO_POP_DATA_STAR_CENTROID_FIFO");
+`endif
+        tb_fifo_star_centroid_fifo_empty = 1'b1;
+        bus_read(12'h1C, rd_val, err_flag);
+        check_eq("FIFO_EMPTY_ERR_STAR_CENTROID_FIFO", err_flag, 1'b1);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "FIFO_EMPTY_ERR_STAR_CENTROID_FIF");
+`endif
+        check_eq("FIFO_EMPTY_PINS_STAR_CENTROID_FIFO", (fifo_sampled_controls == '0), 1'b1);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "FIFO_EMPTY_PINS_STAR_CENTROID_FI");
+`endif
+        check_eq("FIFO_EMPTY_DATA_STAR_CENTROID_FIFO", rd_val, 32'd0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "FIFO_EMPTY_DATA_STAR_CENTROID_FI");
+`endif
+        tb_fifo_star_centroid_fifo_rdata = 32'd0;
+        // FIFO TELEM_DOWNLINK_FIFO: keep both directions available to expose stray strobes.
+        tb_fifo_telem_downlink_fifo_full = 1'b0;
+        bus_write(12'h20, 32'h4536271A, {4{1'b1}}, err_flag);
+        check_eq("FIFO_PUSH_ERR_TELEM_DOWNLINK_FIFO", err_flag, 1'b0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "FIFO_PUSH_ERR_TELEM_DOWNLINK_FIF");
+`endif
+        check_eq("FIFO_PUSH_PINS_TELEM_DOWNLINK_FIFO", (fifo_sampled_controls == (2'b1 << 0)), 1'b1);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "FIFO_PUSH_PINS_TELEM_DOWNLINK_FI");
+`endif
+        check_eq("FIFO_PUSH_DATA_TELEM_DOWNLINK_FIFO", tb_fifo_telem_downlink_fifo_sampled_wdata, 32'h4536271A);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "FIFO_PUSH_DATA_TELEM_DOWNLINK_FI");
+`endif
+        tb_fifo_telem_downlink_fifo_full = 1'b1;
+        bus_write(12'h20, ~32'h4536271A, {4{1'b1}}, err_flag);
+        check_eq("FIFO_FULL_ERR_TELEM_DOWNLINK_FIFO", err_flag, 1'b1);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "FIFO_FULL_ERR_TELEM_DOWNLINK_FIF");
+`endif
+        check_eq("FIFO_FULL_PINS_TELEM_DOWNLINK_FIFO", (fifo_sampled_controls == '0), 1'b1);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "FIFO_FULL_PINS_TELEM_DOWNLINK_FI");
+`endif
+        tb_fifo_telem_downlink_fifo_full = 1'b0;
+        bus_write(12'h24, 32'h96965A81, {4{1'b1}}, err_flag);
+        check_eq("WR_OK_FRAME_COUNTER", err_flag, 32'h0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "WR_OK_FRAME_COUNTER");
+`endif
+        @(negedge clk);
+        tb_adcs_irq_status_frame_ready_set = '1;
+        tb_adcs_irq_status_slew_done_set = '1;
+        tb_adcs_irq_status_star_lost_set = '1;
+        tb_adcs_irq_status_wheel_sat_set = '1;
+        @(negedge clk);
+        tb_adcs_irq_status_frame_ready_set = '0;
+        tb_adcs_irq_status_slew_done_set = '0;
+        tb_adcs_irq_status_star_lost_set = '0;
+        tb_adcs_irq_status_wheel_sat_set = '0;
+        bus_read(12'h28, rd_val, err_flag);
+        check_eq("RD_OK_ADCS_IRQ_STATUS", err_flag, 32'h0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "RD_OK_ADCS_IRQ_STATUS");
+`endif
+        check_eq("W1C_BEFORE_ADCS_IRQ_STATUS", rd_val & 32'hF, 32'hF);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "W1C_BEFORE_ADCS_IRQ_STATUS");
+`endif
+        bus_write(12'h28, 32'hF, {4{1'b1}}, err_flag);
+        check_eq("WR_OK_ADCS_IRQ_STATUS", err_flag, 32'h0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "WR_OK_ADCS_IRQ_STATUS");
+`endif
+        bus_read(12'h28, rd_val, err_flag);
+        check_eq("RD_OK_ADCS_IRQ_STATUS", err_flag, 32'h0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "RD_OK_ADCS_IRQ_STATUS");
+`endif
+        check_eq("W1C_AFTER_ADCS_IRQ_STATUS", rd_val & 32'hF, 32'h0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "W1C_AFTER_ADCS_IRQ_STATUS");
+`endif
+        bus_read(12'h24, rd_val, err_flag);
+        check_eq("RD_OK_FRAME_COUNTER", err_flag, 32'h0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "RD_OK_FRAME_COUNTER");
+`endif
+        check_eq("WR_DATA_FRAME_COUNTER", rd_val & 32'hFFFFFFFF, 32'h96965A81);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "WR_DATA_FRAME_COUNTER");
+`endif
+        bus_write(12'h24, 32'h0, {4{1'b1}}, err_flag);
+        check_eq("WR_OK_FRAME_COUNTER", err_flag, 32'h0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "WR_OK_FRAME_COUNTER");
 `endif
         $display("=== RegForge TB Complete: %0d PASSED, %0d FAILED ===", pass_cnt, fail_cnt);
         if (fail_cnt != 0) $fatal(1, "RegForge self-checking testbench FAILED");

@@ -267,6 +267,15 @@ module io_hub_tb;
         end
     endtask
 
+    // Sample all FIFO strobes together to catch unintended transfers on other ports.
+    reg [3:0] fifo_sampled_controls;
+    reg [31:0] tb_fifo_cmd_fifo_sampled_wdata;
+    reg [31:0] tb_fifo_stream_fifo_sampled_wdata;
+    always @(posedge clk) if (req_valid && req_ready) begin
+        fifo_sampled_controls <= {tb_fifo_cmd_fifo_push, tb_fifo_resp_fifo_pop, tb_fifo_stream_fifo_push, tb_fifo_stream_fifo_pop};
+        tb_fifo_cmd_fifo_sampled_wdata <= tb_fifo_cmd_fifo_wdata;
+        tb_fifo_stream_fifo_sampled_wdata <= tb_fifo_stream_fifo_wdata;
+    end
     reg [31:0] rd_val;
     reg        err_flag;
     reg [1:0]  axi_resp;
@@ -529,6 +538,214 @@ module io_hub_tb;
         check_eq("SCRUB_ENABLED", rd_val & 32'd1, 32'd1);
 `ifdef WAVEFORGE_TAGS
         `WF_ASSERT(1, check_eq.got == check_eq.exp, "SCRUB_ENABLED");
+`endif
+        // FIFO CMD_FIFO: keep both directions available to expose stray strobes.
+        tb_fifo_cmd_fifo_full = 1'b0;
+        bus_write(10'h4, 32'h4536271A, {4{1'b1}}, err_flag);
+        check_eq("FIFO_PUSH_ERR_CMD_FIFO", err_flag, 1'b0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "FIFO_PUSH_ERR_CMD_FIFO");
+`endif
+        check_eq("FIFO_PUSH_PINS_CMD_FIFO", (fifo_sampled_controls == (4'b1 << 3)), 1'b1);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "FIFO_PUSH_PINS_CMD_FIFO");
+`endif
+        check_eq("FIFO_PUSH_DATA_CMD_FIFO", tb_fifo_cmd_fifo_sampled_wdata, 32'h4536271A);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "FIFO_PUSH_DATA_CMD_FIFO");
+`endif
+        tb_fifo_cmd_fifo_full = 1'b1;
+        bus_write(10'h4, ~32'h4536271A, {4{1'b1}}, err_flag);
+        check_eq("FIFO_FULL_ERR_CMD_FIFO", err_flag, 1'b1);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "FIFO_FULL_ERR_CMD_FIFO");
+`endif
+        check_eq("FIFO_FULL_PINS_CMD_FIFO", (fifo_sampled_controls == '0), 1'b1);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "FIFO_FULL_PINS_CMD_FIFO");
+`endif
+        tb_fifo_cmd_fifo_full = 1'b0;
+        // FIFO RESP_FIFO: keep both directions available to expose stray strobes.
+        tb_fifo_resp_fifo_rdata = 32'hA53CE719;
+        tb_fifo_resp_fifo_empty = 1'b0;
+        bus_read(10'h8, rd_val, err_flag);
+        check_eq("FIFO_POP_ERR_RESP_FIFO", err_flag, 1'b0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "FIFO_POP_ERR_RESP_FIFO");
+`endif
+        check_eq("FIFO_POP_PINS_RESP_FIFO", (fifo_sampled_controls == (4'b1 << 2)), 1'b1);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "FIFO_POP_PINS_RESP_FIFO");
+`endif
+        check_eq("FIFO_POP_DATA_RESP_FIFO", rd_val, 32'hA53CE719);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "FIFO_POP_DATA_RESP_FIFO");
+`endif
+        tb_fifo_resp_fifo_empty = 1'b1;
+        bus_read(10'h8, rd_val, err_flag);
+        check_eq("FIFO_EMPTY_ERR_RESP_FIFO", err_flag, 1'b1);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "FIFO_EMPTY_ERR_RESP_FIFO");
+`endif
+        check_eq("FIFO_EMPTY_PINS_RESP_FIFO", (fifo_sampled_controls == '0), 1'b1);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "FIFO_EMPTY_PINS_RESP_FIFO");
+`endif
+        check_eq("FIFO_EMPTY_DATA_RESP_FIFO", rd_val, 32'd0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "FIFO_EMPTY_DATA_RESP_FIFO");
+`endif
+        tb_fifo_resp_fifo_rdata = 32'd0;
+        // FIFO STREAM_FIFO: keep both directions available to expose stray strobes.
+        tb_fifo_stream_fifo_rdata = 32'hA53CE719;
+        tb_fifo_stream_fifo_empty = 1'b0;
+        tb_fifo_stream_fifo_full = 1'b0;
+        bus_write(10'hC, 32'h4536271A, {4{1'b1}}, err_flag);
+        check_eq("FIFO_PUSH_ERR_STREAM_FIFO", err_flag, 1'b0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "FIFO_PUSH_ERR_STREAM_FIFO");
+`endif
+        check_eq("FIFO_PUSH_PINS_STREAM_FIFO", (fifo_sampled_controls == (4'b1 << 1)), 1'b1);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "FIFO_PUSH_PINS_STREAM_FIFO");
+`endif
+        check_eq("FIFO_PUSH_DATA_STREAM_FIFO", tb_fifo_stream_fifo_sampled_wdata, 32'h4536271A);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "FIFO_PUSH_DATA_STREAM_FIFO");
+`endif
+        tb_fifo_stream_fifo_full = 1'b1;
+        bus_write(10'hC, ~32'h4536271A, {4{1'b1}}, err_flag);
+        check_eq("FIFO_FULL_ERR_STREAM_FIFO", err_flag, 1'b1);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "FIFO_FULL_ERR_STREAM_FIFO");
+`endif
+        check_eq("FIFO_FULL_PINS_STREAM_FIFO", (fifo_sampled_controls == '0), 1'b1);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "FIFO_FULL_PINS_STREAM_FIFO");
+`endif
+        tb_fifo_stream_fifo_full = 1'b0;
+        bus_read(10'hC, rd_val, err_flag);
+        check_eq("FIFO_POP_ERR_STREAM_FIFO", err_flag, 1'b0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "FIFO_POP_ERR_STREAM_FIFO");
+`endif
+        check_eq("FIFO_POP_PINS_STREAM_FIFO", (fifo_sampled_controls == (4'b1 << 0)), 1'b1);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "FIFO_POP_PINS_STREAM_FIFO");
+`endif
+        check_eq("FIFO_POP_DATA_STREAM_FIFO", rd_val, 32'hA53CE719);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "FIFO_POP_DATA_STREAM_FIFO");
+`endif
+        tb_fifo_stream_fifo_empty = 1'b1;
+        bus_read(10'hC, rd_val, err_flag);
+        check_eq("FIFO_EMPTY_ERR_STREAM_FIFO", err_flag, 1'b1);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "FIFO_EMPTY_ERR_STREAM_FIFO");
+`endif
+        check_eq("FIFO_EMPTY_PINS_STREAM_FIFO", (fifo_sampled_controls == '0), 1'b1);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "FIFO_EMPTY_PINS_STREAM_FIFO");
+`endif
+        check_eq("FIFO_EMPTY_DATA_STREAM_FIFO", rd_val, 32'd0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "FIFO_EMPTY_DATA_STREAM_FIFO");
+`endif
+        tb_fifo_stream_fifo_rdata = 32'd0;
+        bus_write(10'h80, 32'h96965A25, {4{1'b1}}, err_flag);
+        check_eq("WR_OK_PKT_COUNTER", err_flag, 32'h0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "WR_OK_PKT_COUNTER");
+`endif
+        bus_write(10'h90, 32'h96965A35, {4{1'b1}}, err_flag);
+        check_eq("WR_OK_AES_KEY_128_W0", err_flag, 32'h0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "WR_OK_AES_KEY_128_W0");
+`endif
+        bus_write(10'h94, 32'h96965A31, {4{1'b1}}, err_flag);
+        check_eq("WR_OK_AES_KEY_128_W1", err_flag, 32'h0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "WR_OK_AES_KEY_128_W1");
+`endif
+        bus_write(10'h98, 32'h96965A3D, {4{1'b1}}, err_flag);
+        check_eq("WR_OK_AES_KEY_128_W2", err_flag, 32'h0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "WR_OK_AES_KEY_128_W2");
+`endif
+        bus_write(10'h9C, 32'h96965A39, {4{1'b1}}, err_flag);
+        check_eq("WR_OK_AES_KEY_128_W3", err_flag, 32'h0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "WR_OK_AES_KEY_128_W3");
+`endif
+        bus_read(10'h80, rd_val, err_flag);
+        check_eq("RD_OK_PKT_COUNTER", err_flag, 32'h0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "RD_OK_PKT_COUNTER");
+`endif
+        check_eq("WR_DATA_PKT_COUNTER", rd_val & 32'hFFFFFFFF, 32'h96965A25);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "WR_DATA_PKT_COUNTER");
+`endif
+        bus_read(10'h90, rd_val, err_flag);
+        check_eq("RD_OK_AES_KEY_128_W0", err_flag, 32'h0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "RD_OK_AES_KEY_128_W0");
+`endif
+        check_eq("WR_DATA_AES_KEY_128_W0", rd_val & 32'hFFFFFFFF, 32'h96965A35);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "WR_DATA_AES_KEY_128_W0");
+`endif
+        bus_read(10'h94, rd_val, err_flag);
+        check_eq("RD_OK_AES_KEY_128_W1", err_flag, 32'h0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "RD_OK_AES_KEY_128_W1");
+`endif
+        check_eq("WR_DATA_AES_KEY_128_W1", rd_val & 32'hFFFFFFFF, 32'h96965A31);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "WR_DATA_AES_KEY_128_W1");
+`endif
+        bus_read(10'h98, rd_val, err_flag);
+        check_eq("RD_OK_AES_KEY_128_W2", err_flag, 32'h0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "RD_OK_AES_KEY_128_W2");
+`endif
+        check_eq("WR_DATA_AES_KEY_128_W2", rd_val & 32'hFFFFFFFF, 32'h96965A3D);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "WR_DATA_AES_KEY_128_W2");
+`endif
+        bus_read(10'h9C, rd_val, err_flag);
+        check_eq("RD_OK_AES_KEY_128_W3", err_flag, 32'h0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "RD_OK_AES_KEY_128_W3");
+`endif
+        check_eq("WR_DATA_AES_KEY_128_W3", rd_val & 32'hFFFFFFFF, 32'h96965A39);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "WR_DATA_AES_KEY_128_W3");
+`endif
+        bus_write(10'h80, 32'h0, {4{1'b1}}, err_flag);
+        check_eq("WR_OK_PKT_COUNTER", err_flag, 32'h0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "WR_OK_PKT_COUNTER");
+`endif
+        bus_write(10'h90, 32'h0, {4{1'b1}}, err_flag);
+        check_eq("WR_OK_AES_KEY_128_W0", err_flag, 32'h0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "WR_OK_AES_KEY_128_W0");
+`endif
+        bus_write(10'h94, 32'h0, {4{1'b1}}, err_flag);
+        check_eq("WR_OK_AES_KEY_128_W1", err_flag, 32'h0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "WR_OK_AES_KEY_128_W1");
+`endif
+        bus_write(10'h98, 32'h0, {4{1'b1}}, err_flag);
+        check_eq("WR_OK_AES_KEY_128_W2", err_flag, 32'h0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "WR_OK_AES_KEY_128_W2");
+`endif
+        bus_write(10'h9C, 32'h0, {4{1'b1}}, err_flag);
+        check_eq("WR_OK_AES_KEY_128_W3", err_flag, 32'h0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "WR_OK_AES_KEY_128_W3");
 `endif
         $display("=== RegForge TB Complete: %0d PASSED, %0d FAILED ===", pass_cnt, fail_cnt);
         if (fail_cnt != 0) $fatal(1, "RegForge self-checking testbench FAILED");

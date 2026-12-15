@@ -481,6 +481,7 @@ public static class TestbenchGenerator
             sb.AppendLine();
         }
 
+        FifoStimulus.Declare(sb, block);
         // Main stimulus
         sb.AppendLine($"    reg [{dw - 1}:0] rd_val;");
         sb.AppendLine("    reg        err_flag;");
@@ -971,6 +972,8 @@ public static class TestbenchGenerator
             }
         }
         AccessStimulus.Append(sb, block, rstPort, rstAssert, rstDeassert);
+        FifoStimulus.Append(sb, block);
+        WriteStimulus.Append(sb, block);
         sb.AppendLine("        $display(\"=== RegForge TB Complete: %0d PASSED, %0d FAILED ===\", pass_cnt, fail_cnt);");
         sb.AppendLine("        if (fail_cnt != 0) $fatal(1, \"RegForge self-checking testbench FAILED\");");
         sb.AppendLine("`ifdef WAVEFORGE_TAGS");

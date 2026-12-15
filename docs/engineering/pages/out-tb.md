@@ -81,15 +81,25 @@ dotnet src/RegForge.Cli/bin/Release/net11.0/regforge.dll wave-check "$tb" "$out/
 
 The same command is available as MCP tool `regforge.wave-check` with string arguments `bench`, `trace` and `report`. It creates a file and refuses to overwrite an existing one. To undo, discard the newly created report. Exit 0 means validation passed. Exit 2 retains a rejected capture's diagnostic report. Exit 1 indicates an invocation or file error.
 
-Check `valid` first. Compare `assertions` with the bench totals and inspect `transactions` for unmatched events. Review `unhitBins` for missing stimulus. In minimal_gpio the full-strobe writes hit each of the four WSTRB goals four times. GPIO_IN has one direct read. The deliberate invalid write hits WRITE_ERR and contributes no successful strobe hits. Coverage counts do not establish correctness. Inspect the full waveform in WaveForge for individual timing and source locations.
+Check `valid` first. Compare `assertions` with the bench totals and inspect `transactions` for unmatched events. Review `unhitBins` for missing stimulus. In minimal_gpio the full-strobe writes hit each of the four WSTRB goals six times. GPIO_IN has one direct read. The deliberate invalid write hits WRITE_ERR and contributes no successful strobe hits. Coverage counts do not establish correctness. Inspect the full waveform in WaveForge for individual timing and source locations.
 
 Use complete VCDs from the generated Icarus bench. The checker validates the recorded sequence, source macro and caption, observed verdicts, matching transactions and completion checkpoint. It does not authenticate build identity, recover changes discarded by the simulator or support arbitrary VCD dialects. The Ubuntu job publishes one JSON report per example in `waveforge-reports`.
 
 ## Trace the original register coverage goals
 
-The reviewed inventory in `docs/waveforge-bins.csv` freezes 323 goals from the 11 example traces at revision 206cab5. Filter `baseline` for `unhit` to see each of the 122 original gaps and the proposed witness. The reachability classification starts as a design assessment. A positive hit in a fresh valid report supplies execution evidence. Match by block and ID and check the full label because IDs repeat between blocks.
+The reviewed inventory in `docs/waveforge-bins.csv` freezes 323 goals from the 11 example traces at revision 206cab5. Filter `baseline` for `unhit` to see each of the 122 original gaps and the stimulus used. A positive hit in a fresh valid report supplies execution evidence. Match by block and ID and check the full label because IDs repeat between blocks.
 
-After the original directed scenarios, the bench drains responses, resets the block and its secondary domains, then reads unguarded scalar words. It checks the response independently of live data. The highest aligned unused slot supplies the negative write. Memory windows occupy their entire span. A fully mapped block skips this probe. Where auto-health is enabled, inspect bit 7 and the latched address before and after the write-one-to-clear operation. The address is checked before clearing. The scrub control check enables scrubbing without a force pulse. These tests run with and without tags.
+After the original directed scenarios, the bench drains responses, resets the block and its secondary domains, then reads unguarded scalar words. It checks the response independently of live data. The highest aligned unused slot supplies the negative write. Memory windows occupy their entire span. A fully mapped block skips this probe. Where auto-health is enabled, inspect bit 7 before and after the write-one-to-clear operation. The bench checks the latched address before clearing. The scrub control check enables scrubbing without a force pulse. These tests run with and without tags.
+
+## Reproduce complete example coverage
+
+The original 88 read gaps comprise 85 scalar reads and three FIFO pops. The 30 write gaps comprise nine health clears, two scrub enables, three FIFO pushes, two counter preloads, nine data writes, three write-one-to-clear operations and two pulse commands. Four rejected writes complete the 122. All are reachable in the shipped benches. There are no exclusions.
+
+For FIFO transfers, look at the clock edge where the request is accepted. The bench captures push and pop signals together and checks the selected port and payload. It retries with full or empty asserted, expecting an error and no transfer. The RX data is supplied independently of TX. This checks the register interface, with no assumption of loopback.
+
+For ordinary storage the bench writes patterns, then reads the batch under the implemented field masks before restoring reset values. Read the pulse count on the receiving clock for RF_TRIGGER. The test issues each command separately and checks that the other output stays quiet. For sticky fields with hardware set inputs, the bench drives the inputs before clearing. The sensor hub IRQ_STAT has no such input, so a clear from zero checks acceptance and absence of a spurious set.
+
+Run `dotnet test tests/RegForge.Tests -c Release --filter FullyQualifiedName~WaveClosureTests` with Icarus on PATH. Each case regenerates the example, compares the bench to the published copy, runs it and checks the JSON against the reviewed IDs and labels. A missing hit fails this regression. The general wave-check command still permits a valid partial trace. These 323 goals measure word operations, rejected accesses and byte strobes. Separate tests are needed for every field value, protocol ordering or timing corner.
 
 ## Compiler reference
 

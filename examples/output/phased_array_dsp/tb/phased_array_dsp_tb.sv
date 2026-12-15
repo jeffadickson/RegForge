@@ -1041,6 +1041,44 @@ module phased_array_dsp_tb;
 `ifdef WAVEFORGE_TAGS
         `WF_ASSERT(1, check_eq.got == check_eq.exp, "SCRUB_ENABLED");
 `endif
+        bus_write(10'hC, 32'h96960AA9, {4{1'b1}}, err_flag);
+        check_eq("WR_OK_DAC_CTRL", err_flag, 32'h0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "WR_OK_DAC_CTRL");
+`endif
+        bus_write(10'h10, 32'hAB5, {4{1'b1}}, err_flag);
+        check_eq("WR_OK_TEMP_SNS", err_flag, 32'h0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "WR_OK_TEMP_SNS");
+`endif
+        bus_read(10'hC, rd_val, err_flag);
+        check_eq("RD_OK_DAC_CTRL", err_flag, 32'h0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "RD_OK_DAC_CTRL");
+`endif
+        check_eq("WR_DATA_DAC_CTRL", rd_val & 32'hFFFF0FFF, 32'h96960AA9);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "WR_DATA_DAC_CTRL");
+`endif
+        bus_read(10'h10, rd_val, err_flag);
+        check_eq("RD_OK_TEMP_SNS", err_flag, 32'h0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "RD_OK_TEMP_SNS");
+`endif
+        check_eq("WR_DATA_TEMP_SNS", rd_val & 32'hFFF, 32'hAB5);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "WR_DATA_TEMP_SNS");
+`endif
+        bus_write(10'hC, 32'h0, {4{1'b1}}, err_flag);
+        check_eq("WR_OK_DAC_CTRL", err_flag, 32'h0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "WR_OK_DAC_CTRL");
+`endif
+        bus_write(10'h10, 32'h800, {4{1'b1}}, err_flag);
+        check_eq("WR_OK_TEMP_SNS", err_flag, 32'h0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "WR_OK_TEMP_SNS");
+`endif
         $display("=== RegForge TB Complete: %0d PASSED, %0d FAILED ===", pass_cnt, fail_cnt);
         if (fail_cnt != 0) $fatal(1, "RegForge self-checking testbench FAILED");
 `ifdef WAVEFORGE_TAGS

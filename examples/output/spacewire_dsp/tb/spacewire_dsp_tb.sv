@@ -456,6 +456,33 @@ module spacewire_dsp_tb;
 `ifdef WAVEFORGE_TAGS
         `WF_ASSERT(1, check_eq.got == check_eq.exp, "SCRUB_ENABLED");
 `endif
+        @(negedge clk);
+        tb_link_status_rx_err_set = '1;
+        @(negedge clk);
+        tb_link_status_rx_err_set = '0;
+        bus_read(10'hC, rd_val, err_flag);
+        check_eq("RD_OK_LINK_STATUS", err_flag, 32'h0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "RD_OK_LINK_STATUS");
+`endif
+        check_eq("W1C_BEFORE_LINK_STATUS", rd_val & 32'h8000000, 32'h8000000);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "W1C_BEFORE_LINK_STATUS");
+`endif
+        bus_write(10'hC, 32'h8000000, {4{1'b1}}, err_flag);
+        check_eq("WR_OK_LINK_STATUS", err_flag, 32'h0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "WR_OK_LINK_STATUS");
+`endif
+        bus_read(10'hC, rd_val, err_flag);
+        check_eq("RD_OK_LINK_STATUS", err_flag, 32'h0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "RD_OK_LINK_STATUS");
+`endif
+        check_eq("W1C_AFTER_LINK_STATUS", rd_val & 32'h8000000, 32'h0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "W1C_AFTER_LINK_STATUS");
+`endif
         $display("=== RegForge TB Complete: %0d PASSED, %0d FAILED ===", pass_cnt, fail_cnt);
         if (fail_cnt != 0) $fatal(1, "RegForge self-checking testbench FAILED");
 `ifdef WAVEFORGE_TAGS

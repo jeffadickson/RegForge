@@ -247,6 +247,29 @@ module sensor_hub_tb;
 `ifdef WAVEFORGE_TAGS
         `WF_ASSERT(1, check_eq.got == check_eq.exp, "UNMAPPED_WRITE_ERR");
 `endif
+        bus_read(12'h8, rd_val, err_flag);
+        check_eq("RD_OK_IRQ_STAT", err_flag, 32'h0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "RD_OK_IRQ_STAT");
+`endif
+        check_eq("W1C_BEFORE_IRQ_STAT", rd_val & 32'h3, 32'h0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "W1C_BEFORE_IRQ_STAT");
+`endif
+        bus_write(12'h8, 32'h3, {4{1'b1}}, err_flag);
+        check_eq("WR_OK_IRQ_STAT", err_flag, 32'h0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "WR_OK_IRQ_STAT");
+`endif
+        bus_read(12'h8, rd_val, err_flag);
+        check_eq("RD_OK_IRQ_STAT", err_flag, 32'h0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "RD_OK_IRQ_STAT");
+`endif
+        check_eq("W1C_AFTER_IRQ_STAT", rd_val & 32'h3, 32'h0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "W1C_AFTER_IRQ_STAT");
+`endif
         $display("=== RegForge TB Complete: %0d PASSED, %0d FAILED ===", pass_cnt, fail_cnt);
         if (fail_cnt != 0) $fatal(1, "RegForge self-checking testbench FAILED");
 `ifdef WAVEFORGE_TAGS

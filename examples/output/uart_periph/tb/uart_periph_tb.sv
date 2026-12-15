@@ -344,6 +344,33 @@ module uart_periph_tb;
 `ifdef WAVEFORGE_TAGS
         `WF_ASSERT(1, check_eq.got == check_eq.exp, "SCRUB_ENABLED");
 `endif
+        @(negedge clk);
+        tb_status_frame_err_set = '1;
+        @(negedge clk);
+        tb_status_frame_err_set = '0;
+        bus_read(8'h8, rd_val, err_flag);
+        check_eq("RD_OK_STATUS", err_flag, 32'h0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "RD_OK_STATUS");
+`endif
+        check_eq("W1C_BEFORE_STATUS", rd_val & 32'h4, 32'h4);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "W1C_BEFORE_STATUS");
+`endif
+        bus_write(8'h8, 32'h4, {4{1'b1}}, err_flag);
+        check_eq("WR_OK_STATUS", err_flag, 32'h0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "WR_OK_STATUS");
+`endif
+        bus_read(8'h8, rd_val, err_flag);
+        check_eq("RD_OK_STATUS", err_flag, 32'h0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "RD_OK_STATUS");
+`endif
+        check_eq("W1C_AFTER_STATUS", rd_val & 32'h4, 32'h0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "W1C_AFTER_STATUS");
+`endif
         $display("=== RegForge TB Complete: %0d PASSED, %0d FAILED ===", pass_cnt, fail_cnt);
         if (fail_cnt != 0) $fatal(1, "RegForge self-checking testbench FAILED");
 `ifdef WAVEFORGE_TAGS

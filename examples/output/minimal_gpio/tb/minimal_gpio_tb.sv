@@ -197,6 +197,25 @@ module minimal_gpio_tb;
 `ifdef WAVEFORGE_TAGS
         `WF_ASSERT(1, check_eq.got == check_eq.exp, "UNMAPPED_WRITE_ERR");
 `endif
+        bus_write(8'hC, 32'h96965A01, {4{1'b1}}, err_flag);
+        check_eq("WR_OK_PWM_CFG", err_flag, 32'h0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "WR_OK_PWM_CFG");
+`endif
+        bus_read(8'hC, rd_val, err_flag);
+        check_eq("RD_OK_PWM_CFG", err_flag, 32'h0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "RD_OK_PWM_CFG");
+`endif
+        check_eq("WR_DATA_PWM_CFG", rd_val & 32'hFFFFFF01, 32'h96965A01);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "WR_DATA_PWM_CFG");
+`endif
+        bus_write(8'hC, 32'h3FF8000, {4{1'b1}}, err_flag);
+        check_eq("WR_OK_PWM_CFG", err_flag, 32'h0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "WR_OK_PWM_CFG");
+`endif
         $display("=== RegForge TB Complete: %0d PASSED, %0d FAILED ===", pass_cnt, fail_cnt);
         if (fail_cnt != 0) $fatal(1, "RegForge self-checking testbench FAILED");
 `ifdef WAVEFORGE_TAGS

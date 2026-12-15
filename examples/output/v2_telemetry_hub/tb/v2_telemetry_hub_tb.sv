@@ -545,6 +545,44 @@ module v2_telemetry_hub_tb;
 `ifdef WAVEFORGE_TAGS
         `WF_ASSERT(1, check_eq.got == check_eq.exp, "SCRUB_ENABLED");
 `endif
+        bus_write(10'h40, 32'h5A01, {4{1'b1}}, err_flag);
+        check_eq("WR_OK_CH0_CTRL", err_flag, 32'h0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "WR_OK_CH0_CTRL");
+`endif
+        bus_write(10'h50, 32'h5A01, {4{1'b1}}, err_flag);
+        check_eq("WR_OK_CH1_CTRL", err_flag, 32'h0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "WR_OK_CH1_CTRL");
+`endif
+        bus_read(10'h40, rd_val, err_flag);
+        check_eq("RD_OK_CH0_CTRL", err_flag, 32'h0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "RD_OK_CH0_CTRL");
+`endif
+        check_eq("WR_DATA_CH0_CTRL", rd_val & 32'hFF03, 32'h5A01);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "WR_DATA_CH0_CTRL");
+`endif
+        bus_read(10'h50, rd_val, err_flag);
+        check_eq("RD_OK_CH1_CTRL", err_flag, 32'h0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "RD_OK_CH1_CTRL");
+`endif
+        check_eq("WR_DATA_CH1_CTRL", rd_val & 32'hFF03, 32'h5A01);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "WR_DATA_CH1_CTRL");
+`endif
+        bus_write(10'h40, 32'hA00, {4{1'b1}}, err_flag);
+        check_eq("WR_OK_CH0_CTRL", err_flag, 32'h0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "WR_OK_CH0_CTRL");
+`endif
+        bus_write(10'h50, 32'hA00, {4{1'b1}}, err_flag);
+        check_eq("WR_OK_CH1_CTRL", err_flag, 32'h0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "WR_OK_CH1_CTRL");
+`endif
         $display("=== RegForge TB Complete: %0d PASSED, %0d FAILED ===", pass_cnt, fail_cnt);
         if (fail_cnt != 0) $fatal(1, "RegForge self-checking testbench FAILED");
 `ifdef WAVEFORGE_TAGS

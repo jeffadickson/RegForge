@@ -871,6 +871,163 @@ module spacecraft_ctrl_tb;
 `ifdef WAVEFORGE_TAGS
         `WF_ASSERT(1, check_eq.got == check_eq.exp, "SCRUB_ENABLED");
 `endif
+        bus_write(12'h38, 32'h1, {4{1'b1}}, err_flag);
+        check_eq("WR_OK_RF_TRIGGER", err_flag, 32'h0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "WR_OK_RF_TRIGGER");
+`endif
+        begin
+            integer pulse_count;
+            pulse_count = 0;
+            repeat (6) begin
+                @(posedge rf_clk); #1;
+                if ({tb_rf_trigger_cal_trig_pulse, tb_rf_trigger_tx_start_pulse} !== 32'h0) begin
+        check_eq("CDC_PULSE_RF_TRIGGER", {tb_rf_trigger_cal_trig_pulse, tb_rf_trigger_tx_start_pulse}, 32'h1);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "CDC_PULSE_RF_TRIGGER");
+`endif
+                    pulse_count = pulse_count + 1;
+                end
+            end
+        check_eq("CDC_COUNT_RF_TRIGGER", pulse_count, 32'h1);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "CDC_COUNT_RF_TRIGGER");
+`endif
+        end
+        repeat (3) @(posedge clk);
+        bus_write(12'h38, 32'h2, {4{1'b1}}, err_flag);
+        check_eq("WR_OK_RF_TRIGGER", err_flag, 32'h0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "WR_OK_RF_TRIGGER");
+`endif
+        begin
+            integer pulse_count;
+            pulse_count = 0;
+            repeat (6) begin
+                @(posedge rf_clk); #1;
+                if ({tb_rf_trigger_cal_trig_pulse, tb_rf_trigger_tx_start_pulse} !== 32'h0) begin
+        check_eq("CDC_PULSE_RF_TRIGGER", {tb_rf_trigger_cal_trig_pulse, tb_rf_trigger_tx_start_pulse}, 32'h2);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "CDC_PULSE_RF_TRIGGER");
+`endif
+                    pulse_count = pulse_count + 1;
+                end
+            end
+        check_eq("CDC_COUNT_RF_TRIGGER", pulse_count, 32'h1);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "CDC_COUNT_RF_TRIGGER");
+`endif
+        end
+        repeat (3) @(posedge clk);
+        @(negedge clk);
+        tb_irq_status_adc_done_set = '1;
+        tb_irq_status_rf_locked_set = '1;
+        tb_irq_status_wdt_expire_set = '1;
+        tb_irq_status_over_temp_set = '1;
+        @(negedge clk);
+        tb_irq_status_adc_done_set = '0;
+        tb_irq_status_rf_locked_set = '0;
+        tb_irq_status_wdt_expire_set = '0;
+        tb_irq_status_over_temp_set = '0;
+        bus_read(12'h3C, rd_val, err_flag);
+        check_eq("RD_OK_IRQ_STATUS", err_flag, 32'h0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "RD_OK_IRQ_STATUS");
+`endif
+        check_eq("W1C_BEFORE_IRQ_STATUS", rd_val & 32'hF, 32'hF);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "W1C_BEFORE_IRQ_STATUS");
+`endif
+        bus_write(12'h3C, 32'hF, {4{1'b1}}, err_flag);
+        check_eq("WR_OK_IRQ_STATUS", err_flag, 32'h0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "WR_OK_IRQ_STATUS");
+`endif
+        bus_read(12'h3C, rd_val, err_flag);
+        check_eq("RD_OK_IRQ_STATUS", err_flag, 32'h0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "RD_OK_IRQ_STATUS");
+`endif
+        check_eq("W1C_AFTER_IRQ_STATUS", rd_val & 32'hF, 32'h0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "W1C_AFTER_IRQ_STATUS");
+`endif
+        bus_write(12'h40, 32'h96965AE5, {4{1'b1}}, err_flag);
+        check_eq("WR_OK_CH_0_THRESHOLD", err_flag, 32'h0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "WR_OK_CH_0_THRESHOLD");
+`endif
+        bus_write(12'h44, 32'h96965AE1, {4{1'b1}}, err_flag);
+        check_eq("WR_OK_CH_1_THRESHOLD", err_flag, 32'h0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "WR_OK_CH_1_THRESHOLD");
+`endif
+        bus_write(12'h48, 32'h96965AED, {4{1'b1}}, err_flag);
+        check_eq("WR_OK_CH_2_THRESHOLD", err_flag, 32'h0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "WR_OK_CH_2_THRESHOLD");
+`endif
+        bus_write(12'h4C, 32'h96965AE9, {4{1'b1}}, err_flag);
+        check_eq("WR_OK_CH_3_THRESHOLD", err_flag, 32'h0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "WR_OK_CH_3_THRESHOLD");
+`endif
+        bus_read(12'h40, rd_val, err_flag);
+        check_eq("RD_OK_CH_0_THRESHOLD", err_flag, 32'h0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "RD_OK_CH_0_THRESHOLD");
+`endif
+        check_eq("WR_DATA_CH_0_THRESHOLD", rd_val & 32'hFFFFFFFF, 32'h96965AE5);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "WR_DATA_CH_0_THRESHOLD");
+`endif
+        bus_read(12'h44, rd_val, err_flag);
+        check_eq("RD_OK_CH_1_THRESHOLD", err_flag, 32'h0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "RD_OK_CH_1_THRESHOLD");
+`endif
+        check_eq("WR_DATA_CH_1_THRESHOLD", rd_val & 32'hFFFFFFFF, 32'h96965AE1);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "WR_DATA_CH_1_THRESHOLD");
+`endif
+        bus_read(12'h48, rd_val, err_flag);
+        check_eq("RD_OK_CH_2_THRESHOLD", err_flag, 32'h0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "RD_OK_CH_2_THRESHOLD");
+`endif
+        check_eq("WR_DATA_CH_2_THRESHOLD", rd_val & 32'hFFFFFFFF, 32'h96965AED);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "WR_DATA_CH_2_THRESHOLD");
+`endif
+        bus_read(12'h4C, rd_val, err_flag);
+        check_eq("RD_OK_CH_3_THRESHOLD", err_flag, 32'h0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "RD_OK_CH_3_THRESHOLD");
+`endif
+        check_eq("WR_DATA_CH_3_THRESHOLD", rd_val & 32'hFFFFFFFF, 32'h96965AE9);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "WR_DATA_CH_3_THRESHOLD");
+`endif
+        bus_write(12'h40, 32'hFE000100, {4{1'b1}}, err_flag);
+        check_eq("WR_OK_CH_0_THRESHOLD", err_flag, 32'h0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "WR_OK_CH_0_THRESHOLD");
+`endif
+        bus_write(12'h44, 32'hFE000100, {4{1'b1}}, err_flag);
+        check_eq("WR_OK_CH_1_THRESHOLD", err_flag, 32'h0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "WR_OK_CH_1_THRESHOLD");
+`endif
+        bus_write(12'h48, 32'hFE000100, {4{1'b1}}, err_flag);
+        check_eq("WR_OK_CH_2_THRESHOLD", err_flag, 32'h0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "WR_OK_CH_2_THRESHOLD");
+`endif
+        bus_write(12'h4C, 32'hFE000100, {4{1'b1}}, err_flag);
+        check_eq("WR_OK_CH_3_THRESHOLD", err_flag, 32'h0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "WR_OK_CH_3_THRESHOLD");
+`endif
         $display("=== RegForge TB Complete: %0d PASSED, %0d FAILED ===", pass_cnt, fail_cnt);
         if (fail_cnt != 0) $fatal(1, "RegForge self-checking testbench FAILED");
 `ifdef WAVEFORGE_TAGS

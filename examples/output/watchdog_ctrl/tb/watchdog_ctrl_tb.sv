@@ -567,6 +567,49 @@ module watchdog_ctrl_tb;
 `ifdef WAVEFORGE_TAGS
         `WF_ASSERT(1, check_eq.got == check_eq.exp, "SCRUB_ENABLED");
 `endif
+        bus_write(10'h14, 32'h1, {4{1'b1}}, err_flag);
+        check_eq("WR_OK_WDT_KICK", err_flag, 32'h0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "WR_OK_WDT_KICK");
+`endif
+        check_eq("PULSE_WDT_KICK", {tb_wdt_kick_kick_pulse}, 32'h1);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "PULSE_WDT_KICK");
+`endif
+        @(posedge clk); #1;
+        check_eq("PULSE_OFF_WDT_KICK", {tb_wdt_kick_kick_pulse}, 32'h0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "PULSE_OFF_WDT_KICK");
+`endif
+        @(negedge clk);
+        tb_wdt_status_warn_irq_set = '1;
+        tb_wdt_status_reset_flag_set = '1;
+        @(negedge clk);
+        tb_wdt_status_warn_irq_set = '0;
+        tb_wdt_status_reset_flag_set = '0;
+        bus_read(10'h1C, rd_val, err_flag);
+        check_eq("RD_OK_WDT_STATUS", err_flag, 32'h0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "RD_OK_WDT_STATUS");
+`endif
+        check_eq("W1C_BEFORE_WDT_STATUS", rd_val & 32'h3, 32'h3);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "W1C_BEFORE_WDT_STATUS");
+`endif
+        bus_write(10'h1C, 32'h3, {4{1'b1}}, err_flag);
+        check_eq("WR_OK_WDT_STATUS", err_flag, 32'h0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "WR_OK_WDT_STATUS");
+`endif
+        bus_read(10'h1C, rd_val, err_flag);
+        check_eq("RD_OK_WDT_STATUS", err_flag, 32'h0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "RD_OK_WDT_STATUS");
+`endif
+        check_eq("W1C_AFTER_WDT_STATUS", rd_val & 32'h3, 32'h0);
+`ifdef WAVEFORGE_TAGS
+        `WF_ASSERT(1, check_eq.got == check_eq.exp, "W1C_AFTER_WDT_STATUS");
+`endif
         $display("=== RegForge TB Complete: %0d PASSED, %0d FAILED ===", pass_cnt, fail_cnt);
         if (fail_cnt != 0) $fatal(1, "RegForge self-checking testbench FAILED");
 `ifdef WAVEFORGE_TAGS

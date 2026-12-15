@@ -1732,3 +1732,14 @@ The generated SystemVerilog bench shall exercise unguarded readable scalar words
 COMMENT: >>>
 Inferred from the coverage review. AccessStimulus.cs and TestbenchGenerator.cs implement the pass. AccessStimulusTests, WaveReportTests and WaveBinInventoryTests cover address selection, VCD observations and inventory drift. See engineering/pages/out-tb.md and evidence.md.
 <<<
+
+[REQUIREMENT]
+UID: RF-WAVE-CLOSURE
+STATUS: Draft
+TITLE: Reproduce complete example coverage
+STATEMENT: >>>
+Every reviewed register goal for the eleven shipped examples shall have a positive hit in a valid tagged simulation of the generated SystemVerilog. Benches shall check FIFO acceptance, blocking and data, register write effects and command pulses on the responsible clock.
+<<<
+COMMENT: >>>
+Inferred from the request to close all 122 gaps. WriteStimulus.cs and FifoStimulus.cs feed TestbenchGenerator.cs. WaveClosureTests verifies regeneration, simulation and wave-check JSON against docs/waveforge-bins.csv. WaveReportTests checks independent GPIO totals. See engineering/pages/out-tb.md and evidence.md.
+<<<
