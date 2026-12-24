@@ -31,7 +31,8 @@ let transact write address data strobes =
                 elif bit < 16 && enabled (lane+2) && (data >>> 16) &&& mask <> 0u then
                     if address = 0 then output <- update output
                     if address = 4 then direction <- update direction
-    samples.Add(sprintf "%d %02X %08X %X %04X %d %08X" (if write then 1 else 0) address data strobes pins (if err then 1 else 0) prior)
+    // Read responses describe prior state. Physical outputs settle after the edge.
+    samples.Add(sprintf "%d %02X %08X %X %04X %d %08X %04X%04X%08X" (if write then 1 else 0) address data strobes pins (if err then 1 else 0) prior output direction pwm)
 
 for addr in [0;4;8;12;16] do transact false addr 0u 0
 for i in 0..4095 do

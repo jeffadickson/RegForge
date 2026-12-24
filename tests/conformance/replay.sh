@@ -40,4 +40,15 @@ if ghdl -r --std=08 --workdir="$fault" contract --assert-level=error > "$fault/v
     exit 1
 fi
 grep -F 'row 1 addr=' "$fault/vhdl.log"
+# Disconnect a physical output while preserving the correct bus readback.
+sed "s/assign gpio_dir_dir_o = .*;/assign gpio_dir_dir_o = 16'b0;/" rtl/minimal_gpio_regblock.sv > "$fault/pin.sv"
+sed "s/gpio_dir_dir_o <= .*;/gpio_dir_dir_o <= (others => '0');/" rtl/vhdl/minimal_gpio_regblock.vhd > "$fault/pin.vhd"
+iverilog -Wall -g2012 -s contract -o "$fault/pin.vvp" "$fault/pin.sv" "$tests/contract.sv"
+if vvp "$fault/pin.vvp" > "$fault/pin.log" 2>&1; then exit 1; fi
+grep -F 'pin mismatch row 1 ' "$fault/pin.log"
+pins=$(mktemp -d ./pin-fault.XXXXXXXX)
+test -d "$pins"
+ghdl -a --std=08 --workdir="$pins" rtl/vhdl/masked_events_regblock.vhd rtl/vhdl/spacewire_dsp_regblock.vhd "$fault/pin.vhd" "$tests/contract.vhd"
+if ghdl -r --std=08 --workdir="$pins" contract --assert-level=error > "$pins/pin.log" 2>&1; then exit 1; fi
+grep -E 'pin mismatch row 1$' "$pins/pin.log"
 echo "Behavioral replay covers SystemVerilog and VHDL. Chisel, SpinalHDL, Amaranth and Clash are wrappers. See HdlBindingTests for interface checks only."

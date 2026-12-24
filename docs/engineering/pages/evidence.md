@@ -1,5 +1,11 @@
 # Verification evidence
 
+## Compare physical outputs after each transfer
+
+RF-HDL-PINS. Tested tree 09bfd1048f10be6a55114a52d3e4136e59da298d before this entry. Windows .NET 11.0.101 Release. Ran scripts/verify_all.ps1 -CoverageDirectory with a fresh directory. All eight gates passed. 769 managed passes, 16 skips. Coverlet managed lines 20146/21587, branches 12901/16505. HDL execution is measured separately. StrictDoc export and DocForge manual build passed.
+
+G91. scripts/check_conformance.ps1 -Results with a new directory generated the three fixture traces. After correcting a trailing-space assumption in the new failure matcher, replayed tests/conformance/replay.sh and adapters.sh using the same generated inputs in WSL. Icarus and GHDL 4.1.0 each passed 8197 GPIO (seed 31831), 8215 SpaceWire (74129) and 1025 event transactions. Both rejected the ready and direction pin mutations at row one. GPIO pin checks are limited to this example. See out-vhdl.md for uncovered modes.
+
 ## WaveForge coverage 2 of 2 — Reproduce complete example coverage on 2026-12-15
 
 RF-WAVE-CLOSURE. Tested tree 0f390d3a103d0defe952b490198d566907598c6c before this entry. Windows .NET 11.0.101 Release. Ran scripts/verify_all.ps1 -CoverageDirectory $out with a fresh folder, all eight gates passed. Enabled REGFORGE_RDL_PYTHON, REGFORGE_SVD_XSD, REGFORGE_IPXACT_XSD, REGFORGE_REGTOOL and REGFORGE_REGTOOL_INPUT. All 785 managed tests and 22 Python tests passed without skips. Lines 20206/21587 and branches 12975/16505. AccessStimulus, FifoStimulus and WriteStimulus together covered 190/196 lines and 154/166 branches. Coverage is Coverlet 10.1.1 on the four managed assemblies only. External processes and HDL are separate. CsCheck seed 0N0XIzNsQ0O2. StrictDoc exported both documents and DocForge built the 101-page manual.

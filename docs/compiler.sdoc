@@ -1743,3 +1743,14 @@ Every reviewed register goal for the eleven shipped examples shall have a positi
 COMMENT: >>>
 Inferred from the request to close all 122 gaps. WriteStimulus.cs and FifoStimulus.cs feed TestbenchGenerator.cs. WaveClosureTests verifies regeneration, simulation and wave-check JSON against docs/waveforge-bins.csv. WaveReportTests checks independent GPIO totals. See engineering/pages/out-tb.md and evidence.md.
 <<<
+
+[REQUIREMENT]
+UID: RF-HDL-PINS
+STATUS: Draft
+TITLE: Compare physical outputs after each transfer
+STATEMENT: >>>
+SystemVerilog and VHDL shall match the independent GPIO reference for hardware outputs after every accepted read, write and error response in the common trace.
+<<<
+COMMENT: >>>
+Inferred from the verification review. G91. tests/conformance/Oracle.fsx supplies both contract benches. replay.sh injects disconnected outputs and stuck-ready faults. See engineering/pages/out-vhdl.md and evidence.md.
+<<<

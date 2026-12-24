@@ -4,6 +4,10 @@ module contract #(parameter DUT=0);
     reg clk=0, rst_n=0, valid=0, wr;
     reg [7:0] addr;
     reg [31:0] data, expected;
+    wire [15:0] gpio_out, gpio_dir, period;
+    wire [7:0] duty;
+    wire enable;
+    reg [63:0] expected_pins;
     reg [15:0] pins;
     reg [3:0] strobe;
     reg expected_error;
@@ -23,7 +27,9 @@ module contract #(parameter DUT=0);
     end else begin : gpio
         minimal_gpio_regblock dut(.clk(clk), .rst_n(rst_n), .req_valid(valid),
             .req_ready(ready), .req_write(wr), .req_addr(addr), .req_wdata(data),
-            .req_wstrb(strobe), .gpio_in_pins_i(pins), .resp_valid(response),
+            .req_wstrb(strobe), .gpio_in_pins_i(pins),
+            .gpio_out_pins_o(gpio_out), .gpio_dir_dir_o(gpio_dir),
+            .pwm_cfg_enable_o(enable), .pwm_cfg_duty_o(duty), .pwm_cfg_period_o(period), .resp_valid(response),
             .resp_err(error), .resp_rdata(result));
     end
     integer fd, count=0;
@@ -35,12 +41,15 @@ module contract #(parameter DUT=0);
         repeat (2) @(negedge clk);
         rst_n=1;
         while ($fscanf(fd,"%d %h %h %h %h %d %h",wr,addr,data,strobe,pins,expected_error,expected)==7) begin
+            if (DUT==0 && $fscanf(fd,"%h",expected_pins)!=1) $fatal(1,"Missing pin reference");
             valid=1;
             @(posedge clk); #1;
             count=count+1;
             if (ready!==1 || response!==1 || error!==expected_error ||
                 (!wr && !expected_error && result!==expected))
                 $fatal(1,"row %0d addr=%h got=%h expected=%h error=%b expected=%b",count,addr,result,expected,error,expected_error);
+            if (DUT==0 && {gpio_out,gpio_dir,period,duty,7'b0,enable}!==expected_pins)
+                $fatal(1,"pin mismatch row %0d expected=%h",count,expected_pins);
             @(negedge clk);
         end
         if (count!=(DUT==2 ? 1025 : DUT==1 ? 8215 : 8197)) $fatal(1,"Incomplete replay");
