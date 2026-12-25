@@ -18,3 +18,7 @@ For [minimal GPIO](../03_minimal_direct.rfg), inspect transactions.txt. The firs
 ## Check a field spanning byte lanes
 
 [The field specification](field_cross.rfg) fixes an eight-bit value at physical bits 11 through 4. Run `dotnet test tests/RegForge.Tests -c Release --filter FullyQualifiedName~FieldCrossTests`. The test compiles eight variants and runs [the independent bench](field_cross_tb.sv) on each. When both byte orders agree, enabling only lane zero changes at most the low nibble of that value. For upper-half masking, lane two also needs to carry the corresponding mask bits.
+
+## Stop and restart a peripheral clock
+
+Use [the contention bench](../cdc_contention.sv) with the generated watchdog design. Run `dotnet test tests/RegForge.Tests -c Release --filter FullyQualifiedName~CdcContentionTests`. Expect 50 reads, 48 writes, 12 kick pulses, 153 overlapping stall cycles and one intentional timeout per run. Follow the queued address through the stalled request to check that a late response never completes the wrong read.

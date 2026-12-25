@@ -1,5 +1,11 @@
 # Verification evidence
 
+## Check concurrent requests across asynchronous clocks
+
+RF-CDC-STRESS. Tested tree ecbd0d35ac32bd5f24c95eca69ee2fa5e0616191 before this entry. Windows .NET 11.0.101 Release. Ran scripts/verify_all.ps1 -CoverageDirectory with a fresh directory. All eight gates passed. 781 managed passes, 16 skips. Coverlet managed lines 20152/21587, branches 12928/16505. HDL execution is measured separately. StrictDoc export and DocForge manual build passed.
+
+Run dotnet test tests/RegForge.Tests -c Release --filter FullyQualifiedName~CdcContentionTests. Twelve configurations, each with 48 paired requests, 50 reads, 48 writes, 12 kick pulses, 153 overlapping stall cycles and one expected timeout. In a scratch copy of watchdog_ctrl_cdc_bridge.sv, bypassing ar_addr_r in the held AR address selection failed with a stale address at 413 ns. No physical CDC qualification is implied.
+
 ## Exercise field values across byte orders and protection
 
 RF-FIELD-CROSS. Tested tree a029b8276e589d25419c7d19fc6140b4f041c825 before this entry. Windows .NET 11.0.101 Release. Ran scripts/verify_all.ps1 -CoverageDirectory with a fresh directory. All eight gates passed. 777 managed passes, 16 skips. Coverlet managed lines 20152/21587, branches 12925/16505. HDL execution is measured separately. StrictDoc export and DocForge manual build passed.

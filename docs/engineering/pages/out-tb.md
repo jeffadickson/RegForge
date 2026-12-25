@@ -107,6 +107,12 @@ Run `dotnet test tests/RegForge.Tests -c Release --filter FullyQualifiedName~Fie
 
 The example fixes the physical field at bits 11 through 4. With msb0 the source spelling becomes [20:27]. Only a mismatch between the register and bus byte orders reverses physical lanes. The resulting 196,608 write cases cover this chosen field and its controls. They do not enumerate every wider field or multi-register state.
 
+## Check concurrent requests across asynchronous clocks
+
+Run `dotnet test tests/RegForge.Tests -c Release --filter FullyQualifiedName~CdcContentionTests`. The AXI clock period is 10 ns. Peripheral periods of 6, 10, 14 and 26 ns begin with phase offsets of 0, 2, 1 and 4 ns respectively. Each pair runs with two, three and four synchronizer stages. Each simulation issues 48 overlapping read and write pairs with three AW/W arrival orders and all 16 byte strobes. It holds responses under backpressure and checks the peripheral request and pulse counts.
+
+The final sequence stops the peripheral clock and queues a different address before a late acknowledgment arrives. Expect one timeout and successful recovery. A stale address or duplicate pulse fails the test. These digital simulations cover selected clock relationships. Analog metastability and physical timing require separate analysis.
+
 ## Compiler reference
 
 - CLI spellings include `tb`, `testbench`. In C# select `EmitTargets.Testbench`.

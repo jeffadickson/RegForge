@@ -1765,3 +1765,14 @@ For the field_cross example, verify the complete 8-bit write domain across all f
 COMMENT: >>>
 Inferred from the verification review. FieldCrossTests.cs drives examples/verification/field_cross.rfg and field_cross_tb.sv with Icarus. See engineering/pages/out-tb.md and evidence.md.
 <<<
+
+[REQUIREMENT]
+UID: RF-CDC-STRESS
+STATUS: Draft
+TITLE: Check concurrent requests across asynchronous clocks
+STATEMENT: >>>
+The watchdog AXI bridge shall preserve held addresses, payloads, response stability and request order across independent write-address and data arrival, stalls, a stopped clock and late acknowledgment.
+<<<
+COMMENT: >>>
+Inferred from the verification review. CdcContentionTests.cs runs examples/cdc_contention.sv on watchdog_ctrl. The checker counts peripheral-side operations and kick pulses. See engineering/pages/out-tb.md and evidence.md.
+<<<
