@@ -1,5 +1,11 @@
 # Verification evidence
 
+## Preserve sparse enum encodings and window placement
+
+RF-INTERCHANGE-LAYOUT. Tested tree 834346a790aa15979a70bfbf6a03a25d9ecf4aac before this entry. Windows .NET 11.0.101 Release. Ran scripts/verify_all.ps1 -CoverageDirectory with a fresh directory. All eight gates passed. 788 managed passes, 19 skips. Coverlet managed lines 20155/21595, branches 12934/16517. HDL execution is measured separately. StrictDoc export and DocForge manual build passed.
+
+G53 and G62. Use the REGFORGE_RDL_PYTHON, REGFORGE_REGTOOL and REGFORGE_REGTOOL_INPUT settings from translate.md. systemrdl-compiler 1.33.0 and OpenTitan 3310e7c95d00 supplied independent elaboration. Sparse enum reset 3 and addresses 0x124, 0x134, 0x224 and 0x234 checked, invalid reset 8 rejected. Regtool -D reported BUF at 0x20, size 20 bytes, CTRL at 0x34. OpenTitanDecodeTests used 8192 combinations of register-side inputs. Bypassing ctrl_regwen_qs on port_0_gated_we in a scratch decoder changed 16 outcomes beginning at vector 550. Icarus 14 reported sensitivity widening and ignored unique case diagnostics on upstream equations. Excludes TL-UL, primitive state and complete language compatibility. The initial local run with optional tools enabled recorded 806 passes and one unrelated three-minute WSL compile timeout in EndianDriverTests. All ten new tests passed there. The complete eight-gate retry used two logical processors with default tool discovery, including the unchanged endian case. The counts above refer to that retry.
+
 ## Check concurrent requests across asynchronous clocks
 
 RF-CDC-STRESS. Tested tree ecbd0d35ac32bd5f24c95eca69ee2fa5e0616191 before this entry. Windows .NET 11.0.101 Release. Ran scripts/verify_all.ps1 -CoverageDirectory with a fresh directory. All eight gates passed. 781 managed passes, 16 skips. Coverlet managed lines 20152/21587, branches 12928/16505. HDL execution is measured separately. StrictDoc export and DocForge manual build passed.

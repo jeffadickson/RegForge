@@ -297,6 +297,14 @@ try {
 
 The probe checks all 28 names, directions and bit widths, 19 AXI mappings and the clock and reset interfaces. It reopens the result from another project, creates an IP instance and generates the instantiation, synthesis and simulation targets. Expect `REGFORGE_CATALOG_PASS`. This check does not run place and route. Set the clock constraint from board requirements. Platform Designer still needs its own import check.
 
+## Preserve sparse enum encodings and window placement
+
+With REGFORGE_RDL_PYTHON and REGFORGE_REGTOOL configured, run `dotnet test tests/RegForge.Tests -c Release --filter FullyQualifiedName~ElaboratedLayoutTests`. Check for tool skips. In encoded_tiles.rdl, two tiles each contain two channel instances. The MODE field has legal enum members 0, 3 and 7. A parameter expression gives reset value 3, or 0x30 at bits 6 through 4. The reference importer preserves the enum in rdl:encode metadata. Consumers must inspect translation diagnostics before relying on a destination to retain it.
+
+In windowdemo.hjson, BUF occupies five 32-bit words with 17 valid data bits per word. Its start is aligned to 32 bytes and its actual span is 20 bytes. CTRL follows at byte address 0x34. The test uses regtool's C header as a second view of the implicit offsets. This verifies layout, with bus behavior checked separately.
+
+OpenTitanDecodeTests uses the pinned regtool RTL for rfprobe.hjson. It extracts the register decoder, byte permit checks, gate expressions and read mux. Icarus checks 8,192 cases across 32 aligned offsets, all 16 strobe masks, read/write, two independent enable states and an integrity error input. Manually supplied storage outputs isolate the logic from TL-UL routing, interrupt delivery and two-write shadow updates. Those paths need their own tests.
+
 ## Register an extension
 
 A host can register its own readers and writers on one instance of `TranslationRegistry.Standard()`. Implement `IRegisterImporter.Read` over the caller-owned stream and `IRegisterExporter.Write` over an `ExchangeMap`. Use a distinct format identifier. Duplicate registrations fail. An adapter can implement `RequiredApiVersion` to specify its expected host contract. Version 1 is the default. An incompatible adapter raises `NotSupportedException` before registration. The `examples/interchange/plugin` sample compiles in a separate directory against the released assembly alone. The host chooses which code to load. Built-in CLI formats are statically registered. `ExchangeTests.ThirdPartyAdapterRegistersWithoutChangingBuiltins` demonstrates the extension contract.

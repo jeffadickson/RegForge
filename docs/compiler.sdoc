@@ -1776,3 +1776,14 @@ The watchdog AXI bridge shall preserve held addresses, payloads, response stabil
 COMMENT: >>>
 Inferred from the verification review. CdcContentionTests.cs runs examples/cdc_contention.sv on watchdog_ctrl. The checker counts peripheral-side operations and kick pulses. See engineering/pages/out-tb.md and evidence.md.
 <<<
+
+[REQUIREMENT]
+UID: RF-INTERCHANGE-LAYOUT
+STATUS: Draft
+TITLE: Preserve sparse enum encodings and window placement
+STATEMENT: >>>
+The reference reader shall preserve scoped SystemRDL enumeration values and elaborated placement in exchange data. An unusual OpenTitan window shall honor the upstream alignment and actual byte length without consuming the unused tail of its alignment boundary.
+<<<
+COMMENT: >>>
+Inferred from the verification review. G53 and G62. ReferenceInterchange.cs and ElaboratedLayoutTests.cs compare encoded_tiles.rdl and windowdemo.hjson with systemrdl-compiler and regtool. See engineering/pages/translate.md and evidence.md.
+<<<

@@ -1,0 +1,15 @@
+{
+  // Five words occupy 20 bytes. Align BUF to 32 bytes, then place CTRL at 0x34.
+  name: "windowdemo",
+  cip_id: "99",
+  version: "1.0.0",
+  clocking: [{clock: "clk_i", reset: "rst_ni", primary: true}],
+  bus_interfaces: [{protocol: "tlul", direction: "device"}],
+  regwidth: "32",
+  registers: [
+    {reserved: "1"},
+    {window: {name:"BUF",desc:"Window.",items:"5",swaccess:"rw",unusual:true,validbits:"17",byte-write:true}},
+    {name: "CTRL", desc: "Port control.", swaccess: "rw", hwaccess: "hro",
+      fields: [{name: "MODE", desc: "Mode.", bits: "7:0", resval: "2"}]}
+  ]
+}

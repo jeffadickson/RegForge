@@ -1,0 +1,16 @@
+regfile channel_t #(longint unsigned BASE = 1) {
+    enum mode_t {
+        IDLE = 0;
+        RUN = 3 { name = "Run"; desc = "Collect samples."; };
+        ERROR = 7;
+    };
+    reg {
+        field { sw = rw; hw = r; encode = mode_t; } MODE[6:4] = BASE + 1;
+    } CTRL @ 0x4;
+};
+addrmap tile_t {
+    channel_t #(.BASE(2)) PORT[2] @ 0x20 += 0x10;
+};
+addrmap encoded_tiles {
+    tile_t TILE[2] @ 0x100 += 0x100;
+};

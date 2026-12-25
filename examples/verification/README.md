@@ -22,3 +22,7 @@ For [minimal GPIO](../03_minimal_direct.rfg), inspect transactions.txt. The firs
 ## Stop and restart a peripheral clock
 
 Use [the contention bench](../cdc_contention.sv) with the generated watchdog design. Run `dotnet test tests/RegForge.Tests -c Release --filter FullyQualifiedName~CdcContentionTests`. Expect 50 reads, 48 writes, 12 kick pulses, 153 overlapping stall cycles and one intentional timeout per run. Follow the queued address through the stalled request to check that a late response never completes the wrong read.
+
+## Compare elaborated layouts
+
+Use [encoded_tiles.rdl](../interchange/encoded_tiles.rdl) with systemrdl-compiler 1.33.0. Expect four CTRL addresses in hexadecimal, 124, 134, 224 and 234. The encoded MODE field resets to RUN. [windowdemo.hjson](../interchange/windowdemo.hjson) exercises a five-word OpenTitan buffer. Check the BUF offset of 0x20 and CTRL offset of 0x34 with regtool -D. The manual's translation chapter describes the reference tool settings.

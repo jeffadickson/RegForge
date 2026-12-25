@@ -15,6 +15,7 @@ internal static class ReferenceInterchange
     private const string Bridge = """
         import sys, json, importlib.metadata, os
         from systemrdl import RDLCompiler
+        from systemrdl.rdltypes.user_enum import UserEnum, is_user_enum
         from systemrdl.node import AddrmapNode, RegfileNode, RegNode, FieldNode
         if importlib.metadata.version("systemrdl-compiler") != "1.33.0":
             raise RuntimeError("Expected systemrdl-compiler 1.33.0")
@@ -36,6 +37,16 @@ internal static class ReferenceInterchange
             prefix = ref.line_text[:ref.line_selection[0]]
             return [file, ref.line, 1 + len(prefix.encode("utf-16-le")) // 2]
         def scalar(value):
+            # An encode property is an enum class. Its name attribute is a
+            # descriptor, not an instance name. Preserve sparse encodings and
+            # the declaration scope independently of the flattened instance.
+            if is_user_enum(value):
+                return dict(type=value.type_name, scope=value.get_scope_path(),
+                    members=[dict(name=m.name, value=m.value, display=m.rdl_name,
+                        description=m.rdl_desc) for m in value])
+            if isinstance(value, UserEnum):
+                return dict(type=type(value).type_name, scope=type(value).get_scope_path(),
+                    name=value.name, value=value.value)
             if hasattr(value, "name"):
                 return value.name
             if isinstance(value, list):
@@ -421,8 +432,19 @@ internal static class ReferenceInterchange
                 ulong items = Number(Str(window, "items"));
                 if (items == 0) throw new InvalidDataException("Empty reggen window.");
                 ulong bytes = checked(items * stride);
-                if ((bytes & (bytes - 1)) != 0) throw new InvalidDataException("Unusual window alignment requires explicit layout.");
-                cursor = checked(cursor + bytes - 1) & ~(bytes - 1);
+                // reggen Window.from_raw aligns the base to a power of two,
+                // but next_offset advances by the exact payload size.
+                if (Maybe(window, "validbits") is { } valid &&
+                    (Integer(valid) < 1 || Integer(valid) > width))
+                    throw new InvalidDataException("Window validbits must fit the register width.");
+                const ulong addressSpace = 1UL << 32;
+                if (bytes > addressSpace) throw new InvalidDataException("Window exceeds the 32-bit address space.");
+                ulong alignment = System.Numerics.BitOperations.RoundUpToPowerOf2(bytes);
+                if (!Flag(window, "unusual") && alignment != bytes)
+                    throw new InvalidDataException("Non-power-of-two window requires unusual=true.");
+                cursor = checked(cursor + alignment - 1) & ~(alignment - 1);
+                if (cursor > addressSpace - bytes)
+                    throw new InvalidDataException("Window exceeds the 32-bit address space.");
                 entryLocation?.Track(map, $"{block.Name}.window@{cursor:X}");
                 map.Properties.Add($"{block.Name}.window@{cursor:X}", new() { ["window"] = window.Clone() });
                 cursor = checked(cursor + bytes);
