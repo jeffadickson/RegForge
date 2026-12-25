@@ -11,6 +11,14 @@ namespace RegForge.Core.Generators.Rtl;
 /// </summary>
 public static class VhdlGenerator
 {
+    // A live, read-only word has no storage updates. Its reset literal supplies
+    // the reserved bits while the read mux overlays the incoming pins. A signal
+    // driven only during asynchronous reset infers an unintended latch in GHDL.
+    private static bool LiveInputOnly(RegisterDef word) =>
+        word.Kind == RegisterKind.Standard && word.Hardening == HardeningKind.None &&
+        word.SnapshotGroup == null && word.CommitGroup == null && !word.UsesCdc &&
+        word.Fields.Count > 0 && word.Fields.All(f => f.Access == FieldAccess.Ro && f.HwAccess == HwAccess.Write);
+
     public static string GenerateRegBlock(RegisterBlock block)
     {
         var sb = new StringBuilder();
@@ -171,6 +179,10 @@ public static class VhdlGenerator
                 sb.AppendLine($"    signal reg_{rn}_p   : std_logic;");
                 sb.AppendLine($"    signal reg_{rn}_err : std_logic;");
             }
+            else if (LiveInputOnly(reg))
+            {
+                sb.AppendLine($"    constant reg_{rn}_q : std_logic_vector({dw - 1} downto 0) := {VhdlLit(reg.ResetValue, dw)};");
+            }
             else
             {
                 sb.AppendLine($"    signal reg_{rn}_q   : std_logic_vector({dw - 1} downto 0);");
@@ -330,7 +342,7 @@ public static class VhdlGenerator
                 if (reg.Hardening == HardeningKind.ParityOdd) p = !p;
                 sb.AppendLine($"            reg_{rn}_q <= {rstLit}; reg_{rn}_p <= '{(p ? '1' : '0')}';");
             }
-            else sb.AppendLine($"            reg_{rn}_q <= {rstLit};");
+            else if (!LiveInputOnly(reg)) sb.AppendLine($"            reg_{rn}_q <= {rstLit};");
             if (reg.Kind == RegisterKind.Counter) sb.AppendLine($"            cnt_{rn}_ovf <= '0';");
             foreach (var f in reg.Fields.Where(x => x.Access == FieldAccess.W1p))
                 sb.AppendLine($"            pulse_{rn}_{f.Name.ToLowerInvariant()} <= (others => '0');");

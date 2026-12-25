@@ -94,13 +94,13 @@ architecture rtl of phased_array_dsp_regblock is
     signal reg_dac_ctrl_q   : std_logic_vector(31 downto 0);
     signal reg_temp_sns_q   : std_logic_vector(31 downto 0);
     signal reg_ch0_phase_gain_q   : std_logic_vector(31 downto 0);
-    signal reg_ch0_rssi_q   : std_logic_vector(31 downto 0);
+    constant reg_ch0_rssi_q : std_logic_vector(31 downto 0) := "00000000000000000000000000000000";
     signal reg_ch1_phase_gain_q   : std_logic_vector(31 downto 0);
-    signal reg_ch1_rssi_q   : std_logic_vector(31 downto 0);
+    constant reg_ch1_rssi_q : std_logic_vector(31 downto 0) := "00000000000000000000000000000000";
     signal reg_ch2_phase_gain_q   : std_logic_vector(31 downto 0);
-    signal reg_ch2_rssi_q   : std_logic_vector(31 downto 0);
+    constant reg_ch2_rssi_q : std_logic_vector(31 downto 0) := "00000000000000000000000000000000";
     signal reg_ch3_phase_gain_q   : std_logic_vector(31 downto 0);
-    signal reg_ch3_rssi_q   : std_logic_vector(31 downto 0);
+    constant reg_ch3_rssi_q : std_logic_vector(31 downto 0) := "00000000000000000000000000000000";
     signal mem_beam_weight_lut_hit : std_logic;
 begin
     req_ready <= '1';
@@ -253,13 +253,9 @@ begin
             reg_dac_ctrl_q <= "00000000000000000000000000000000";
             reg_temp_sns_q <= "00000000000000000000100000000000";
             reg_ch0_phase_gain_q <= "00000000000000000000000000000000";
-            reg_ch0_rssi_q <= "00000000000000000000000000000000";
             reg_ch1_phase_gain_q <= "00000000000000000000000000000000";
-            reg_ch1_rssi_q <= "00000000000000000000000000000000";
             reg_ch2_phase_gain_q <= "00000000000000000000000000000000";
-            reg_ch2_rssi_q <= "00000000000000000000000000000000";
             reg_ch3_phase_gain_q <= "00000000000000000000000000000000";
-            reg_ch3_rssi_q <= "00000000000000000000000000000000";
         elsif rising_edge(clk) then
             resp_valid <= req_valid;
             v_rdata    := (others => '0');

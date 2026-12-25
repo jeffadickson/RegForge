@@ -30,6 +30,12 @@ Open [`formal/spacecraft_ctrl_regblock.vfc`](https://github.com/jeffadickson/Reg
 
 Save the solver outcome and a reachability result for the guard. Distinguish bounded exploration, an unbounded proof and an inconclusive run. An unreachable antecedent can hide a broken property.
 
+## Prove the GPIO backend comparison
+
+The GPIO proof synthesizes the VHDL-2008 implementation through GHDL and reads the SystemVerilog block in Yosys. A common input vector drives both. After one reset step the reset is held inactive. A registered read qualifier selects response data only for successful reads. The proof checks ready, response valid, error, interrupts and 57 hardware output bits. Yosys simplifies constant state bits before temporal induction. The second run disconnects the direction output and requires an actual counterexample in a short sequence.
+
+This result applies to the sampled two-state GPIO model after reset, with asynchronous reset converted to clocked behavior for analysis. It excludes subcycle glitches, unknowns, timing closure, sideband outputs unique to one language and other designs. Agreement between implementations can miss a shared mistake. The F# reference replay supplies an independent functional check.
+
 ## Compiler reference
 
 - CLI spellings include `formal`, `vfc`, `sva`. In C# select `EmitTargets.Formal`.

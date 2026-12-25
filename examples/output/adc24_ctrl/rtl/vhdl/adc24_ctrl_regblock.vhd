@@ -71,7 +71,7 @@ architecture rtl of adc24_ctrl_regblock is
     signal reg_cal_scale_24_q   : std_logic_vector(23 downto 0);
     signal reg_cal_scale_24_p   : std_logic;
     signal reg_cal_scale_24_err : std_logic;
-    signal reg_sample_data_q   : std_logic_vector(23 downto 0);
+    constant reg_sample_data_q : std_logic_vector(23 downto 0) := "000000000000000000000000";
 begin
     req_ready <= '1';
     bus_wr    <= req_valid and req_write;
@@ -138,7 +138,6 @@ begin
             reg_adc_ctrl_a <= "000000000000000010010001"; reg_adc_ctrl_b <= "000000000000000010010001"; reg_adc_ctrl_c <= "000000000000000010010001";
             reg_cal_offset_24_q <= "000100100011010001010110";
             reg_cal_scale_24_q <= "100000000000000000000000"; reg_cal_scale_24_p <= '1';
-            reg_sample_data_q <= "000000000000000000000000";
         elsif rising_edge(clk) then
             resp_valid <= req_valid;
             v_rdata    := (others => '0');

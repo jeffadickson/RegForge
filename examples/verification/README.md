@@ -32,3 +32,7 @@ Use [encoded_tiles.rdl](../interchange/encoded_tiles.rdl) with systemrdl-compile
 Run `dotnet test tests/RegForge.Tests -c Release --filter FullyQualifiedName~HjsonOriginTests` with the configured regtool. Inspect [rfprobe.hjson](../interchange/rfprobe.hjson) at the reported REGWEN and window properties. A strict CSV translation must withhold output when required semantics would be lost.
 
 Compare the generated channels component with [channels.ports](../interchange/channels.ports). With Intel Platform Designer installed, use a fresh generated component directory. Verify the directory exists and run `qsys-script '--search-path=.,$' --script=/absolute/path/to/examples/interchange/check_platform_designer.tcl` from it. Use the absolute path to [the probe](../interchange/check_platform_designer.tcl) in your checkout. Check for REGFORGE_PD_IMPORT_PASS and rf_import.qsys. A Tcl interpreter alone cannot validate a vendor import.
+
+## Prove the GPIO comparison
+
+Run the shared replay at the start of this page. The GPIO proof uses GHDL synthesis and Yosys SAT induction. Inspect proof.log and broken.log under the run's gpio-proof directory. Expect induction success for the generated pair and a reachable mismatch for the disconnected direction pin. A synthesis error or inconclusive induction cannot satisfy the negative check.

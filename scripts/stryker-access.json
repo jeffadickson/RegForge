@@ -1,0 +1,18 @@
+{
+  "stryker-config": {
+    "project": "RegForge.Core.csproj",
+    "target-framework": "net11.0",
+    "configuration": "Release",
+    "mutate": [
+      "**/AccessStimulus.cs"
+    ],
+    "test-case-filter": "FullyQualifiedName~AccessStimulusTests",
+    "concurrency": 1,
+    "disable-bail": true,
+    "reporters": [
+      "dots",
+      "json",
+      "cleartext"
+    ]
+  }
+}

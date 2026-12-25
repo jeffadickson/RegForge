@@ -1798,3 +1798,14 @@ For the reviewed OpenTitan inputs, a rejected translation shall retain available
 COMMENT: >>>
 Inferred from the verification review. G63 and G68. HjsonOrigins.cs and ReferenceInterchange.cs feed HjsonOriginTests. PlatformDesignerTests compares channels.ports with the generated recipe. check_platform_designer.tcl is the vendor probe. See engineering/pages/translate.md and evidence.md.
 <<<
+
+[REQUIREMENT]
+UID: RF-GPIO-INDUCTION
+STATUS: Draft
+TITLE: Prove the GPIO backend comparison
+STATEMENT: >>>
+After a common active-low reset, the generated minimal GPIO VHDL and SystemVerilog blocks shall have equivalent ready, response status, interrupt pins, driven GPIO and PWM outputs, and successful read data at sampled clock edges for arbitrary requests and input pins.
+<<<
+COMMENT: >>>
+Inferred from the verification review. G91. VhdlGenerator.cs, comparison.sv, comparison.ys and gpio_proof.sh. The conformance job must prove equality by induction and find a reset-reachable witness for a disconnected pin. See engineering/pages/out-formal.md and evidence.md.
+<<<

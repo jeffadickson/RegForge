@@ -1,5 +1,13 @@
 # Verification evidence
 
+## Prove the GPIO backend comparison
+
+RF-GPIO-INDUCTION. Tested tree 5eb148ad08a0656343df19c3d6092a4f3c559a2f before this entry. Windows .NET 11.0.101 Release. Ran scripts/verify_all.ps1 -CoverageDirectory with a fresh directory. All eight gates passed. 824 managed passes, 0 skips. Coverlet managed lines 20366/21751, branches 13195/16765. HDL execution is measured separately. StrictDoc export and DocForge manual build passed.
+
+G91. GHDL synthesis rejected a reset-only live input signal as a latch. The generator now supplies its constant reset bits directly and overlays the live pins. tests/conformance/gpio_proof.sh checks temporal induction with Yosys and a separate bounded falsification for a disconnected output. See out-formal.md for model limitations.
+
+Stryker.NET 5.2.0, .NET 11.0.101 Release. Repeated the isolated AccessStimulus experiment from RF-WAVE-CLOSURE using unchanged AccessStimulus.cs and seven AccessStimulusTests, including CsCheck seed 0N0XIzNsQ0O2. With **/AccessStimulus.cs and concurrency one, 111 total mutations yielded 93 killed, two surviving, seven compile errors and nine ignored. No uncovered mutants. The two survivors switch a right shift on ulong to logical shift and drop indentation. Neither changes simulated behavior. Score 97.89% applies only to this file. Run dotnet stryker --config-file ../../scripts/stryker-access.json from tests/RegForge.Tests for the same selection. The measured run used an isolated assembly referencing the earlier compiled model. All seven tests also ran in the final full Release suite with external tool variables configured, including REGFORGE_RDL_PYTHON and REGFORGE_REGTOOL. scripts/check_conformance.ps1 -Results with a fresh folder passed both positive and negative comparisons under Ubuntu 24.04 WSL, GHDL 4.1.0 and Yosys 0.33. Existing startracker simulation emitted a time-zero numeric_std metavalue warning. Yosys reported conversion of synchronizer memories to registers.
+
 ## Trace translation losses and audit package ports
 
 RF-ORIGINS-PORTS. Tested tree 8c33612753a90b6b77f092bd1727483f3c446813 before this entry. Windows .NET 11.0.101 Release. Ran scripts/verify_all.ps1 -CoverageDirectory with a fresh directory. All eight gates passed. 798 managed passes, 20 skips. Coverlet managed lines 20287/21746, branches 13086/16747. HDL execution is measured separately. StrictDoc export and DocForge manual build passed.

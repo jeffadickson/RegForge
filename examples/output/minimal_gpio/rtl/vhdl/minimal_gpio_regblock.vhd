@@ -52,7 +52,7 @@ architecture rtl of minimal_gpio_regblock is
 
     signal reg_gpio_out_q   : std_logic_vector(31 downto 0);
     signal reg_gpio_dir_q   : std_logic_vector(31 downto 0);
-    signal reg_gpio_in_q   : std_logic_vector(31 downto 0);
+    constant reg_gpio_in_q : std_logic_vector(31 downto 0) := "00000000000000000000000000000000";
     signal reg_pwm_cfg_q   : std_logic_vector(31 downto 0);
 begin
     req_ready <= '1';
@@ -113,7 +113,6 @@ begin
             fault_addr_r   <= (others => '0');
             reg_gpio_out_q <= "00000000000000000000000000000000";
             reg_gpio_dir_q <= "00000000000000000000000011111111";
-            reg_gpio_in_q <= "00000000000000000000000000000000";
             reg_pwm_cfg_q <= "00000011111111111000000000000000";
         elsif rising_edge(clk) then
             resp_valid <= req_valid;

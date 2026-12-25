@@ -70,9 +70,9 @@ architecture rtl of v2_telemetry_hub_regblock is
     signal reg_master_ctrl_err : std_logic;
     signal reg_cal_scale_q   : std_logic_vector(31 downto 0);
     signal reg_ch0_ctrl_q   : std_logic_vector(31 downto 0);
-    signal reg_ch0_data_q   : std_logic_vector(31 downto 0);
+    constant reg_ch0_data_q : std_logic_vector(31 downto 0) := "00000000000000000000000000000000";
     signal reg_ch1_ctrl_q   : std_logic_vector(31 downto 0);
-    signal reg_ch1_data_q   : std_logic_vector(31 downto 0);
+    constant reg_ch1_data_q : std_logic_vector(31 downto 0) := "00000000000000000000000000000000";
 begin
     req_ready <= '1';
     bus_wr    <= req_valid and req_write;
@@ -155,9 +155,7 @@ begin
             reg_master_ctrl_a <= "00000000000000000110010000000010"; reg_master_ctrl_b <= "00000000000000000110010000000010"; reg_master_ctrl_c <= "00000000000000000110010000000010";
             reg_cal_scale_q <= "00000000000000010000000000000000";
             reg_ch0_ctrl_q <= "00000000000000000000101000000000";
-            reg_ch0_data_q <= "00000000000000000000000000000000";
             reg_ch1_ctrl_q <= "00000000000000000000101000000000";
-            reg_ch1_data_q <= "00000000000000000000000000000000";
         elsif rising_edge(clk) then
             resp_valid <= req_valid;
             v_rdata    := (others => '0');

@@ -31,7 +31,7 @@ try {
         $unixPath=(& wsl -d Ubuntu-24.04 -- wslpath -u $resultsPath.Replace('\','/')).Trim()
         if($LASTEXITCODE){throw 'Cannot resolve WSL path'}
     }
-    foreach($test in @('native','replay','adapters')){
+    foreach($test in @('native','replay','adapters','gpio_proof')){
         if($IsWindows -or $env:OS -eq 'Windows_NT'){
             wsl -d Ubuntu-24.04 -- bash "tests/conformance/$test.sh" $unixPath
         }else{
