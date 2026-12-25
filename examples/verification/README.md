@@ -26,3 +26,9 @@ Use [the contention bench](../cdc_contention.sv) with the generated watchdog des
 ## Compare elaborated layouts
 
 Use [encoded_tiles.rdl](../interchange/encoded_tiles.rdl) with systemrdl-compiler 1.33.0. Expect four CTRL addresses in hexadecimal, 124, 134, 224 and 234. The encoded MODE field resets to RUN. [windowdemo.hjson](../interchange/windowdemo.hjson) exercises a five-word OpenTitan buffer. Check the BUF offset of 0x20 and CTRL offset of 0x34 with regtool -D. The manual's translation chapter describes the reference tool settings.
+
+## Check OpenTitan loss locations and package metadata
+
+Run `dotnet test tests/RegForge.Tests -c Release --filter FullyQualifiedName~HjsonOriginTests` with the configured regtool. Inspect [rfprobe.hjson](../interchange/rfprobe.hjson) at the reported REGWEN and window properties. A strict CSV translation must withhold output when required semantics would be lost.
+
+Compare the generated channels component with [channels.ports](../interchange/channels.ports). With Intel Platform Designer installed, use a fresh generated component directory. Verify the directory exists and run `qsys-script '--search-path=.,$' --script=/absolute/path/to/examples/interchange/check_platform_designer.tcl` from it. Use the absolute path to [the probe](../interchange/check_platform_designer.tcl) in your checkout. Check for REGFORGE_PD_IMPORT_PASS and rf_import.qsys. A Tcl interpreter alone cannot validate a vendor import.

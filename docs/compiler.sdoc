@@ -1787,3 +1787,14 @@ The reference reader shall preserve scoped SystemRDL enumeration values and elab
 COMMENT: >>>
 Inferred from the verification review. G53 and G62. ReferenceInterchange.cs and ElaboratedLayoutTests.cs compare encoded_tiles.rdl and windowdemo.hjson with systemrdl-compiler and regtool. See engineering/pages/translate.md and evidence.md.
 <<<
+
+[REQUIREMENT]
+UID: RF-ORIGINS-PORTS
+STATUS: Draft
+TITLE: Trace translation losses and audit package ports
+STATEMENT: >>>
+For the reviewed OpenTitan inputs, a rejected translation shall retain available source positions for unsupported properties and withhold output. The Platform Designer channels recipe shall match the reviewed signal names, widths, directions and interfaces.
+<<<
+COMMENT: >>>
+Inferred from the verification review. G63 and G68. HjsonOrigins.cs and ReferenceInterchange.cs feed HjsonOriginTests. PlatformDesignerTests compares channels.ports with the generated recipe. check_platform_designer.tcl is the vendor probe. See engineering/pages/translate.md and evidence.md.
+<<<

@@ -190,7 +190,8 @@ internal static class ReferenceInterchange
         snapshot.Position = 0;
         using var canonical = Invoke(snapshot, options, EvaluatorOutput.RegtoolJson);
         var repeated = new HashSet<RegisterDef>();
-        var map = ReadOpenTitan(canonical, options, repeated);
+        var origins = HjsonOrigins.TryIndex(Encoding.UTF8.GetString(snapshot.GetBuffer(), 0, checked((int)snapshot.Length)), options);
+        var map = ReadOpenTitan(canonical, options, repeated, origins);
         if (repeated.Count != 0)
         {
             snapshot.Position = 0;
@@ -377,7 +378,8 @@ internal static class ReferenceInterchange
         }
     }
 
-    private static ExchangeMap ReadOpenTitan(Stream input, TranslationOptions options, HashSet<RegisterDef>? repeated)
+    private static ExchangeMap ReadOpenTitan(Stream input, TranslationOptions options, HashSet<RegisterDef>? repeated,
+        HjsonOrigins? origins = null)
     {
         using var reader = new StreamReader(input, new UTF8Encoding(false, true), leaveOpen: true);
         string text = reader.ReadToEnd();
@@ -409,6 +411,7 @@ internal static class ReferenceInterchange
             if (remaining.Count > 0) model.Properties.Add(path, remaining);
         }
         Record(map, locations, root, block.Name, "name", "regwidth", "registers");
+        origins?.TrackBlock(map);
         ulong cursor = 0, stride = (ulong)width / 8;
         int ordinal = 0;
         foreach (var entry in entries.EnumerateArray())
@@ -446,6 +449,7 @@ internal static class ReferenceInterchange
                 if (cursor > addressSpace - bytes)
                     throw new InvalidDataException("Window exceeds the 32-bit address space.");
                 entryLocation?.Track(map, $"{block.Name}.window@{cursor:X}");
+                origins?.TrackWindow(map, $"{block.Name}.window@{cursor:X}", Maybe(window, "name"));
                 map.Properties.Add($"{block.Name}.window@{cursor:X}", new() { ["window"] = window.Clone() });
                 cursor = checked(cursor + bytes);
                 continue;
@@ -539,6 +543,7 @@ internal static class ReferenceInterchange
                     r.Fields.Add(f);
                 }
                 map.Add(r, []);
+                origins?.TrackRegister(map, r, Str(definition, "name"), multiple);
                 if (multiple) repeated?.Add(r);
                 cursor = checked(cursor + stride);
             }

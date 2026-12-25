@@ -1,5 +1,11 @@
 # Verification evidence
 
+## Trace translation losses and audit package ports
+
+RF-ORIGINS-PORTS. Tested tree 8c33612753a90b6b77f092bd1727483f3c446813 before this entry. Windows .NET 11.0.101 Release. Ran scripts/verify_all.ps1 -CoverageDirectory with a fresh directory. All eight gates passed. 798 managed passes, 20 skips. Coverlet managed lines 20287/21746, branches 13086/16747. HDL execution is measured separately. StrictDoc export and DocForge manual build passed.
+
+G63 and G68. HjsonOriginTests covers original positions, ambiguous and malformed inputs, line endings, UTF-16 and strict rejection. PlatformDesignerTests uses 28 declared pins including 19 AXI mappings. Vivado 2026.1 catalog check on the unchanged channels example at 7a5c114 passed for xc7a12ticsg325-1L with five IP_Flow warnings about description, frequency and product guide. A separate modified-PATH trial reported an initialization error and was excluded. The Platform Designer Tcl probe passed a scratch test double and rejected WDATA width 16. No Intel installation was available. Vendor import remains open. Cross-reader property coverage is incomplete. HjsonOriginTests checks 512 seeded comment, line ending and truncation variants with CsCheck seed 0N0XIzNsQ0O2. A separate Release run with the reference tools enabled passed all 65 tests filtered by HjsonOriginTests, PlatformDesignerTests, OpenTitan or ElaboratedLayoutTests. Coverlet measured 97.46% of lines and 87.06% of branches in the HjsonOrigins.Cursor class in that focused run.
+
 ## Preserve sparse enum encodings and window placement
 
 RF-INTERCHANGE-LAYOUT. Tested tree 834346a790aa15979a70bfbf6a03a25d9ecf4aac before this entry. Windows .NET 11.0.101 Release. Ran scripts/verify_all.ps1 -CoverageDirectory with a fresh directory. All eight gates passed. 788 managed passes, 19 skips. Coverlet managed lines 20155/21595, branches 12934/16517. HDL execution is measured separately. StrictDoc export and DocForge manual build passed.

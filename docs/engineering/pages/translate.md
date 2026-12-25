@@ -305,6 +305,12 @@ In windowdemo.hjson, BUF occupies five 32-bit words with 17 valid data bits per 
 
 OpenTitanDecodeTests uses the pinned regtool RTL for rfprobe.hjson. It extracts the register decoder, byte permit checks, gate expressions and read mux. Icarus checks 8,192 cases across 32 aligned offsets, all 16 strobe masks, read/write, two independent enable states and an integrity error input. Manually supplied storage outputs isolate the logic from TL-UL routing, interrupt delivery and two-write shadow updates. Those paths need their own tests.
 
+## Trace translation losses and audit package ports
+
+The reference importer uses regtool for semantic validation. Source locations refer back to the original Hjson, including multireg templates and named interrupt and alert declarations where identifiable. If the original location is ambiguous, check the reported property path. A generated position cannot stand in for the original token. For a strict CSV export, check the access and window diagnostics before expecting an output file.
+
+For channels.rfg the independent port list covers 28 pins, including 19 AXI signals. Run `dotnet test tests/RegForge.Tests -c Release --filter FullyQualifiedName~PlatformDesignerTests` to compare the generated Tcl with the list. Run the vendor import probe in the example instructions to test the installed catalog. A static match alone leaves vendor acceptance open.
+
 ## Register an extension
 
 A host can register its own readers and writers on one instance of `TranslationRegistry.Standard()`. Implement `IRegisterImporter.Read` over the caller-owned stream and `IRegisterExporter.Write` over an `ExchangeMap`. Use a distinct format identifier. Duplicate registrations fail. An adapter can implement `RequiredApiVersion` to specify its expected host contract. Version 1 is the default. An incompatible adapter raises `NotSupportedException` before registration. The `examples/interchange/plugin` sample compiles in a separate directory against the released assembly alone. The host chooses which code to load. Built-in CLI formats are statically registered. `ExchangeTests.ThirdPartyAdapterRegistersWithoutChangingBuiltins` demonstrates the extension contract.
