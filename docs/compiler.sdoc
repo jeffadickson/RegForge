@@ -1754,3 +1754,14 @@ SystemVerilog and VHDL shall match the independent GPIO reference for hardware o
 COMMENT: >>>
 Inferred from the verification review. G91. tests/conformance/Oracle.fsx supplies both contract benches. replay.sh injects disconnected outputs and stuck-ready faults. See engineering/pages/out-vhdl.md and evidence.md.
 <<<
+
+[REQUIREMENT]
+UID: RF-FIELD-CROSS
+STATUS: Draft
+TITLE: Exercise field values across byte orders and protection
+STATEMENT: >>>
+For the field_cross example, verify the complete 8-bit write domain across all four-byte strobe masks, both lock states, normal, upper-half mask and W1C policies, both bit numbering conventions and all register and bus endian pairs.
+<<<
+COMMENT: >>>
+Inferred from the verification review. FieldCrossTests.cs drives examples/verification/field_cross.rfg and field_cross_tb.sv with Icarus. See engineering/pages/out-tb.md and evidence.md.
+<<<

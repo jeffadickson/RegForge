@@ -101,6 +101,12 @@ For ordinary storage the bench writes patterns, then reads the batch under the i
 
 Run `dotnet test tests/RegForge.Tests -c Release --filter FullyQualifiedName~WaveClosureTests` with Icarus on PATH. Each case regenerates the example, compares the bench to the published copy, runs it and checks the JSON against the reviewed IDs and labels. A missing hit fails this regression. The general wave-check command still permits a valid partial trace. These 323 goals measure word operations, rejected accesses and byte strobes. Separate tests are needed for every field value, protocol ordering or timing corner.
 
+## Exercise field values across byte orders and protection
+
+Run `dotnet test tests/RegForge.Tests -c Release --filter FullyQualifiedName~FieldCrossTests` from the checkout. The independent bench issues 24,576 writes and as many reads in each of eight configurations. Each policy sees all 256 values under all 16 lane masks in both protection states. For upper-half masking, the data lane and its corresponding enable lane must participate together. The W1C check includes simultaneous hardware events.
+
+The example fixes the physical field at bits 11 through 4. With msb0 the source spelling becomes [20:27]. Only a mismatch between the register and bus byte orders reverses physical lanes. The resulting 196,608 write cases cover this chosen field and its controls. They do not enumerate every wider field or multi-register state.
+
 ## Compiler reference
 
 - CLI spellings include `tb`, `testbench`. In C# select `EmitTargets.Testbench`.

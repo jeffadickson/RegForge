@@ -14,3 +14,7 @@ if (!(Test-Path -LiteralPath $out -PathType Container)) { New-Item -ItemType Dir
 ```
 
 For [minimal GPIO](../03_minimal_direct.rfg), inspect transactions.txt. The first response reads zero at address zero. The output column ends in `000000FF03FF8000`, including the eight enabled direction bits. Both simulators should reject a scratch copy with the direction pin tied low on row one. The expected fault messages are separate from the passing runs.
+
+## Check a field spanning byte lanes
+
+[The field specification](field_cross.rfg) fixes an eight-bit value at physical bits 11 through 4. Run `dotnet test tests/RegForge.Tests -c Release --filter FullyQualifiedName~FieldCrossTests`. The test compiles eight variants and runs [the independent bench](field_cross_tb.sv) on each. When both byte orders agree, enabling only lane zero changes at most the low nibble of that value. For upper-half masking, lane two also needs to carry the corresponding mask bits.

@@ -1,5 +1,11 @@
 # Verification evidence
 
+## Exercise field values across byte orders and protection
+
+RF-FIELD-CROSS. Tested tree a029b8276e589d25419c7d19fc6140b4f041c825 before this entry. Windows .NET 11.0.101 Release. Ran scripts/verify_all.ps1 -CoverageDirectory with a fresh directory. All eight gates passed. 777 managed passes, 16 skips. Coverlet managed lines 20152/21587, branches 12925/16505. HDL execution is measured separately. StrictDoc export and DocForge manual build passed.
+
+Run dotnet test tests/RegForge.Tests -c Release --filter FullyQualifiedName~FieldCrossTests. Icarus exercised eight configurations, 196608 writes and as many readbacks. In separate scratch RTL copies on little/little/lsb0, removing the mask strobe qualifier, dropping event set and bypassing the NORMAL lock each produced a mismatch. The campaign is exhaustive over the selected field values and controls only.
+
 ## Compare physical outputs after each transfer
 
 RF-HDL-PINS. Tested tree 09bfd1048f10be6a55114a52d3e4136e59da298d before this entry. Windows .NET 11.0.101 Release. Ran scripts/verify_all.ps1 -CoverageDirectory with a fresh directory. All eight gates passed. 769 managed passes, 16 skips. Coverlet managed lines 20146/21587, branches 12901/16505. HDL execution is measured separately. StrictDoc export and DocForge manual build passed.

@@ -1,0 +1,22 @@
+/// Cross a byte boundary on three independently protected access policies.
+@regblock(name = "field_cross", addr_width = 8, data_width = 32,
+          bus = "direct", endian = "little", bus_endian = "little",
+          bit_order = "lsb0", auto_health = false)
+block field_cross {
+    @lock(name = "KEY", offset = 0, keys = [0x5231_A769], mode = "sticky")
+
+    @reg(offset = 4, lock = "KEY")
+    reg NORMAL {
+        field VALUE [11:4] : rw = 0x56
+    }
+
+    @reg(offset = 8, lock = "KEY", write_mask = "upper_half")
+    reg MASKED {
+        field VALUE [11:4] : rw = 0x92
+    }
+
+    @reg(offset = 12, lock = "KEY")
+    reg EVENTS {
+        field FLAGS [11:4] : w1c = 0, hw = set
+    }
+}
