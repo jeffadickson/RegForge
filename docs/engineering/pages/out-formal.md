@@ -52,6 +52,12 @@ Both implementations must match the independent model on every sampled edge afte
 
 Run the shared conformance command in examples/verification/README.md. In spacewire-proof, proof.log records induction. The negative checks require a four-step witness for a swapped strobe in SystemVerilog and a miswired LINK_START in VHDL. The route output, bus responses and status are checked by finite replay. This two-state proof excludes the route storage, ECC recovery, health registers, interrupts and adapter timing.
 
+## Check SpaceWire error recovery in simulation
+
+The [route fault test](https://github.com/jeffadickson/RegForge/blob/main/tests/conformance/route_ecc.sv) checks the original 39-bit stored codeword, the corrected physical value, the byte-swapped read, the error flag and the scrub pulse. The 39 single and 741 double faults cover every position for the reset word with no concurrent write. The test mutates the repair assignment in a scratch copy so a corrected bus response alone cannot pass.
+
+This finite simulation supplements the lock proof. The VHDL implementation has ordinary route storage. It shares the fault-free transactions only. The dual-clock adapter is also checked separately in SystemVerilog. See the [comparison table](https://github.com/jeffadickson/RegForge/blob/main/docs/HDL_CHECKS.md) for language-specific limits.
+
 ## Compiler reference
 
 - CLI spellings include `formal`, `vfc`, `sva`. In C# select `EmitTargets.Formal`.

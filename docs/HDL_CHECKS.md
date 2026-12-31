@@ -14,6 +14,20 @@ Build the Release CLI. From the repository root, run `pwsh -File scripts/check_c
 
 Chisel, SpinalHDL, Amaranth and Clash wrap the existing SystemVerilog module. `HdlBindingTests` checks request and response widths, directions and the module reference for the common GPIO fixture. Clash discards ready and therefore depends on the underlying always-ready register core. These checks do not elaborate the Scala, Python or Haskell wrappers, test hardware-side port completeness or qualify independent behavior for those languages.
 
+## What the comparisons establish
+
+| Observation | SystemVerilog | VHDL |
+| --- | --- | --- |
+| Direct requests, successful reads and reported errors | Shared GPIO, SpaceWire and masked-event traces | Same F# traces |
+| GPIO pins and bus | Pairwise induction after reset and independent replay | Same comparison |
+| Masked event state and responses | Induction against a per-bit model | Same model |
+| SpaceWire control pins and lock progress | Induction against a bus-order model | Same model |
+| SpaceWire route output | Shared replay plus fault injection | Shared replay of normal operation |
+| SpaceWire SECDED correction and scrub | All one- and two-bit flips of one reset codeword | No matching SECDED primitive |
+| AXI4-Lite, dual-clock AXI4-Lite, APB4 and the RISC bridge | Four adapter traces with a common request model | No matching adapter in this comparison |
+
+The induction checks compare sampled two-state behavior. Replay does not establish general equivalence for FIFOs, indirect storage, CDC, interrupts, diagnostic counters, every bus timing or other register maps. Adapter simulation checks the scheduled clock edges and stalls. It cannot measure metastability. A passing wrapper interface test cannot substitute for native language elaboration.
+
 ## Third-party consumers
 
 Generate an input with `regforge generate examples/03_minimal_direct.rfg --emit verilog,json -o build/gpio`. Run `dotnet run --file scripts/CheckHardware.cs -- consumers <generated-minimal_gpio-directory> <empty-results-directory>` from the repository root. Supply the directory containing `rtl` and `config`. The script verifies tool revisions before analyzing the exact same RTL with Slang and Yosys. It compares the elaborated port directions and widths with the emitted register manifest. It also compares Slang's evaluated local address constants with register byte offsets. The negative pass intentionally widens the request address and changes GPIO_DIR's offset in a scratch copy. The tools must still accept that syntactically legal design, and the comparison must detect the two port mismatches and the evaluated address mismatch. Keep JSON, stdout and stderr from every invocation. These checks cover this GPIO fixture and these consumers. IP-XACT, SVD, vendor tools and other register blocks need their own evidence.

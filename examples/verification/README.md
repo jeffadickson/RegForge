@@ -48,3 +48,9 @@ Check the events-proof directory under the run output. Expect induction success 
 Run the shared replay above for [the big-endian register example](../02_big_endian_spacewire.rfg). In spacewire.txt, row one reads LINK_CTRL as `34120A40` on the little-endian bus. The last column is `400A1234ABCD0102`, the control and route outputs in physical register order. Both simulators must detect a disconnected route output on this row even though the control read succeeds.
 
 To set LINK_START from reset, write `52575053` to byte address 0, then write `000000C0` with strobe `1` to address 4. Expect LINK_CTRL pins `C00A1234` and bus readback `34120AC0`. MSB0 places LINK_START at physical bit 31. Byte swapping puts it in bus lane zero. The [induction check](../../tests/conformance/spacewire_proof.sh) also covers every other write data and strobe combination.
+
+## Distinguish a corrected read from a repaired word
+
+The shared command also runs [route_ecc.sv](../../tests/conformance/route_ecc.sv). Row two of spacewire.txt reads ROUTE_KEY at byte address 8. Expect bus data `0201CDAB` and physical output `ABCD0102`. The test flips each of the 32 data and seven check bits between clock edges, then each distinct pair. The next edge must restore the original stored bits only for a single fault. A second read checks that the pulse clears and a double error persists.
+
+Check good.log and bad.log under route-ecc. The deliberate repair fault leaves the corrected pin intact. The storage comparison must fail at mask `0000000001`. This experiment applies to the generated SystemVerilog primitive only. See the [comparison table](../../docs/HDL_CHECKS.md) for the VHDL and wrapper limits.
