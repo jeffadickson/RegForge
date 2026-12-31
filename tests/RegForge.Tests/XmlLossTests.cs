@@ -71,6 +71,164 @@ public sealed class XmlLossTests
         Assert.Equal(tag, Assert.Single(result.Losses).Property);
     }
 
+    [Theory]
+    [InlineData("\n")]
+    [InlineData("\r\n")]
+    public void RegisterMaskIdentifiesEveryDerivedFieldAndItsSource(string newline)
+    {
+        string xml = Example("inherited.svd").ReplaceLineEndings("\n")
+            .Replace("<fields>", "<resetMask>0xFFFFFFFE</resetMask>\n            <fields>", StringComparison.Ordinal)
+            .ReplaceLineEndings(newline);
+        var rejected = Translate(xml);
+        Assert.Null(rejected.Output);
+        Assert.StartsWith("TR201", rejected.Error);
+        Assert.Equal(8, rejected.Losses.Count);
+        foreach (string peripheral in new[] { "TIMER", "MIRROR" })
+        for (int bank = 0; bank < 2; bank++)
+        for (int channel = 0; channel < 2; channel++)
+        {
+            string path = $"{peripheral}_BANK_{bank}_CHANNEL_{channel}_STATUS.PENDING";
+            var loss = Assert.Single(rejected.Losses, x => x.Path == path);
+            Assert.Equal("resetMask", loss.Property);
+            Assert.Equal("0x0", loss.Original);
+            Assert.Equal(new SourceSpan(Source, 33, 14), loss.Location);
+        }
+        var approved = Translate(xml, approve: true);
+        Assert.True(approved.Success, approved.Error);
+        Assert.Equal(rejected.Losses.ToArray(), approved.Losses.ToArray());
+    }
+
+    [Fact]
+    public void FieldRelativeMaskAndResetUseLocalRegisterDefaults()
+    {
+        const string xml = """
+            <device>
+              <name>demo</name><width>32</width>
+              <size>16</size><access>read-only</access><resetValue>0</resetValue>
+              <peripherals><peripheral><name>LINK</name><baseAddress>0</baseAddress>
+                <registers><register><name>CTRL</name><addressOffset>0</addressOffset>
+                  <size>32</size><access>read-write</access><resetValue>0xA0</resetValue>
+                  <resetMask>0x50</resetMask>
+                  <fields><field><name>MODE</name><bitRange>[7:4]</bitRange></field></fields>
+                </register></registers>
+              </peripheral></peripherals>
+            </device>
+            """;
+        var result = Translate(xml, approve: true);
+        Assert.True(result.Success, result.Error);
+        var loss = Assert.Single(result.Losses);
+        Assert.Equal("0x5", loss.Original);
+        Assert.Equal("assumed known 0xF", loss.Replacement);
+        Assert.Equal(new SourceSpan(Source, 7, 8), loss.Location);
+        using var bytes = new MemoryStream(Encoding.UTF8.GetBytes(result.Output!));
+        var word = Assert.Single(TranslationRegistry.Standard().Read("exchange", bytes, new()).Block.Registers);
+        Assert.Equal(32, word.Width);
+        var field = Assert.Single(word.Fields);
+        Assert.Equal(FieldAccess.Rw, field.Access);
+        Assert.Equal(10UL, field.ResetValue);
+
+        var invalid = Translate(xml.Replace("0xA0", "0x100000000", StringComparison.Ordinal), approve: true);
+        Assert.Null(invalid.Output);
+        Assert.Contains("Reset wider than register.", invalid.Error);
+    }
+
+    [Fact]
+    public void ReaderKeepsBothOriginsBeforeWriterLocationFallback()
+    {
+        // Inspect the raw map. Translate can fill a missing field location
+        // from its register, which would hide a defect in the reader itself.
+        const string xml = """
+            <device><name>unit</name><width>32</width><size>32</size><access>read-write</access>
+              <peripherals><peripheral><name>P</name><baseAddress>0</baseAddress><registers>
+                <register><name>MODE</name><addressOffset>0</addressOffset>
+                  <fields>
+                    <field><name>BIT</name><bitRange>[0:0]</bitRange></field>
+                  </fields>
+                </register>
+                <register><name>WORD</name><addressOffset>4</addressOffset></register>
+              </registers></peripheral></peripherals>
+            </device>
+            """;
+        using var source = new MemoryStream(Encoding.UTF8.GetBytes(xml));
+        var map = TranslationRegistry.Standard().Read("svd", source, new(Source));
+        foreach (var (name, line, column) in new[] { ("P_MODE", 5, 10), ("P_WORD", 8, 6) })
+        {
+            var register = Assert.Single(map.Block.Registers, word => word.Name == name);
+            var field = Assert.Single(register.Fields);
+            var loss = Assert.Single(map.Losses, item => item.Path == name + "." + field.Name);
+            Assert.Equal(new SourceSpan(Source, line, column), field.Span);
+            Assert.Equal(field.Span, loss.Location);
+        }
+    }
+
+    [Fact]
+    public void WholeWordWithoutResetFallsBackToTheRegisterDeclaration()
+    {
+        const string xml = """
+            <device><name>demo</name><width>32</width><size>32</size><access>read-write</access>
+              <peripherals><peripheral><name>LINK</name><baseAddress>0</baseAddress><registers>
+                <register><name>CTRL</name><addressOffset>0</addressOffset></register>
+              </registers></peripheral></peripherals>
+            </device>
+            """;
+        var rejected = Translate(xml);
+        Assert.Null(rejected.Output);
+        var loss = Assert.Single(rejected.Losses);
+        Assert.Equal("LINK_CTRL.VALUE", loss.Path);
+        Assert.Equal(new SourceSpan(Source, 3, 6), loss.Location);
+    }
+
+    [Fact]
+    public void MissingResetKeepsTheFieldOriginAcrossTwoInheritanceSteps()
+    {
+        string xml = Example("inherited.svd").Replace("<resetValue>1</resetValue>", "", StringComparison.Ordinal)
+            .Replace("</peripherals>", """
+                <peripheral derivedFrom="MIRROR">
+                  <name>THIRD</name>
+                  <baseAddress>0x500</baseAddress>
+                </peripheral>
+                </peripherals>
+                """, StringComparison.Ordinal);
+        var result = Translate(xml);
+        Assert.Null(result.Output);
+        Assert.Equal(12, result.Losses.Count);
+        Assert.Equal(12, result.Losses.Select(loss => loss.Path).Distinct().Count());
+        Assert.Contains(result.Losses, loss => loss.Path == "THIRD_BANK_1_CHANNEL_1_STATUS.PENDING");
+        Assert.All(result.Losses, loss => Assert.Equal(new SourceSpan(Source, 34, 16), loss.Location));
+    }
+
+    [Fact]
+    public void PeripheralOverridePointsAtTheWinningMaskOnly()
+    {
+        string xml = Example("inherited.svd").Replace("<baseAddress>0x300</baseAddress>",
+            "<baseAddress>0x300</baseAddress>\n      <resetMask>0</resetMask>", StringComparison.Ordinal);
+        var result = Translate(xml);
+        Assert.Null(result.Output);
+        Assert.Equal(4, result.Losses.Count);
+        Assert.All(result.Losses, loss =>
+        {
+            Assert.StartsWith("MIRROR_", loss.Path);
+            Assert.Equal(new SourceSpan(Source, 48, 8), loss.Location);
+        });
+    }
+
+    [Fact]
+    public void IpXactResetMaskReportsTheSourceTokenForBothInstances()
+    {
+        using var unmasked = new MemoryStream(Encoding.UTF8.GetBytes(Example("nested.ipxact.xml")));
+        var clean = TranslationRegistry.Standard().Translate(unmasked, "ipxact", "exchange", new(Source));
+        Assert.True(clean.Success, clean.Error);
+        Assert.Empty(clean.Losses);
+        string xml = Example("nested.ipxact.xml").Replace("</value>", "</value>\n              <mask>0</mask>",
+            StringComparison.Ordinal);
+        using var input = new MemoryStream(Encoding.UTF8.GetBytes(xml));
+        var result = TranslationRegistry.Standard().Translate(input, "ipxact", "exchange", new(Source));
+        Assert.Null(result.Output);
+        Assert.Equal(new[] { "TIMER_CHANNEL_0_STATUS.PENDING", "TIMER_CHANNEL_1_STATUS.PENDING" },
+            result.Losses.Select(x => x.Path));
+        Assert.All(result.Losses, loss => Assert.Equal(new SourceSpan(Source, 28, 16), loss.Location));
+    }
+
     [Fact]
     public void ProtectionIsReportedAtEachOriginalScope()
     {

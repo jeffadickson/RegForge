@@ -1853,3 +1853,14 @@ The SVD reader shall report source-located losses for unrepresented CPU settings
 COMMENT: >>>
 Inferred from G63 and RF-EXCHANGE-LOSS. RegisterXml.RecordDeviceMetadata, XmlLossTests and examples/interchange/device.svd. See engineering/pages/translate.md and evidence.md.
 <<<
+
+[REQUIREMENT]
+UID: RF-XML-RESET-ORIGIN
+STATUS: Draft
+TITLE: Attribute XML reset-mask losses to physical fields and source declarations
+STATEMENT: >>>
+Each loss from a partial XML reset mask shall identify the affected field by its expanded register name and point to the effective SVD resetMask or IP-XACT mask declaration. When reset data is absent, identify the field declaration or its enclosing register for a synthetic field. Approval shall preserve the diagnostics.
+<<<
+COMMENT: >>>
+Inferred from G63. RegisterXml.Resolve, Defaults, Field and Read. XmlLossTests exercises nested arrays, derived peripherals, mask overrides and IP-XACT register files. See examples/interchange/qualification.md, engineering/pages/translate.md and evidence.md.
+<<<

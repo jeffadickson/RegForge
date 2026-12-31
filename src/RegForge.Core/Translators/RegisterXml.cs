@@ -79,7 +79,17 @@ internal static class RegisterXml
         var found = node.Parent!.Elements(node.Name).Where(s => Text(s, "name") == attr.Value).Take(2).ToList();
         if (found.Count != 1) throw new InvalidDataException($"Missing or ambiguous base {attr}.");
         var sibling = Resolve(found[0], depth + 1);
-        return new XElement(node.Name, sibling.Elements().Where(e => node.Element(e.Name) == null), node.Elements());
+        // LINQ to XML drops line information when it clones already parented
+        // children. Keep a link to the first declaration through every merge.
+        var merged = new XElement(node.Name);
+        foreach (var source in sibling.Elements().Where(e => node.Element(e.Name) == null).Concat(node.Elements()))
+        {
+            var copy = new XElement(source);
+            foreach (var (original, clone) in source.DescendantsAndSelf().Zip(copy.DescendantsAndSelf()))
+                clone.AddAnnotation(original.Annotation<XElement>() ?? original);
+            merged.Add(copy);
+        }
+        return merged;
     }
 
     private static FieldAccess AccessOf(XElement field, string? inherited)
@@ -104,14 +114,14 @@ internal static class RegisterXml
         };
     }
 
-    private sealed record Defaults(string? Size = null, string? Access = null, string? Reset = null, string? Mask = null)
+    private sealed record Defaults(string? Size = null, string? Access = null, string? Reset = null, XElement? Mask = null)
     {
         internal Defaults Apply(XElement e) => new(Text(e, "size") ?? Size, Text(e, "access") ?? Access,
-            Text(e, "resetValue") ?? Reset, Text(e, "resetMask") ?? Mask);
+            Text(e, "resetValue") ?? Reset, One(e, "resetMask") ?? Mask);
     }
 
     private static SourceSpan? Location(XObject element, string file) =>
-        element is IXmlLineInfo line && line.HasLineInfo() ? new SourceSpan(file, line.LineNumber, line.LinePosition) : null;
+        (element.Annotation<XElement>() ?? element) is IXmlLineInfo line && line.HasLineInfo() ? new SourceSpan(file, line.LineNumber, line.LinePosition) : null;
 
     private static FieldDef Field(XElement raw, RegisterDef r, Defaults inherited, ExchangeMap map, bool ip, string file)
     {
@@ -139,21 +149,25 @@ internal static class RegisterXml
         if (last < first || last >= r.Width) throw new InvalidDataException($"Field outside {r.Name}.");
         ulong mask = Mask(last - first + 1);
         ulong reset = 0, known = 0;
+        XElement? maskToken = null;
         if (ip && One(f, "resets") is { } resets && One(resets, "reset") is { } entry)
         {
             reset = Number(Need(entry, "value"));
-            known = Text(entry, "mask") is { } m ? Number(m) : mask;
+            maskToken = One(entry, "mask");
+            known = maskToken == null ? mask : Number(maskToken.Value.Trim());
         }
         else if (inherited.Reset != null)
         {
             ulong rawReset = Number(inherited.Reset);
             if ((rawReset & ~Mask(r.Width)) != 0) throw new InvalidDataException("Reset wider than register.");
             reset = (rawReset >> first) & mask;
-            known = inherited.Mask == null ? mask : (Number(inherited.Mask) >> first) & mask;
+            maskToken = inherited.Mask;
+            known = maskToken == null ? mask : (Number(maskToken.Value.Trim()) >> first) & mask;
         }
         var location = Location(raw, file) ?? r.Span;
         if (known != mask)
-            map.Losses.Add(new(r.Name + "." + name, "resetMask", $"0x{known:X}", $"assumed known 0x{mask:X}") { Location = location });
+            map.Losses.Add(new(r.Name + "." + name, "resetMask", $"0x{known:X}", $"assumed known 0x{mask:X}")
+                { Location = Location(maskToken ?? raw, file) ?? location });
         var access = AccessOf(f, inherited.Access);
         return new FieldDef
         {
@@ -228,6 +242,8 @@ internal static class RegisterXml
                         continue;
                     }
                     var r = new RegisterDef { Name = name, Width = width, Offset = address, Span = Location(raw, options.SourceName), Description = Text(item, "description") ?? "" };
+                    // Add assigns the full instance name needed by field diagnostics.
+                    result.Add(r, path);
                     var fields = ip ? item : One(item, "fields");
                     if (fields != null)
                         foreach (var f in Children(fields, "field")) r.Fields.Add(Field(f, r, local, result, ip, options.SourceName));
@@ -237,7 +253,6 @@ internal static class RegisterXml
                             new XElement(item.Name.Namespace + "bitOffset", 0), new XElement(item.Name.Namespace + "bitWidth", width));
                         r.Fields.Add(Field(synthetic, r, local, result, ip, options.SourceName));
                     }
-                    result.Add(r, path);
                 }
             }
         }

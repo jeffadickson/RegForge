@@ -148,3 +148,23 @@ if (!$LASTEXITCODE -or (Test-Path -LiteralPath $target)) { throw 'Expected stric
 ```
 
 Expect 20 losses. Check CPU endian at 8:6, the SAU enabled attribute at 11:23, the reserved address-block usage at 36:10 and RX interrupt number at 41:10. The protection declaration at 37:10 should appear once. The four CPU endian cases in XmlLossTests check that approval leaves the register at byte address 0x100 with field mask 1.
+
+## Trace one mask through eight physical fields
+
+Use the Release CLI and fresh output directory from the preceding examples. The scratch copy of [inherited.svd](inherited.svd) makes bit zero unknown on STATUS. Its two banks, two channels and two peripheral instances share one declaration.
+
+```powershell
+foreach ($d in @('examples/interchange', $out, (Split-Path -Parent $cli))) {
+    if (!(Test-Path -LiteralPath $d -PathType Container)) { throw $d }
+}
+$source = Join-Path $out 'masked.svd'
+$target = Join-Path $out 'masked.exchange.json'
+if ((Test-Path -LiteralPath $source) -or (Test-Path -LiteralPath $target)) { throw 'Use fresh paths' }
+$xml = Get-Content -LiteralPath 'examples/interchange/inherited.svd' -Raw
+$xml = $xml.Replace('<fields>', "<resetMask>0xFFFFFFFE</resetMask>`n            <fields>")
+Set-Content -LiteralPath $source -Value $xml
+dotnet $cli translate $source --to exchange -o $target
+if (!$LASTEXITCODE -or (Test-Path -LiteralPath $target)) { throw 'Expected reset-mask rejection' }
+```
+
+Expect TR201 and eight distinct paths, including `TIMER_BANK_0_CHANNEL_0_STATUS.PENDING` and `MIRROR_BANK_1_CHANNEL_1_STATUS.PENDING`. All eight point to the resetMask name on line 33, column 14. The input value 1 is no longer fully specified for PENDING.
