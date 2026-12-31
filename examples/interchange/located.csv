@@ -1,0 +1,5 @@
+Register,RegOffset,Field,LSB,MSB,SWAccess,HWAccess,FieldReset,Units,Hardening,CopyOf,Description
+CTRL,0,START,0,0,Rw,Read,0,,ParityEven,,"Start, stop
+or restart"
+CTRL,0,DIV,8,15,Rw,Read,4,Hz,ParityEven,,Divider
+MIRROR,4,,,,,,,,,CTRL,

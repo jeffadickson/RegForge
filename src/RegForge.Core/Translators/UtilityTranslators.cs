@@ -500,7 +500,7 @@ public static class UtilityTranslators
                 int left = block.BitOrder == BitOrder.Msb0 ? r.Width - 1 - f.Msb : f.Msb;
                 int right = block.BitOrder == BitOrder.Msb0 ? r.Width - 1 - f.Lsb : f.Lsb;
                 string bits = f.Width == 1 ? $"[{left}]" : $"[{left}:{right}]";
-                string hwStr = f.HwAccess switch { HwAccess.Write => "w", HwAccess.ReadWrite => "rw", HwAccess.Set => "set", HwAccess.Clear => "clear", HwAccess.None => "none", HwAccess.Read => "r", _ => throw AccessLoss("Cameo", r, f) };
+                string hwStr = f.HwAccess switch { HwAccess.Write => "w", HwAccess.ReadWrite => "rw", HwAccess.Set => "set", HwAccess.Clear => "clear", HwAccess.None => "none", HwAccess.Read => "r", _ => throw AccessLoss("Cameo", r, f, hardware: true) };
                 string enumPart = !string.IsNullOrEmpty(f.EnumType) ? $", enum = {f.EnumType}" : "";
                 string access = f.Access == FieldAccess.RoConst ? "ro_const" : f.Access.ToString().ToLowerInvariant();
                 sb.AppendLine($"        field {f.Name} {bits} : {access} = 0x{f.ResetValue:X}, hw = {hwStr}{enumPart}");
@@ -588,7 +588,7 @@ public static class UtilityTranslators
                     HwAccess.None when f.Access != FieldAccess.Ro => "hw = na;",
                     HwAccess.Set => "hw = r; hwset;",
                     HwAccess.Clear => "hw = r; hwclr;",
-                    _ => throw AccessLoss("SystemRDL", r, f)
+                    _ => throw AccessLoss("SystemRDL", r, f, hardware: true)
                 };
                 sb.AppendLine("        field {");
                 sb.AppendLine($"            {access} {hardware}");
@@ -616,7 +616,7 @@ public static class UtilityTranslators
             foreach (var f in r.Fields)
             {
                 if (f.Access != r.Fields[0].Access || f.HwAccess != InferHwFromAccess(f.Access))
-                    throw AccessLoss("hdl-registers", r, f);
+                    throw AccessLoss("hdl-registers", r, f, hardware: f.Access == r.Fields[0].Access);
                 mode = f.Access switch
                 {
                     FieldAccess.Ro => "r",
@@ -680,7 +680,7 @@ public static class UtilityTranslators
                     HwAccess.Write => "hwo",
                     HwAccess.ReadWrite => "hrw",
                     HwAccess.None => "none",
-                    _ => throw AccessLoss("OpenTitan", r, f)
+                    _ => throw AccessLoss("OpenTitan", r, f, hardware: true)
                 };
                 sb.AppendLine($"        {{ bits: \"{bits}\", name: \"{f.Name}\", swaccess: \"{sw}\", hwaccess: \"{hw}\", resval: \"{(f.ResetOrUnknown is ulong reset ? $"0x{reset:X}" : "x")}\", desc: \"{EscStr(f.Description)}\" }},");
             }
@@ -707,9 +707,11 @@ public static class UtilityTranslators
 
     // Legacy callers expect InvalidDataException. Preserve it and attach a structured loss
     // for the registry so a wrapper does not have to parse prose to recover the source.
-    internal static InvalidDataException AccessLoss(string target, RegisterDef r, FieldDef f)
+    internal static InvalidDataException AccessLoss(string target, RegisterDef r, FieldDef f, bool hardware = false)
     {
         var error = new InvalidDataException($"RF212 {target} cannot preserve {r.Name}.{f.Name} (sw={f.Access}, hw={f.HwAccess}) with the supported access modes.");
+        // Keep the public RF212 ledger stable while identifying the rejected operand.
+        error.Data[nameof(AccessLoss)] = hardware ? "hw" : "sw";
         error.Data[typeof(TranslationLoss)] = new TranslationLoss($"{r.Name}.{f.Name}", "access",
             $"sw={f.Access}, hw={f.HwAccess}", "unrepresentable") { Location = f.Span ?? r.Span };
         return error;

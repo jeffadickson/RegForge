@@ -110,6 +110,12 @@ internal static class RegisterRows
         var allowed = "Block,DataWidth,RegOffset,Register,RegReset,Hardening,Scrub,WriteMask,Lock,ClockDomain,CDC,Field,MSB,LSB,Width,SWAccess,HWAccess,FieldReset,EnumType,Units,Description,CopyOf".Split(',');
         foreach (string h in header.Except(allowed, StringComparer.OrdinalIgnoreCase))
             throw new InvalidDataException($"Unknown column {h}.");
+        // Logical CSV record/column or worksheet row/column, both one-based.
+        var columns = header.Select((key, i) => (key, i)).ToDictionary(x => x.key, x => x.i + 1, StringComparer.OrdinalIgnoreCase);
+        (string Property, string Column)[] policies = [("hardening", "Hardening"), ("scrub", "Scrub"),
+            ("write_mask", "WriteMask"), ("lock", "Lock"), ("clock", "ClockDomain"), ("cdc", "CDC")];
+        (string Property, string Column)[] attributes = [("sw", "SWAccess"), ("hw", "HWAccess"),
+            ("reset", "FieldReset"), ("enum", "EnumType"), ("conversion", "Units"), ("mask", "LSB")];
         // A copy uses the complete definition already read. Subsequent fields on the
         // template would make identical references depend on row order, so reject them.
         var closed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -122,6 +128,11 @@ internal static class RegisterRows
                 throw new InvalidDataException($"Invalid column count or row limit at record {number}.");
             var values = header.Zip(it.Current).ToDictionary(pair => pair.First, pair => pair.Second, StringComparer.OrdinalIgnoreCase);
             int line = physicalRow?.Invoke() ?? number;
+            void Record(string path, string property, string key)
+            {
+                if (!string.IsNullOrWhiteSpace(values.GetValueOrDefault(key)))
+                    map.PropertyLocations[(path, property)] = new(options.SourceName, line, columns[key]);
+            }
             string reading = "Register";
             string? Maybe(string key)
             {
@@ -130,7 +141,7 @@ internal static class RegisterRows
             }
             string Location(string key)
             {
-                int column = Array.FindIndex(header, h => h.Equals(key, StringComparison.OrdinalIgnoreCase)) + 1;
+                int column = columns.GetValueOrDefault(key);
                 if (sheet == null || column == 0) return $"{options.SourceName} record {line}, {key}";
                 string letters = "";
                 for (; column > 0; column = (column - 1) / 26) letters = (char)('A' + (column - 1) % 26) + letters;
@@ -151,7 +162,8 @@ internal static class RegisterRows
                 int width = Integer(Maybe("DataWidth") ?? "32");
                 if (number == 2) { block.Name = title; block.DataWidth = width; }
                 if (block.DataWidth != width || block.Name != title) throw new InvalidDataException($"Inconsistent block at record {number}.");
-                var span = new SourceSpan(options.SourceName, line, 1);
+                var span = new SourceSpan(options.SourceName, line, columns["Register"]);
+                if (number == 2) Record(title, "data_width", "DataWidth");
                 if (closed.Contains(name)) throw new InvalidDataException($"Template or copy {name} is already complete.");
                 if (Maybe("CopyOf") is { } original)
                 {
@@ -178,6 +190,19 @@ internal static class RegisterRows
                             ResetValue = field.ResetValue, Units = field.Units, Description = field.Description,
                             EnumType = field.EnumType, Span = span
                         });
+                    // The copy owns its address. Its policies and fields still come
+                    // from the template, which may span several source records.
+                    void Inherit(string source, string destination, string property)
+                    {
+                        if (map.PropertyLocations.TryGetValue((source, property), out var origin))
+                            map.PropertyLocations[(destination, property)] = origin;
+                    }
+                    Record(name, "offset", "RegOffset");
+                    Record(name, "width", "DataWidth");
+                    foreach (var policy in policies) Inherit(template.Name, name, policy.Property);
+                    foreach (var field in template.Fields)
+                        foreach (var attribute in attributes)
+                            Inherit(template.Name + "." + field.Name, name + "." + field.Name, attribute.Property);
                     closed.Add(original);
                     closed.Add(name);
                     block.Registers.Add(copy);
@@ -193,6 +218,9 @@ internal static class RegisterRows
                 };
                 if (!byName.TryGetValue(name, out var r))
                 {
+                    Record(name, "offset", "RegOffset");
+                    Record(name, "width", "DataWidth");
+                    foreach (var policy in policies) Record(name, policy.Property, policy.Column);
                     r = definition;
                     block.Registers.Add(r);
                     byName.Add(name, r);
@@ -220,9 +248,11 @@ internal static class RegisterRows
                 r.Fields.Add(new FieldDef
                 {
                     Name = Need("Field"), Msb = last, Lsb = first, DeclaredHigh = last, DeclaredLow = first, Access = sw,
-                    HwAccess = Option("HWAccess", DefaultHardware(sw)), ResetValue = fieldReset, Span = span,
+                    HwAccess = Option("HWAccess", DefaultHardware(sw)), ResetValue = fieldReset, Span = new(options.SourceName, line, columns.GetValueOrDefault("Field")),
                     EnumType = Maybe("EnumType"), Units = Maybe("Units"), Description = values.GetValueOrDefault("Description", "")
                 });
+                string path = r.Name + "." + r.Fields[^1].Name;
+                foreach (var attribute in attributes) Record(path, attribute.Property, attribute.Column);
             }
             catch (Exception e) when (e is InvalidDataException or FormatException or OverflowException)
             {

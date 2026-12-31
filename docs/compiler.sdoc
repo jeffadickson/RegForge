@@ -1864,3 +1864,14 @@ Each loss from a partial XML reset mask shall identify the affected field by its
 COMMENT: >>>
 Inferred from G63. RegisterXml.Resolve, Defaults, Field and Read. XmlLossTests exercises nested arrays, derived peripherals, mask overrides and IP-XACT register files. See examples/interchange/qualification.md, engineering/pages/translate.md and evidence.md.
 <<<
+
+[REQUIREMENT]
+UID: RF-ROW-LOSS-ORIGIN
+STATUS: Draft
+TITLE: Locate unsupported register and field properties in tabular inputs
+STATEMENT: >>>
+For CSV and XLSX input, loss diagnostics for explicit register policies and field properties shall use one-based source cells. CSV counts logical records including headings. XLSX uses worksheet row and column numbers. A copied register shall retain the template cell for inherited policy and field values. RF212 shall distinguish the rejected software or hardware access cell. Strict failure shall preserve an existing output.
+<<<
+COMMENT: >>>
+Inferred from G63. RegisterRows.Read, UtilityTranslators.AccessLoss and TranslationRegistry.Translate. See RowOriginTests, examples/interchange/located.csv, engineering/pages/translate.md and evidence.md.
+<<<

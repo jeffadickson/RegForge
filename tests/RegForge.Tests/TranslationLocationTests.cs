@@ -39,15 +39,18 @@ public sealed class TranslationLocationTests
         Assert.Equal(new SourceSpan(Origin, 6, 34), result.Losses.Single(l => l.Property == "owner" && l.Path == "CTRL.MODE").Location);
     }
 
-    [Fact]
-    public void CompilerFailureDoesNotDiscardEarlierMetadataLocations()
+    [Theory]
+    [InlineData("Rw", "W1t", 56)]
+    [InlineData("Read", "Set", 66)]
+    public void CompilerFailureDoesNotDiscardEarlierMetadataLocations(string original, string rejected, int column)
     {
-        var text = Example("located.exchange.json").Replace("\"Rw\"", "\"W1t\"");
+        // RF212 points to the rejected key, even when the field declaration is earlier.
+        var text = Example("located.exchange.json").Replace($"\"{original}\"", $"\"{rejected}\"");
         var result = Translate(text, to: "opentitan");
         Assert.Null(result.Output);
         Assert.StartsWith("TR200", result.Error);
         Assert.Equal(new SourceSpan(Origin, 4, 13), result.Losses.Single(l => l.Path == "CTRL").Location);
-        Assert.Equal(new SourceSpan(Origin, 9, 16), result.Losses.Single(l => l.Property == "access").Location);
+        Assert.Equal(new SourceSpan(Origin, 9, column), result.Losses.Single(l => l.Property == "access").Location);
     }
 
     [Fact]

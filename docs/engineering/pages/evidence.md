@@ -1,5 +1,13 @@
 # Verification evidence
 
+## Tabular loss locations and rejected access operands
+
+RF-ROW-LOSS-ORIGIN (G63). On ce90101 the OpenTitan writer reported CTRL.START at (2, 1) after changing Rw to W1t in channels.csv. SWAccess is in column 8. The [copy example](https://github.com/jeffadickson/RegForge/blob/main/examples/interchange/located.csv) previously assigned both MIRROR losses to (4, 1). With the fix, `regforge translate examples/interchange/located.csv --to csv -o review.csv` reports hardening at (2, 10) and units at (3, 9) for both registers and returns TR201. RowOriginTests checks strict output preservation, approved conversion, the sparse worksheet cell G19 and 128 CsCheck permutations with seed `0N0XIzNsQ0O2`. TranslationLocationTests also checks the rejected exchange JSON key instead of its enclosing field.
+
+On tree `c9ebf937ff8a6281fd16c9a4bf4d4fb534355e0c` before this evidence entry, use .NET SDK 11.0.101, the configured interchange tools and `./scripts/verify_all.ps1 -CoverageDirectory "$a/retry"` with a fresh artifact directory. The first run passed 859 tests and timed out in UpstreamCompilerElaboratesEverySupportedCombination. The unchanged rerun passed all eight gates with 860 managed tests, zero failures or skips and 22 Python tests. Coverlet measured 20454/21834 managed lines and 13339/16879 branches. RegisterRows.Read reached 92.98% lines and 80% branches.
+
+Stryker.NET 5.2.0 used the isolated reader procedure below with RegisterRows.cs and an importer forwarding to Csv or Workbook against the built core. The probe used the in-memory RowOriginTests and the ExchangeTests workbook fixture. The initial tests killed 22 of 54 runnable mutations. Adding direct checks for every explicit policy, width, address and field origin killed all 54 on rerun. The selection covered the column and property tables, Record, declaration and width recording, Inherit and the address and field mapping statements. The report excluded 61 compile errors and 319 ignored mutations across the probe. This score excludes the CLI, the writer and the rest of the importers.
+
 ## Reset-mask locations across XML inheritance
 
 RF-XML-RESET-ORIGIN (G63). The original CLI reported STATUS.PENDING eight times for the [masked timer example](https://github.com/jeffadickson/RegForge/blob/main/examples/interchange/qualification.md). Four locations pointed to the field and four were missing. With the fix, strict and approved translation reported the same eight distinct instance paths at line 33, column 14. TR201 left an existing destination hash unchanged. The tests also cover a peripheral override, multiple inheritance steps, IP-XACT field masks, missing resets and a reset wider than the register.

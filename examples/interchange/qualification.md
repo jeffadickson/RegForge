@@ -168,3 +168,7 @@ if (!$LASTEXITCODE -or (Test-Path -LiteralPath $target)) { throw 'Expected reset
 ```
 
 Expect TR201 and eight distinct paths, including `TIMER_BANK_0_CHANNEL_0_STATUS.PENDING` and `MIRROR_BANK_1_CHANNEL_1_STATUS.PENDING`. All eight point to the resetMask name on line 33, column 14. The input value 1 is no longer fully specified for PENDING.
+
+## Locate losses in a copied register
+
+Run `regforge translate examples/interchange/located.csv --to csv -o review.csv` from the checkout. Strict translation should withhold the file and report four losses. CTRL and MIRROR each lose Hardening at J2 and their DIV fields each lose Units at I3. Use a CSV viewer that understands quoted newlines. The second field starts on physical line 4. The reference in K4 copies the register, so the diagnostic points back to the original value. Adding `--allow-loss` retains the warnings and writes the reduced CSV.

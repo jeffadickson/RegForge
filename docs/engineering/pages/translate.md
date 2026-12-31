@@ -390,3 +390,11 @@ For LINK at 0x100, the block with offset 16 reserves 0x110 through 0x11F. The SA
 The path in a reset-mask diagnostic identifies the physical field affected. Its source location identifies the XML declaration to review. One mask shared across eight fields produces eight paths and one source location. In [the inherited timer example](https://github.com/jeffadickson/RegForge/blob/main/examples/interchange/qualification.md), a mask on STATUS applies to both TIMER and MIRROR. A mask specified only on MIRROR overrides the device default for that peripheral when no more specific mask is present.
 
 The SVD reader shifts the register mask by the field's low bit and reports the bits known within that field. An IP-XACT field reset mask already uses field-relative bit positions. When no reset value is supplied, the reader points to the field or, for a synthesized whole-word field, to the register. Strict translation withholds the output. Approving the conversion permits the reported assumption about unknown bits. It does not establish their hardware reset values.
+
+## Find the cell that supplied a property
+
+For a CSV loss, read `Location.Line` as the logical record number, counting the header as 1. Read `Column` as the position under that header, starting at 1. Embedded newlines and commas inside quoted descriptions stay inside their cell. Blank lines skipped by the CSV reader do not count. For XLSX, use the selected worksheet and the actual row and column numbers. A location of (19, 7) means G19, even if rows 2 through 18 are empty.
+
+In [located.csv](https://github.com/jeffadickson/RegForge/blob/main/examples/interchange/located.csv), both CTRL and MIRROR lose parity protection in the compact CSV output. Both diagnostics point to record 2, column 10. MIRROR.DIV gets its units from CTRL.DIV at record 3, column 9. Review the template before editing it because changes affect both registers.
+
+When a writer rejects an access mode, RF212 names the software and hardware modes together. The location identifies the rejected operand when the input supplies that cell. A missing explicit value can fall back to the declaration. Allowing loss cannot make an unsupported access mode encodable.

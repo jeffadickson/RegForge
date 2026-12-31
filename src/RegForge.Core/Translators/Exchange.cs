@@ -272,7 +272,12 @@ public sealed class TranslationRegistry
             or System.ComponentModel.Win32Exception or TimeoutException or InvalidOperationException or FormatException or XmlException or System.Xml.Schema.XmlSchemaException or JsonException or NotSupportedException)
         {
             if (e.Data[typeof(TranslationLoss)] is TranslationLoss loss)
+            {
+                if (map != null && e.Data[nameof(UtilityTranslators.AccessLoss)] is string operand &&
+                    map.PropertyLocations.TryGetValue((loss.Path, operand), out var cell))
+                    loss = loss with { Location = cell };
                 map?.Losses.Add(loss);
+            }
             else if (e.Message.StartsWith("RF212 ", StringComparison.Ordinal))
                 map?.Losses.Add(new(o.SourceName, "access", e.Message, "unrepresentable"));
             map?.LocateLosses();
