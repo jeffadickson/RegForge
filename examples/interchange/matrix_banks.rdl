@@ -1,0 +1,12 @@
+// Reuse one register type with two specializations. The rightmost array
+// index changes fastest, and every element occupies an eight-byte slot.
+reg sample_t #(longint unsigned WIDTH = 4, longint unsigned BIAS = 1) {
+    field { sw = rw; hw = r; } VALUE[WIDTH + 3 : 4] = (1 << (WIDTH - 1)) | BIAS;
+};
+addrmap bank_t #(longint unsigned BITS = 4) {
+    sample_t #(.WIDTH(BITS), .BIAS(BITS - 2)) ENTRY[2][3] @ 0x10 += 0x8;
+};
+addrmap matrix_banks {
+    bank_t NARROW @ 0x100;
+    bank_t #(.BITS(8)) WIDE @ 0x200;
+};
