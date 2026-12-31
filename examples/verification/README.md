@@ -36,3 +36,9 @@ Compare the generated channels component with [channels.ports](../interchange/ch
 ## Prove the GPIO comparison
 
 Run the shared replay at the start of this page. The GPIO proof uses GHDL synthesis and Yosys SAT induction. Inspect proof.log and broken.log under the run's gpio-proof directory. Expect induction success for the generated pair and a reachable mismatch for the disconnected direction pin. A synthesis error or inconclusive induction cannot satisfy the negative check.
+
+## Check simultaneous set and clear
+
+The shared replay above also runs [the masked event proof](../../tests/conformance/events_proof.sh). In [events.rfg](../../tests/conformance/events.rfg), FLAGS resets to 0x1234. Writing 0x00040004 with strobes 0x5 clears bit 2 to give 0x1230. Repeat from reset with hardware input 0x0004 on the write edge and expect 0x1234. The hardware event wins.
+
+Check the events-proof directory under the run output. Expect induction success in proof.log and counterexamples in strobe.log and priority.log. The independent [F# simulation model](../../tests/conformance/Events.fsx) also exercises all 16 byte masks with a rotating per-bit truth table.

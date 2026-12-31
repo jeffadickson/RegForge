@@ -1,5 +1,11 @@
 # Verification evidence
 
+## Masked event induction
+
+RF-EVENTS-INDUCTION (G91). Tested tree dad72a4c4e76cc8c2aaa799cadbc85bee86f7216 before this entry. On Windows with .NET SDK 11.0.101, run `./scripts/verify_all.ps1 -CoverageDirectory $coverage` with a fresh output directory. All eight gates passed in Release. Managed tests had 804 passes, 0 failures and 20 optional external-tool skips. All 22 Python tests passed. Coverlet measured 20286/21751 managed lines and 13102/16765 branches. It does not instrument the HDL or shell scripts.
+
+Run `./scripts/check_conformance.ps1 -Results $results` with a fresh WSL-accessible directory. Both simulators passed all 1025 masked-event transactions. All four adapter modes passed 2053 requests each (seed 51972). With GHDL 4.1.0 and Yosys 0.33 on Ubuntu 24.04, induction succeeded for GPIO and masked events. In the latter case, the mismatch output was 0, 0, 1, 1 in both four-step counterexamples (ignored mask strobe and dropped hardware set). See out-formal.md for reset and observation limits. Other designs require separate evidence.
+
 ## Prove the GPIO backend comparison
 
 RF-GPIO-INDUCTION. Tested tree 5eb148ad08a0656343df19c3d6092a4f3c559a2f before this entry. Windows .NET 11.0.101 Release. Ran scripts/verify_all.ps1 -CoverageDirectory with a fresh directory. All eight gates passed. 824 managed passes, 0 skips. Coverlet managed lines 20366/21751, branches 13195/16765. HDL execution is measured separately. StrictDoc export and DocForge manual build passed.

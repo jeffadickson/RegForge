@@ -1,0 +1,14 @@
+read_verilog translated.v
+rename masked_events_regblock translated_events
+read_verilog -sv source.sv
+# Expose state before flattening so an idle cycle cannot hide a divergence.
+select -assert-count 2 masked_events_regblock/reg_status_q translated_events/reg_status_q
+expose masked_events_regblock/reg_status_q translated_events/reg_status_q
+read_verilog -sv events_comparison.sv
+prep -top events_comparison -flatten
+opt -full
+opt_dff -sat
+opt -full
+async2sync
+opt_clean
+check -assert

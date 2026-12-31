@@ -1809,3 +1809,14 @@ After a common active-low reset, the generated minimal GPIO VHDL and SystemVeril
 COMMENT: >>>
 Inferred from the verification review. G91. VhdlGenerator.cs, comparison.sv, comparison.ys and gpio_proof.sh. The conformance job must prove equality by induction and find a reset-reachable witness for a disconnected pin. See engineering/pages/out-formal.md and evidence.md.
 <<<
+
+[REQUIREMENT]
+UID: RF-EVENTS-INDUCTION
+STATUS: Draft
+TITLE: Prove masked write-one-to-clear semantics
+STATEMENT: >>>
+After reset, both generated implementations of masked_events shall preserve every flag unless a valid addressed write selects its data and mask bytes and sets both the data and enable bits, or an incoming event sets the flag. Hardware set shall win over a simultaneous clear. Successful reads shall return the prior flags. Invalid addresses shall report an error.
+<<<
+COMMENT: >>>
+Inferred from G91. tests/conformance/events.rfg defines the word. events_comparison.sv supplies an independent reference. events_comparison.ys and events_proof.sh check both backends and two injected faults through scripts/check_conformance.ps1. See engineering/pages/out-formal.md and evidence.md.
+<<<

@@ -36,6 +36,14 @@ The GPIO proof synthesizes the VHDL-2008 implementation through GHDL and reads t
 
 This result applies to the sampled two-state GPIO model after reset, with asynchronous reset converted to clocked behavior for analysis. It excludes subcycle glitches, unknowns, timing closure, sideband outputs unique to one language and other designs. Agreement between implementations can miss a shared mistake. The F# reference replay supplies an independent functional check.
 
+## Prove masked event updates
+
+Run the shared conformance check in examples/verification/README.md. For masked_events, each flag has its own enable in the upper half of the word. Clearing bit 0 requires write data 0x00010001 and strobes 0 and 2. With only strobe 0 asserted, the bit keeps its value. A hardware set wins even when the software clear is fully enabled. A read concurrent with a set returns the previous flags.
+
+The proof compares the SystemVerilog and synthesized VHDL against an independent per-bit model. It observes stored state every cycle, including idle and rejected transfers, and checks ready, response valid, error and successful read values. The reset is asserted for the first sampled step and released thereafter. This two-state proof applies to the 16 flags of this direct, 32-bit example. It excludes physical timing, CDC and interrupt routing. Changing the internal register name requires updating the explicit state selection in events_comparison.ys.
+
+In the events-proof directory, proof.log must show induction success. The two negative runs require concrete counterexamples within four steps. The SystemVerilog mutation ignores the mask strobe. The VHDL mutation drops the incoming event on writes. A tool error or inconclusive proof fails the check.
+
 ## Compiler reference
 
 - CLI spellings include `formal`, `vfc`, `sva`. In C# select `EmitTargets.Formal`.
