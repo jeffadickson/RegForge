@@ -1,5 +1,13 @@
 # Verification evidence
 
+## SVD device declarations and byte order
+
+RF-SVD-DEVICE-LOSSES (G63). Tested tree `dfa5f2a63b9784bfc8f5a19730d6d79a0c1d7720` before this entry. On Windows with .NET SDK 11.0.101, run `./scripts/verify_all.ps1 -CoverageDirectory $coverage` in Release with a new directory, DOTNET_PROCESSOR_COUNT=2, the external tools below and CsCheck seed 0N0XIzNsQ0O2. All eight gates passed. All 845 managed tests and 22 Python tests passed without skips. Coverlet measured 20411/21797 lines and 13298/16841 branches in managed code. RecordDeviceMetadata and its local helpers had full line coverage. The Scalars helper had 83.33% branch coverage. External programs and hardware are outside these measurements.
+
+Run `dotnet test tests/RegForge.Tests -c Release --filter FullyQualifiedName~XmlLossTests` with REGFORGE_SVD_XSD set. All 19 cases passed, including schema validation, both SAU regions in the repeated-region test, four CPU endian values and 256 seeded XML variations. The CLI rejected device.svd with TR201, preserved a pre-existing destination hash and emitted the same 20 source-located losses on explicit approval. See [translation](translate.md) for scope.
+
+The Stryker.NET 5.2.0 experiment used the isolated SVD reader procedure below, concurrency one, the RecordDeviceMetadata source span and the XmlLossTests filter. The report recorded 29 killed, one timeout, three compile errors and six ignored mutations in the method. Replaying the timed-out mutation separately by replacing the attribute prefix @ with an empty string in the scratch reader failed DeviceDeclarationsUseTheirOwnLocationsAndSurviveLossReview at the SAU enabled attribute assertion. The automated timeout alone did not establish detection.
+
 ## HDL and interchange acceptance checks
 
 The eight gates passed on tree `905e94e513312f428402c4cd3b2babdc2498cfb1`. Run `./scripts/verify_all.ps1 -CoverageDirectory $coverage` with a new directory, Windows .NET 11.0.101 Release, DOTNET_PROCESSOR_COUNT=2, the five external paths in translate.md, systemrdl-compiler 1.33.0, OpenTitan 3310e7c95d00 with uart.hjson and CsCheck seed 0N0XIzNsQ0O2. All 836 managed and 22 Python tests passed without skips. Coverlet measured 20390/21771 managed lines and 13250/16821 branches. HDL, scripts and vendor software are outside that scope.

@@ -1842,3 +1842,14 @@ For the 32-bit route word in example 02, the SystemVerilog implementation shall 
 COMMENT: >>>
 Inferred from G91. tests/conformance/SpaceWire.fsx supplies the reference reset read. route_ecc.sv and route_ecc.sh exercise the emitted hardening primitive and a broken repair path via scripts/check_conformance.ps1. See HDL_CHECKS.md and engineering/pages/evidence.md.
 <<<
+
+[REQUIREMENT]
+UID: RF-SVD-DEVICE-LOSSES
+STATUS: Draft
+TITLE: Distinguish processor metadata from register geometry
+STATEMENT: >>>
+The SVD reader shall report source-located losses for unrepresented CPU settings, security attribution regions, peripheral interrupt assignments and address-block ranges and usage. Strict translation shall withhold output. Approval shall retain the loss report without deriving register field positions from processor endianness.
+<<<
+COMMENT: >>>
+Inferred from G63 and RF-EXCHANGE-LOSS. RegisterXml.RecordDeviceMetadata, XmlLossTests and examples/interchange/device.svd. See engineering/pages/translate.md and evidence.md.
+<<<

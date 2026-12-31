@@ -1,0 +1,57 @@
+<device schemaVersion="1.3">
+  <name>router</name>
+  <version>1.0</version>
+  <description>Device metadata outside the register model</description>
+  <cpu>
+    <name>CM33</name>
+    <revision>r0p1</revision>
+    <endian>big</endian>
+    <nvicPrioBits>4</nvicPrioBits>
+    <vendorSystickConfig>false</vendorSystickConfig>
+    <sauRegionsConfig enabled="true">
+      <region name="LINK" enabled="true">
+        <base>0x100</base>
+        <limit>0x11F</limit>
+        <access>n</access>
+      </region>
+    </sauRegionsConfig>
+  </cpu>
+  <addressUnitBits>8</addressUnitBits>
+  <width>32</width>
+  <size>32</size>
+  <access>read-write</access>
+  <resetValue>0</resetValue>
+  <peripherals>
+    <peripheral>
+      <name>LINK</name>
+      <baseAddress>0x100</baseAddress>
+      <addressBlock>
+        <offset>0</offset>
+        <size>16</size>
+        <usage>registers</usage>
+      </addressBlock>
+      <addressBlock>
+        <offset>16</offset>
+        <size>16</size>
+        <usage>reserved</usage>
+        <protection>s</protection>
+      </addressBlock>
+      <interrupt>
+        <name>RX</name>
+        <value>7</value>
+      </interrupt>
+      <registers>
+        <register>
+          <name>CTRL</name>
+          <addressOffset>0</addressOffset>
+          <fields>
+            <field>
+              <name>ENABLE</name>
+              <bitRange>[0:0]</bitRange>
+            </field>
+          </fields>
+        </register>
+      </registers>
+    </peripheral>
+  </peripherals>
+</device>

@@ -132,3 +132,19 @@ if ($LASTEXITCODE) { throw 'Expected 12 registers' }
 ```
 
 In [effects.svd](effects.svd), review disableCondition at 13:8, protection at 19:12, modifiedWriteValues at 20:12 and readAction at 21:12. In [matrix_banks.rdl](matrix_banks.rdl), check the six addresses in each bank at eight-byte intervals from 0x110 and 0x210. For [rfprobe.hjson](rfprobe.hjson), run OpenTitanSignalTests with REGFORGE_REGTOOL set. The last window byte is 0x5F. The first byte outside it is 0x60.
+
+## Verify the device metadata boundary
+
+Use [device.svd](device.svd) with the Release CLI and fresh output directory from the preceding example.
+
+```powershell
+foreach ($d in @('examples/interchange', $out, (Split-Path -Parent $cli))) {
+    if (!(Test-Path -LiteralPath $d -PathType Container)) { throw $d }
+}
+$target = Join-Path $out 'device.exchange.json'
+if (Test-Path -LiteralPath $target) { throw 'Choose a fresh output path' }
+dotnet $cli translate examples/interchange/device.svd --to exchange -o $target
+if (!$LASTEXITCODE -or (Test-Path -LiteralPath $target)) { throw 'Expected strict loss rejection' }
+```
+
+Expect 20 losses. Check CPU endian at 8:6, the SAU enabled attribute at 11:23, the reserved address-block usage at 36:10 and RX interrupt number at 41:10. The protection declaration at 37:10 should appear once. The four CPU endian cases in XmlLossTests check that approval leaves the register at byte address 0x100 with field mask 1.

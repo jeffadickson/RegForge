@@ -87,17 +87,92 @@ public sealed class XmlLossTests
             .Replace("</addressOffset>", "</addressOffset><protection>p</protection>", StringComparison.Ordinal);
         var rejected = Translate(xml);
         Assert.Null(rejected.Output);
+        Assert.Equal(6, rejected.Losses.Count(item => item.Property is "offset" or "size" or "usage"));
+        var protection = rejected.Losses.Where(item => item.Property == "protection").ToArray();
         Assert.Equal(new[]
         {
             "timers", "timers.TIMER", "timers.TIMER.addressBlock@0", "timers.TIMER.addressBlock@128",
             "timers.TIMER.BANK_%s", "timers.TIMER.BANK_%s.CHANNEL_%s", "timers.TIMER.BANK_%s.CHANNEL_%s.STATUS"
-        }, rejected.Losses.Select(item => item.Path));
-        Assert.All(rejected.Losses, item =>
+        }, protection.Select(item => item.Path));
+        Assert.All(protection, item =>
         {
             Assert.Equal("protection", item.Property);
             Assert.Equal("omitted", item.Replacement);
             Assert.NotNull(item.Location);
         });
+    }
+
+    [Fact]
+    public void DeviceDeclarationsUseTheirOwnLocationsAndSurviveLossReview()
+    {
+        var xml = Example("device.svd");
+        var result = Translate(xml);
+        Assert.Null(result.Output);
+        Assert.StartsWith("TR201", result.Error);
+        Assert.Equal(20, result.Losses.Count);
+        void Check(string path, string property, string value, int line, int column)
+        {
+            var item = Assert.Single(result.Losses, x => x.Path == "router." + path && x.Property == property);
+            Assert.Equal(value, item.Original);
+            Assert.Equal("omitted", item.Replacement);
+            Assert.Equal(new SourceSpan(Source, line, column), item.Location);
+        }
+        Check("cpu", "endian", "big", 8, 6);
+        Check("cpu.sauRegionsConfig", "@enabled", "true", 11, 23);
+        Check("cpu.sauRegionsConfig.region[0]", "@name", "LINK", 12, 15);
+        Check("cpu.sauRegionsConfig.region[0]", "access", "n", 15, 10);
+        Check("LINK.addressBlock@0", "size", "16", 30, 10);
+        Check("LINK.addressBlock@16", "usage", "reserved", 36, 10);
+        Check("LINK.addressBlock@16", "protection", "s", 37, 10);
+        Check("LINK.interrupt.RX", "value", "7", 41, 10);
+        var approved = Translate(xml, approve: true);
+        Assert.True(approved.Success, approved.Error);
+        Assert.Equal(result.Losses.ToArray(), approved.Losses.ToArray());
+    }
+
+    [Theory]
+    [InlineData("little")]
+    [InlineData("big")]
+    [InlineData("selectable")]
+    [InlineData("other")]
+    public void CpuEndianNeverMovesTheEnableBit(string order)
+    {
+        string xml = Example("device.svd").Replace(">big<", $">{order}<", StringComparison.Ordinal);
+        var result = Translate(xml, approve: true);
+        Assert.True(result.Success, result.Error);
+        Assert.Equal(order, Assert.Single(result.Losses, x => x.Property == "endian").Original);
+        using var input = new MemoryStream(Encoding.UTF8.GetBytes(result.Output!));
+        var register = Assert.Single(TranslationRegistry.Standard().Read("exchange", input, new()).Block.Registers);
+        Assert.Equal(0x100UL, register.Offset);
+        Assert.Equal(1UL, Assert.Single(register.Fields).Mask);
+    }
+
+    [Fact]
+    public void RepeatedRegionAndInterruptDeclarationsRemainDistinct()
+    {
+        string xml = Example("device.svd")
+            .Replace("</sauRegionsConfig>", """
+                <region><base>0x200</base><limit>0x21F</limit><access>c</access></region>
+                </sauRegionsConfig>
+                """, StringComparison.Ordinal)
+            .Replace("</interrupt>", """
+                </interrupt><interrupt><name>TX</name><value>8</value></interrupt>
+                """, StringComparison.Ordinal);
+        var rejected = Translate(xml);
+        Assert.Null(rejected.Output);
+        Assert.Contains(rejected.Losses, x => x.Path == "router.cpu.sauRegionsConfig.region[1]" &&
+            x.Property == "access" && x.Original == "c");
+        Assert.Contains(rejected.Losses, x => x.Path == "router.LINK.interrupt.TX" &&
+            x.Property == "value" && x.Original == "8");
+        Assert.Null(Translate(xml.Replace("<name>RX</name>", "", StringComparison.Ordinal), approve: true).Output);
+    }
+
+    [InteropTool("REGFORGE_SVD_XSD")]
+    public void DeviceExampleIsSchemaValidBeforeLossRejection()
+    {
+        var result = Translate(Example("device.svd"), schema: Environment.GetEnvironmentVariable("REGFORGE_SVD_XSD"));
+        Assert.StartsWith("TR201", result.Error);
+        Assert.Equal(20, result.Losses.Count);
     }
 
     [Fact]

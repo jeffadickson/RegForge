@@ -110,7 +110,7 @@ internal static class RegisterXml
             Text(e, "resetValue") ?? Reset, Text(e, "resetMask") ?? Mask);
     }
 
-    private static SourceSpan? Location(XElement element, string file) =>
+    private static SourceSpan? Location(XObject element, string file) =>
         element is IXmlLineInfo line && line.HasLineInfo() ? new SourceSpan(file, line.LineNumber, line.LinePosition) : null;
 
     private static FieldDef Field(XElement raw, RegisterDef r, Defaults inherited, ExchangeMap map, bool ip, string file)
@@ -267,7 +267,11 @@ internal static class RegisterXml
             "writeConstraint" or "writeValueConstraint" or "alternateRegisters" or "alternateRegister" or "isPresent" or "volatile"))
             result.Losses.Add(new(block.Name, extra.Name.LocalName, extra.Value, "omitted")
                 { Location = Location(extra, options.SourceName) });
-        if (!ip) RecordSvdControls(root, result, options.SourceName);
+        if (!ip)
+        {
+            RecordSvdControls(root, result, options.SourceName);
+            RecordDeviceMetadata(root, result, options.SourceName);
+        }
         return result;
     }
 
@@ -296,6 +300,49 @@ internal static class RegisterXml
             if (owner.Name == "addressBlock") path += ".addressBlock@" + Need(owner, "offset");
             map.Losses.Add(new(path, property.Name.LocalName, property.Value, "omitted")
                 { Location = Location(property, file) });
+        }
+    }
+
+    // CPU byte order does not specify the register bus order or field numbering.
+    // Report metadata at its declaration, before derived instances can multiply it.
+    private static void RecordDeviceMetadata(XElement root, ExchangeMap map, string file)
+    {
+        void Omitted(string path, string property, string value, XObject token) =>
+            map.Losses.Add(new(path, property, value, "omitted") { Location = Location(token, file) });
+
+        void Scalars(XElement node, string path)
+        {
+            foreach (var attribute in node.Attributes().Where(a => !a.IsNamespaceDeclaration))
+                Omitted(path, "@" + attribute.Name, attribute.Value, attribute);
+            foreach (var child in node.Elements().Where(e => !e.HasElements))
+                Omitted(path, child.Name.ToString(), child.Value, child);
+        }
+
+        foreach (var cpu in root.Elements("cpu"))
+        {
+            string path = map.Block.Name + ".cpu";
+            Scalars(cpu, path);
+            foreach (var config in cpu.Elements("sauRegionsConfig"))
+            {
+                string scope = path + ".sauRegionsConfig";
+                Scalars(config, scope);
+                int index = 0;
+                foreach (var region in config.Elements("region"))
+                    Scalars(region, FormattableString.Invariant($"{scope}.region[{index++}]"));
+            }
+        }
+        foreach (var peripheral in root.Elements("peripherals").Elements("peripheral"))
+        {
+            string path = map.Block.Name + "." + Need(peripheral, "name");
+            foreach (var block in peripheral.Elements("addressBlock"))
+            {
+                // RecordSvdControls already handles protection at this same path.
+                string scope = path + ".addressBlock@" + Need(block, "offset");
+                foreach (var item in block.Elements().Where(e => e.Name != "protection"))
+                    Omitted(scope, item.Name.ToString(), item.Value, item);
+            }
+            foreach (var irq in peripheral.Elements("interrupt"))
+                Scalars(irq, path + ".interrupt." + Need(irq, "name"));
         }
     }
 
