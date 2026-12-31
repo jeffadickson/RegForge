@@ -1,0 +1,26 @@
+<device schemaVersion="1.3">
+  <name>effects</name>
+  <version>1.0</version>
+  <description>Register effects require explicit loss approval</description>
+  <addressUnitBits>8</addressUnitBits>
+  <width>32</width>
+  <size>32</size>
+  <access>read-write</access>
+  <resetValue>0</resetValue>
+  <peripherals>
+    <peripheral>
+      <name>LINK</name>
+      <disableCondition>LINK.STATUS == 0</disableCondition>
+      <baseAddress>0x100</baseAddress>
+      <registers>
+        <register>
+          <name>STATUS</name>
+          <addressOffset>0</addressOffset>
+          <protection>s</protection>
+          <modifiedWriteValues>oneToClear</modifiedWriteValues>
+          <readAction>clear</readAction>
+        </register>
+      </registers>
+    </peripheral>
+  </peripherals>
+</device>

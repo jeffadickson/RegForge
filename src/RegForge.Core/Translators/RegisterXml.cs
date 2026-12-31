@@ -267,7 +267,36 @@ internal static class RegisterXml
             "writeConstraint" or "writeValueConstraint" or "alternateRegisters" or "alternateRegister" or "isPresent" or "volatile"))
             result.Losses.Add(new(block.Name, extra.Name.LocalName, extra.Value, "omitted")
                 { Location = Location(extra, options.SourceName) });
+        if (!ip) RecordSvdControls(root, result, options.SourceName);
         return result;
+    }
+
+    // The field reader handles field-level effects. Register-wide effects
+    // cannot be inferred from individual fields, particularly for holes.
+    // Walk original declarations so derived copies and expanded arrays do
+    // not duplicate losses or replace their token positions with synthetic ones.
+    private static void RecordSvdControls(XElement root, ExchangeMap map, string file)
+    {
+        foreach (var property in root.Descendants())
+        {
+            if (property.Name.Namespace != XNamespace.None || property.Parent is not { } owner) continue;
+            bool omitted = property.Name.LocalName switch
+            {
+                "readAction" or "modifiedWriteValues" or "alternateGroup" => owner.Name == "register",
+                "alternateCluster" => owner.Name == "cluster",
+                "disableCondition" or "alternatePeripheral" => owner.Name == "peripheral",
+                "protection" => owner.Name.LocalName is "device" or "peripheral" or "cluster" or "register" or "addressBlock",
+                _ => false
+            };
+            if (!omitted || owner.AncestorsAndSelf("vendorExtensions").Any()) continue;
+            var names = owner.AncestorsAndSelf().Reverse()
+                .Where(e => e.Name.LocalName is "device" or "peripheral" or "cluster" or "register")
+                .Select(e => Need(e, "name"));
+            string path = string.Join(".", names);
+            if (owner.Name == "addressBlock") path += ".addressBlock@" + Need(owner, "offset");
+            map.Losses.Add(new(path, property.Name.LocalName, property.Value, "omitted")
+                { Location = Location(property, file) });
+        }
     }
 
     internal static string Write(ExchangeMap map, string format, TranslationOptions options)
