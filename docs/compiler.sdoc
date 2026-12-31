@@ -1820,3 +1820,14 @@ After reset, both generated implementations of masked_events shall preserve ever
 COMMENT: >>>
 Inferred from G91. tests/conformance/events.rfg defines the word. events_comparison.sv supplies an independent reference. events_comparison.ys and events_proof.sh check both backends and two injected faults through scripts/check_conformance.ps1. See engineering/pages/out-formal.md and evidence.md.
 <<<
+
+[REQUIREMENT]
+UID: RF-SPACEWIRE-PINS
+STATUS: Draft
+TITLE: Compare physical SpaceWire outputs across byte orders
+STATEMENT: >>>
+After synchronous reset, the two backends for example 02 shall match the bus-order reference on the lock step and all LINK_CTRL outputs. Only unlocked addressed writes may change those outputs. Each enabled bus byte shall update its corresponding physical fields. Both implementations shall match the post-transfer control and route pin values throughout the shared replay.
+<<<
+COMMENT: >>>
+Inferred from G91. SpaceWire.fsx, contract.sv, contract.vhd and replay.sh test the physical outputs and disconnected route pins. spacewire_comparison.sv, spacewire_comparison.ys and spacewire_proof.sh check control induction, wrong strobe and pin faults via scripts/check_conformance.ps1. See engineering/pages/out-formal.md and evidence.md.
+<<<

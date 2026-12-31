@@ -51,4 +51,17 @@ test -d "$pins"
 ghdl -a --std=08 --workdir="$pins" rtl/vhdl/masked_events_regblock.vhd rtl/vhdl/spacewire_dsp_regblock.vhd "$fault/pin.vhd" "$tests/contract.vhd"
 if ghdl -r --std=08 --workdir="$pins" contract --assert-level=error > "$pins/pin.log" 2>&1; then exit 1; fi
 grep -E 'pin mismatch row 1$' "$pins/pin.log"
+# Disconnect only the physical route output. Bus reads must still be correct.
+route=$(mktemp -d ./route-fault.XXXXXXXX)
+test -d "$route"
+sed "s/assign route_key_key_word_o = .*;/assign route_key_key_word_o = 32'b0;/" rtl/spacewire_dsp_regblock.sv > "$route/route.sv"
+grep -Fq "assign route_key_key_word_o = 32'b0;" "$route/route.sv"
+iverilog -Wall -g2012 -s contract -Pcontract.DUT=1 -o "$route/route.vvp" rtl/spacewire_dsp_hardening_prims.sv "$route/route.sv" "$tests/contract.sv"
+if vvp "$route/route.vvp" > "$route/sv.log" 2>&1; then exit 1; fi
+grep -F 'SpaceWire pin mismatch row 1 ' "$route/sv.log"
+sed "s/route_key_key_word_o <= reg_route_key_q(31 downto 0);/route_key_key_word_o <= (others => '0');/" rtl/vhdl/spacewire_dsp_regblock.vhd > "$route/route.vhd"
+grep -Fq "route_key_key_word_o <= (others => '0');" "$route/route.vhd"
+ghdl -a --std=08 --workdir="$route" rtl/vhdl/masked_events_regblock.vhd "$route/route.vhd" rtl/vhdl/minimal_gpio_regblock.vhd "$tests/contract.vhd"
+if ghdl -r --std=08 --workdir="$route" contract -gfixture=1 -gtrace_name=spacewire.txt -gtotal=8215 --assert-level=error > "$route/vhdl.log" 2>&1; then exit 1; fi
+grep -E 'SpaceWire pin mismatch row 1$' "$route/vhdl.log"
 echo "Behavioral replay covers SystemVerilog and VHDL. Chisel, SpinalHDL, Amaranth and Clash are wrappers. See HdlBindingTests for interface checks only."

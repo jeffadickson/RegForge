@@ -12,7 +12,10 @@ architecture replay of contract is
     signal strb : std_logic_vector(3 downto 0);
     signal gpio_out, gpio_dir, period : std_logic_vector(15 downto 0);
     signal duty : std_logic_vector(7 downto 0);
-    signal enable : std_logic;
+    signal enable, start_link, auto_start, disable_link : std_logic;
+    signal tag : std_logic_vector(15 downto 0);
+    signal divisor : std_logic_vector(7 downto 0);
+    signal route : std_logic_vector(31 downto 0);
     signal pins : std_logic_vector(15 downto 0);
 begin
     clk <= not clk after 5 ns;
@@ -24,7 +27,8 @@ begin
     spacewire: if fixture=1 generate
         dut: entity work.spacewire_dsp_regblock port map (
             clk, rst_n, valid, ready, wr, "00" & addr, data, strb, response, result, err,
-            open, open, open, open, open, open, open, open, pins(7 downto 0), pins(12), pins(11 downto 8));
+            open, open, tag, divisor, disable_link, auto_start, start_link, route,
+            pins(7 downto 0), pins(12), pins(11 downto 8));
     end generate;
     gpio: if fixture=0 generate
         dut: entity work.minimal_gpio_regblock port map (
@@ -49,7 +53,7 @@ begin
             readline(trace,row);
             read(row,w); hread(row,a); hread(row,d); hread(row,s); hread(row,p);
             read(row,e); hread(row,expected);
-            if fixture=0 then hread(row, expected_pins); end if;
+            if fixture/=2 then hread(row, expected_pins); end if;
             valid <= '1'; wr <= w; addr <= a; data <= d; strb <= s; pins <= p;
             wait until rising_edge(clk); wait for 1 ns;
             n := n+1;
@@ -61,6 +65,9 @@ begin
             if fixture=0 then
                 assert (gpio_out & gpio_dir & period & duty & "0000000" & enable) = expected_pins
                     report "pin mismatch row " & natural'image(n) severity failure;
+            elsif fixture=1 then
+                assert (start_link & auto_start & disable_link & "00000" & divisor & tag & route) = expected_pins
+                    report "SpaceWire pin mismatch row " & natural'image(n) severity failure;
             end if;
             wait until falling_edge(clk);
         end loop;

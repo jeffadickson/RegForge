@@ -2,6 +2,7 @@
 // Bus byte zero is the first MSB0 byte. Keep state in bus order throughout.
 open System
 open System.IO
+open System.Buffers.Binary
 let path = Path.GetFullPath fsi.CommandLineArgs[1]
 if not (Directory.Exists(Path.GetDirectoryName path)) then failwith "Missing results directory"
 let rows = ResizeArray<string>()
@@ -38,7 +39,10 @@ let request write addr data strobes pins =
         | _ -> ()
     // A new hardware event wins over a concurrent software clear.
     pending <- pending || pins &&& 0x1000u <> 0u
-    rows.Add(sprintf "%d %02X %08X %X %04X %d %08X" (if write then 1 else 0) addr data strobes pins (if error then 1 else 0) prior)
+    // Bus reads observe prior state. Physical outputs reflect the completed
+    // transfer in register order, including zeroes for CTRL bits 28..24.
+    let physical (word:uint32) = BinaryPrimitives.ReverseEndianness word
+    rows.Add(sprintf "%d %02X %08X %X %04X %d %08X %08X%08X" (if write then 1 else 0) addr data strobes pins (if error then 1 else 0) prior (physical control) (physical route))
 
 let read addr = request false addr 0u 0 0xA55u
 for addr in [4;8;12;0;16] do read addr

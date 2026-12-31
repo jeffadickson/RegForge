@@ -44,6 +44,14 @@ The proof compares the SystemVerilog and synthesized VHDL against an independent
 
 In the events-proof directory, proof.log must show induction success. The two negative runs require concrete counterexamples within four steps. The SystemVerilog mutation ignores the mask strobe. The VHDL mutation drops the incoming event on writes. A tool error or inconclusive proof fails the check.
 
+## Prove SpaceWire lock and byte selection
+
+The SpaceWire comparison uses the same direct interface as the replay. The register is big-endian, the bus is little-endian and the field numbers use MSB0. These settings answer different questions. Field 0 is physical bit 31. That bit travels as bus data bit 7, so strobe 0 controls LINK_START. Strobe 1 controls TX_DIV. Strobes 2 and 3 control the high and low bytes of PKT_TAG respectively.
+
+Both implementations must match the independent model on every sampled edge after the first synchronous reset. It checks the lock step and all 27 driven LINK_CTRL bits for arbitrary requests, including idle cycles, unaligned addresses, locked writes and partial writes. This example compares the entire lock key regardless of strobes. A write of bus word 0x52575053 while locked opens it. Any subsequent write to the key address closes it.
+
+Run the shared conformance command in examples/verification/README.md. In spacewire-proof, proof.log records induction. The negative checks require a four-step witness for a swapped strobe in SystemVerilog and a miswired LINK_START in VHDL. The route output, bus responses and status are checked by finite replay. This two-state proof excludes the route storage, ECC recovery, health registers, interrupts and adapter timing.
+
 ## Compiler reference
 
 - CLI spellings include `formal`, `vfc`, `sva`. In C# select `EmitTargets.Formal`.

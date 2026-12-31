@@ -1,0 +1,9 @@
+read_verilog translated.v
+rename spacewire_dsp_regblock translated_spacewire
+read_verilog -sv primitives.sv source.sv
+select -assert-count 2 spacewire_dsp_regblock/lk_link_lock_step translated_spacewire/lk_link_lock_step
+expose spacewire_dsp_regblock/lk_link_lock_step translated_spacewire/lk_link_lock_step
+read_verilog -sv spacewire_comparison.sv
+prep -top spacewire_comparison -flatten
+opt -full
+check -assert

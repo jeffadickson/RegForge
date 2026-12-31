@@ -42,3 +42,9 @@ Run the shared replay at the start of this page. The GPIO proof uses GHDL synthe
 The shared replay above also runs [the masked event proof](../../tests/conformance/events_proof.sh). In [events.rfg](../../tests/conformance/events.rfg), FLAGS resets to 0x1234. Writing 0x00040004 with strobes 0x5 clears bit 2 to give 0x1230. Repeat from reset with hardware input 0x0004 on the write edge and expect 0x1234. The hardware event wins.
 
 Check the events-proof directory under the run output. Expect induction success in proof.log and counterexamples in strobe.log and priority.log. The independent [F# simulation model](../../tests/conformance/Events.fsx) also exercises all 16 byte masks with a rotating per-bit truth table.
+
+## Trace a SpaceWire write from the bus to the pins
+
+Run the shared replay above for [the big-endian register example](../02_big_endian_spacewire.rfg). In spacewire.txt, row one reads LINK_CTRL as `34120A40` on the little-endian bus. The last column is `400A1234ABCD0102`, the control and route outputs in physical register order. Both simulators must detect a disconnected route output on this row even though the control read succeeds.
+
+To set LINK_START from reset, write `52575053` to byte address 0, then write `000000C0` with strobe `1` to address 4. Expect LINK_CTRL pins `C00A1234` and bus readback `34120AC0`. MSB0 places LINK_START at physical bit 31. Byte swapping puts it in bus lane zero. The [induction check](../../tests/conformance/spacewire_proof.sh) also covers every other write data and strobe combination.

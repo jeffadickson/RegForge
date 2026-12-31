@@ -1,5 +1,11 @@
 # Verification evidence
 
+## SpaceWire control and route outputs
+
+RF-SPACEWIRE-PINS (G91). Tested tree 1f0047d28bcf4801d08c625824d6c2f9e27a2d57 before this entry. Run `./scripts/check_conformance.ps1 -Results $results` with a fresh WSL-accessible folder. Both simulators passed all 8215 requests (seed 74129) and detected the disconnected route output on row one. The first attempt missed a bit slice in the mutation pattern, so the harness now checks the injected assignment before simulation. Under Ubuntu 24.04, GHDL 4.1.0 and Yosys 0.33, lock and control induction passed. The wrong SystemVerilog strobe and wrong VHDL start pin each produced mismatch samples 0, 0, 0, 1. See out-formal.md for observation limits. Route output evidence is finite.
+
+Windows .NET SDK 11.0.101 Release. The first `./scripts/verify_all.ps1 -CoverageDirectory $coverage` run timed out in Yosys in IndividualTargetsPartitionAllArtifacts. With a fresh directory, DOTNET_PROCESSOR_COUNT=2 and the five external tool settings from translate.md, all eight gates passed. Used systemrdl-compiler 1.33.0, OpenTitan 3310e7c95d00 with uart.hjson, the SVD and IP-XACT 2014 schemas and CsCheck seed 0N0XIzNsQ0O2. All 824 managed tests and 22 Python tests passed with zero skips. Coverlet measured 20367/21751 lines and 13219/16765 branches in managed code. HDL, F# replay scripts and shell harnesses are outside that measurement.
+
 ## Masked event induction
 
 RF-EVENTS-INDUCTION (G91). Tested tree dad72a4c4e76cc8c2aaa799cadbc85bee86f7216 before this entry. On Windows with .NET SDK 11.0.101, run `./scripts/verify_all.ps1 -CoverageDirectory $coverage` with a fresh output directory. All eight gates passed in Release. Managed tests had 804 passes, 0 failures and 20 optional external-tool skips. All 22 Python tests passed. Coverlet measured 20286/21751 managed lines and 13102/16765 branches. It does not instrument the HDL or shell scripts.
