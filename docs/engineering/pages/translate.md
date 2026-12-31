@@ -364,3 +364,15 @@ See [interchange qualification](https://github.com/jeffadickson/RegForge/blob/ma
 ## Preserve gated and indirect access
 
 A gated alias and an indexed bank carry more information than register offsets and fields. Exchange JSON retains the original `read_when` and `write_when` expressions, alias target, bank names, member indices and selector field. Converting the gated and indexed examples in `examples/relationships` to CSV would drop those relationships. Strict mode returns a loss ledger and withholds the flat file. Preserve the source or exchange JSON whenever downstream generation needs those rules. A successful exchange round trip checks the modeled properties and does not substitute for elaboration and hardware verification.
+
+## Check declaration effects before exporting SVD
+
+The [effects example](https://github.com/jeffadickson/RegForge/blob/main/examples/interchange/effects.svd) declares a peripheral disable condition and a protected status word with write-one-to-clear and clear-on-read behavior. Flattening that word to ordinary storage would change software behavior. The importer reports each unsupported declaration once, even when an array or derived peripheral reuses it. A field with a representable access effect still uses the existing field mapping.
+
+Run the commands in [interchange qualification](https://github.com/jeffadickson/RegForge/blob/main/examples/interchange/qualification.md). Expect TR201, no replacement output and four diagnostics. The source columns refer to the first letter of the element name. Review the original declarations before approving any loss. Approval permits output while preserving the ledger. It cannot repair malformed XML.
+
+## Check specialized banks and OpenTitan steering
+
+For [matrix_banks.rdl](https://github.com/jeffadickson/RegForge/blob/main/examples/interchange/matrix_banks.rdl), select the systemrdl2 reader and matrix_banks as the top. Both banks use the same named register type. In each bank the second row starts 24 bytes after the first. NARROW reads a reset of 0xA0 at 0x110. WIDE reads 0x860 at 0x210. A two-byte slot cannot hold a 32-bit register. Elaboration must reject it even with loss approval. This test covers the external compiler path.
+
+OpenTitanSignalTests compares six interrupt and alert write data signals and the rfprobe window selector with the serialized exchange map. It extracts the upstream logic and replaces the inclusive SystemVerilog range with two inclusive comparisons for Icarus. With good integrity, addresses 0x40 through 0x5F select the window. Integrity errors steer to the register path. The comparison checks 128 addresses with both integrity states and rotating one-hot write data. It excludes TL-UL handshakes, interrupt delivery and alert escalation.

@@ -1147,7 +1147,7 @@ STATEMENT: >>>
 G53–G55 require complete SystemRDL elaboration and preservation of named scopes, array identities and typed user properties. Unsupported representations must produce explicit diagnostics or a loss report.
 <<<
 COMMENT: >>>
-ReferenceInterchange, ExchangeMap and ExchangeTests. The optional systemrdl-compiler bridge supports an elaborated register subset. Constraints, memories and other non-register components are not fully mapped. See engineering/pages/translate.md.
+ReferenceInterchange, ExchangeMap, ExchangeTests and SystemRdlMatrixTests. G53 uses examples/interchange/matrix_banks.rdl for parameterized arrays and invalid strides. The optional systemrdl-compiler bridge supports an elaborated register subset. Constraints, memories and other non-register components are not fully mapped. See engineering/pages/translate.md.
 <<<
 
 [REQUIREMENT]
@@ -1180,7 +1180,7 @@ STATEMENT: >>>
 G63, G64 and G66 require typed extension interfaces, a loss ledger and automated semantic comparisons across bidirectional profiles. Strict translation must withhold output when known information would be lost.
 <<<
 COMMENT: >>>
-TranslationRegistry, SemanticRegisterCheck, TranslateCommand and ExchangeTests. See engineering/pages/translate.md for loss review and extension examples.
+TranslationRegistry, SemanticRegisterCheck, TranslateCommand, RegisterXml, ExchangeTests and XmlLossTests. G63 uses examples/interchange/effects.svd for register effects, disabled peripherals and protection. See engineering/pages/translate.md for loss review and extension examples.
 <<<
 
 [REQUIREMENT]
@@ -1213,7 +1213,7 @@ STATEMENT: >>>
 The explicit OpenTitan reference import shall preserve the physical register addresses, field indices, reset values and access of uniform compact and noncompact multiregs. It shall retain register write-enable, shadow, interrupt, alert and aligned window metadata through exchange serialization and reject unsupported or ambiguous resets.
 <<<
 COMMENT: >>>
-G62. ReferenceInterchange.OpenTitan and OpenTitanInterchangeTests use examples/interchange/rfprobe.hjson. The translation manual records the pinned upstream regtool C header comparison. This scope covers model interchange and excludes executable equivalence of generated hardware.
+G62. ReferenceInterchange.OpenTitan, OpenTitanInterchangeTests and OpenTitanSignalTests use examples/interchange/rfprobe.hjson. The signal comparison extracts window selection and interrupt and alert data equations from regtool RTL. The translation manual records the pinned upstream regtool C header comparison. This scope covers model interchange and excludes executable equivalence of generated hardware.
 <<<
 
 [REQUIREMENT]
@@ -1830,4 +1830,15 @@ After synchronous reset, the two backends for example 02 shall match the bus-ord
 <<<
 COMMENT: >>>
 Inferred from G91. SpaceWire.fsx, contract.sv, contract.vhd and replay.sh test the physical outputs and disconnected route pins. spacewire_comparison.sv, spacewire_comparison.ys and spacewire_proof.sh check control induction, wrong strobe and pin faults via scripts/check_conformance.ps1. See engineering/pages/out-formal.md and evidence.md.
+<<<
+
+[REQUIREMENT]
+UID: RF-ROUTE-ECC
+STATUS: Draft
+TITLE: Check repair of the SpaceWire route word
+STATEMENT: >>>
+For the 32-bit route word in example 02, the SystemVerilog implementation shall correct any single flipped storage bit on read and restore the codeword on the next automatic scrub. A two-bit fault shall return an error without an automatic repair. The verification report shall distinguish these checks from behavior shared with VHDL.
+<<<
+COMMENT: >>>
+Inferred from G91. tests/conformance/SpaceWire.fsx supplies the reference reset read. route_ecc.sv and route_ecc.sh exercise the emitted hardening primitive and a broken repair path via scripts/check_conformance.ps1. See HDL_CHECKS.md and engineering/pages/evidence.md.
 <<<

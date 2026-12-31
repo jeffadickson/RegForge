@@ -108,3 +108,27 @@ echo "Verified address, size, interrupt and clock cells and unresolved clock rej
 ```
 
 These tests do not qualify upstream OpenTitan behavior, FPGA vendor package import or full SystemRDL language compatibility.
+
+## Review register effects and parameterized banks
+
+Use a Release build and set REGFORGE_RDL_PYTHON to the Python executable containing systemrdl-compiler. Run from the checkout root. The first translation deliberately fails.
+
+```powershell
+$bin = 'src/RegForge.Cli/bin/Release/net11.0'
+$base = [IO.Path]::GetTempPath()
+foreach ($d in @($bin, 'examples/interchange', $base)) {
+    if (!(Test-Path -LiteralPath $d -PathType Container)) { throw $d }
+}
+$cli = Join-Path $bin 'regforge.dll'
+$out = Join-Path $base ([guid]::NewGuid().ToString('N'))
+if (!(Test-Path -LiteralPath $out -PathType Container)) { New-Item -ItemType Directory -Path $out | Out-Null }
+if (!(Test-Path -LiteralPath $out -PathType Container)) { throw $out }
+dotnet $cli translate examples/interchange/effects.svd --to exchange -o "$out/effects.json"
+if (!$LASTEXITCODE -or (Test-Path -LiteralPath "$out/effects.json")) { throw 'Expected loss rejection' }
+$python = $env:REGFORGE_RDL_PYTHON
+if (!$python -or !(Test-Path -LiteralPath $python -PathType Leaf)) { throw 'Set REGFORGE_RDL_PYTHON' }
+dotnet $cli translate examples/interchange/matrix_banks.rdl --from systemrdl2 --tool $python --top matrix_banks --to exchange -o "$out/banks.json"
+if ($LASTEXITCODE) { throw 'Expected 12 registers' }
+```
+
+In [effects.svd](effects.svd), review disableCondition at 13:8, protection at 19:12, modifiedWriteValues at 20:12 and readAction at 21:12. In [matrix_banks.rdl](matrix_banks.rdl), check the six addresses in each bank at eight-byte intervals from 0x110 and 0x210. For [rfprobe.hjson](rfprobe.hjson), run OpenTitanSignalTests with REGFORGE_REGTOOL set. The last window byte is 0x5F. The first byte outside it is 0x60.

@@ -1,5 +1,23 @@
 # Verification evidence
 
+## HDL and interchange acceptance checks
+
+The eight gates passed on tree `905e94e513312f428402c4cd3b2babdc2498cfb1`. Run `./scripts/verify_all.ps1 -CoverageDirectory $coverage` with a new directory, Windows .NET 11.0.101 Release, DOTNET_PROCESSOR_COUNT=2, the five external paths in translate.md, systemrdl-compiler 1.33.0, OpenTitan 3310e7c95d00 with uart.hjson and CsCheck seed 0N0XIzNsQ0O2. All 836 managed and 22 Python tests passed without skips. Coverlet measured 20390/21771 managed lines and 13250/16821 branches. HDL, scripts and vendor software are outside that scope.
+
+Tree `464c0dfdcb4296ef95a5056e66c2ebb3f22ac300` adds two XML tests after the gates. All 15 cases passed with `dotnet test tests/RegForge.Tests -c Release --filter "FullyQualifiedName~XmlLossTests|FullyQualifiedName~OpenTitanSignalTests|FullyQualifiedName~SystemRdlMatrixTests|FullyQualifiedName~PlatformDesignerTests" --collect "XPlat Code Coverage"`. RecordSvdControls measured 100% lines and 98.14% branches in this focused run. The two trees precede this evidence entry.
+
+| Issue | Evidence and limits |
+| --- | --- |
+| G91, #107 | RF-HDL-REPLAY and RF-ROUTE-ECC. The shared conformance command in examples/verification/README.md passed. SystemVerilog and VHDL replayed 8197 GPIO, 8215 SpaceWire and 1025 masked-event requests each. All three induction checks passed under GHDL 4.1.0 and Yosys 0.33. All four adapter traces passed 2053 requests each. Yosys lowered synchronizer memories into registers. The SystemVerilog route passed all 780 storage faults and detected missing data repair at mask 1. See HDL_CHECKS.md for nonshared modes. |
+| G53, #69 | RF-EXCHANGE-HIERARCHY. SystemRdlMatrixTests checked all twelve addresses, masks and resets from the independent elaborator. Invalid parameter and stride produced no output. This qualifies the external corpus, not unrestricted native language support. |
+| G62, #78 | RF-EXCHANGE-OPENTITAN. OpenTitanSignalTests checked 256 steering and payload vectors. The short window changed vector 95 and the misrouted alert changed 16 vectors. Existing array, REGWEN, shadow and upstream header tests ran. No complete TL-UL system equivalence is claimed. |
+| G63, #79 | RF-EXCHANGE-LOSS. The CLI rejected effects.svd with TR201 and four original token positions, preserving the existing destination hash. Explicit approval produced an exchange file. XmlLossTests exercised 256 seeded XML comment and truncation variations. Other source languages require their own property inventories. |
+| G68, #84 | RF-EXCHANGE-PLATFORM. Both recipes generated. The catalog command in translate.md passed on Vivado 2026.1 for xc7a12ticsg325-1L with 28 ports and 19 AXI mappings. Five warnings concerned the description, clock frequency and product guide. PlatformDesignerTests checked metadata and four negative edits. A real qsys-script import remains open. Use check_platform_designer.tcl as described in examples/verification/README.md. |
+
+### Mutation scope for the SVD reader
+
+Stryker.NET 5.2.0 encountered definite-assignment errors and discarded the target method during the whole-core attempt. That worker was stopped. The focused experiment compiled RegisterXml.cs in a separate assembly with friend access to the built core. An IRegisterImporter adapter forwarded the input and schema to the same SVD reader under a temporary format name. Use the RecordSvdControls character span, concurrency one and the XmlLossTests filter. Exclude mutation of the pattern guard that otherwise leaves owner unassigned. The first scored run killed 35 mutants, missed seven and left two uncovered. After adding the protection and extension cases, 12 tests killed all 44 runnable mutants in the method. Five compile errors and seven ignored mutants are excluded. This is a method-level result in an isolated harness.
+
 ## SpaceWire control and route outputs
 
 RF-SPACEWIRE-PINS (G91). Tested tree 1f0047d28bcf4801d08c625824d6c2f9e27a2d57 before this entry. Run `./scripts/check_conformance.ps1 -Results $results` with a fresh WSL-accessible folder. Both simulators passed all 8215 requests (seed 74129) and detected the disconnected route output on row one. The first attempt missed a bit slice in the mutation pattern, so the harness now checks the injected assignment before simulation. Under Ubuntu 24.04, GHDL 4.1.0 and Yosys 0.33, lock and control induction passed. The wrong SystemVerilog strobe and wrong VHDL start pin each produced mismatch samples 0, 0, 0, 1. See out-formal.md for observation limits. Route output evidence is finite.
