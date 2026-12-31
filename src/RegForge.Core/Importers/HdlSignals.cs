@@ -17,13 +17,13 @@ public static partial class SpecImporters
             char c = text[i], next = i + 1 < text.Length ? text[i + 1] : '\0';
             if (blockComment)
             {
-                if (c == '*' && next == '/') { blockComment = false; i++; sb.Append(' '); }
+                if (c == '*' && next == '/') { blockComment = false; i++; sb.Append(' ', i + 1 - sb.Length); }
                 continue;
             }
             if (quoted)
             {
                 if (c == '\\') i++;
-                else if (c == '"') quoted = false;
+                else if (c == '"') { quoted = false; sb.Append(' ', i + 1 - sb.Length); }
                 continue;
             }
             if (c == '"') { quoted = true; sb.Append(' '); continue; }
@@ -39,25 +39,30 @@ public static partial class SpecImporters
         return "";
     }
 
-    private static Dictionary<string, string> HdlOptions(string text, params string[] allowed)
+    // Match against the masked line without changing its UTF-16 offsets.
+    private static Dictionary<string, string> HdlOptions(Group options, SourceSpan line,
+        Dictionary<string, SourceSpan> tokens, List<Diagnostic> diagnostics, params string[] allowed)
     {
+        string text = options.Value;
         var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         int cursor = 0;
         foreach (Match m in Regex.Matches(text, @"\G[\s,]*(\w+)\s*=\s*(""[^""]*""|[\w]+)"))
         {
             string key = m.Groups[1].Value;
+            tokens[key] = line with { Column = options.Index + m.Groups[1].Index + 1 };
             if (!allowed.Contains(key, StringComparer.OrdinalIgnoreCase) || !result.TryAdd(key, Unquote(m.Groups[2].Value)))
-                throw new InvalidDataException($"Unknown or duplicate HDL annotation option {key}.");
+                diagnostics.Add(new(DiagnosticSeverity.Error, "RF212", $"Unknown or duplicate HDL annotation option {key}.", tokens[key]));
             cursor = m.Index + m.Length;
         }
         if (!string.IsNullOrWhiteSpace(text[cursor..])) throw new InvalidDataException("Malformed HDL annotation options.");
         return result;
     }
 
-    private static (RegisterBlock Block, List<Diagnostic> Diagnostics) ReadHdlSignals(string source, string file)
+    private static (RegisterBlock Block, List<Diagnostic> Diagnostics) ReadHdlSignals(string source, string file, ExchangeMap? ledger = null)
     {
         string name = file == "<hdl>" ? "registers" : Path.GetFileNameWithoutExtension(file);
-        var b = new RegisterBlock { Name = name, AutoHealth = false };
+        var b = ledger?.Block ?? new RegisterBlock { AutoHealth = false };
+        b.Name = name;
         var diagnostics = new List<Diagnostic>();
         bool comment = false, header = false;
         ulong cursor = 0;
@@ -67,23 +72,30 @@ public static partial class SpecImporters
             index++;
             string line = AnnotatedLine(raw, ref comment);
             if (line.Length == 0) continue;
-            var span = new SourceSpan(file, index, raw.Length - raw.TrimStart().Length + 1);
+            var span = new SourceSpan(file, index, line.Length - line.TrimStart().Length + 1);
+            b.Span ??= span;
+            var tokens = new Dictionary<string, SourceSpan>(StringComparer.OrdinalIgnoreCase);
             try
             {
+                int prior = diagnostics.Count;
                 var h = Regex.Match(line, @"(?:--|//)\s*@regforge_block\b(.*)$", RegexOptions.IgnoreCase);
                 if (h.Success)
                 {
                     if (header || b.Registers.Count != 0) throw new InvalidDataException("Place one block header before any signals.");
                     header = true;
-                    var attributes = HdlOptions(h.Groups[1].Value, "name", "data_width");
+                    var attributes = HdlOptions(h.Groups[1], span, tokens, diagnostics, "name", "data_width");
+                    if (diagnostics.Count != prior) continue;
                     b.Name = attributes.GetValueOrDefault("name", b.Name);
                     b.DataWidth = TranslationRegistry.Integer(attributes.GetValueOrDefault("data_width", "32"));
+                    if (ledger != null && tokens.TryGetValue("data_width", out var width))
+                        ledger.PropertyLocations[(b.Name, "data_width")] = width;
                     if (b.DataWidth is < 4 or > 64) throw new InvalidDataException("Invalid HDL annotation bus width.");
                     continue;
                 }
                 var tag = Regex.Match(line, @"(?:--|//)\s*@regforge\s+(\w+)(.*)$", RegexOptions.IgnoreCase);
                 if (!tag.Success) throw new InvalidDataException("Expected an access mode after @regforge.");
-                var opts = HdlOptions(tag.Groups[2].Value, "offset", "desc", "hardening", "reset", "hw");
+                var opts = HdlOptions(tag.Groups[2], span, tokens, diagnostics, "offset", "desc", "hardening", "reset", "hw");
+                if (diagnostics.Count != prior) continue;
                 string declaration = line[..tag.Index];
                 var signal = Regex.Match(declaration, @"^\s*(?:logic|reg|wire)\s*(?:\[\s*(?<high>\d+)\s*:\s*(?<low>\d+)\s*\])?\s*(?<id>\w+)\s*;\s*$");
                 if (!signal.Success)
@@ -113,6 +125,25 @@ public static partial class SpecImporters
                     ResetValue = TranslationRegistry.Number(opts.GetValueOrDefault("reset", "0")),
                     Access = access, HwAccess = hw, Description = register.Description
                 });
+                if (ledger != null)
+                {
+                    void Record(string path, string property, string key)
+                    {
+                        if (tokens.TryGetValue(key, out var token))
+                            ledger.PropertyLocations[(path, property)] = token;
+                    }
+                    string field = id + "." + id;
+                    ledger.PropertyLocations[(field, "sw")] = new(file, index, tag.Groups[1].Index + 1);
+                    if (signal.Groups["high"].Success)
+                        ledger.PropertyLocations[(field, "mask")] = new(file, index, signal.Groups["high"].Index + 1);
+                    if (ledger.PropertyLocations.TryGetValue((b.Name, "data_width"), out var wordWidth))
+                        ledger.PropertyLocations[(id, "width")] = wordWidth;
+                    Record(field, "hw", "hw");
+                    Record(field, "reset", "reset");
+                    Record(id, "offset", "offset");
+                    Record(id, "hardening", "hardening");
+                    Record(id, "scrub", "hardening");
+                }
                 cursor = checked(register.Offset + b.AddrStride);
                 b.Registers.Add(register);
             }

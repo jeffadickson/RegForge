@@ -128,6 +128,11 @@ internal static class RegisterXml
         var f = Resolve(raw);
         string name = Need(f, "name");
         if (One(f, "dim") != null) throw new InvalidDataException($"Expand field arrays before importing {name}.");
+        int representations = (One(f, "bitOffset") != null ? 1 : 0) + (One(f, "bitRange") != null ? 1 : 0) +
+            (One(f, "lsb") != null || One(f, "msb") != null ? 1 : 0);
+        if (representations != 1 || One(f, "bitWidth") != null && One(f, "bitOffset") == null ||
+            One(f, "modifiedWriteValue") != null && One(f, "modifiedWriteValues") != null)
+            throw new InvalidDataException($"Ambiguous or incomplete field properties on {r.Name}.{name} at {Location(raw, file)}.");
         int first, last;
         if (Text(f, "bitOffset") is { } offset)
         {
@@ -211,6 +216,7 @@ internal static class RegisterXml
             Name = Need(root, "name"), Version = Text(root, "version") ?? "1.0.0",
             Description = Text(root, "description") ?? "", AutoHealth = false, AddrWidth = 32
         };
+        block.Span = Location(root, options.SourceName);
         var result = new ExchangeMap(block);
         var maps = ip ? One(root, "memoryMaps") : One(root, "peripherals");
         if (maps == null) throw new InvalidDataException("Missing memory maps or peripherals.");
@@ -218,6 +224,12 @@ internal static class RegisterXml
         if (Integer(Text(container, "addressUnitBits") ?? Text(root, "addressUnitBits") ?? "8") != 8)
             throw new InvalidDataException("Only byte-addressed maps can be imported.");
         int? busWidth = ip ? null : Integer(Need(root, "width"));
+        void Bind(string path, string property, XElement? element)
+        {
+            if (element != null && Location(element, options.SourceName) is { } origin)
+                result.PropertyLocations.TryAdd((path, property), origin);
+        }
+        Bind(block.Name, "data_width", One(root, "width"));
         int budget = 131072;
         void Visit(XElement parent, List<MapScope> path, ulong origin, Defaults defaults)
         {
@@ -238,12 +250,15 @@ internal static class RegisterXml
                     ulong address = checked(offset + delta);
                     if (!leaf)
                     {
+                        if (ip) Bind(string.Join(".", path.Select(p => p.Name).Append(name)), "range", One(item, "range"));
                         Visit(item, [.. path, new MapScope(name, address, range)], address, local);
                         continue;
                     }
                     var r = new RegisterDef { Name = name, Width = width, Offset = address, Span = Location(raw, options.SourceName), Description = Text(item, "description") ?? "" };
                     // Add assigns the full instance name needed by field diagnostics.
                     result.Add(r, path);
+                    Bind(r.Name, "offset", One(item, "addressOffset"));
+                    Bind(r.Name, "width", One(item, "size"));
                     var fields = ip ? item : One(item, "fields");
                     if (fields != null)
                         foreach (var f in Children(fields, "field")) r.Fields.Add(Field(f, r, local, result, ip, options.SourceName));
@@ -265,6 +280,7 @@ internal static class RegisterXml
                 int w = Integer(Need(region, "width"));
                 if (busWidth != null && busWidth != w) throw new InvalidDataException("Mixed address-block widths.");
                 busWidth = w;
+                Bind(block.Name, "data_width", One(region, "width"));
             }
             ulong start = Number(Need(region, "baseAddress"));
             ulong? range = ip ? Number(Need(region, "range")) : null;
@@ -272,22 +288,106 @@ internal static class RegisterXml
             {
                 var address = checked(start + delta);
                 bool synthetic = regions.Count == 1 && address == 0 && name == block.Name + "_regs";
+                if (ip) Bind(name, "range", One(region, "range"));
                 var scope = new MapScope(name, address, range, Region: true);
+                int firstWord = block.Registers.Count;
                 Visit(ip ? region : One(region, "registers") ?? throw new InvalidDataException("Missing peripheral registers."),
                     synthetic ? [] : [scope], address, new Defaults().Apply(root).Apply(region));
+                // A conventional flat wrapper has no path in the exchange map.
+                // Its declared range may still reserve space past the last word.
+                if (synthetic && range.HasValue)
+                {
+                    UInt128 end = 0;
+                    for (int i = firstWord; i < block.Registers.Count; i++)
+                    {
+                        var word = block.Registers[i];
+                        end = UInt128.Max(end, (UInt128)word.Offset + (uint)((word.Width + 7) / 8));
+                    }
+                    if (end > range.Value) throw new InvalidDataException($"Word outside {name}.");
+                    if (end < range.Value)
+                        result.Losses.Add(new(name, "range", range.Value.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                            "flat wrapper removed") { Location = Location(One(region, "range")!, options.SourceName) });
+                }
             }
         }
         block.DataWidth = busWidth ?? throw new InvalidDataException("No data width.");
-        foreach (var extra in root.Descendants().Where(e => e.Name.LocalName is "vendorExtensions" or "enumeratedValues" or
-            "writeConstraint" or "writeValueConstraint" or "alternateRegisters" or "alternateRegister" or "isPresent" or "volatile"))
-            result.Losses.Add(new(block.Name, extra.Name.LocalName, extra.Value, "omitted")
-                { Location = Location(extra, options.SourceName) });
+        RecordUnmapped(root, result, options.SourceName, ip);
         if (!ip)
         {
             RecordSvdControls(root, result, options.SourceName);
             RecordDeviceMetadata(root, result, options.SourceName);
         }
         return result;
+    }
+
+    // Inspect the original tree once. A recognized spelling at the wrong
+    // scope or in a foreign namespace is not evidence that it was consumed.
+    // Stop at opaque extension boundaries so private tags cannot impersonate
+    // public registers or produce duplicate ledger entries.
+    private static void RecordUnmapped(XElement root, ExchangeMap map, string file, bool ip)
+    {
+        static bool Supported(string owner, string key, bool ip)
+        {
+            if (key is "name" or "description" or "displayName") return true;
+            if (owner is "device" or "peripheral" or "cluster" or "register" or "registerFile" or "addressBlock")
+            {
+                if (key is "size" or "access" or "resetValue" or "resetMask") return true;
+                if (!ip && key == "protection") return true;
+            }
+            if (owner is "peripheral" or "cluster" or "register" or "registerFile" &&
+                (key is "dim" or "dimIndex" || !ip && key == "dimIncrement")) return true;
+            return owner switch
+            {
+                "component" => key is "vendor" or "library" or "version" or "memoryMaps",
+                "memoryMaps" => key == "memoryMap",
+                "memoryMap" => key is "addressUnitBits" or "addressBlock",
+                "addressBlock" => key is "baseAddress" or "range" or "width" or "register" or "registerFile",
+                "registerFile" => key is "addressOffset" or "range" or "register" or "registerFile",
+                "device" => key is "version" or "addressUnitBits" or "width" or "peripherals",
+                "peripherals" => key == "peripheral",
+                "peripheral" => key is "baseAddress" or "registers" or "disableCondition" or "alternatePeripheral",
+                "registers" => key is "cluster" or "register",
+                "cluster" => key is "addressOffset" or "cluster" or "register" or "alternateCluster",
+                "register" => key == "addressOffset" || (ip ? key == "field" :
+                    key is "fields" or "readAction" or "modifiedWriteValues" or "alternateGroup"),
+                "fields" => key == "field",
+                "field" => key is "bitOffset" or "bitWidth" or "bitRange" or "lsb" or "msb" or "access" or
+                    "readAction" or "modifiedWriteValue" or "modifiedWriteValues" || ip && key == "resets",
+                "resets" => key == "reset",
+                "reset" => key is "value" or "mask",
+                _ => false
+            };
+        }
+
+        void Visit(XElement owner, string path, int depth = 0)
+        {
+            if (depth > 80) throw new InvalidDataException("XML property nesting limit exceeded.");
+            string type = owner.Name.LocalName;
+            foreach (var attr in owner.Attributes())
+            {
+                if (attr.IsNamespaceDeclaration ||
+                    attr.Name.NamespaceName == XmlSchema.InstanceNamespace && attr.Name.LocalName is "schemaLocation" or "noNamespaceSchemaLocation" ||
+                    attr.Name == "schemaVersion" && owner == root ||
+                    attr.Name == "derivedFrom" && type is "register" or "cluster" or "peripheral" or "field" or "registerFile" or "addressBlock") continue;
+                map.Losses.Add(new(path, "@" + attr.Name, attr.Value, "omitted") { Location = Location(attr, file) });
+            }
+            foreach (var child in owner.Elements())
+            {
+                string key = child.Name.LocalName;
+                // These SVD containers have dedicated property-level visitors.
+                if (!ip && child.Name.Namespace == XNamespace.None &&
+                    (type == "device" && key == "cpu" || type == "peripheral" && key is "addressBlock" or "interrupt")) continue;
+                if (child.Name.Namespace != root.Name.Namespace || !Supported(type, key, ip))
+                {
+                    string property = child.Name.Namespace == root.Name.Namespace ? key : child.Name.ToString();
+                    map.Losses.Add(new(path, property, child.Value, "omitted") { Location = Location(child, file) });
+                    continue;
+                }
+                string? name = child.Element(root.Name.Namespace + "name")?.Value.Trim();
+                Visit(child, name == null ? path : path + "." + name, depth + 1);
+            }
+        }
+        Visit(root, map.Block.Name);
     }
 
     // The field reader handles field-level effects. Register-wide effects

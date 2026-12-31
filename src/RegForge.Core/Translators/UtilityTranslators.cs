@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Text;
-using System.Text.RegularExpressions;
 using RegForge.Core.Importers;
 using RegForge.Core.Model;
 
@@ -41,16 +40,19 @@ public static class UtilityTranslators
     // 1. hdl-registers (.toml) Importer
     // =========================================================================
     public static (RegisterBlock Block, List<Diagnostic> Diagnostics) ParseHdlRegistersToml(
-        string toml, string defaultName = "hdl_regs_block", string file = "<toml>")
+        string toml, string defaultName = "hdl_regs_block", string file = "<toml>") =>
+        ParseHdlRegistersToml(toml, defaultName, file, null);
+
+    internal static (RegisterBlock Block, List<Diagnostic> Diagnostics) ParseHdlRegistersToml(
+        string toml, string defaultName, string file, ExchangeMap? map)
     {
         var diags = new List<Diagnostic>();
-        var block = new RegisterBlock
-        {
-            Name = SanitizeIdent(defaultName),
-            DataWidth = 32,
-            AddrWidth = 12,
-            AutoHealth = false
-        };
+        var block = map?.Block ?? new RegisterBlock();
+        block.Name = SanitizeIdent(defaultName);
+        block.DataWidth = 32;
+        block.AddrWidth = 12;
+        block.AutoHealth = false;
+        var defaults = new Dictionary<FieldDef, (string Value, SourceSpan Span)>();
 
         // A per-import cache keeps concurrent module loads independent.
         var regModes = new Dictionary<RegisterDef, FieldAccess>();
@@ -67,7 +69,7 @@ public static class UtilityTranslators
         ulong nextOffset = 0;
 
         int lineNumber = 0;
-        foreach (string rawLine in toml.Replace("\r\n", "\n").Split('\n'))
+        foreach (string rawLine in toml.ReplaceLineEndings("\n").Split('\n'))
         {
             var span = new SourceSpan(file, ++lineNumber, rawLine.Length - rawLine.TrimStart().Length + 1);
             string line = StripTomlComment(rawLine).Trim();
@@ -125,7 +127,8 @@ public static class UtilityTranslators
                     curRegName = parts[0];
                     curFieldName = parts[1];
                     inElement = true;
-                    var r = regsByName[curRegName];
+                    if (!regsByName.TryGetValue(curRegName, out var r))
+                        throw new InvalidDataException($"Missing TOML register for [{sec}] at {span}.");
                     curField = r.Fields.LastOrDefault(f => f.Name.Equals(curFieldName, StringComparison.OrdinalIgnoreCase));
                     if (curField is not null)
                     {
@@ -133,17 +136,20 @@ public static class UtilityTranslators
                         curEnum = block.FindEnum(eName);
                         if (curEnum is null)
                         {
-                            curEnum = new EnumDef { Name = eName, Width = curField.Width };
+                            curEnum = new EnumDef { Name = eName, Width = curField.Width, Span = span };
                             block.Enums.Add(curEnum);
                         }
                         curField.EnumType = eName;
+                        if (map != null) map.PropertyLocations[(r.Name + "." + curField.Name, "enum")] = span;
                     }
+                    else throw new InvalidDataException($"Missing TOML field for [{sec}] at {span}.");
                 }
+                else throw new InvalidDataException($"Unsupported TOML section [{sec}] at {span}.");
                 continue;
             }
 
             int eq = line.IndexOf('=');
-            if (eq < 0) continue;
+            if (eq < 1) throw new InvalidDataException($"Expected TOML key and value at {span}.");
             string key = line[..eq].Trim();
             string val = line[(eq + 1)..].Trim();
 
@@ -165,6 +171,15 @@ public static class UtilityTranslators
 
             if (curField is not null && regsByName.TryGetValue(curRegName, out var ownerReg))
             {
+                if (map != null)
+                    LegacyOrigins.Record(map, ownerReg.Name + "." + curField.Name, key, val, span, key.ToLowerInvariant() switch
+                    {
+                        "type" when Unquote(val) is "bit" or "bit_vector" or "enumeration" => "type",
+                        "width" => "mask",
+                        "default_value" => "reset",
+                        "description" => "description",
+                        _ => null
+                    });
                 switch (key.ToLowerInvariant())
                 {
                     case "type":
@@ -178,12 +193,10 @@ public static class UtilityTranslators
                         break;
                     case "default_value":
                         string dv = Unquote(val);
-                        if (curEnum is not null && curEnum.Entries.FirstOrDefault(e => e.Name.Equals(dv, StringComparison.OrdinalIgnoreCase)) is { } en)
-                            curField.ResetValue = en.Value;
-                        else if (dv.All(c => c is '0' or '1' or '_'))
+                        if (dv.Length > 0 && dv.All(c => c is '0' or '1' or '_'))
                             curField.ResetValue = Convert.ToUInt64(dv.Replace("_", ""), 2);
                         else
-                            curField.ResetValue = ParseNum(dv);
+                            defaults[curField] = (dv, span);
                         break;
                     case "description":
                         curField.Description = Unquote(val);
@@ -192,6 +205,9 @@ public static class UtilityTranslators
             }
             else if (!string.IsNullOrEmpty(curRegName) && regsByName.TryGetValue(curRegName, out var reg))
             {
+                if (map != null)
+                    LegacyOrigins.Record(map, reg.Name, key, val, span,
+                        key.ToLowerInvariant() is "mode" or "description" ? key.ToLowerInvariant() : null);
                 switch (key.ToLowerInvariant())
                 {
                     case "mode":
@@ -217,6 +233,21 @@ public static class UtilityTranslators
                         break;
                 }
             }
+            else if (map != null) LegacyOrigins.Record(map, block.Name, key, val, span, null);
+        }
+
+        // Named defaults precede the element table in hdl-registers. Never
+        // silently reinterpret an unresolved spelling as a numeric zero.
+        foreach (var (field, (value, span)) in defaults)
+        {
+            if (field.EnumType != null && block.FindEnum(field.EnumType)?.Entries.FirstOrDefault(
+                entry => entry.Name.Equals(value, StringComparison.OrdinalIgnoreCase)) is { } entry)
+                field.ResetValue = entry.Value;
+            else if (ulong.TryParse(value.Replace("_", ""), NumberStyles.Integer, CultureInfo.InvariantCulture, out var number))
+                field.ResetValue = number;
+            else if (value.StartsWith("0x", StringComparison.OrdinalIgnoreCase) || value.StartsWith("0b", StringComparison.OrdinalIgnoreCase))
+                field.ResetValue = ParseNum(value);
+            else diags.Add(new(DiagnosticSeverity.Error, "TR102", $"Unknown TOML default {value}.", span));
         }
 
         // Fill default 32-bit field for fieldless hdl-registers entries
@@ -237,6 +268,13 @@ public static class UtilityTranslators
                     Description = r.Description
                 });
             }
+            if (map != null && map.PropertyLocations.TryGetValue((r.Name, "mode"), out var mode))
+                foreach (var field in r.Fields)
+                {
+                    string path = r.Name + "." + field.Name;
+                    map.PropertyLocations[(path, "sw")] = mode;
+                    map.PropertyLocations[(path, "hw")] = mode;
+                }
             block.Registers.Add(r);
         }
         return (block, diags);
@@ -252,167 +290,149 @@ public static class UtilityTranslators
     // =========================================================================
     // 2. OpenTitan reggen (.hjson) Importer
     // =========================================================================
-    public static (RegisterBlock Block, List<Diagnostic> Diagnostics) ParseOpenTitanHjson(string hjson, string file = "<hjson>")
+    public static (RegisterBlock Block, List<Diagnostic> Diagnostics) ParseOpenTitanHjson(string hjson, string file = "<hjson>") =>
+        ParseOpenTitanHjson(hjson, file, null);
+
+    internal static (RegisterBlock Block, List<Diagnostic> Diagnostics) ParseOpenTitanHjson(string hjson, string file, ExchangeMap? map)
     {
-        var diags = new List<Diagnostic>();
-        var block = new RegisterBlock { AutoHealth = false };
-
-        // Mask comments without shifting declarations or treating URLs inside quoted
-        // descriptions as comments. One-based columns count UTF-16 code units.
-        string clean = Regex.Replace(hjson.ReplaceLineEndings("\n"),
-            @"""(?:\\.|[^""\\])*""|//[^\n]*|#[^\n]*|/\*[\s\S]*?\*/", m =>
-                m.Value[0] == '"' ? m.Value : Regex.Replace(m.Value, @"[^\n]", " "));
-        List<int> starts = [0];
-        for (int i = 0; i < clean.Length; i++)
-            if (clean[i] == '\n') starts.Add(i + 1);
-        SourceSpan At(int index)
+        var block = map?.Block ?? new RegisterBlock();
+        block.AutoHealth = false;
+        SourceSpan at = new(file, 1, 1);
+        try
         {
-            int line = starts.BinarySearch(index);
-            if (line < 0) line = ~line - 1;
-            return new(file, line + 1, index - starts[line] + 1);
-        }
-
-        var nameM = Regex.Match(clean, @"\bname\s*:\s*""([^""]+)""");
-        block.Name = nameM.Success ? SanitizeIdent(nameM.Groups[1].Value) : "opentitan_ip";
-
-        var rwM = Regex.Match(clean, @"\bregwidth\s*:\s*""?(\d+)""?");
-        if (rwM.Success) block.DataWidth = int.Parse(rwM.Groups[1].Value, CultureInfo.InvariantCulture);
-
-        int regsIdx = clean.IndexOf("registers", StringComparison.OrdinalIgnoreCase);
-        if (regsIdx < 0)
-        {
-            diags.Add(new Diagnostic(DiagnosticSeverity.Error, "TR100", "No 'registers' array found in OpenTitan Hjson.", new SourceSpan(file, 1, 1)));
-            return (block, diags);
-        }
-
-        int arrStart = clean.IndexOf('[', regsIdx);
-        if (arrStart < 0) return (block, diags);
-        string regsBody = ExtractBalanced(clean, arrStart, '[', ']');
-
-        ulong autoOff = 0;
-        var regwenNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var rawRegs = new List<(string Body, ulong Offset, int Start)>();
-
-        foreach (var (obj, start) in SplitTopLevelObjects(regsBody))
-        {
-            var rNameM = Regex.Match(obj, @"\bname\s*:\s*""([^""]+)""");
-            if (!rNameM.Success) continue;
-            rawRegs.Add((obj, autoOff, arrStart + 1 + start));
-            var rwRef = Regex.Match(obj, @"\bregwen\s*:\s*""([^""]+)""");
-            if (rwRef.Success && !string.IsNullOrWhiteSpace(rwRef.Groups[1].Value))
-                regwenNames.Add(rwRef.Groups[1].Value);
-            autoOff += (ulong)block.ByteWidth;
-        }
-
-        foreach (var (obj, off, origin) in rawRegs)
-        {
-            string rName = Regex.Match(obj, @"\bname\s*:\s*""([^""]+)""").Groups[1].Value;
-            string rDesc = ExtractHjsonStr(obj, "desc") ?? "";
-            // Fields can override a register's defaults. Never take the first field's
-            // access as a default for subsequent fields.
-            int fieldsAt = obj.IndexOf("fields", StringComparison.OrdinalIgnoreCase);
-            string metadata = obj;
-            int fieldsStart = fieldsAt >= 0 ? obj.IndexOf('[', fieldsAt) : -1;
-            if (fieldsStart >= 0)
+            // Resolve members within their owning object. A nested extension can
+            // contain name, fields or access keys without becoming a declaration.
+            var root = new HjsonOrigins.Cursor(hjson, file, lightweight: true).Read();
+            void Track(HjsonOrigins.Node node, string path, Func<string, string?> classify)
             {
-                string fieldList = ExtractBalanced(obj, fieldsStart, '[', ']');
-                metadata = obj.Remove(fieldsStart, fieldList.Length + 1);
-            }
-            // The lightweight reader has no expression or array elaborator.
-            // Reject template-only interpretations that would invent reset words.
-            if (Regex.IsMatch(metadata, @"(?:^|[{\n,])\s*""?(?:multireg|resval)""?\s*:"))
-                return (new RegisterBlock(), [new(DiagnosticSeverity.Error, "TR102",
-                    "Use opentitan-full for multiregs and register-level resets.", At(origin))]);
-            bool external = Regex.IsMatch(metadata, @"\bhwext\s*:\s*""?true\b", RegexOptions.IgnoreCase);
-            string regSw = ExtractHjsonStr(metadata, "swaccess") ?? ExtractHjsonBare(metadata, "swaccess") ?? "rw";
-            string regHw = ExtractHjsonStr(metadata, "hwaccess") ?? ExtractHjsonBare(metadata, "hwaccess") ?? "hro";
-            string? regwen = ExtractHjsonStr(obj, "regwen");
-            bool shadowed = Regex.IsMatch(obj, @"\bshadowed\s*:\s*""?true""?", RegexOptions.IgnoreCase);
-
-            // Convert OpenTitan REGWEN register directly into a RegForge lock_until_reset controller!
-            if (regwenNames.Contains(rName))
-            {
-                block.Locks.Add(new LockDef
+                if (map == null) return;
+                foreach (var (key, child) in node.Members)
                 {
-                    Name = rName,
-                    Offset = off,
-                    Mode = LockMode.LockUntilReset,
-                    Description = string.IsNullOrEmpty(rDesc) ? $"OpenTitan REGWEN write-once lock ({rName})" : rDesc
-                });
-                continue;
-            }
-
-            var reg = new RegisterDef
-            {
-                Name = rName, Span = At(origin), IsExternal = external,
-                Offset = off,
-                Width = block.DataWidth,
-                Description = rDesc,
-                Hardening = shadowed ? HardeningKind.Shadow : HardeningKind.None,
-                LockName = string.IsNullOrWhiteSpace(regwen) ? null : regwen
-            };
-
-            int fIdx = obj.IndexOf("fields", StringComparison.OrdinalIgnoreCase);
-            if (fIdx >= 0)
-            {
-                int fArr = obj.IndexOf('[', fIdx);
-                if (fArr >= 0)
-                {
-                    string fBody = ExtractBalanced(obj, fArr, '[', ']');
-                    int fi = 0;
-                    foreach (var (fObj, start) in SplitTopLevelObjects(fBody))
-                    {
-                        var span = At(origin + fArr + 1 + start);
-                        string bitsStr = ExtractHjsonStr(fObj, "bits") ?? "0";
-                        var bp = bitsStr.Split(':');
-                        int msb = int.Parse(bp[0].Trim(), CultureInfo.InvariantCulture);
-                        int lsb = bp.Length > 1 ? int.Parse(bp[1].Trim(), CultureInfo.InvariantCulture) : msb;
-                        string fName = ExtractHjsonStr(fObj, "name") ?? (fi == 0 ? rName : $"FIELD_{fi}");
-                        string fSw = ExtractHjsonStr(fObj, "swaccess") ?? ExtractHjsonBare(fObj, "swaccess") ?? regSw;
-                        string fHw = ExtractHjsonStr(fObj, "hwaccess") ?? ExtractHjsonBare(fObj, "hwaccess") ?? regHw;
-                        if (MapOpenTitanSw(fSw) is not FieldAccess access || MapOpenTitanHw(fHw) is not HwAccess hardware)
-                        {
-                            diags.Add(new(DiagnosticSeverity.Error, "RF212", $"Unsupported OpenTitan access on {rName}.{fName} (sw={fSw}, hw={fHw}).", span));
-                            return (new RegisterBlock(), diags);
-                        }
-                        string fDesc = ExtractHjsonStr(fObj, "desc") ?? "";
-                        // Match a complete literal. Reading just the first digits
-                        // of a reset expression would silently change the value.
-                        var reset = Regex.Match(fObj, @"(?:^|[{\n,])\s*""?resval""?\s*:\s*([^,\r\n}]*)");
-                        string? literal = !reset.Success ? null :
-                            Unquote(reset.Groups[1].Value.Trim());
-                        ulong? resval;
-                        try
-                        {
-                            resval = literal == "x" || literal == null && external
-                                ? null : TranslationRegistry.Number(literal ?? "0");
-                        }
-                        catch (Exception e) when (e is FormatException or OverflowException or ArgumentException)
-                        {
-                            return (new RegisterBlock(), [new(DiagnosticSeverity.Error, "TR102",
-                                $"Invalid reset on {rName}.{fName}. Use opentitan-full for expressions.", span)]);
-                        }
-
-                        reg.Fields.Add(new FieldDef
-                        {
-                            Name = fName, Span = span,
-                            Msb = msb,
-                            Lsb = lsb,
-                            DeclaredHigh = msb,
-                            DeclaredLow = lsb,
-                            Access = access,
-                            HwAccess = hardware,
-                            ResetOrUnknown = resval,
-                            Description = fDesc
-                        });
-                        fi++;
-                    }
+                    string? property = classify(key);
+                    LegacyOrigins.Record(map, path, key, property == null ? hjson[child.Raw].Trim() : "",
+                        child.Key!.Value, property);
                 }
             }
-            block.Registers.Add(reg);
-        }
 
-        return (block, diags);
+            string? Scalar(HjsonOrigins.Node node, string key)
+            {
+                if (node.Get(key) is not { } value) return null;
+                at = value.Key!.Value;
+                return value.Scalar ?? throw new FormatException($"Expected scalar {key}.");
+            }
+
+            block.Name = SanitizeIdent(Scalar(root, "name") ?? "opentitan_ip");
+            block.Span = root.Get("name")?.Key ?? root.Get("registers")?.Key;
+            if (Scalar(root, "regwidth") is { } width) block.DataWidth = int.Parse(width, CultureInfo.InvariantCulture);
+            Track(root, block.Name, key => key switch
+            {
+                "name" or "registers" => key,
+                "regwidth" => "data_width",
+                _ => null
+            });
+            if (root.Get("registers") is not { } registers || registers.Items.Count == 0)
+                return (block, [new(DiagnosticSeverity.Error, "TR100", "Missing or empty OpenTitan registers array.", root.Get("registers")?.Key ?? at)]);
+            // More elaborate addressing requires regtool. Skipping a reserved
+            // slot would give every subsequent register the wrong byte address.
+            var gates = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var item in registers.Items)
+            {
+                foreach (string key in new[] { "multireg", "window", "reserved", "skipto", "resval" })
+                    if (item.Get(key) is { } unsupported)
+                        return (block, [new(DiagnosticSeverity.Error, "TR102", $"Use opentitan-full for {key}.", unsupported.Key)]);
+                if (Scalar(item, "regwen") is { Length: > 0 } enabled) gates.Add(enabled);
+            }
+
+            ulong offset = 0;
+            foreach (var item in registers.Items)
+            {
+                string name = Scalar(item, "name") ?? throw new FormatException("Missing register name.");
+                var declaration = at;
+                var word = new RegisterDef
+                {
+                    Name = name, Span = declaration, Width = block.DataWidth, Offset = offset,
+                    Description = Scalar(item, "desc") ?? "",
+                    IsExternal = bool.Parse(Scalar(item, "hwext") ?? "false"),
+                    Hardening = bool.Parse(Scalar(item, "shadowed") ?? "false") ? HardeningKind.Shadow : HardeningKind.None,
+                    LockName = Scalar(item, "regwen")
+                };
+                offset += (ulong)block.ByteWidth;
+                Track(item, name, key => key switch
+                {
+                    "name" or "fields" => key,
+                    "hwext" => "external",
+                    "shadowed" => "hardening",
+                    "regwen" => "lock",
+                    "swaccess" => "sw",
+                    "hwaccess" => "hw",
+                    "desc" => "description",
+                    _ => null
+                });
+                foreach (var child in item.Get("fields")?.Items ?? [])
+                {
+                    string label = Scalar(child, "name") ?? (word.Fields.Count == 0 ? name : $"FIELD_{word.Fields.Count}");
+                    string path = name + "." + label;
+                    string[] range = (Scalar(child, "bits") ?? "0").Split(':');
+                    if (range.Length > 2) throw new FormatException($"Invalid bits on {path}.");
+                    int msb = int.Parse(range[0], CultureInfo.InvariantCulture);
+                    int lsb = int.Parse(range[^1], CultureInfo.InvariantCulture);
+                    string sw = Scalar(child, "swaccess") ?? Scalar(item, "swaccess") ?? "rw";
+                    string hw = Scalar(child, "hwaccess") ?? Scalar(item, "hwaccess") ?? "hro";
+                    SourceSpan? Origin(string key) => (child.Get(key) ?? item.Get(key))?.Key;
+                    Track(child, path, key => key switch
+                    {
+                        "name" => key,
+                        "bits" => "mask",
+                        "swaccess" => "sw",
+                        "hwaccess" => "hw",
+                        "resval" => "reset",
+                        "desc" => "description",
+                        _ => null
+                    });
+                    if (map != null)
+                    {
+                        if (Origin("swaccess") is { } software) map.PropertyLocations[(path, "sw")] = software;
+                        if (Origin("hwaccess") is { } hardware) map.PropertyLocations[(path, "hw")] = hardware;
+                    }
+                    if (MapOpenTitanSw(sw) is not FieldAccess access || MapOpenTitanHw(hw) is not HwAccess hwAccess)
+                        return (block, [new(DiagnosticSeverity.Error, "RF212", $"Unsupported OpenTitan access on {path} (sw={sw}, hw={hw}).",
+                            Origin(MapOpenTitanSw(sw) == null ? "swaccess" : "hwaccess") ?? declaration)]);
+                    string? reset = Scalar(child, "resval");
+                    ulong? value = reset == "x" || reset == null && word.IsExternal ? null : TranslationRegistry.Number(reset ?? "0");
+                    word.Fields.Add(new FieldDef
+                    {
+                        Name = label, Span = child.Get("name")?.Key ?? child.Get("bits")?.Key ?? declaration,
+                        Msb = msb, Lsb = lsb, DeclaredHigh = msb, DeclaredLow = lsb,
+                        Access = access, HwAccess = hwAccess, ResetOrUnknown = value,
+                        Description = Scalar(child, "desc") ?? ""
+                    });
+                }
+
+                if (!gates.Contains(name)) block.Registers.Add(word);
+                else
+                {
+                    if (map != null)
+                    {
+                        // This profile reduces the REGWEN register to a lock. A
+                        // general-purpose register must not silently disappear.
+                        if (word.Fields.Count != 1 || word.Fields[0] is not { Lsb: 0, Msb: 0, Access: FieldAccess.W0c, ResetOrUnknown: 1 })
+                            map.Losses.Add(new(name, "fields", hjson[item.Get("fields")?.Raw ?? (0..0)], "lock_until_reset")
+                            { Location = item.Get("fields")?.Key ?? declaration });
+                    }
+                    block.Locks.Add(new LockDef
+                    {
+                        Name = name, Span = declaration, Offset = word.Offset, Mode = LockMode.LockUntilReset,
+                        Description = string.IsNullOrEmpty(word.Description) ? $"OpenTitan REGWEN write-once lock ({name})" : word.Description
+                    });
+                }
+            }
+            return (block, []);
+        }
+        catch (Exception e) when (e is FormatException or OverflowException or ArgumentException or System.Text.Json.JsonException)
+        {
+            return (block, [new(DiagnosticSeverity.Error, "TR102",
+                $"Invalid lightweight OpenTitan input. Use opentitan-full for expressions. {e.Message}", at)]);
+        }
     }
 
     // =========================================================================
@@ -526,11 +546,14 @@ public static class UtilityTranslators
         // bus convention requires a declared user-defined property (UDP).
         if (block.BusEndian != block.Endian)
             sb.AppendLine("property rf_bus_big { type = boolean; component = addrmap; };");
+        bool emitBuses = !block.Buses.SequenceEqual([BusProtocol.Direct, BusProtocol.Axi4Lite]);
+        if (emitBuses) sb.AppendLine("property rf_buses { type = string; component = addrmap; };");
         // SystemRDL paritycheck is a field property. Preserve register scope
         // and polarity with the declared extension understood by the native reader.
         if (block.Registers.Any(r => r.Hardening != HardeningKind.None))
             sb.AppendLine("property rf_hardening { type = string; component = reg; };");
         sb.AppendLine($"addrmap {block.Name} {{");
+        if (emitBuses) sb.AppendLine($"    rf_buses = \"{string.Join(",", block.Buses)}\";");
         sb.AppendLine(block.Endian == Endianness.Big ? "    bigendian;" : "    littleendian;");
         if (block.BusEndian != block.Endian)
             sb.AppendLine(block.BusEndian == Endianness.Big ? "    rf_bus_big = true;" : "    rf_bus_big = false;");
@@ -615,8 +638,8 @@ public static class UtilityTranslators
             string mode = "r_w";
             foreach (var f in r.Fields)
             {
-                if (f.Access != r.Fields[0].Access || f.HwAccess != InferHwFromAccess(f.Access))
-                    throw AccessLoss("hdl-registers", r, f, hardware: f.Access == r.Fields[0].Access);
+                if (f.Access != r.Fields[0].Access)
+                    throw AccessLoss("hdl-registers", r, f);
                 mode = f.Access switch
                 {
                     FieldAccess.Ro => "r",
@@ -625,6 +648,9 @@ public static class UtilityTranslators
                     FieldAccess.W1p => "wpulse",
                     _ => throw AccessLoss("hdl-registers", r, f)
                 };
+                // Only compare inferred hardware after the software mode is encodable.
+                if (f.HwAccess != InferHwFromAccess(f.Access))
+                    throw AccessLoss("hdl-registers", r, f, hardware: true);
             }
             sb.AppendLine($"[{r.Name.ToLowerInvariant()}]");
             sb.AppendLine($"mode = \"{mode}\"");
@@ -725,53 +751,6 @@ public static class UtilityTranslators
         "none" => HwAccess.None,
         _ => null
     };
-
-    private static string? ExtractHjsonStr(string text, string key)
-    {
-        var m = Regex.Match(text, $@"\b{key}\s*:\s*""([^""]*)""");
-        return m.Success ? m.Groups[1].Value : null;
-    }
-
-    private static string? ExtractHjsonBare(string text, string key)
-    {
-        var m = Regex.Match(text, $@"\b{key}\s*:\s*([0-9A-Za-z_]+)");
-        return m.Success ? m.Groups[1].Value : null;
-    }
-
-    private static string ExtractBalanced(string text, int openIdx, char openCh, char closeCh)
-    {
-        int depth = 0;
-        bool inStr = false;
-        for (int i = openIdx; i < text.Length; i++)
-        {
-            char c = text[i];
-            if (c == '"' && (i == 0 || text[i - 1] != '\\')) inStr = !inStr;
-            if (inStr) continue;
-            if (c == openCh) depth++;
-            else if (c == closeCh)
-            {
-                depth--;
-                if (depth == 0) return text[(openIdx + 1)..i];
-            }
-        }
-        return text[(openIdx + 1)..];
-    }
-
-    private static List<(string Body, int Start)> SplitTopLevelObjects(string body)
-    {
-        var list = new List<(string Body, int Start)>();
-        int depth = 0, start = -1;
-        bool inStr = false;
-        for (int i = 0; i < body.Length; i++)
-        {
-            char c = body[i];
-            if (c == '"' && (i == 0 || body[i - 1] != '\\')) inStr = !inStr;
-            if (inStr) continue;
-            if (c == '{') { if (depth == 0) start = i; depth++; }
-            else if (c == '}') { depth--; if (depth == 0 && start >= 0) { list.Add((body[start..(i + 1)], start)); start = -1; } }
-        }
-        return list;
-    }
 
     private static string StripTomlComment(string s)
     {

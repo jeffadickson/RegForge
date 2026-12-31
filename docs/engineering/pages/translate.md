@@ -85,7 +85,10 @@ dotnet $cli translate "$examples/nested.svd" --to ipxact -o "$out/timers.ipxact.
 if ($LASTEXITCODE) { throw 'SVD import failed' }
 dotnet $cli translate "$examples/nested.ipxact.xml" --to exchange -o "$out/timers.exchange.json"
 if ($LASTEXITCODE) { throw 'IP-XACT import failed' }
-dotnet $cli translate "$out/timers.exchange.json" --to svd -o "$out/timers.svd"
+# Inspect the three range losses before approving this example only.
+dotnet $cli translate "$out/timers.exchange.json" --to svd
+if (!$LASTEXITCODE) { throw 'Expected unrepresentable IP-XACT ranges' }
+dotnet $cli translate "$out/timers.exchange.json" --to svd --allow-loss -o "$out/timers.svd"
 if ($LASTEXITCODE) { throw 'SVD export failed' }
 ```
 
@@ -101,6 +104,8 @@ The `exchange` target is a versioned RegForge interchange document. It stores th
 | CMSIS-SVD | Import devices, peripherals, clusters, registers, and fields. Defaults flow to descendants. | Byte addressing, sibling derivedFrom, bounded zero-based dimensions and constant offsets. Unsupported overrides and unknown reset bits require review. |
 | IP-XACT | Use a 1685-2014 component containing a single memoryMap with named address blocks and nested register files. | Numeric, byte-addressed offsets. Each register can be at most 64 bits. Mixed bus widths, conditional semantics and 2022 namespace input are outside this profile. |
 | OpenTitan | Select `--from reggen-json` for upstream canonical JSON or `--from opentitan-full --tool ABSOLUTE_EXECUTABLE` for an executable regtool supporting `-j`. | Select a named interface with `--top`. Supports reserved slots, skipto, power-of-two windows and numeric multiregs. Compact arrays share a write enable and have one field per element. Noncompact arrays can use indexed one-bit REGWEN controls. Field reset `x` survives exchange. Unresolved expressions fail. Extension values and REGWEN metadata do not implement REGWEN hardware. |
+
+Exchange v1 accepts the optional keys `buses`, `addr_width` and `addr_stride`. Older documents use the original Direct and Axi4Lite bus list, a 32-bit address width and the inferred natural stride. An explicit stride counts bytes. Bus entries use RegForge protocol names. Select at least one bus and list each name once. SystemRDL export declares the string property `rf_buses` on the root address map for a nondefault bus list. For example, `rf_buses = "Direct";` selects a direct-only interface. Both native and upstream readers restore this choice. The separate `rf_bus_big` property specifies bus byte order.
 
 The exchange profile also records commit and snapshot group names, logical wide-register names, total bits and word indices. A target that drops these features reports a loss for each affected word.
 
@@ -307,7 +312,7 @@ OpenTitanDecodeTests uses the pinned regtool RTL for rfprobe.hjson. It extracts 
 
 ## Trace translation losses and audit package ports
 
-The reference importer uses regtool for semantic validation. Source locations refer back to the original Hjson, including multireg templates and named interrupt and alert declarations where identifiable. If the original location is ambiguous, check the reported property path. A generated position cannot stand in for the original token. For a strict CSV export, check the access and window diagnostics before expecting an output file.
+The reference importer uses regtool for semantic validation. Source locations refer back to the original Hjson, including multireg templates and named interrupt and alert declarations where identifiable. When regtool supplies a property that cannot be linked to a unique Hjson token, the filename `generated:<input>#regtool-j` identifies the line and column in the generated JSON. Use the same regtool version and options to reproduce it. For a strict CSV export, check the access and window diagnostics before expecting an output file.
 
 For channels.rfg the independent port list covers 28 pins, including 19 AXI signals. Run `dotnet test tests/RegForge.Tests -c Release --filter FullyQualifiedName~PlatformDesignerTests` to compare the generated Tcl with the list. Run the vendor import probe in the example instructions to test the installed catalog. A static match alone leaves vendor acceptance open.
 
@@ -349,7 +354,7 @@ if (!$LASTEXITCODE -or (Test-Path -LiteralPath $output)) { throw 'Expected a wit
 
 Expect a loss on CTRL.owner at line 4, column 13. On line 5, CTRL.MODE.label begins at column 18 and CTRL.MODE.owner at 34. Text positions are one-based, counting UTF-16 code units for columns. The JSON index reads the actual property tokens, including escaped keys, before any names are flattened. Reopening an exchange file identifies that file as the source. Its contents cannot override the diagnostic URI. The opt-in SystemRDL compiler can report the original declaration in an included source file. Only the temporary root input is mapped back to the caller's source identifier.
 
-Extension readers can register a precise `SourceSpan` in `ExchangeMap.PropertyLocations[(path, property)]`. An existing explicit loss location takes precedence. Otherwise the registry looks up the property token and falls back to a declaration span on both normal and exceptional export paths. The native TOML, YAML and lightweight OpenTitan readers provide declaration positions. For CSV or XLSX the row can identify the declaration. Some formats lack exact origins. In particular, `regtool -j` can synthesize registers without reporting their positions in the original Hjson. Use `reggen-json` to inspect the locations within a saved regtool result.
+Extension readers can register a precise `SourceSpan` in `ExchangeMap.PropertyLocations[(path, property)]`. An existing explicit loss location takes precedence. Otherwise the registry looks up the property token and falls back to a declaration span on both normal and exceptional export paths. The TOML, YAML and lightweight OpenTitan readers track individual keys within their supported profiles. An extension that cannot supply either a token or a declaration should leave the position unknown. Use `reggen-json` to inspect positions in a saved regtool result.
 
 ### Check every registered direction
 
@@ -398,3 +403,26 @@ For a CSV loss, read `Location.Line` as the logical record number, counting the 
 In [located.csv](https://github.com/jeffadickson/RegForge/blob/main/examples/interchange/located.csv), both CTRL and MIRROR lose parity protection in the compact CSV output. Both diagnostics point to record 2, column 10. MIRROR.DIV gets its units from CTRL.DIV at record 3, column 9. Review the template before editing it because changes affect both registers.
 
 When a writer rejects an access mode, RF212 names the software and hardware modes together. The location identifies the rejected operand when the input supplies that cell. A missing explicit value can fall back to the declaration. Allowing loss cannot make an unsupported access mode encodable.
+
+## Review a conversion before publishing it
+
+Start with [loss-review.rfg](https://github.com/jeffadickson/RegForge/blob/main/examples/interchange/loss-review.rfg). COUNT saturates, and LIMIT has a periodic scrub interval of eight cycles. Run `regforge translate examples/interchange/loss-review.rfg --to exchange` from the checkout. Six JSON records go to standard error. TR201 withholds the converted map. If you specify an existing destination with `-o`, strict rejection leaves its bytes unchanged.
+
+| Source | What the exchange reader would see |
+| --- | --- |
+| COUNT.kind and COUNT.saturate | An ordinary register without the saturating counter behavior |
+| COUNT.VALUE.format | No u16 display format |
+| LIMIT.scrub, LIMIT.scrub_mode and LIMIT.scrub_period | Scrubbing disabled, with no periodic schedule |
+
+The strict comparison decodes the output in memory. It checks register and field semantics, clock domains, locks, enumerations, invariants and implementation settings such as reset style, bus choices, UART timing and clock crossings. Equal declaration counts can hide different values. An IP-XACT range extending past the final word also matters. In `nested.ipxact.xml`, converting to SVD loses the extra space reserved by TIMER and both CHANNEL instances. The register offsets still agree. A range equal to the footprint inferred from the last word needs no extra approval.
+
+The three output-only platform formats describe an address window or an integration recipe. Their contracts do not include a round trip of the whole register model. The loss gate still applies to reported input omissions and hardware packaging still rejects an unimplemented REGWEN gate.
+
+### Read the source location
+
+- Follow the path to the affected object and the location to its declaration. Inherited or expanded properties can share one source location. Cameo-Reg reports unconsumed named arguments such as `reg.owner`. Native RDL reports unsupported scalar assignments in the enclosing scope. HDL annotations reject unknown or duplicate options.
+- A JSON extension key can share a spelling with an access mode. The two positions stay separate. Use the exchange `properties` bag for application metadata. Unknown structural members produce a loss. A duplicate key or a mix of nested RDL access and flat access fails even with approval.
+- XML readers report unrecognized elements and attributes at their owning scope. Vendor extension containers are opaque. A private tag inside one cannot act as a register declaration. Schema validation remains a separate check.
+- Use the documented subsets of YAML, TOML and lightweight OpenTitan. Use `opentitan-full` for address directives, multiregs and register-wide resets. Generated manifest hashes and redundant formatting mirrors are report data.
+
+Review the original and replacement values before using `--allow-loss`. Approval retains the same ledger and permits the representable output. It cannot resolve an unknown numeric reset, malformed document or unencodable access mode. Keep the original file as the hardware source when a reduced map omits behavior.

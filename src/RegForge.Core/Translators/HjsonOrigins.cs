@@ -47,7 +47,13 @@ internal sealed class HjsonOrigins
         catch (Exception ex) when (ex is FormatException or JsonException) { return null; }
     }
 
-    internal void TrackBlock(ExchangeMap map) => _root.Track(map, map.Block.Name);
+    internal void TrackBlock(ExchangeMap map)
+    {
+        map.Block.Span = _root.Get("name")?.Key ?? map.Block.Span;
+        _root.Track(map, map.Block.Name);
+        if (_root.Get("regwidth")?.Key is { } width)
+            map.PropertyLocations[(map.Block.Name, "data_width")] = width;
+    }
 
     internal void TrackWindow(ExchangeMap map, string path, string? name)
     {
@@ -82,6 +88,10 @@ internal sealed class HjsonOrigins
 
         word.Span = node.Get("name")?.Key;
         node.Track(map, word.Name);
+        if (node.Get("shadowed")?.Key is { } shadow)
+            map.PropertyLocations[(word.Name, "hardening")] = shadow;
+        if (node.Get("hwext")?.Key is { } external)
+            map.PropertyLocations[(word.Name, "external")] = external;
         if (multiple && node.Get("regwen")?.Key is { } gate)
             map.PropertyLocations[(word.Name, "regwen_template")] = gate;
 
@@ -98,26 +108,41 @@ internal sealed class HjsonOrigins
             field.Span = item.Get("name")?.Key ?? item.Get("bits")?.Key;
             item.Track(map, path);
             if ((item.Get("swaccess") ?? node.Get("swaccess"))?.Key is { } access)
-                map.PropertyLocations[(path, "access")] = access;
+                map.PropertyLocations[(path, "sw")] = map.PropertyLocations[(path, "access")] = access;
+            if ((item.Get("hwaccess") ?? node.Get("hwaccess"))?.Key is { } hardware)
+                map.PropertyLocations[(path, "hw")] = hardware;
+            if ((item.Get("resval") ?? node.Get("resval"))?.Key is { } reset)
+                map.PropertyLocations[(path, "reset")] = reset;
+            if (item.Get("bits")?.Key is { } bits)
+                map.PropertyLocations[(path, "mask")] = bits;
         }
     }
 
-    private sealed class Node(SourceSpan? key)
+    internal sealed class Node(SourceSpan? key)
     {
         internal SourceSpan? Key => key;
         internal string? Name;
+        // The lightweight reader consumes this same syntax tree. Raw ranges
+        // preserve object-valued extension payloads without copying subtrees.
+        internal string? Scalar;
+        internal Range Raw;
         internal readonly List<Node> Items = [];
         internal readonly Dictionary<string, Node> Members = new(StringComparer.Ordinal);
         internal Node? Get(string name) => Members.GetValueOrDefault(name);
         internal void Track(ExchangeMap map, string path)
         {
             foreach (var (name, child) in Members)
-                if (child.Key is { } token) map.PropertyLocations[(path, name)] = token;
+                if (child.Key is { } token)
+                {
+                    map.PropertyLocations[(path, name)] = token;
+                    if (map.MetadataLocations.ContainsKey((path, name)))
+                        map.MetadataLocations[(path, name)] = token;
+                }
         }
     }
 
     // One-based UTF-16 coordinates. CRLF counts as a single break.
-    private sealed class Cursor(string text, string source)
+    internal sealed class Cursor(string text, string source, bool lightweight = false)
     {
         private int _offset, _line = 1, _start;
         private char Current => _offset < text.Length ? text[_offset] : '\0';
@@ -171,7 +196,14 @@ internal sealed class HjsonOrigins
                 Skip();
                 if (Current != ':' || !parent.Members.TryAdd(key, child)) throw new FormatException();
                 Advance();
+                Skip();
+                int start = _offset;
                 string? value = Value(child, depth + 1);
+                if (lightweight)
+                {
+                    child.Scalar = value;
+                    child.Raw = start.._offset;
+                }
                 if (key == "name") parent.Name = value;
                 Skip();
             }
@@ -208,7 +240,7 @@ internal sealed class HjsonOrigins
                 _offset += 3;
                 while (!Starts("'''")) Advance();
                 _offset += 3;
-                return "";
+                return lightweight ? text[(begin + 3)..(_offset - 3)] : "";
             }
             if (Current is '"' or '\'')
             {
@@ -231,7 +263,7 @@ internal sealed class HjsonOrigins
                 if (!key && (Current is ',' or '}' or ']' or '#' || Starts("//") || Starts("/*")))
                 {
                     var prefix = text.AsSpan(begin, _offset - begin).Trim();
-                    if (prefix is "true" or "false" or "null" ||
+                    if (lightweight || prefix is "true" or "false" or "null" ||
                         double.TryParse(prefix, System.Globalization.NumberStyles.Float,
                             System.Globalization.CultureInfo.InvariantCulture, out _)) break;
                     while (Current is not ('\0' or '\r' or '\n')) Advance();

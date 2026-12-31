@@ -85,6 +85,9 @@ public sealed class HjsonOriginTests
         var registry = TranslationRegistry.Standard();
         var map = registry.Read("opentitan-full", input, options);
         var words = map.Block.Registers.ToDictionary(r => r.Name);
+        Assert.Equal(new SourceSpan(Uri, 3, 3), map.Block.Span);
+        Assert.Equal(new SourceSpan(Uri, 19, 7), map.PropertyLocations[("CTRL_SHADOWED.MODE", "sw")]);
+        Assert.Equal(new SourceSpan(Uri, 19, 23), map.PropertyLocations[("CTRL_SHADOWED.MODE", "hw")]);
         Assert.Equal(new SourceSpan(Uri, 9, 3), words["INTR_STATE"].Span);
         Assert.Equal(new SourceSpan(Uri, 9, 21), Assert.Single(words["INTR_ENABLE"].Fields).Span);
         Assert.Equal(new SourceSpan(Uri, 10, 3), words["ALERT_TEST"].Span);
@@ -96,6 +99,9 @@ public sealed class HjsonOriginTests
         var result = registry.Translate(input, "opentitan-full", "csv", options);
         Assert.Null(result.Output);
         Assert.Equal(new SourceSpan(Uri, 28, 6), result.Losses.Single(l => l.Property == "window").Location);
+        // Upstream creates INTR_STATE.hwqe. Its only token is in regtool -j, never line 20 of the Hjson.
+        Assert.Equal(new SourceSpan($"generated:{Uri}#regtool-j", 20, 7),
+            result.Losses.Single(l => l.Path == "INTR_STATE" && l.Property == "hwqe").Location);
         Assert.Equal(new SourceSpan(Uri, 19, 40),
             result.Losses.Single(l => l.Property == "regwen" && l.Path == "CTRL_SHADOWED").Location);
     }

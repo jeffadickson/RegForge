@@ -47,9 +47,32 @@ public sealed class ExchangeTests
         Assert.Empty(SemanticRegisterCheck.Compare(svd, ip));
     }
 
+    [Fact]
+    public void SvdKeepsWordsButDropsDeclaredIpXactApertures()
+    {
+        string xml = Example("nested.ipxact.xml");
+        var strict = ConvertMap("ipxact", "svd", xml, new("timer.xml"));
+        Assert.Null(strict.Output);
+        Assert.StartsWith("TR201", strict.Error);
+        Assert.Equal(3, strict.Losses.Count);
+        var region = Assert.Single(strict.Losses, l => l.Path == "TIMER");
+        Assert.Equal(new TranslationLoss("TIMER", "range", "64", "<missing>")
+            { Location = new("timer.xml", 13, 10) }, region);
+        foreach (string path in new[] { "TIMER.CHANNEL_0", "TIMER.CHANNEL_1" })
+            Assert.Equal(new SourceSpan("timer.xml", 19, 12), strict.Losses.Single(l => l.Path == path).Location);
+        var accepted = ConvertMap("ipxact", "svd", xml, new("timer.xml", AllowLoss: true));
+        Assert.True(accepted.Success, accepted.Error);
+        Assert.Equal(strict.Losses, accepted.Losses);
+        Assert.Equal(new ulong[] { 0x108, 0x118 }, Read("svd", accepted.Output!).Block.Registers.Select(r => r.Offset));
+        var exchange = ConvertMap("ipxact", "exchange", xml);
+        var replay = ConvertMap("exchange", "svd", exchange.Output!, new("timer.json"));
+        Assert.Null(replay.Output);
+        Assert.Equal(3, replay.Losses.Count);
+        Assert.All(replay.Losses, loss => Assert.Equal("timer.json", loss.Location?.File));
+    }
+
     [Theory]
     [InlineData("svd", "ipxact", "nested.svd")]
-    [InlineData("ipxact", "svd", "nested.ipxact.xml")]
     [InlineData("ipxact", "exchange", "nested.ipxact.xml")]
     [InlineData("csv", "ipxact", "channels.csv")]
     [InlineData("csv", "csv", "channels.csv")]
@@ -341,8 +364,9 @@ public sealed class ExchangeTests
         string ip = Environment.GetEnvironmentVariable("REGFORGE_IPXACT_XSD")!;
         var forward = ConvertMap("svd", "ipxact", Example("nested.svd"), new(InputSchema: svd, Schema: ip));
         Assert.True(forward.Success, forward.Error);
-        var reverse = ConvertMap("ipxact", "svd", Example("nested.ipxact.xml"), new(InputSchema: ip, Schema: svd));
+        var reverse = ConvertMap("ipxact", "svd", Example("nested.ipxact.xml"), new(InputSchema: ip, Schema: svd, AllowLoss: true));
         Assert.True(reverse.Success, reverse.Error);
+        Assert.Equal(3, reverse.Losses.Count(l => l.Property == "range"));
         var bad = ConvertMap("svd", "ipxact", Example("nested.svd").Replace("1.3\"", "not-a-decimal\""), new(InputSchema: svd));
         Assert.False(bad.Success);
     }

@@ -1875,3 +1875,14 @@ For CSV and XLSX input, loss diagnostics for explicit register policies and fiel
 COMMENT: >>>
 Inferred from G63. RegisterRows.Read, UtilityTranslators.AccessLoss and TranslationRegistry.Translate. See RowOriginTests, examples/interchange/located.csv, engineering/pages/translate.md and evidence.md.
 <<<
+
+[REQUIREMENT]
+UID: RF-EXCHANGE-LOSS-GATE
+STATUS: Draft
+TITLE: Diagnose omitted properties before publishing a translation
+STATEMENT: >>>
+G63. For the supported register interchange profiles, report each unsupported input property or changed register semantic with its path, property, source value, replacement and available source token or owning declaration. Distinguish generated evaluator coordinates from original source. Strict conversion shall withhold output before publication. Explicit approval shall preserve diagnostics and shall not authorize malformed input, ambiguous assignments or unrepresentable operations.
+<<<
+COMMENT: >>>
+Inferred from RF-EXCHANGE-LOSS and issue 79. TranslationRegistry, CameoRegParser, LegacyOrigins, NativeOrigins, ReferenceInterchange, RegisterXml and SemanticRegisterCheck. Verify with LossBoundaryTests, PolicyLossTests, ReferenceOriginTests, LegacyOriginTests, NativePropertyTests, TranslationMatrixTests, TranslationFuzzTests and ExchangeTests. See examples/interchange/loss-review.rfg, qualification.md and engineering/pages/translate.md and evidence.md.
+<<<

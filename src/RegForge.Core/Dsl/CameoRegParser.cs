@@ -37,6 +37,32 @@ public sealed partial class CameoRegParser
         string file = "<input>",
         Dictionary<string, ulong>? paramOverrides = null,
         HashSet<string>? visitedImports = null, Packing.PackingSession? packing = null, IReadOnlyDictionary<string,string>? buffers = null)
+        => ParseCore(source, file, paramOverrides, visitedImports, packing, buffers, null);
+
+    // Translation asks the parser which assignments were actually consumed. Ordinary
+    // compilation retains its existing diagnostics and does not allocate a ledger.
+    internal sealed class TranslationTrace
+    {
+        internal List<(string Property, string Value, SourceSpan Span)> Omissions { get; } = [];
+        internal Dictionary<SourceSpan, Dictionary<string, SourceSpan>> Keys { get; } = [];
+        internal void Record(SourceSpan declaration, string key, SourceSpan token)
+        {
+            if (!Keys.TryGetValue(declaration, out var keys)) Keys.Add(declaration, keys = []);
+            keys[key.ToLowerInvariant()] = token;
+        }
+    }
+
+    internal static (RegisterBlock Block, List<Diagnostic> Diagnostics) ParseForTranslation(
+        string source, string file, TranslationTrace trace)
+        => ParseCore(source, file, null, null, null, null, trace);
+
+    private TranslationTrace? _trace;
+    private readonly List<Arguments> _tracked = [];
+
+    private static (RegisterBlock Block, List<Diagnostic> Diagnostics) ParseCore(
+        string source, string file, Dictionary<string, ulong>? paramOverrides,
+        HashSet<string>? visitedImports, Packing.PackingSession? packing,
+        IReadOnlyDictionary<string,string>? buffers, TranslationTrace? trace)
     {
         var diagnostics = new List<Diagnostic>();
         var lexer = new CameoRegLexer(source, file);
@@ -47,11 +73,65 @@ public sealed partial class CameoRegParser
         var parser = new CameoRegParser(tokens, diagnostics, file, paramOverrides, visited);
         parser._buffers = buffers;
         parser._packing = packing ?? new();
+        parser._trace = trace;
         var block = parser.ParseDocument();
+        if (trace != null)
+            foreach (var args in parser._tracked)
+                foreach (var (key, origin) in args.Pending!)
+                    trace.Omissions.Add((args.Name + "." + key, origin.Value, origin.Span));
         return (block, diagnostics);
     }
 
-    private sealed record Attr(string Name, Dictionary<string, AttrVal> Args, SourceSpan Span);
+    private sealed record Attr(string Name, Arguments Args, SourceSpan Span);
+
+    // Named lookups consume a specific argument. Banner and packing handlers
+    // enumerate the full set and perform their own key dispatch.
+    private sealed class Arguments(string name, TranslationTrace? trace)
+    {
+        private readonly Dictionary<string, AttrVal> _values = new(StringComparer.OrdinalIgnoreCase);
+        public string Name => name;
+        public Dictionary<string, (string Value, SourceSpan Span)>? Pending { get; } =
+            trace == null ? null : new(StringComparer.OrdinalIgnoreCase);
+        public void Bind(SourceSpan declaration, string prefix = "")
+        {
+            if (Pending != null)
+                foreach (var (key, origin) in Pending)
+                    trace!.Record(declaration, prefix + key, origin.Span);
+        }
+        public bool TryAdd(string key, AttrVal value) => _values.TryAdd(key, value);
+        public bool ContainsKey(string key) => _values.ContainsKey(key);
+        public bool TryGetValue(string key, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out AttrVal? value)
+        {
+            if (!_values.TryGetValue(key, out value)) return false;
+            if (Pending != null && Pending.Remove(key, out var source))
+            {
+                // A successful key lookup with the wrong value type would make
+                // the handler silently retain its fallback (e.g. external="true").
+                bool valid = key switch
+                {
+                    "auto_health" or "cdc_bridge" or "enable" or "scrub" or "external" or "irq" or
+                        "strobe" or "saturate" or "mailbox_commit" => value.BoolVal.HasValue,
+                    "name" or "desc" or "version" or "bus" or "endian" or "bus_endian" or "bit_order" or
+                        "vendor" or "reset" or "bit_packing" or "domain" or "mode" or "key_ascii" or
+                        "commit_group" or "snapshot_group" or "hardening" or "scrub_mode" or "lock" or
+                        "protected_by" or "read_when" or "write_when" or "index_by" or "indexed_bank" or
+                        "cdc" or "mailbox_group" or "alias_of" or "kind" or "units" or "enum" => value.StrVal != null,
+                    "write_mask" => value.BoolVal.HasValue || value.StrVal != null,
+                    "keys" or "key_bytes" => value.IntList != null,
+                    "freq_mhz" or "freq" or "unlock_timeout" or "unlock_timeout_ms" or "unlock_timeout_s" or
+                        "seq_timeout" or "seq_timeout_ms" or "seq_timeout_us" => value.FloatVal.HasValue,
+                    _ => value.IntVal.HasValue && !value.BoolVal.HasValue
+                };
+                if (!valid) throw new InvalidDataException($"Invalid value for {Name}.{key} at {source.Span}.");
+            }
+            return true;
+        }
+        public Dictionary<string, AttrVal>.Enumerator GetEnumerator()
+        {
+            Pending?.Clear();
+            return _values.GetEnumerator();
+        }
+    }
 
     private sealed record AttrVal(
         string? StrVal = null,
@@ -113,14 +193,19 @@ public sealed partial class CameoRegParser
         {
             var span = Next().Span;
             var nameTok = Expect(TokenKind.Ident, "attribute name");
-            var args = new Dictionary<string, AttrVal>(StringComparer.OrdinalIgnoreCase);
+            var args = new Arguments(nameTok.Text, _trace);
+            if (_trace != null) _tracked.Add(args);
             if (Match(TokenKind.LParen))
             {
                 while (!Check(TokenKind.RParen) && !Check(TokenKind.Eof))
                 {
                     var keyTok = Expect(TokenKind.Ident, "attribute argument name");
                     Expect(TokenKind.Equals, "'='");
-                    if (!args.TryAdd(keyTok.Text, ParseAttrValue(block)))
+                    int start = _idx;
+                    var argument = ParseAttrValue(block);
+                    if (_trace != null)
+                        args.Pending![keyTok.Text] = (string.Concat(_tokens.GetRange(start, _idx - start).Select(t => t.Text)), keyTok.Span);
+                    if (!args.TryAdd(keyTok.Text, argument))
                         _diagnostics.Add(new(DiagnosticSeverity.Error, "AUD001", $"Duplicate attribute argument '{keyTok.Text}'.", keyTok.Span));
                     if (!Match(TokenKind.Comma)) break;
                 }
@@ -251,6 +336,10 @@ public sealed partial class CameoRegParser
             pendingDoc = ConsumeDocComments();
 
         block.Description = pendingDoc;
+        // Bind before the handlers consume keys. The block name follows the attributes.
+        var blockName = _idx + 1 < _tokens.Count ? _tokens[_idx + 1].Span : Cur.Span;
+        foreach (var attr in pendingAttrs)
+            attr.Args.Bind(blockName, attr.Name == "uart_debug" ? "uart_" : "");
         ApplyBlockAttributes(block, pendingAttrs);
 
         if (CheckIdent("block") || CheckIdent("regblock"))
@@ -298,7 +387,7 @@ public sealed partial class CameoRegParser
 
         block.Imports.Add(rawPath);
         string src = _buffers != null && _buffers.TryGetValue(fullPath, out var edited) ? edited : File.ReadAllText(fullPath);
-        var (imported, impDiags) = Parse(src, fullPath, _paramOverrides, _visitedImports, buffers: _buffers);
+        var (imported, impDiags) = ParseCore(src, fullPath, _paramOverrides, _visitedImports, null, _buffers, _trace);
         block.ImportEdges.AddRange(imported.ImportEdges);
         _diagnostics.AddRange(impDiags);
 
@@ -999,6 +1088,7 @@ public sealed partial class CameoRegParser
     {
         Next(); // 'reg'
         var nameTok = Expect(TokenKind.Ident, "register name");
+        regAttr?.Args.Bind(nameTok.Span);
         var reg = new RegisterDef
         {
             Name = nameTok.Text,
@@ -1186,6 +1276,7 @@ public sealed partial class CameoRegParser
 
         Expect(TokenKind.Colon, "':'");
         var accTok = Expect(TokenKind.Ident, "field access mode");
+        _trace?.Record(nameTok.Span, "sw", accTok.Span);
         field.Access = ParseFieldAccess(accTok.Text, accTok.Span);
 
         // Sensible default HW access based on SW access
@@ -1231,6 +1322,7 @@ public sealed partial class CameoRegParser
             var keyTok = Expect(TokenKind.Ident, "field modifier key");
             Expect(TokenKind.Equals, "'='");
             string key = keyTok.Text.ToLowerInvariant();
+            _trace?.Record(nameTok.Span, key == "sw_strobe" ? "strobe" : key, keyTok.Span);
             if (!modifiers.Add(key == "sw_strobe" ? "strobe" : key))
                 _diagnostics.Add(new(DiagnosticSeverity.Error, "AUD001", $"Duplicate field modifier '{key}'.", keyTok.Span));
             switch (key)
@@ -1316,6 +1408,7 @@ public sealed partial class CameoRegParser
         {
             if (a.Name.Equals("field", StringComparison.OrdinalIgnoreCase))
             {
+                a.Args.Bind(nameTok.Span);
                 if (a.Args.TryGetValue("units", out var u) && u.StrVal is not null) field.Units = u.StrVal;
                 if (a.Args.TryGetValue("enum", out var en) && en.StrVal is not null) field.EnumType = en.StrVal;
                 if (a.Args.TryGetValue("strobe", out var st) && st.BoolVal is { } stv) field.SwStrobe = stv;

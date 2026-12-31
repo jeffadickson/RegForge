@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using RegForge.Core.Model;
+using RegForge.Core.Translators;
 
 namespace RegForge.Core.Importers;
 
@@ -45,15 +46,19 @@ public static partial class SpecImporters
     public static (RegisterBlock Block, List<Diagnostic> Diagnostics) ParseHdlAnnotations(string src, string file = "<hdl>")
         => ReadHdlSignals(src, file);
 
-    public static (RegisterBlock Block, List<Diagnostic> Diagnostics) ParseJson(string json, string file = "<json>")
+    public static (RegisterBlock Block, List<Diagnostic> Diagnostics) ParseJson(string json, string file = "<json>") =>
+        ParseJson(json, file, null);
+
+    internal static (RegisterBlock Block, List<Diagnostic> Diagnostics) ParseJson(string json, string file, ExchangeMap? map)
     {
         var diags = new List<Diagnostic>();
-        var block = new RegisterBlock();
+        var block = map?.Block ?? new RegisterBlock();
         try
         {
             using var doc = JsonDocument.Parse(json, new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
             var root = doc.RootElement;
-            var locations = new Translators.JsonLocations(file, json)["registers"];
+            var positions = new JsonLocations(file, json);
+            var locations = positions["registers"];
             if (root.TryGetProperty("name", out var n)) block.Name = n.GetString() ?? "regblock";
             if (root.TryGetProperty("version", out var v)) block.Version = v.GetString() ?? "1.0.0";
             if (root.TryGetProperty("description", out var d)) block.Description = d.GetString() ?? "";
@@ -206,6 +211,7 @@ public static partial class SpecImporters
                     autoOff = reg.Offset + (ulong)block.ByteWidth;
                 }
             }
+            if (map != null) LegacyOrigins.Json(map, root, positions);
         }
         catch (Exception ex)
         {
@@ -217,11 +223,18 @@ public static partial class SpecImporters
     /// <summary>
     /// Zero-dependency YAML register map importer (compatible with Corsair / Axion-HDL / RegForge YAML layouts).
     /// </summary>
-    public static (RegisterBlock Block, List<Diagnostic> Diagnostics) ParseYaml(string yaml, string file = "<yaml>")
+    public static (RegisterBlock Block, List<Diagnostic> Diagnostics) ParseYaml(string yaml, string file = "<yaml>") =>
+        ParseYaml(yaml, file, null);
+
+    internal static (RegisterBlock Block, List<Diagnostic> Diagnostics) ParseYaml(string yaml, string file, ExchangeMap? map)
     {
         var diags = new List<Diagnostic>();
-        var block = new RegisterBlock { AutoHealth = false };
-        var lines = yaml.Replace("\r\n", "\n").Split('\n');
+        var block = map?.Block ?? new RegisterBlock();
+        block.AutoHealth = false;
+        var lines = yaml.ReplaceLineEndings("\n").Split('\n');
+        // A YAML sequence can start with an offset or access before its name.
+        // Retain references until all sibling names have been parsed.
+        var pending = new List<(RegisterDef? Reg, FieldDef? Field, string Key, string Value, SourceSpan At, string? Property, bool Uart)>();
 
         RegisterDef? curReg = null;
         FieldDef? curField = null;
@@ -240,9 +253,27 @@ public static partial class SpecImporters
             while (indent < raw.Length && raw[indent] == ' ') indent++;
             string trim = raw.Trim();
 
+            int column = raw.Length - raw.TrimStart().Length + 1;
+            if (trim.StartsWith("- ")) column += trim.Length - trim[2..].TrimStart().Length;
+            var at = new SourceSpan(file, i + 1, column);
+            void Track(string key, string value, string? property, RegisterDef? r = null, FieldDef? f = null, bool uart = false)
+            {
+                if (map == null) return;
+                if (property is "scrub" or "auto_health" or "enabled" or "enable" && !bool.TryParse(Unquote(value), out _))
+                    diags.Add(new(DiagnosticSeverity.Error, "RF200", $"Invalid Boolean {key}: {value}.", at));
+                pending.Add((r, f, key, value, at, property, uart));
+            }
+
             if (indent == 0 && !trim.StartsWith('-'))
             {
                 var (k, v) = SplitKv(trim);
+                Track(k, v, k.ToLowerInvariant() switch
+                {
+                    "name" or "module" or "version" or "description" or "addr_width" or "data_width" or "endian" or
+                    "bus_endian" or "bit_order" or "auto_health" => k.ToLowerInvariant(),
+                    "registers" or "regmap" or "uart_debug" when v.Length == 0 => k.ToLowerInvariant(),
+                    _ => null
+                });
                 switch (k.ToLowerInvariant())
                 {
                     case "name" or "module": block.Name = Unquote(v); break;
@@ -281,6 +312,7 @@ public static partial class SpecImporters
             if (section == "uart_debug" && indent > 0)
             {
                 var (k, v) = SplitKv(trim);
+                Track(k, v, k.ToLowerInvariant() is "enabled" or "enable" or "clk_hz" or "baud" ? k.ToLowerInvariant() : null, uart: true);
                 switch (k.ToLowerInvariant())
                 {
                     case "enabled" or "enable": block.UartDebug.Enabled = Unquote(v).Equals("true", StringComparison.OrdinalIgnoreCase); break;
@@ -292,13 +324,32 @@ public static partial class SpecImporters
 
             if (section == "registers")
             {
+                void RegisterKey(string key, string value) => Track(key, value, key.ToLowerInvariant() switch
+                {
+                    "name" or "width" or "hardening" or "scrub" or "lock" or "cdc" or "cdc_stages" => key.ToLowerInvariant(),
+                    "address" or "offset" or "addr" => "offset",
+                    "description" or "desc" => "description",
+                    "domain" => "clock",
+                    _ => null
+                }, curReg);
+                void FieldKey(string key, string value) => Track(key, value, key.ToLowerInvariant() switch
+                {
+                    "name" => "name",
+                    "bits" or "lsb" or "msb" or "width" => "mask",
+                    "description" or "desc" => "description",
+                    "access" or "sw" => "sw",
+                    "hw" or "hardware" => "hw",
+                    "reset" or "resval" => "reset",
+                    _ => null
+                }, curReg, curField);
                 if (trim.StartsWith("- ") && indent <= 2)
                 {
                     curReg = new RegisterDef { Offset = autoOff, Width = block.DataWidth, Span = new(file, i + 1, indent + 1) };
                     block.Registers.Add(curReg);
                     curField = null;
                     var (k, v) = SplitKv(trim[2..].Trim());
-                    ApplyYamlRegKv(curReg, k, v);
+                    RegisterKey(k, v);
+                    ApplyYamlRegKv(curReg, k, v, diags, at);
                     autoOff = curReg.Offset + (ulong)block.ByteWidth;
                 }
                 else if (trim.StartsWith("- ") && indent > 2 && curReg is not null)
@@ -306,23 +357,35 @@ public static partial class SpecImporters
                     curField = new FieldDef { Span = new(file, i + 1, indent + 1) };
                     curReg.Fields.Add(curField);
                     var (k, v) = SplitKv(trim[2..].Trim());
-                    ApplyYamlFieldKv(curField, k, v, diags, new SourceSpan(file, i + 1, indent + 1));
+                    FieldKey(k, v);
+                    ApplyYamlFieldKv(curField, k, v, diags, at);
                 }
                 else if (curField is not null && indent >= 6)
                 {
                     var (k, v) = SplitKv(trim);
-                    ApplyYamlFieldKv(curField, k, v, diags, new SourceSpan(file, i + 1, indent + 1));
+                    FieldKey(k, v);
+                    ApplyYamlFieldKv(curField, k, v, diags, at);
                 }
                 else if (curReg is not null)
                 {
                     var (k, v) = SplitKv(trim);
-                    if (k.Equals("fields", StringComparison.OrdinalIgnoreCase) || k.Equals("bitfields", StringComparison.OrdinalIgnoreCase))
+                    if ((k.Equals("fields", StringComparison.OrdinalIgnoreCase) || k.Equals("bitfields", StringComparison.OrdinalIgnoreCase)) && v.Length == 0)
                         continue;
-                    ApplyYamlRegKv(curReg, k, v);
+                    RegisterKey(k, v);
+                    ApplyYamlRegKv(curReg, k, v, diags, at);
                     autoOff = Math.Max(autoOff, curReg.Offset + (ulong)block.ByteWidth);
                 }
             }
         }
+
+        if (map != null)
+            foreach (var item in pending)
+            {
+                string path = item.Reg?.Name ?? block.Name;
+                if (item.Field != null) path += "." + item.Field.Name;
+                if (item.Uart) path += ".uart_debug";
+                LegacyOrigins.Record(map, path, item.Key, item.Value, item.At, item.Property);
+            }
 
         // Normalize default single-field registers if YAML omitted fields
         foreach (var r in block.Registers)
@@ -359,7 +422,12 @@ public static partial class SpecImporters
     /// </summary>
     public static (RegisterBlock Block, List<Diagnostic> Diagnostics) ParseSystemRdl(string rdl, string file = "<rdl>")
     {
-        var map = new RegisterBlock { AutoHealth = false };
+        return ReadRdl(rdl, file, null);
+    }
+
+    private static (RegisterBlock Block, List<Diagnostic> Diagnostics) ReadRdl(string rdl, string file, ExchangeMap? ledger)
+    {
+        var map = ledger?.Block ?? new RegisterBlock { AutoHealth = false };
         var current = new SourceSpan(file, 1, 1);
         try
         {
@@ -395,13 +463,19 @@ public static partial class SpecImporters
                 shifts.Add(shifts[^1] + m.Length - replacement.Length);
                 return replacement;
             });
-            bool hardeningDeclared = false, busOrderDeclared = false;
+            bool hardeningDeclared = false, busOrderDeclared = false, busesDeclared = false, busesAssigned = false;
             var definitions = new Dictionary<string, (string Body, int Start, SourceSpan Span)>(StringComparer.Ordinal);
             foreach (var (declaration, start) in RdlStatements(clean))
             {
                 current = At(start);
                 // Recognize only the UDPs emitted by this profile. A changed
                 // type or scope must still fail the restricted grammar.
+                if (!busesDeclared && definitions.Count == 0 && Regex.IsMatch(declaration,
+                    @"^property\s+rf_buses\s*\{\s*type\s*=\s*string\s*;\s*component\s*=\s*addrmap\s*;\s*\}\s*;$"))
+                {
+                    busesDeclared = true;
+                    continue;
+                }
                 if (!busOrderDeclared && definitions.Count == 0 && Regex.IsMatch(declaration,
                     @"^property\s+rf_bus_big\s*\{\s*type\s*=\s*boolean\s*;\s*component\s*=\s*addrmap\s*;\s*\}\s*;$"))
                 {
@@ -440,15 +514,27 @@ public static partial class SpecImporters
                 var local = new StringBuilder();
                 bool hasRegisters = false, hasChildren = false;
                 bool? busBig = null;
+                bool endianSet = false, numberingSet = false;
                 foreach (var (item, index) in RdlStatements(definition.Body))
                 {
                     current = At(definition.Start + index);
+                    if (Regex.IsMatch(item, @"^rf_buses\b"))
+                    {
+                        var buses = Regex.Match(item, @"^rf_buses\s*=\s*""(\d+)""\s*;$");
+                        if (!busesDeclared || busesAssigned || prefix.Length != 0 || !buses.Success)
+                            throw new InvalidDataException("rf_buses requires a declared string UDP assigned once at the root.");
+                        ReadBusNames(map, strings[int.Parse(buses.Groups[1].Value, CultureInfo.InvariantCulture)].Split(','));
+                        busesAssigned = true;
+                        if (ledger != null) ledger.PropertyLocations[(map.Name, "buses")] = current;
+                        continue;
+                    }
                     var busOrder = Regex.Match(item, @"^rf_bus_big\s*=\s*(true|false)\s*;$");
                     if (busOrder.Success)
                     {
                         if (!busOrderDeclared || prefix.Length != 0 || busBig.HasValue)
                             throw new InvalidDataException("rf_bus_big requires a declared boolean UDP assigned once at the root.");
                         busBig = bool.Parse(busOrder.Groups[1].Value);
+                        if (ledger != null) ledger.PropertyLocations[(map.Name, "bus_endian")] = current;
                         continue;
                     }
                     var child = Regex.Match(item, @"^(\w+)\s+(\w+)\s*@\s*(0x[\da-fA-F_]+|\d+)\s*;$");
@@ -461,10 +547,37 @@ public static partial class SpecImporters
                     else
                     {
                         bool registers = Regex.IsMatch(item, @"^(?:reg|regfile|enum)\b");
+                        if (Regex.IsMatch(item, @"^regfile\b"))
+                            CheckRdlRegfile(item, definition.Start + index, prefix, 1, At, ledger, strings, ref current);
                         if (!registers && !Regex.IsMatch(item, @"^(?:bigendian|littleendian|msb0|lsb0)\s*;$|^(?:name|desc)\s*=\s*""\d+""\s*;$"))
-                            throw new InvalidDataException($"Unsupported declaration in {type}: {item[..Math.Min(80, item.Length)]}");
+                        {
+                            if (Regex.IsMatch(item, @"^(rf_bus_big|bigendian|littleendian|msb0|lsb0)\b"))
+                                throw new InvalidDataException($"Invalid byte or bit ordering in {type}.");
+                            OmittedRdlScalar(item, prefix.Length == 0 ? type : prefix[..^1], current, ledger, strings);
+                            continue;
+                        }
                         hasRegisters |= registers;
-                        if (!registers) local.AppendLine(item);
+                        if (!registers)
+                        {
+                            if (Regex.IsMatch(item, @"^(bigendian|littleendian)\b"))
+                            {
+                                if (endianSet) throw new InvalidDataException($"Repeated endianness in {type}.");
+                                endianSet = true;
+                                if (ledger != null && prefix.Length == 0)
+                                {
+                                    ledger.PropertyLocations[(map.Name, "endian")] = current;
+                                    ledger.PropertyLocations.TryAdd((map.Name, "bus_endian"), current);
+                                }
+                            }
+                            if (Regex.IsMatch(item, @"^(msb0|lsb0)\b"))
+                            {
+                                if (numberingSet) throw new InvalidDataException($"Repeated bit ordering in {type}.");
+                                numberingSet = true;
+                                if (ledger != null && prefix.Length == 0)
+                                    ledger.PropertyLocations[(map.Name, "bit_order")] = current;
+                            }
+                            local.AppendLine(item);
+                        }
                     }
                 }
                 current = definition.Span;
@@ -473,7 +586,7 @@ public static partial class SpecImporters
                 // Only groups strip child instances. Preserve the entire masked leaf
                 // to retain the original spacing between successive declarations.
                 var leaf = ParseRdlLeaf(hasChildren ? local.ToString() : definition.Body, strings,
-                    index => At(definition.Start + index), ref current);
+                    index => At(definition.Start + index), prefix, ledger, ref current);
                 current = definition.Span;
                 if (prefix.Length == 0)
                 {
@@ -537,7 +650,8 @@ public static partial class SpecImporters
             throw new InvalidDataException("Unterminated SystemRDL declaration.");
     }
 
-    private static RegisterBlock ParseRdlLeaf(string body, List<string> strings, Func<int, SourceSpan> at, ref SourceSpan current)
+    private static RegisterBlock ParseRdlLeaf(string body, List<string> strings, Func<int, SourceSpan> at,
+        string prefix, ExchangeMap? ledger, ref SourceSpan current)
     {
         var block = new RegisterBlock { AutoHealth = false };
         string? ExtractRdlStringProp(string source, string prop)
@@ -546,17 +660,30 @@ public static partial class SpecImporters
             return m.Success ? strings[int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture)] : null;
         }
 
-        if (Regex.IsMatch(body, @"\bbigendian\s*;")) { block.Endian = Endianness.Big; block.BusEndian = Endianness.Big; }
-        if (Regex.IsMatch(body, @"\blittleendian\s*;")) { block.Endian = Endianness.Little; block.BusEndian = Endianness.Little; }
-        if (Regex.IsMatch(body, @"\bmsb0\s*;")) block.BitOrder = BitOrder.Msb0;
-        if (Regex.IsMatch(body, @"\blsb0\s*;")) block.BitOrder = BitOrder.Lsb0;
-
-        // Parse SystemRDL enum definitions
-        foreach (Match em in Regex.Matches(body, @"\benum\s+(\w+)\s*\{([^{}]*)\}\s*;"))
+        // Address ordering belongs only to the map. A scalar with a similar
+        // spelling nested in a field must not reconfigure every physical bit.
+        foreach (var (item, index) in RdlStatements(body))
         {
-            var ed = new EnumDef { Name = em.Groups[1].Value, Width = 1 };
-            foreach (Match ent in Regex.Matches(em.Groups[2].Value, @"(\w+)\s*=\s*(0x[0-9A-Fa-f_]+|\d+)\s*(?:\{([^{}]*)\})?\s*;"))
+            if (Regex.IsMatch(item, @"^bigendian\s*;$")) block.Endian = block.BusEndian = Endianness.Big;
+            if (Regex.IsMatch(item, @"^msb0\s*;$")) block.BitOrder = BitOrder.Msb0;
+            if (!Regex.IsMatch(item, @"^enum\b")) continue;
+            current = at(index);
+            var em = Regex.Match(item, @"^enum\s+(\w+)\s*\{([\s\S]*)\}\s*;$");
+            if (!em.Success) throw new InvalidDataException("Unsupported SystemRDL enumeration.");
+            var ed = new EnumDef { Name = em.Groups[1].Value, Width = 1, Span = current };
+            if (ledger != null) ledger.PropertyLocations.TryAdd((ledger.Block.Name, "enums"), current);
+            foreach (var (entry, position) in RdlStatements(em.Groups[2].Value))
             {
+                int start = index + em.Groups[2].Index + position;
+                current = at(start);
+                var ent = Regex.Match(entry, @"^(\w+)\s*=\s*(0x[0-9A-Fa-f_]+|\d+)\s*(?:\{([^{}]*)\})?\s*;$");
+                if (!ent.Success) throw new InvalidDataException($"Unsupported enumeration entry in {ed.Name}.");
+                foreach (var (prop, offset) in RdlStatements(ent.Groups[3].Value))
+                {
+                    if (Regex.IsMatch(prop, @"^desc\s*=\s*""\d+""\s*;$")) continue;
+                    current = at(start + ent.Groups[3].Index + offset);
+                    OmittedRdlScalar(prop, ed.Name + "." + ent.Groups[1].Value, current, ledger, strings);
+                }
                 ulong ev = ParseNum(ent.Groups[2].Value);
                 ed.Entries.Add(new EnumEntry { Name = ent.Groups[1].Value, Value = ev, Description = ExtractRdlStringProp(ent.Groups[3].Value, "desc") ?? "" });
                 ed.Width = Math.Max(ed.Width, Math.Max(1, (int)Math.Ceiling(Math.Log2(ev + 2))));
@@ -605,22 +732,11 @@ public static partial class SpecImporters
             var registerSpan = at(start);
             current = registerSpan;
             string rBody = rm.Groups[1].Value;
-            // regwidth belongs to the register. Infer the uniform word size before
-            // deriving implicit byte strides or translating MSB0 coordinates.
-            var widths = Regex.Matches(rBody, @"\bregwidth\s*=\s*(0x[\da-fA-F_]+|\d+)\s*;");
-            if (widths.Count > 1 || widths.Count != Regex.Count(rBody, @"\bregwidth\b"))
-                throw new InvalidDataException("Expected one literal SystemRDL regwidth per register.");
-            ulong width = widths.Count == 0 ? 32UL : ParseNum(widths[0].Groups[1].Value);
-            if (width is not (8 or 16 or 32 or 64))
-                throw new InvalidDataException("SystemRDL regwidth must be 8, 16, 32 or 64 bits in this profile.");
-            if (block.Registers.Count != 0 && block.DataWidth != (int)width)
-                throw new InvalidDataException("Native SystemRDL requires a uniform regwidth.");
-            block.DataWidth = (int)width;
+            int bodyStart = start + rm.Groups[1].Index - rm.Index;
             string? aliasTarget = rm.Groups[2].Success ? rm.Groups[2].Value : null;
             string rName = rm.Groups[3].Value;
             int arrCount = rm.Groups[4].Success ? int.Parse(rm.Groups[4].Value, CultureInfo.InvariantCulture) : 1;
             ulong rOff = rm.Groups[5].Success ? ParseNum(rm.Groups[5].Value) : autoOff;
-            ulong rStride = rm.Groups[6].Success ? ParseNum(rm.Groups[6].Value) : block.AddrStride;
 
             if (arrCount < 1 || arrCount > 65536 - block.Registers.Count)
                 throw new InvalidDataException($"Invalid or oversized register array {rName}.");
@@ -628,6 +744,16 @@ public static partial class SpecImporters
             {
                 current = registerSpan;
                 string instName = arrCount > 1 ? $"{rName}_{ai}" : rName;
+                string path = prefix + instName;
+                var attributes = RdlProperties(rBody, strings, path, false, i => at(bodyStart + i), ledger, ref current);
+                // Only the register's own width determines implicit byte strides and MSB0 coordinates.
+                ulong width = ParseNum(attributes.GetValueOrDefault("regwidth", "32"));
+                if (width is not (8 or 16 or 32 or 64))
+                    throw new InvalidDataException("SystemRDL regwidth must be 8, 16, 32 or 64 bits in this profile.");
+                if (block.Registers.Count != 0 && block.DataWidth != (int)width)
+                    throw new InvalidDataException("Native SystemRDL requires a uniform regwidth.");
+                block.DataWidth = (int)width;
+                ulong rStride = rm.Groups[6].Success ? ParseNum(rm.Groups[6].Value) : block.AddrStride;
                 ulong instOff = checked(rOff + (ulong)ai * rStride);
                 var reg = new RegisterDef
                 {
@@ -636,30 +762,31 @@ public static partial class SpecImporters
                     Offset = instOff,
                     Width = block.DataWidth,
                     AliasOf = aliasTarget,
-                    Kind = Regex.IsMatch(rBody, @"\bcounter\s*(?:=\s*true)?\s*;") ? RegisterKind.Counter : RegisterKind.Standard,
-                    Description = ExtractRdlStringProp(rBody, "desc") ?? ExtractRdlStringProp(rBody, "name") ?? ""
+                    Kind = attributes.GetValueOrDefault("counter") == "true" ? RegisterKind.Counter : RegisterKind.Standard,
+                    Description = attributes.GetValueOrDefault("desc") ?? attributes.GetValueOrDefault("name") ?? ""
                 };
 
-                if (Regex.IsMatch(rBody, @"\bparitycheck\s*(?:=\s*true)?\s*;"))
-                    reg.Hardening = HardeningKind.ParityEven;
-                var hardUdp = ExtractRdlStringProp(rBody, "rf_hardening");
+                if (attributes.GetValueOrDefault("paritycheck") == "true") reg.Hardening = HardeningKind.ParityEven;
+                var hardUdp = attributes.GetValueOrDefault("rf_hardening");
                 if (hardUdp is not null)
                 {
+                    if (attributes.ContainsKey("paritycheck"))
+                        throw new InvalidDataException($"Conflicting hardening declarations in {path}.");
                     reg.Hardening = ParseHardening(hardUdp);
                     if (reg.Hardening == HardeningKind.None && !hardUdp.Equals("none", StringComparison.OrdinalIgnoreCase))
                         throw new InvalidDataException($"Unknown rf_hardening value for {rName}.");
                 }
-                var domUdp = ExtractRdlStringProp(rBody, "rf_domain");
+                var domUdp = attributes.GetValueOrDefault("rf_domain");
                 if (domUdp is not null) { reg.ClockDomain = domUdp; reg.CdcKind = CdcKind.McpHandshake; }
-                var cdcUdp = ExtractRdlStringProp(rBody, "rf_cdc");
-                if (cdcUdp is not null) reg.CdcKind = ParseCdc(cdcUdp);
+                var cdcUdp = attributes.GetValueOrDefault("rf_cdc");
+                if (cdcUdp is not null) reg.CdcKind = ParseCdc(cdcUdp, strict: true);
 
                 var fieldMatches = Regex.Matches(rBody, @"\bfield\s*\{([^{}]*)\}\s*(\w+)\s*\[\s*(\d+)(?:\s*:\s*(\d+))?\s*\](?:\s*=\s*(0x[0-9A-Fa-f_]+|\d+))?\s*;");
                 if (fieldMatches.Count == 0 || fieldMatches.Count != Regex.Count(rBody, @"\bfield\b"))
                     throw new InvalidDataException($"Unsupported field declaration in {rName}.");
                 foreach (Match fm in fieldMatches)
                 {
-                    current = at(start + (rm.Groups[1].Index - rm.Index) + fm.Index);
+                    current = at(bodyStart + fm.Index);
                     string fBody = fm.Groups[1].Value;
                     string fName = fm.Groups[2].Value;
                     int a = int.Parse(fm.Groups[3].Value, CultureInfo.InvariantCulture);
@@ -676,11 +803,18 @@ public static partial class SpecImporters
                     }
 
                     ulong resetVal = fm.Groups[5].Success ? ParseNum(fm.Groups[5].Value) : 0;
-                    var resetProp = Regex.Match(fBody, @"\breset\s*=\s*(0x[0-9A-Fa-f_]+|\d+)\s*;");
-                    if (resetProp.Success) resetVal = ParseNum(resetProp.Groups[1].Value);
-
-                    var (acc, hw) = ParseRdlAccess(fBody, $"{rName}.{fName}");
-                    var encM = Regex.Match(fBody, @"\bencode\s*=\s*(\w+)\s*;");
+                    string fieldPath = path + "." + fName;
+                    int fieldStart = bodyStart + fm.Groups[1].Index;
+                    var props = RdlProperties(fBody, strings, fieldPath, true, i => at(fieldStart + i), ledger, ref current);
+                    if (props.TryGetValue("reset", out var reset))
+                    {
+                        if (fm.Groups[5].Success) throw new InvalidDataException($"Repeated reset in {fieldPath}.");
+                        resetVal = ParseNum(reset);
+                    }
+                    else if (ledger != null && fm.Groups[5].Success)
+                        ledger.PropertyLocations[(fieldPath, "reset")] = at(bodyStart + fm.Groups[5].Index);
+                    if (ledger != null) ledger.PropertyLocations[(fieldPath, "mask")] = at(bodyStart + fm.Groups[3].Index);
+                    var (acc, hw) = RdlAccess(props, fieldPath);
 
                     reg.Fields.Add(new FieldDef
                     {
@@ -693,8 +827,8 @@ public static partial class SpecImporters
                         Access = acc,
                         HwAccess = hw,
                         ResetValue = resetVal,
-                        EnumType = encM.Success ? encM.Groups[1].Value : null,
-                        Description = ExtractRdlStringProp(fBody, "desc") ?? ExtractRdlStringProp(fBody, "name") ?? ""
+                        EnumType = props.GetValueOrDefault("encode"),
+                        Description = props.GetValueOrDefault("desc") ?? props.GetValueOrDefault("name") ?? ""
                     });
                 }
 
@@ -708,30 +842,6 @@ public static partial class SpecImporters
 
     // Side effects modify access rights. Accept only combinations that can be represented
     // exactly in the model, including the distinction between RC and writable WRC.
-    private static (FieldAccess, HwAccess) ParseRdlAccess(string body, string field)
-    {
-        var props = new Dictionary<string, string>();
-        foreach (var (item, _) in RdlStatements(body))
-        {
-            var match = Regex.Match(item, @"^(\w+)(?:\s*=\s*(\w+|""\d+""))?\s*;$");
-            if (!match.Success) throw new InvalidDataException($"Unsupported field property {item} in {field}.");
-            string key = match.Groups[1].Value;
-            string value = match.Groups[2].Success ? match.Groups[2].Value : "true";
-            if (key is "woclr" or "woset" or "rclr" or "rset")
-            {
-                if (value == "false") continue;
-                if (value != "true") throw new InvalidDataException($"Invalid {key} in {field}.");
-                value = key;
-                key = key.StartsWith('r') ? "onread" : "onwrite";
-            }
-            if (key is not ("sw" or "hw" or "onread" or "onwrite" or "singlepulse" or "hwset" or "hwclr"
-                or "name" or "desc" or "reset" or "encode") || !props.TryAdd(key, value))
-                throw new InvalidDataException($"Unsupported or repeated property {key} in {field}.");
-        }
-
-        return RdlAccess(props, field);
-    }
-
     internal static (FieldAccess, HwAccess) RdlAccess(IReadOnlyDictionary<string, string> props, string field)
     {
         string sw = props.GetValueOrDefault("sw", "rw");
@@ -770,19 +880,30 @@ public static partial class SpecImporters
         return (access == FieldAccess.Ro && hardware == HwAccess.None ? FieldAccess.RoConst : access, hardware);
     }
 
-    private static void ApplyYamlRegKv(RegisterDef reg, string k, string v)
+    private static void ApplyYamlRegKv(RegisterDef reg, string k, string v, List<Diagnostic> diagnostics, SourceSpan span)
     {
+        // An explicit protection or crossing setting is a hardware contract.
+        // An unknown value must never silently select the None default.
+        try
+        {
+            if (k.Equals("hardening", StringComparison.OrdinalIgnoreCase))
+                reg.Hardening = ParseHardening(Unquote(v), strict: true);
+            if (k.Equals("cdc", StringComparison.OrdinalIgnoreCase))
+                reg.CdcKind = ParseCdc(Unquote(v), strict: true);
+        }
+        catch (InvalidDataException ex)
+        {
+            diagnostics.Add(new(DiagnosticSeverity.Error, "RF200", ex.Message, span));
+        }
         switch (k.ToLowerInvariant())
         {
             case "name": reg.Name = Unquote(v); break;
             case "offset" or "address" or "addr": reg.Offset = ParseNum(v); break;
             case "width": reg.Width = (int)ParseNum(v); break;
             case "description" or "desc": reg.Description = Unquote(v); break;
-            case "hardening": reg.Hardening = ParseHardening(Unquote(v)); break;
             case "scrub": reg.Scrub = Unquote(v).Equals("true", StringComparison.OrdinalIgnoreCase); break;
             case "lock": reg.LockName = Unquote(v); break;
             case "domain": reg.ClockDomain = Unquote(v); if (reg.CdcKind == CdcKind.None) reg.CdcKind = CdcKind.McpHandshake; break;
-            case "cdc": reg.CdcKind = ParseCdc(Unquote(v)); break;
             case "cdc_stages": reg.CdcStages = (int)ParseNum(v); break;
         }
     }
@@ -885,8 +1006,7 @@ public static partial class SpecImporters
         _ => throw new InvalidDataException($"Unknown lock mode '{s}'.")
     };
 
-    // A supplied JSON setting is an explicit contract. Keep the legacy native
-    // RDL and YAML readers' separate diagnostic policies for unrecognized values.
+    // JSON and YAML request strict handling of explicit protection settings.
     private static HardeningKind ParseHardening(string? s, bool strict = false) => (s ?? "").ToLowerInvariant() switch
     {
         "parity" or "parity_even" or "parityeven" => HardeningKind.ParityEven,

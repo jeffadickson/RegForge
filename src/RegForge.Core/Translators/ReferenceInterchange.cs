@@ -95,7 +95,7 @@ internal static class ReferenceInterchange
                     external=n.external, alias=n.alias_primary.get_path() if n.is_alias else None,
                     description=n.get_property("desc") or "", fields=fields))
             elif isinstance(n, (AddrmapNode, RegfileNode)):
-                annotate(n, ("bigendian","littleendian","msb0","lsb0","rf_bus_big") if n is top else ())
+                annotate(n, ("bigendian","littleendian","msb0","lsb0","rf_bus_big","rf_buses") if n is top else ())
                 path = parents if n is top else parents + [dict(name=name(n), base=n.absolute_address, range=n.size)]
                 for child in n.children(unroll=True):
                     visit(child, path)
@@ -115,9 +115,17 @@ internal static class ReferenceInterchange
                 if not isinstance(value, bool):
                     raise ValueError("Expected boolean rf_bus_big")
                 bus_big = value
-        print(json.dumps(dict(version=1, name=name(top), width=max(r["width"] for r in registers),
+        implementation = {}
+        if "rf_buses" in top.list_properties(list_all=True, include_native=False):
+            value = top.get_property("rf_buses")
+            if value is not None:
+                if not isinstance(value, str):
+                    raise ValueError("Expected string rf_buses")
+                implementation["buses"] = value.split(",")
+        print(json.dumps(dict(version=1, name=name(top), origin=source(top.inst_src_ref or top.def_src_ref),
+            width=max(r["width"] for r in registers),
             big=big, bus_big=bus_big, bit_order="msb0" if True in orders else "lsb0",
-            registers=registers, properties=properties, locations=locations)))
+            registers=registers, properties=properties, locations=locations, **implementation)))
         """;
 
     private enum EvaluatorOutput { SystemRdl, RegtoolJson, RegtoolHeader }
@@ -217,6 +225,17 @@ internal static class ReferenceInterchange
     private static SourceSpan? Origin(JsonElement node) => node.ValueKind == JsonValueKind.Array
         ? new SourceSpan(node[0].GetString()!, node[1].GetInt32(), node[2].GetInt32()) : null;
 
+    // A misspelled v1 member cannot simply disappear when the map is reserialized.
+    // The properties bag is the supported way to retain arbitrary typed metadata.
+    private static void ReportUnsupported(ExchangeMap map, JsonLocations? location, JsonElement node,
+        string path, params ReadOnlySpan<string> supported)
+    {
+        foreach (var item in node.EnumerateObject())
+            if (!supported.Contains(item.Name))
+                map.Losses.Add(new(path, item.Name, item.Value.GetRawText(), "omitted")
+                    { Location = location?.At(item.Name) });
+    }
+
     private static ExchangeMap ReadExchange(Stream stream, TranslationOptions options, bool elaborated)
     {
         using var input = new StreamReader(stream, new UTF8Encoding(false, true), leaveOpen: true);
@@ -225,6 +244,20 @@ internal static class ReferenceInterchange
         var root = doc.RootElement;
         if (Str(root, "version") != "1") throw new InvalidDataException("Expected exchange v1.");
         var block = new RegisterBlock { Name = Str(root, "name"), DataWidth = Integer(Str(root, "width")), AutoHealth = false, AddrWidth = 32 };
+        // Optional exchange-v1 fields preserve implementation choices. Older
+        // documents retain the original 32-bit address and default bus profile.
+        if (root.TryGetProperty("addr_width", out var bits))
+        {
+            block.AddrWidth = bits.GetInt32();
+            if (block.AddrWidth is < 1 or > 64) throw new InvalidDataException("Invalid address width.");
+        }
+        if (root.TryGetProperty("addr_stride", out var stride) && stride.ValueKind != JsonValueKind.Null)
+        {
+            block.ExplicitAddrStride = stride.GetUInt64();
+            if (block.ExplicitAddrStride == 0) throw new InvalidDataException("Invalid address stride.");
+        }
+        if (root.TryGetProperty("buses", out var buses))
+            SpecImporters.ReadBusNames(block, buses.EnumerateArray().Select(bus => bus.GetString()));
         if (Need(root, "big").GetBoolean()) block.Endian = block.BusEndian = Endianness.Big;
         // Exchange v1 originally carried only logical order. Its historical
         // meaning is that the bus uses that order unless explicitly overridden.
@@ -239,15 +272,28 @@ internal static class ReferenceInterchange
         } : BitOrder.Lsb0;
         var map = new ExchangeMap(block);
         var locations = elaborated ? null : new JsonLocations(options.SourceName, text);
+        block.Span = elaborated ? Origin(Need(root, "origin")) : locations?.At("name");
+        // Public locations and origin members are untrusted diagnostic annotations.
+        // Do not ingest their coordinates or attribute them to a hardware property.
+        ReportUnsupported(map, locations, root, block.Name, "version", "name", "width", "big", "bus_big",
+            "bit_order", "properties", "registers", "locations", "origin", "buses", "addr_width", "addr_stride");
+        locations?.Bind(map, block.Name, "buses", "buses");
+        locations?.Bind(map, block.Name, "addr_width", "addr_width");
+        locations?.Bind(map, block.Name, "addr_stride", "addr_stride");
+        locations?.Bind(map, block.Name, "data_width", "width");
+        locations?.Bind(map, block.Name, "endian", "big");
+        locations?.Bind(map, block.Name, "bus_endian", root.TryGetProperty("bus_big", out _) ? "bus_big" : "big");
+        locations?.Bind(map, block.Name, "bit_order", "bit_order");
         foreach (var property in Need(root, "properties").EnumerateObject())
         {
             map.Properties.Add(property.Name, property.Value.EnumerateObject().ToDictionary(p => p.Name, p => p.Value.Clone()));
-            locations?["properties"]?[property.Name]?.Track(map, property.Name);
+            locations?["properties"]?[property.Name]?.Track(map, property.Name, metadata: true);
         }
         if (elaborated)
             foreach (var path in Need(root, "locations").EnumerateObject())
             foreach (var item in path.Value.EnumerateObject())
-                if (Origin(item.Value) is { } location) map.PropertyLocations[(path.Name, item.Name)] = location;
+                if (Origin(item.Value) is { } location)
+                    map.MetadataLocations[(path.Name, item.Name)] = map.PropertyLocations[(path.Name, item.Name)] = location;
         foreach (var node in Need(root, "registers").EnumerateArray())
         {
             var registerLocation = locations?["registers"]?[block.Registers.Count];
@@ -271,7 +317,25 @@ internal static class ReferenceInterchange
                 Hardening = Enum.Parse<HardeningKind>(Maybe(node, "hardening") ?? "None")
             };
             map.Add(r, scopes);
+            ReportUnsupported(map, registerLocation, node, r.Name, "name", "offset", "width", "description",
+                "external", "alias", "read_when", "write_when", "indexed_bank", "index_by", "bank_name",
+                "bank_index", "commit", "snapshot", "wide", "wide_bits", "wide_index", "hardening", "parents",
+                "fields", "origin");
+            int parentIndex = 0;
+            string scopePath = "";
+            foreach (var parent in Need(node, "parents").EnumerateArray())
+            {
+                scopePath = (scopePath.Length == 0 ? "" : scopePath + ".") + Str(parent, "name");
+                registerLocation?["parents"]?[parentIndex]?.Bind(map, scopePath, "range", "range");
+                ReportUnsupported(map, registerLocation?["parents"]?[parentIndex], parent,
+                    $"{r.Name}.parents[{parentIndex}]", "name", "base", "range", "region");
+                parentIndex++;
+            }
             registerLocation?.Track(map, r.Name);
+            registerLocation?.Bind(map, r.Name, "path", "parents");
+            registerLocation?.Bind(map, r.Name, "commit_group", "commit");
+            registerLocation?.Bind(map, r.Name, "snapshot_group", "snapshot");
+            registerLocation?.Bind(map, r.Name, "wide_group", "wide");
             foreach (var item in Need(node, "fields").EnumerateArray())
             {
                 string name = Str(item, "name");
@@ -289,8 +353,22 @@ internal static class ReferenceInterchange
                 }
                 FieldAccess access;
                 HwAccess hw;
+                var fieldLocation = registerLocation?["fields"]?[r.Fields.Count];
+                string path = r.Name + "." + name;
                 if (item.TryGetProperty("rdl", out var attrs))
                 {
+                    // Exchange v1 also accepts the original nested access spelling.
+                    // Mixing the two spellings would silently pick one assignment.
+                    if (item.TryGetProperty("sw", out _) || item.TryGetProperty("hw", out _))
+                        throw new InvalidDataException($"Ambiguous RDL and flat access modes on {path}.");
+                    if (!elaborated)
+                    {
+                        var origin = fieldLocation?["rdl"];
+                        ReportUnsupported(map, origin, attrs, path, "sw", "hw", "onread", "onwrite", "singlepulse", "hwset", "hwclr");
+                        origin?.Track(map, path);
+                        foreach (var key in new[] { "onread", "onwrite", "singlepulse", "hwset", "hwclr" })
+                            origin?.Bind(map, path, key.StartsWith("hw", StringComparison.Ordinal) ? "hw" : "sw", key);
+                    }
                     var values = attrs.EnumerateObject().ToDictionary(p => p.Name, p => p.Value.ToString());
                     (access, hw) = SpecImporters.RdlAccess(values, name);
                 }
@@ -300,8 +378,11 @@ internal static class ReferenceInterchange
                     if (!Enum.TryParse(Str(item, "hw"), true, out hw) || !Enum.IsDefined(hw))
                         throw new InvalidDataException($"Invalid hardware access on {name}.");
                 }
-                var fieldLocation = registerLocation?["fields"]?[r.Fields.Count];
-                fieldLocation?.Track(map, r.Name + "." + name);
+                if (!elaborated)
+                    ReportUnsupported(map, fieldLocation, item, path, "name", "lsb", "msb", "reset",
+                        "description", "sw", "hw", "rdl", "origin");
+                fieldLocation?.Track(map, path);
+                fieldLocation?.Bind(map, path, "mask", "lsb");
                 var reset = Maybe(item, "reset");
                 if (!elaborated && reset == null) throw new InvalidDataException($"Missing reset on {r.Name}.{name}. Use explicit x for unknown.");
                 r.Fields.Add(new FieldDef
@@ -319,6 +400,8 @@ internal static class ReferenceInterchange
         JsonSerializer.Serialize(new
         {
             version = 1, name = map.Block.Name, width = map.Block.DataWidth, big = map.Block.Endian == Endianness.Big,
+            addr_width = map.Block.AddrWidth, addr_stride = map.Block.ExplicitAddrStride,
+            buses = map.Block.Buses.Select(b => b.ToString()),
             bus_big = map.Block.BusEndian == Endianness.Big,
             bit_order = map.Block.BitOrder == BitOrder.Msb0 ? "msb0" : "lsb0",
             properties = map.Properties,
@@ -387,13 +470,14 @@ internal static class ReferenceInterchange
         var root = document.RootElement;
         // regtool -j emits synthesized registers without original Hjson byte offsets.
         // Never label the positions in that generated JSON as the user's Hjson source.
-        var locations = repeated != null ? null : new JsonLocations(options.SourceName, text);
+        var locations = new JsonLocations(repeated == null ? options.SourceName :
+            $"generated:{options.SourceName}#regtool-j", text);
         int width = Integer(Str(root, "regwidth"));
         if (width is not (8 or 16 or 32 or 64)) throw new InvalidDataException("Unsupported reggen width.");
         var block = new RegisterBlock { Name = Str(root, "name"), DataWidth = width, AutoHealth = false, AddrWidth = 32 };
         var map = new ExchangeMap(block);
         var entries = Need(root, "registers");
-        var entryLocations = locations?["registers"];
+        var entryLocations = locations["registers"];
         if (entries.ValueKind == JsonValueKind.Object)
         {
             var interfaces = entries.EnumerateObject().Where(p => options.Top == null || p.Name == options.Top).ToArray();
@@ -405,12 +489,16 @@ internal static class ReferenceInterchange
         static void Record(ExchangeMap model, JsonLocations? origin, JsonElement node, string path, params string[] consumed)
         {
             origin?.Track(model, path);
-            var remaining = node.EnumerateObject().Where(p => !consumed.Contains(p.Name) &&
-                !(p.Value.ValueKind == JsonValueKind.Array && p.Value.GetArrayLength() == 0))
+            var remaining = node.EnumerateObject().Where(p => !consumed.Contains(p.Name))
                 .ToDictionary(p => p.Name, p => p.Value.Clone());
-            if (remaining.Count > 0) model.Properties.Add(path, remaining);
+            if (remaining.Count == 0) return;
+            model.Properties.Add(path, remaining);
+            foreach (var key in remaining.Keys)
+                if (origin?.At(key) is { } token) model.MetadataLocations[(path, key)] = token;
         }
         Record(map, locations, root, block.Name, "name", "regwidth", "registers");
+        block.Span = locations.At("name");
+        locations.Bind(map, block.Name, "data_width", "regwidth");
         origins?.TrackBlock(map);
         ulong cursor = 0, stride = (ulong)width / 8;
         int ordinal = 0;
@@ -420,11 +508,13 @@ internal static class ReferenceInterchange
             ordinal++;
             if (Maybe(entry, "reserved") is { } count)
             {
+                ReportUnsupported(map, entryLocation, entry, $"{block.Name}.registers[{ordinal - 1}]", "reserved");
                 cursor = checked(cursor + stride * Number(count));
                 continue;
             }
             if (Maybe(entry, "skipto") is { } target)
             {
+                ReportUnsupported(map, entryLocation, entry, $"{block.Name}.registers[{ordinal - 1}]", "skipto");
                 ulong address = Number(target);
                 if (address < cursor || address % stride != 0) throw new InvalidDataException("Invalid skipto address.");
                 cursor = address;
@@ -432,6 +522,7 @@ internal static class ReferenceInterchange
             }
             if (entry.TryGetProperty("window", out var window))
             {
+                ReportUnsupported(map, entryLocation, entry, $"{block.Name}.registers[{ordinal - 1}]", "window");
                 ulong items = Number(Str(window, "items"));
                 if (items == 0) throw new InvalidDataException("Empty reggen window.");
                 ulong bytes = checked(items * stride);
@@ -455,6 +546,8 @@ internal static class ReferenceInterchange
                 continue;
             }
             bool multiple = entry.TryGetProperty("multireg", out var multireg);
+            if (multiple)
+                ReportUnsupported(map, entryLocation, entry, $"{block.Name}.registers[{ordinal - 1}]", "multireg");
             var definition = multiple ? multireg : entry;
             var registerLocation = multiple ? entryLocation?["multireg"] : entryLocation;
             int copies = multiple ? Integer(Str(definition, "count")) : 1;
@@ -489,13 +582,19 @@ internal static class ReferenceInterchange
                     IsExternal = Flag(definition, "hwext")
                 };
                 // OpenTitan REGWEN is an enable field and cannot be replaced by a key-sequence lock.
-                Record(map, registerLocation, definition, title, "name", "fields", "desc", "swaccess", "hwaccess", "resval", "count", "compact");
+                if (multiple)
+                    Record(map, registerLocation, definition, title, "name", "fields", "desc", "swaccess", "hwaccess", "resval", "count", "compact");
+                else
+                    Record(map, registerLocation, definition, title, "name", "fields", "desc", "swaccess", "hwaccess", "resval");
+                registerLocation?.Bind(map, title, "hardening", "shadowed");
+                registerLocation?.Bind(map, title, "external", "hwext");
                 if (indexedEnable)
                 {
                     // reggen appends the physical word suffix only for more than
                     // one concrete register. Preserve the template for provenance.
                     var properties = map.Properties[title];
                     properties.Add("regwen_template", properties["regwen"]);
+                    registerLocation?.Bind(map, title, "regwen_template", "regwen");
                     properties["regwen"] = JsonSerializer.SerializeToElement(words == 1 ? enableBase : $"{enableBase}_{i}");
                 }
                 int first = i * perWord;
@@ -514,7 +613,10 @@ internal static class ReferenceInterchange
                     string hw = Maybe(field, "hwaccess") ?? Str(definition, "hwaccess");
                     var f = new FieldDef
                     {
-                        Span = fieldLocation?.At("name") ?? fieldLocation?.At("bits"),
+                        // A generated helper field (for example ALERT_TEST.regwen) has
+                        // no source declaration. Keep its property tokens available
+                        // under the generated identity without inventing a declaration.
+                        Span = repeated == null ? fieldLocation?.At("name") ?? fieldLocation?.At("bits") : null,
                         Name = name, Description = Maybe(field, "desc") ?? "", Lsb = low + shift, Msb = high + shift,
                         DeclaredLow = low + shift, DeclaredHigh = high + shift,
                         Access = UtilityTranslators.MapOpenTitanSw(sw) ?? throw new InvalidDataException($"Unsupported swaccess {sw}."),
@@ -539,7 +641,12 @@ internal static class ReferenceInterchange
                         if (reset is not (null or "x") && f.ResetValue != slice) throw new InvalidDataException($"Conflicting resets on {title}.{name}.");
                         f.ResetValue = slice;
                     }
-                    Record(map, fieldLocation, field, title + "." + name, "name", "desc", "bits", "swaccess", "hwaccess", "resval");
+                    string path = title + "." + name;
+                    Record(map, fieldLocation, field, path, "name", "desc", "bits", "swaccess", "hwaccess", "resval");
+                    fieldLocation?.Bind(map, path, "sw", "swaccess", registerLocation);
+                    fieldLocation?.Bind(map, path, "hw", "hwaccess", registerLocation);
+                    fieldLocation?.Bind(map, path, "mask", "bits");
+                    fieldLocation?.Bind(map, path, "reset", "resval", registerLocation);
                     r.Fields.Add(f);
                 }
                 map.Add(r, []);

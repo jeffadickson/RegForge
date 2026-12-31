@@ -172,3 +172,9 @@ Expect TR201 and eight distinct paths, including `TIMER_BANK_0_CHANNEL_0_STATUS.
 ## Locate losses in a copied register
 
 Run `regforge translate examples/interchange/located.csv --to csv -o review.csv` from the checkout. Strict translation should withhold the file and report four losses. CTRL and MIRROR each lose Hardening at J2 and their DIV fields each lose Units at I3. Use a CSV viewer that understands quoted newlines. The second field starts on physical line 4. The reference in K4 copies the register, so the diagnostic points back to the original value. Adding `--allow-loss` retains the warnings and writes the reduced CSV.
+
+## Review behavior before exporting a register map
+
+From the repository root run `regforge translate examples/interchange/loss-review.rfg --to exchange`. Expect TR201 and six diagnostics for the counter kind, saturation, display format, scrub enable, mode and period. Run again with `--allow-loss` to print the reduced map. The loss ledger stays on standard error. Do not use that map to reproduce the counter or the periodic scrubber.
+
+For an independent address check, run `regforge translate examples/interchange/nested.ipxact.xml --to svd`. The source reserves 64 bytes for TIMER and 16 bytes for each channel. Strict conversion reports three range losses on lines 13 and 19. An approved SVD conversion still places STATUS at 0x108 and 0x118. Use `--to exchange` to keep the ranges.

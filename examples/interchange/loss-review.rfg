@@ -1,0 +1,7 @@
+@regblock(name = "sensor", auto_health = false)
+block sensor {
+    @reg(offset = 0, kind = "counter", saturate = true)
+    reg COUNT { field VALUE [15:0] : ro = 0, hw = w, format = "u16" }
+    @reg(offset = 4, hardening = "secded", scrub_mode = "periodic", scrub_period = 8)
+    reg LIMIT { field MAX [15:0] : rw = 10, hw = r }
+}

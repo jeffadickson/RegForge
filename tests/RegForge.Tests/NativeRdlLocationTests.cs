@@ -50,7 +50,8 @@ public sealed class NativeRdlLocationTests
         var loss = Assert.Single(result.Losses);
         Assert.Equal("unit_left_CTRL_0.VALUE", loss.Path);
         Assert.Equal("access", loss.Property);
-        Assert.Equal(new SourceSpan(Origin, 8, 14), loss.Location);
+        // The declaration stays at column 14. The unsupported side effect starts at onwrite.
+        Assert.Equal(new SourceSpan(Origin, 8, 31), loss.Location);
     }
 
     [Fact]

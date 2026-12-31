@@ -31,11 +31,28 @@ internal sealed class JsonLocations
     internal JsonLocations? this[int index] => _items?[index];
     internal SourceSpan? At(string name) => this[name]?._key;
 
-    internal void Track(ExchangeMap map, string path)
+    // Compare uses model names, while source formats may name the same property
+    // differently. Preserve the source token even when the value is inherited.
+    internal void Bind(ExchangeMap map, string path, string property, string key, JsonLocations? inherited = null)
+    {
+        if ((At(key) ?? inherited?.At(key)) is { } token)
+            map.PropertyLocations[(path, property)] = token;
+    }
+
+    internal void Track(ExchangeMap map, string path, bool metadata = false)
     {
         if (_properties == null) return;
         foreach (var (name, value) in _properties)
-            if (value._key is { } position) map.PropertyLocations[(path, name)] = position;
+            if (value._key is { } position)
+            {
+                if (metadata)
+                {
+                    // A user extension can share a name with an access mode or reset.
+                    map.MetadataLocations[(path, name)] = position;
+                    map.PropertyLocations.TryAdd((path, name), position);
+                }
+                else map.PropertyLocations[(path, name)] = position;
+            }
     }
 
     private void Index(ref Utf8JsonReader reader, ReadOnlySpan<byte> bytes, Cursor cursor)
@@ -59,7 +76,10 @@ internal sealed class JsonLocations
                 var item = new JsonLocations(cursor.At(bytes, checked((int)reader.TokenStartIndex)));
                 reader.Read();
                 item.Index(ref reader, bytes, cursor);
-                _properties[property] = item;
+                // JsonElement.GetProperty otherwise uses the last value, silently
+                // discarding both the earlier value and its source location.
+                if (!_properties.TryAdd(property, item))
+                    throw new InvalidDataException($"Duplicate JSON member '{property}' at {item._key}.");
             }
         }
     }

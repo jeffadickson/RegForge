@@ -73,7 +73,7 @@ public sealed class TranslationLocationTests
     }
 
     [Fact]
-    public void NativeInputsKeepTheCorrectFileAndDeclarationForRejectedAccess()
+    public void NativeInputsKeepTheCorrectFileAndOperandForRejectedAccess()
     {
         var result = Translate("""
             {"name":"drive","auto_health":false,"registers":[{"name":"CTRL",
@@ -82,7 +82,7 @@ public sealed class TranslationLocationTests
               ]}]}
             """, "json", "opentitan", "mem://native/input.json");
         Assert.Null(result.Output);
-        Assert.Equal(new SourceSpan("mem://native/input.json", 3, 6), Assert.Single(result.Losses).Location);
+        Assert.Equal(new SourceSpan("mem://native/input.json", 3, 33), Assert.Single(result.Losses).Location);
 
         var yaml = Translate("""
             name: drive
@@ -94,7 +94,7 @@ public sealed class TranslationLocationTests
                     sw: w1t
             """, "yaml", "opentitan", "mem://native/input.yaml");
         Assert.Null(yaml.Output);
-        Assert.Equal(new SourceSpan("mem://native/input.yaml", 5, 7), Assert.Single(yaml.Losses).Location);
+        Assert.Equal(new SourceSpan("mem://native/input.yaml", 7, 9), Assert.Single(yaml.Losses).Location);
     }
 
     [Fact]
@@ -112,7 +112,7 @@ public sealed class TranslationLocationTests
         const string file = "file:///inputs/test.hjson";
         var result = Translate(text, "hjson", "toml", file);
         Assert.Null(result.Output);
-        Assert.Equal(new SourceSpan(file, 5, 5), Assert.Single(result.Losses).Location);
+        Assert.Equal(new SourceSpan(file, 5, 31), Assert.Single(result.Losses).Location);
     }
 
     [Fact]

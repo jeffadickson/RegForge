@@ -32,6 +32,13 @@ public sealed class ExchangeMap(RegisterBlock block)
     /// <summary>Original property tokens keyed by source path and property. Readers can supply
     /// exact locations before conversion. Absent tokens fall back to declaration spans.</summary>
     public Dictionary<(string Path, string Property), SourceSpan> PropertyLocations { get; } = [];
+    // Extension keys may have the same spelling as a modeled property.
+    internal Dictionary<(string Path, string Property), SourceSpan> MetadataLocations { get; } = [];
+    internal TranslationLoss MetadataLoss(string path, string property, string value, string replacement)
+        => new(path, property, value, replacement)
+        {
+            Location = MetadataLocations.TryGetValue((path, property), out var token) ? token : null
+        };
     /// <summary>Known translation differences. Strict publication requires an empty ledger.</summary>
     public List<TranslationLoss> Losses { get; } = [];
     /// <summary>Stable unflattened name for diagnostics and semantic comparisons.</summary>
@@ -54,8 +61,13 @@ public sealed class ExchangeMap(RegisterBlock block)
             if (loss.Location != null) continue;
             if (PropertyLocations.TryGetValue((loss.Path, loss.Property), out var token))
                 Losses[i] = loss with { Location = token };
+            else if (loss.Path == Block.Name && Block.Span is { } blockSpan &&
+                loss.Property is "data_width" or "endian" or "bus_endian" or "bit_order" or "auto_health" or "register_count")
+                Losses[i] = loss with { Location = blockSpan };
             else if (spans.TryGetValue(loss.Path, out var declaration))
                 Losses[i] = loss with { Location = declaration };
+            else if (loss.Path == Block.Name)
+                Losses[i] = loss with { Location = Block.Span };
         }
     }
 
@@ -150,12 +162,41 @@ public sealed class TranslationRegistry
             {
                 using var reader = new StreamReader(stream, new UTF8Encoding(false, true), leaveOpen: true);
                 string text = reader.ReadToEnd();
-                var (block, diagnostics) = id is "sv" or "v" or "vhd" or "vhdl" or "hdl"
-                    ? SpecImporters.ParseHdlAnnotations(text, o.SourceName)
-                    : UtilityTranslators.Import(id, text, o.SourceName);
+                if (id is "rdl" or "systemrdl" or "peakrdl" or "sv" or "v" or "vhd" or "vhdl" or "hdl")
+                    return SpecImporters.ReadNativeTranslation(id, text, o.SourceName);
+                if (LegacyOrigins.Read(id, text, o.SourceName) is { } legacy) return legacy;
+                if (id is not ("rfg" or "cameo")) throw new InvalidDataException($"Missing reader for {id}.");
+                var trace = new Dsl.CameoRegParser.TranslationTrace();
+                var (block, diagnostics) = Dsl.CameoRegParser.ParseForTranslation(text, o.SourceName, trace);
                 if (diagnostics.Any(d => d.Severity == DiagnosticSeverity.Error))
                     throw new InvalidDataException(string.Join(Environment.NewLine, diagnostics));
                 var result = new ExchangeMap(block);
+                // Expanded groups reuse their template's declaration coordinates.
+                void Bind(string path, SourceSpan? declaration)
+                {
+                    if (declaration is not { } span || !trace.Keys.TryGetValue(span, out var keys)) return;
+                    foreach (var (key, token) in keys)
+                    {
+                        string property = key switch
+                        {
+                            "clk" => "clk_hz", "reset" => "reset_style", "uart_enable" => "uart_debug", "bus" => "buses",
+                            "units" or "scale" or "signed" or "range" or "lut" => "conversion",
+                            "alias_of" => "alias", "domain" => "clock", "protected_by" => "lock",
+                            _ => key
+                        };
+                        result.PropertyLocations[(path, property)] = token;
+                        if (key is "scrub_mode" or "scrub_period")
+                            result.PropertyLocations.TryAdd((path, "scrub"), token);
+                    }
+                }
+                Bind(block.Name, block.Span);
+                foreach (var word in block.Registers)
+                {
+                    Bind(word.Name, word.Span);
+                    foreach (var field in word.Fields) Bind(word.Name + "." + field.Name, field.Span);
+                }
+                foreach (var item in trace.Omissions)
+                    result.Losses.Add(new(block.Name, item.Property, item.Value, "omitted") { Location = item.Span });
                 foreach (var d in diagnostics.Where(d => d.Severity == DiagnosticSeverity.Warning))
                     result.Losses.Add(new(o.SourceName, "warning", d.ToString(), "review") { Location = d.Span });
                 return result;
@@ -245,7 +286,7 @@ public sealed class TranslationRegistry
             {
                 foreach (var (path, attrs) in map.Properties)
                     if (attrs.TryGetValue("regwen", out var enable))
-                        map.Losses.Add(new(path, "regwen", enable.GetRawText(), "write gate missing from RTL"));
+                        map.Losses.Add(map.MetadataLoss(path, "regwen", enable.GetRawText(), "write gate missing from RTL"));
                 if (map.Losses.Any(loss => loss.Property == "regwen"))
                     throw new InvalidDataException("Packaging requires implemented REGWEN hardware.");
             }
@@ -253,7 +294,7 @@ public sealed class TranslationRegistry
             {
                 foreach (var (path, attrs) in map.Properties)
                 foreach (var (name, value) in attrs)
-                    map.Losses.Add(new(path, name, value.GetRawText(), "omitted"));
+                    map.Losses.Add(map.MetadataLoss(path, name, value.GetRawText(), "omitted"));
             }
             string text = writer.Write(map, o);
             if (_readers.ContainsKey(to))

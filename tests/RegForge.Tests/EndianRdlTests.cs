@@ -42,6 +42,7 @@ public sealed class EndianRdlTests
             _ => throw new ArgumentOutOfRangeException(nameof(width))
         };
         Assert.Equal(width, block.DataWidth);
+        Assert.Equal(BusProtocol.Direct, Assert.Single(block.Buses));
         Assert.Equal(big ? Endianness.Big : Endianness.Little, block.Endian);
         Assert.Equal(busBig ? Endianness.Big : Endianness.Little, block.BusEndian);
         Assert.Equal(msb0 ? BitOrder.Msb0 : BitOrder.Lsb0, block.BitOrder);
@@ -77,6 +78,9 @@ public sealed class EndianRdlTests
 
         Assert.True(result.Success, result.Error);
         string text = result.Output!;
+        Assert.Contains("rf_buses = \"Direct\";", text);
+        using var invalidBuses = Input(text.Replace("\"Direct\"", "\"Direct,Direct\""));
+        Assert.Null(TranslationRegistry.Standard().Translate(invalidBuses, "rdl", "exchange", new(AllowLoss: true)).Output);
         Assert.Contains(big ? "bigendian;" : "littleendian;", text);
         Assert.Contains(msb0 ? "msb0;" : "lsb0;", text);
         if (width != 32) Assert.Contains($"regwidth = {width};", text);
