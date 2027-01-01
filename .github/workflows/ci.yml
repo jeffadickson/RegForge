@@ -28,11 +28,11 @@ jobs:
           git config --global core.longpaths true
           git config --global core.autocrlf false
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           submodules: recursive
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
         with:
           dotnet-version: 11.0.x
 
@@ -52,7 +52,7 @@ jobs:
           install: >-
             mingw-w64-ucrt-x86_64-gcc
             mingw-w64-ucrt-x86_64-iverilog
-            mingw-w64-ucrt-x86_64-ghdl-mcode
+            mingw-w64-ucrt-x86_64-ghdl-llvm
             mingw-w64-ucrt-x86_64-yosys
             mingw-w64-ucrt-x86_64-z3
 
@@ -83,13 +83,13 @@ jobs:
           dotnet test tests/RegForge.Tests/RegForge.Tests.csproj -c Release --collect 'XPlat Code Coverage' --settings tests/coverage.runsettings --results-directory $coverage
 
       - name: Preserve managed line and branch coverage
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: managed-coverage-${{ runner.os }}
           path: ${{ runner.temp }}/coverage/**/coverage.cobertura.xml
           if-no-files-found: error
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: '3.13'
 
@@ -100,7 +100,7 @@ jobs:
     name: Verify (ubuntu-latest)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           submodules: recursive
 
@@ -110,7 +110,7 @@ jobs:
           sudo apt-get install -y iverilog verilator yosys ghdl g++ python3 z3
 
       - name: Setup .NET 11
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
         with:
           dotnet-version: 11.0.x
 
@@ -120,7 +120,7 @@ jobs:
           dotnet test tests/RegForge.Tests/RegForge.Tests.csproj -c Release --collect "XPlat Code Coverage" --settings tests/coverage.runsettings --results-directory "$RUNNER_TEMP/coverage"
 
       - name: Preserve managed line and branch coverage
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: managed-coverage
           path: ${{ runner.temp }}/coverage/**/coverage.cobertura.xml
@@ -160,7 +160,7 @@ jobs:
           done
 
       - name: Preserve WaveForge functional coverage
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: waveforge-reports
           path: ${{ runner.temp }}/waveforge/*.json

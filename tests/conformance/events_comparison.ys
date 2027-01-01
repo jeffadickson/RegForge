@@ -7,8 +7,8 @@ expose masked_events_regblock/reg_status_q translated_events/reg_status_q
 read_verilog -sv events_comparison.sv
 prep -top events_comparison -flatten
 opt -full
-opt_dff -sat
-opt -full
+# Avoid the optional opt_dff -sat pass (Yosys 0.52 can crash here).
+# The final SAT induction still checks the full comparison.
 async2sync
 opt_clean
 check -assert
