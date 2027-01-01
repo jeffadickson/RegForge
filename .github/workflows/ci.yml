@@ -1,13 +1,103 @@
 name: RegForge CI
 
 on:
+  workflow_dispatch:
   push:
     branches: [ main ]
   pull_request:
     branches: [ main ]
 
+permissions:
+  contents: read
+
 jobs:
+  # Exercise the same test assembly and coverage settings on each host.
+  # Linux also runs the full integration suite below.
+  desktop:
+    name: Verify (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Configure Windows checkout
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          git config --global core.longpaths true
+          git config --global core.autocrlf false
+
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 11.0.x
+
+      - name: Install macOS HDL tools
+        if: runner.os == 'macOS'
+        uses: YosysHQ/setup-oss-cad-suite@c7845bc0d335c8076aa22047e85972caa8a916df # v4
+        with:
+          version: '2026-12-31'
+          github-token: ${{ github.token }}
+
+      - name: Install Windows HDL and C++ tools
+        if: runner.os == 'Windows'
+        id: msys
+        uses: msys2/setup-msys2@44f5200f40cc9c28b5d3fdc83540783f92d61f5e # v2
+        with:
+          msystem: UCRT64
+          install: >-
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-iverilog
+            mingw-w64-ucrt-x86_64-ghdl-mcode
+            mingw-w64-ucrt-x86_64-yosys
+            mingw-w64-ucrt-x86_64-z3
+
+      - name: Expose native Windows tools to the test host
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          MSYS_ROOT: ${{ steps.msys.outputs.msys2-location }}
+        run: |
+          if (!(Test-Path -LiteralPath $env:MSYS_ROOT -PathType Container)) { throw 'Missing MSYS2' }
+          $bin = Join-Path $env:MSYS_ROOT 'ucrt64/bin'
+          $sh = Join-Path $env:MSYS_ROOT 'usr/bin/sh.exe'
+          if (!(Test-Path -LiteralPath $bin -PathType Container)) { throw 'Missing UCRT64' }
+          if (!(Test-Path -LiteralPath $sh -PathType Leaf)) { throw 'Missing MSYS2 shell' }
+          Add-Content -LiteralPath $env:GITHUB_PATH -Value $bin
+          Add-Content -LiteralPath $env:GITHUB_ENV -Value "REGFORGE_DRIVER_SHELL=$sh"
+
+      - name: Build and test Core, HSE and CLI
+        shell: pwsh
+        run: |
+          Get-Command dotnet, iverilog, vvp, yosys, ghdl, z3, rustc, gcc, g++ -ErrorAction Stop
+          if (!(Test-Path -LiteralPath $env:RUNNER_TEMP -PathType Container)) { throw 'Missing runner temp' }
+          $coverage = Join-Path $env:RUNNER_TEMP 'coverage'
+          # The solution includes the WinForms demo. macOS builds the portable CLI graph.
+          $project = if ($IsWindows) { 'RegForge.slnx' } else { 'src/RegForge.Cli/RegForge.Cli.csproj' }
+          dotnet build $project -c Release
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          dotnet test tests/RegForge.Tests/RegForge.Tests.csproj -c Release --collect 'XPlat Code Coverage' --settings tests/coverage.runsettings --results-directory $coverage
+
+      - name: Preserve managed line and branch coverage
+        uses: actions/upload-artifact@v4
+        with:
+          name: managed-coverage-${{ runner.os }}
+          path: ${{ runner.temp }}/coverage/**/coverage.cobertura.xml
+          if-no-files-found: error
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Test Python HSE/GSE runtime
+        run: python -m unittest discover -s runtime/python/tests -v
+
   verify:
+    name: Verify (ubuntu-latest)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -23,7 +113,6 @@ jobs:
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 11.0.x
-          dotnet-quality: preview
 
       - name: Build & Test .NET Core / HSE / CLI
         run: |

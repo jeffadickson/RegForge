@@ -34,6 +34,10 @@ From a single readable **Cameo-Reg (`.rfg`)**, **SystemRDL 2.0 subset (`.rdl`)**
 
 ## Quick Start
 
+### Cross-platform verification
+
+When enabled, [RegForge CI](.github/workflows/ci.yml) runs the .NET test assembly with Coverlet and the Python runtime suite on Linux, Windows and macOS. Linux also runs the integration and hardware checks, and Windows builds the WinForms demo. The optional external compiler and schema tests require their own fixtures. On Windows the native driver test defaults to Ubuntu 24.04 under WSL. To use UCRT64 instead, put its compilers on PATH and set `REGFORGE_DRIVER_SHELL` to the absolute path of MSYS2's `usr/bin/sh.exe`.
+
 ### Mandatory generation audit
 
 Run `regforge audit examples/packing/audit.rfg` to review a fresh build without writing files. Every generation runs the [audit](docs/engineering/pages/packing.md) automatically. Install Icarus Verilog and Yosys on PATH for SystemVerilog and default all-target generation. A failed check withholds the new artifacts. On success read `audit/<block>.audit.json` under the output root for evidence and SHA-256 hashes.

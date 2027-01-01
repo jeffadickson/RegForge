@@ -1886,3 +1886,14 @@ G63. For the supported register interchange profiles, report each unsupported in
 COMMENT: >>>
 Inferred from RF-EXCHANGE-LOSS and issue 79. TranslationRegistry, CameoRegParser, LegacyOrigins, NativeOrigins, ReferenceInterchange, RegisterXml and SemanticRegisterCheck. Verify with LossBoundaryTests, PolicyLossTests, ReferenceOriginTests, LegacyOriginTests, NativePropertyTests, TranslationMatrixTests, TranslationFuzzTests and ExchangeTests. See examples/interchange/loss-review.rfg, qualification.md and engineering/pages/translate.md and evidence.md.
 <<<
+
+[REQUIREMENT]
+UID: RF-CI-PLATFORMS
+STATUS: Draft
+TITLE: Exercise the shared verification suite on all three hosted platforms
+STATEMENT: >>>
+When enabled, RegForge CI shall build the portable CLI, run the managed test assembly and Python runtime tests on macOS, Windows and Linux and retain separate managed coverage artifacts. The workflow shall preserve Linux hardware integration checks. A failed host shall not cancel other host checks.
+<<<
+COMMENT: >>>
+Inferred from the three-platform verification request. See .github/workflows/ci.yml, EndianDriverTests.NativeDriversTranslateOnlyActiveLanesAtTheTransportBoundary, README.md and the per-platform GitHub Actions results.
+<<<

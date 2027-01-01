@@ -114,9 +114,11 @@ public sealed class EndianDriverTests
 
     private static async Task CompileAndRun(string folder)
     {
-        // Use the same Ubuntu toolchain as CheckSoc on Windows.
-        bool wsl = OperatingSystem.IsWindows();
-        var info = new ProcessStartInfo(wsl ? "wsl.exe" : "sh")
+        // Hosted Windows uses the native UCRT64 compiler via MSYS2. Keep
+        // the existing Ubuntu toolchain for Windows developers using WSL.
+        string? shell = OperatingSystem.IsWindows() ? Environment.GetEnvironmentVariable("REGFORGE_DRIVER_SHELL") : null;
+        bool wsl = OperatingSystem.IsWindows() && string.IsNullOrWhiteSpace(shell);
+        var info = new ProcessStartInfo(wsl ? "wsl.exe" : shell ?? "sh")
         {
             WorkingDirectory = folder, UseShellExecute = false,
             RedirectStandardOutput = true, RedirectStandardError = true
